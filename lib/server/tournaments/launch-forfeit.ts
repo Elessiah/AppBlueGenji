@@ -116,6 +116,12 @@ export type LaunchForfeitRow = RowDataPacket & {
   tournament_state: string | null;
   referee_scheduling: number | null;
   match_launch_phase: number | null;
+  /**
+   * L'échéance jugée par l'horloge de la base (`NOW()`, celle qui a posé
+   * `lobby_opened_at`), quand la lecture la porte : un écart d'horloge entre
+   * l'application et la base ne prononce jamais le forfait en avance.
+   */
+  deadline_passed?: number | null;
 };
 
 /**
@@ -145,6 +151,7 @@ export function launchForfeitVerdict(row: LaunchForfeitRow, now: number): Unread
   );
   if (phase !== "LOBBY") return null;
   if (!isAutoLaunchDue(toIso(row.lobby_opened_at), now)) return null;
+  if (row.deadline_passed !== undefined && Number(row.deadline_passed ?? 0) !== 1) return null;
   return unreadyTeamsAtDeadline(
     launchReadiness({
       team1ReadyAt: toIso(row.team1_ready_at),
@@ -166,7 +173,8 @@ async function readForfeitRow(
   // tournoi et les fantômes se lisent à part — le tournoi est déjà verrouillé.
   const [rows] = await executor.execute<LaunchForfeitRow[]>(
     `SELECT id, tournament_id, status, is_bye, team1_id, team2_id, start_at, launch_pairing,
-            lobby_opened_at, launched_at, team1_ready_at, team2_ready_at
+            lobby_opened_at, launched_at, team1_ready_at, team2_ready_at,
+            (lobby_opened_at <= NOW() - INTERVAL ${LAUNCH_AUTO_DELAY_MINUTES} MINUTE) AS deadline_passed
        FROM bg_matches WHERE id = ? AND tournament_id = ? LIMIT 1${locked ? " FOR UPDATE" : ""}`,
     [matchId, tournamentId],
   );

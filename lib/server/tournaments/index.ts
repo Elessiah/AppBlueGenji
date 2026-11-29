@@ -1762,6 +1762,8 @@ export async function forfeitUnreadyLaunchesPublic(
           const verdict = await forfeitUnreadyLaunch(connection, tournamentId, matchId, now);
           if (verdict !== null) forfeits.set(matchId, verdict);
         }
+        // Tout rejugé « pas dû » sous verrou : rien à réconcilier ni à publier.
+        return forfeits.size === 0 ? NOTHING_WRITTEN : undefined;
       },
       "resolved",
     ),
@@ -1776,10 +1778,15 @@ export async function forfeitUnreadyLaunchesPublic(
  * phases, clôture du tournoi. Écrite une fois : un chemin joueur qui oublierait
  * une réconciliation laisserait la manche suivante non appariée.
  */
+/** Rendu par l'écriture de `runPlayerMatchWrite` quand rien n'a été écrit. */
+const NOTHING_WRITTEN = Symbol("nothing-written");
+
 async function runPlayerMatchWrite(
   tournamentId: number,
   // Un id, ou sa lecture après l'écriture quand c'est elle qui le choisit (`null` : aucun match touché).
   matchId: number | (() => number | null),
+  // `NOTHING_WRITTEN` : rien n'a été écrit (tout rejugé sous verrou), la
+  // transaction se valide sans la chaîne — ni réconciliations, ni publication.
   write: (connection: PoolConnection) => Promise<unknown>,
   // « reported » : un score attend la confirmation de l'adversaire ;
   // « resolved » : le match est clos (forfait d'arbitrage), rien à confirmer.
@@ -1792,7 +1799,10 @@ async function runPlayerMatchWrite(
   try {
     await connection.beginTransaction();
 
-    await write(connection);
+    if ((await write(connection)) === NOTHING_WRITTEN) {
+      await connection.commit();
+      return;
+    }
 
     await resolveExpiredScoreReports(connection, tournamentId);
     await tryAutoResolveByes(connection, tournamentId);

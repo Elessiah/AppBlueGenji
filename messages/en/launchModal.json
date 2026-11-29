@@ -19,6 +19,7 @@
   "errors": {
     "MATCH_NOT_FOUND": "Match not found.",
     "MATCH_NOT_IN_LOBBY": "This match isn't in its launch phase.",
+    "MATCH_LAUNCH_FORFEITED": "This match was closed by forfeit: “Ready” is no longer possible.",
     "MATCH_NOT_LAUNCHABLE": "This match can't be launched: its two entrants aren't known yet, or it's over.",
     "MATCH_ALREADY_LAUNCHED": "This match has already been launched.",
     "MATCH_NOT_LAUNCHED": "The match hasn't been launched yet: every party must declare itself ready.",

@@ -22,7 +22,15 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
   reste en lice là où le format le permet.
 - Tournoi **sans** phase de lancement : rien ne change (départ à l'heure).
 - Avant l'échéance, rien ne change : un « Prêt » donné (même en retard, tant que
-  le forfait n'est pas prononcé) est relu sous verrou et le match part.
+  le forfait n'est pas prononcé) est relu sous verrou et le match part. Après le
+  forfait, un « Prêt » est refusé par `MATCH_LAUNCH_FORFEITED` (409, « Le match
+  est clos par forfait : le « Prêt » n'est plus possible. », FR + EN).
+- L'échéance se juge, sous verrou, à l'horloge de la **base** (`NOW()`, celle
+  qui a posé `lobby_opened_at`, colonne `deadline_passed` de la relecture) :
+  un écart d'horloge avec l'application n'avance jamais le forfait.
+- Un lot que le verrou rejuge entièrement « pas dû » se valide sans la chaîne
+  (`NOTHING_WRITTEN` de `runPlayerMatchWrite`) : ni réconciliation ni
+  publication pour rien.
 - L'arbitrage garde « Forcer le lancement » et le forfait manuel.
 
 ## Où elle s'applique

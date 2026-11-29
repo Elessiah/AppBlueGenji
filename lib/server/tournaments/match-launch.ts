@@ -104,6 +104,9 @@ export type LaunchMatchBaseRow = RowDataPacket & {
   referee_scheduling: number | null;
   /** Option du tournoi : phase de lancement (« Prêt », modale) allumée (1). */
   match_launch_phase: number | null;
+  /** Clôture par forfait, lue pour refuser un « Prêt » tardif (`MATCH_LAUNCH_FORFEITED`). */
+  forfeit_team_id?: number | null;
+  double_forfeit?: number | null;
   status: MatchStatus;
   is_bye: number;
   team1_id: number | null;
@@ -166,7 +169,7 @@ const LAUNCH_MATCH_COLUMNS = `
   m.start_at, m.lobby_opened_at, m.launch_pairing, m.launched_at, m.team1_ready_at,
   m.team2_ready_at, m.host_team_id, m.referee_user_id, m.referee_ready_at, m.self_managed,
   m.prod_user_id, m.live_trigger, m.live_trigger_user_id, m.live_started_at,
-  m.phase_id, m.bracket, m.round_number`;
+  m.phase_id, m.bracket, m.round_number, m.forfeit_team_id, m.double_forfeit`;
 
 const LAUNCH_MATCH_FROM = `
   FROM bg_matches m
@@ -1010,6 +1013,12 @@ async function writeCasterReady(
  *   | `MATCH_NOT_IN_LOBBY` | `NOT_MATCH_PARTY` | `NOT_TEAM_READY_ROLE`
  *   | `CastBlock` (caster inscrit devenu inéligible)
  */
+/** Le match a-t-il été clos par forfait sans jamais être parti (`LAUNCH_FORFEIT.md`) ? */
+function closedByForfeitBeforeLaunch(row: LaunchMatchRow): boolean {
+  if (row.status !== "COMPLETED" || row.launched_at !== null) return false;
+  return nullableId(row.forfeit_team_id ?? null) !== null || Number(row.double_forfeit ?? 0) === 1;
+}
+
 export async function setMatchReady(
   matchId: number,
   userId: number,
@@ -1022,6 +1031,9 @@ export async function setMatchReady(
     if (row.tournament_state !== "RUNNING") throw new Error("TOURNAMENT_NOT_RUNNING");
     const phase = matchLaunchPhase(toLaunchInput(row), Date.now());
     if (phase === "LAUNCHED") throw new Error("MATCH_ALREADY_LAUNCHED");
+    // Un « Prêt » arrivé après le forfait (forfait de lancement, ou d'arbitrage
+    // avant le départ) : le dire, plutôt qu'un « pas en lancement » obscur.
+    if (closedByForfeitBeforeLaunch(row)) throw new Error("MATCH_LAUNCH_FORFEITED");
     if (phase !== "LOBBY") throw new Error("MATCH_NOT_IN_LOBBY");
 
     const adopted = await adoptCurrentPairing(connection, row);

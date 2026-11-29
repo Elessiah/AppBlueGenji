@@ -64,6 +64,8 @@ const ACCOUNT_SESSION = { playerView: false };
 
 type MatchState = {
   id: number;
+  forfeit_team_id?: number | null;
+  double_forfeit?: number;
   tournament_id: number;
   tournament_state: string;
   /** Jeu du tournoi (la condition de cast et d'arbitrage en dépend). */
@@ -678,6 +680,18 @@ describe("setMatchReady", () => {
   it("refuse hors d'un tournoi en cours", async () => {
     state.match = matchState({ tournament_state: "FINISHED" });
     await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("TOURNAMENT_NOT_RUNNING");
+  });
+
+  it("refuse un « Prêt » arrivé après le forfait de lancement, par son propre code", async () => {
+    state.match = matchState({ status: "COMPLETED", lobby_opened_at: STAMP, forfeit_team_id: TEAM1 });
+    await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("MATCH_LAUNCH_FORFEITED");
+    state.match = matchState({ status: "COMPLETED", lobby_opened_at: STAMP, double_forfeit: 1 });
+    await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("MATCH_LAUNCH_FORFEITED");
+  });
+
+  it("un match terminé sur un score garde « pas en lancement »", async () => {
+    state.match = matchState({ status: "COMPLETED", lobby_opened_at: STAMP, launched_at: STAMP });
+    await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("MATCH_NOT_IN_LOBBY");
   });
 
   it("refuse avant l'heure de début", async () => {

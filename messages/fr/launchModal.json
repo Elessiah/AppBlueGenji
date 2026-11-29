@@ -19,6 +19,7 @@
   "errors": {
     "MATCH_NOT_FOUND": "Match introuvable.",
     "MATCH_NOT_IN_LOBBY": "Ce match n'est pas en lancement.",
+    "MATCH_LAUNCH_FORFEITED": "Le match est clos par forfait : le « Prêt » n'est plus possible.",
     "MATCH_NOT_LAUNCHABLE": "Ce match ne peut pas être lancé : ses deux engagées ne sont pas connues ou il est terminé.",
     "MATCH_ALREADY_LAUNCHED": "Ce match est déjà lancé.",
     "MATCH_NOT_LAUNCHED": "Le match n'est pas encore lancé : toutes les parties doivent se déclarer prêtes.",

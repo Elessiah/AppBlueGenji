@@ -1,5 +1,5 @@
 {
-  "count": 260,
+  "count": 261,
   "unknown": "L'action n'a pas abouti pour une raison inattendue. Si le problème persiste, préviens le staff.",
   "errors": {
     "ADMIN_RESOLVE_FAILED": "Erreur lors de la résolution du match.",
@@ -121,6 +121,7 @@
     "MATCH_NOT_FOUND": "Match introuvable.",
     "MATCH_NOT_IN_LAUNCH": "Le score ne se saisit qu'à partir du lancement du match : planifie-le ou attends son heure de début. Un forfait reste possible.",
     "MATCH_NOT_IN_LOBBY": "Ce match n'est pas en lancement.",
+    "MATCH_LAUNCH_FORFEITED": "Le match est clos par forfait : le « Prêt » n'est plus possible.",
     "MATCH_NOT_LAUNCHABLE": "Ce match ne peut pas être lancé : ses deux engagées ne sont pas connues ou il est terminé.",
     "MATCH_NOT_LAUNCHED": "Le match n'est pas encore lancé : toutes les parties doivent se déclarer prêtes.",
     "MATCH_NOT_LIVE_READY": "L'antenne ne s'ouvre que sur un match jouable dont le score n'est pas saisi.",

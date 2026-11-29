@@ -40,6 +40,16 @@ describe("forfeitUnreadyLaunchesPublic", () => {
   });
 });
 
+describe("runPlayerMatchWrite — lot vide", () => {
+  it("un lot rejugé « pas dû » sous verrou se valide sans réconciliations ni publication", () => {
+    const write = body(index, "async function runPlayerMatchWrite(");
+    expect(write).toContain("if ((await write(connection)) === NOTHING_WRITTEN) {");
+    expect(write.indexOf("NOTHING_WRITTEN")).toBeLessThan(write.indexOf("resolveExpiredScoreReports"));
+    const wrapper = body(index, "export async function forfeitUnreadyLaunchesPublic(");
+    expect(wrapper).toContain("return forfeits.size === 0 ? NOTHING_WRITTEN : undefined;");
+  });
+});
+
 describe("maintainMatchLaunches — échéance", () => {
   it("ne lance à l'échéance que si les deux engagées sont prêtes", () => {
     const helper = body(launch, "function launchesNow(");

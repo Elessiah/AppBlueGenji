@@ -86,6 +86,19 @@ describe("launchForfeitVerdict", () => {
     expect(launchForfeitVerdict(forfeitRow({ lobby_opened_at: opened.toISOString() }), NOW)).toBe("BOTH");
   });
 
+  it("l'horloge de la base a le dernier mot quand la relecture la porte", () => {
+    expect(launchForfeitVerdict(forfeitRow({ deadline_passed: 0 }), NOW)).toBeNull();
+    expect(launchForfeitVerdict(forfeitRow({ deadline_passed: null }), NOW)).toBeNull();
+    expect(launchForfeitVerdict(forfeitRow({ deadline_passed: 1 }), NOW)).toBe("BOTH");
+  });
+
+  it("la relecture juge l'échéance en SQL", async () => {
+    const { connection } = connectionFor(forfeitRow());
+    await forfeitUnreadyLaunch(fakeConnection(connection), 7, 42, NOW);
+    const lockSql = connection.execute.mock.calls.map(([sql]) => String(sql)).find((sql) => sql.includes("FOR UPDATE")) ?? "";
+    expect(lockSql).toContain("(lobby_opened_at <= NOW() - INTERVAL 15 MINUTE) AS deadline_passed");
+  });
+
   it("rien sans lancement ouvert", () => {
     expect(launchForfeitVerdict(forfeitRow({ lobby_opened_at: null }), NOW)).toBeNull();
   });
