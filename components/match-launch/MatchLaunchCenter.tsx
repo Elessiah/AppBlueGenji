@@ -470,11 +470,15 @@ export function MatchLaunchCenter({
                 </BusyButton>
               )
             )}
-            {showsNotLeaderHint(current.phase, current.viewer) && (
-              <p className={styles.hint}>
-                {t("notLeader")}
-              </p>
-            )}
+            {/* Région d'état toujours présente : un lecteur d'écran annonce l'indice quand
+                le droit de « Prêt » disparaît (rôle d'équipe retiré en direct). */}
+            <div /* NOSONAR S6819 — région live d'état, pas le résultat d'un formulaire */ role="status" className={styles.hintLive}>
+              {showsNotLeaderHint(current.phase, current.viewer) && (
+                <p className={styles.hint}>
+                  {t("notLeader")}
+                </p>
+              )}
+            </div>
             <div className={styles.links}>
               {nextMatchId !== null && (
                 <button

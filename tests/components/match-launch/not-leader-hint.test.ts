@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import { showsNotLeaderHint } from "@/components/match-launch/MatchLaunchCenter";
 import enLaunch from "@/messages/en/launchModal.json";
@@ -38,5 +39,12 @@ describe("showsNotLeaderHint", () => {
   it("l'indice existe en français et en anglais", () => {
     expect(frLaunch.notLeader).toEqual(expect.any(String));
     expect(enLaunch.notLeader).toEqual(expect.any(String));
+  });
+
+  it("l'indice vit dans une région d'état toujours rendue, masquée quand elle est vide", () => {
+    const source = readFileSync("components/match-launch/MatchLaunchCenter.tsx", "utf8");
+    expect(source).toMatch(/<div [^>]*role="status" className=\{styles\.hintLive\}>\s*\{showsNotLeaderHint/);
+    const css = readFileSync("components/match-launch/MatchLaunchCenter.module.css", "utf8");
+    expect(css).toMatch(/\.hintLive:empty\s*\{\s*display: none;/);
   });
 });
