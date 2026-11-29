@@ -979,3 +979,29 @@ export const MATCH_LAUNCH_OPEN_EVENT = "bg:match-launch-open";
 
 /** Invite la modale globale à se rafraîchir (après un « Prêt » posé ailleurs). */
 export const MATCH_LAUNCH_REFRESH_EVENT = "bg:match-launch-refresh";
+
+/**
+ * L'indice « le capitaine, un manager ou le propriétaire déclare prête » ne
+ * s'adresse qu'au joueur d'une engagée qui ne peut pas la déclarer prête lui-même
+ * (rôle `TEAM1`/`TEAM2`, `canDeclareReady` faux), en lancement. Un arbitre du
+ * staff qui n'est pas l'arbitre désigné (rôle `REFEREE`) n'a pas d'équipe : rien.
+ * Caster et arbitre désigné déclarent toujours leur « Prêt ».
+ */
+export function showsNotLeaderHint(
+  phase: MatchLaunchPhase,
+  viewer: { role: MatchLaunchViewerRole; canDeclareReady: boolean },
+): boolean {
+  return phase === "LOBBY" && !viewer.canDeclareReady && NOT_LEADER_HINT_ROLES[viewer.role];
+}
+
+/**
+ * Rôles auxquels l'indice s'adresse quand ils n'ont pas le « Prêt » : la table
+ * couvre tout `MatchLaunchViewerRole`, un rôle ajouté plus tard impose un choix.
+ */
+const NOT_LEADER_HINT_ROLES = {
+  TEAM1: true,
+  TEAM2: true,
+  CASTER: false,
+  MATCH_REFEREE: false,
+  REFEREE: false,
+} as const satisfies Record<MatchLaunchViewerRole, boolean>;

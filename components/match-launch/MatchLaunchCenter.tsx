@@ -30,9 +30,9 @@ import {
   readyCount,
   type LaunchDeadlineNotice,
   type MatchLaunchInfo,
-  type MatchLaunchViewerRole,
 } from "@/lib/shared/match-launch";
 import { PRIVACY_CHANGES_ANSWERED_EVENT } from "@/lib/shared/privacy-changes";
+import { NotLeaderHintRegion } from "./NotLeaderHintRegion";
 import styles from "./MatchLaunchCenter.module.css";
 import { CasterCards, RefereeCard, SideCard } from "./LaunchContactCards";
 
@@ -470,15 +470,7 @@ export function MatchLaunchCenter({
                 </BusyButton>
               )
             )}
-            {/* Région d'état toujours présente : un lecteur d'écran annonce l'indice quand
-                le droit de « Prêt » disparaît (rôle d'équipe retiré en direct). */}
-            <div /* NOSONAR S6819 — région live d'état, pas le résultat d'un formulaire */ role="status" className={styles.hintLive}>
-              {showsNotLeaderHint(current.phase, current.viewer) && (
-                <p className={styles.hint}>
-                  {t("notLeader")}
-                </p>
-              )}
-            </div>
+            <NotLeaderHintRegion phase={current.phase} viewer={current.viewer} text={t("notLeader")} />
             <div className={styles.links}>
               {nextMatchId !== null && (
                 <button
@@ -674,32 +666,6 @@ function LaunchFab({
     </button>
   );
 }
-
-/**
- * L'indice « le capitaine, un manager ou le propriétaire déclare prête » ne
- * s'adresse qu'au joueur d'une engagée qui ne peut pas la déclarer prête lui-même
- * (rôle `TEAM1`/`TEAM2`, `canDeclareReady` faux), en lancement. Un arbitre du
- * staff qui n'est pas l'arbitre désigné (rôle `REFEREE`) n'a pas d'équipe : rien.
- * Caster et arbitre désigné déclarent toujours leur « Prêt ».
- */
-export function showsNotLeaderHint(
-  phase: MatchLaunchInfo["phase"],
-  viewer: Pick<MatchLaunchInfo["viewer"], "role" | "canDeclareReady">,
-): boolean {
-  return phase === "LOBBY" && !viewer.canDeclareReady && NOT_LEADER_HINT_ROLES[viewer.role];
-}
-
-/**
- * Rôles auxquels l'indice s'adresse quand ils n'ont pas le « Prêt » : la table
- * couvre tout `MatchLaunchViewerRole`, un rôle ajouté plus tard impose un choix.
- */
-const NOT_LEADER_HINT_ROLES = {
-  TEAM1: true,
-  TEAM2: true,
-  CASTER: false,
-  MATCH_REFEREE: false,
-  REFEREE: false,
-} as const satisfies Record<MatchLaunchViewerRole, boolean>;
 
 /**
  * Libellé de l'échéance du lancement, selon ce qu'elle fera pour le lecteur
