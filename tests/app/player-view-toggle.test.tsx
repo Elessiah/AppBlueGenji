@@ -173,9 +173,8 @@ describe("usePlayerViewToggle", () => {
   });
 
   it("toggle_pending_isTrueWhileTheRequestRuns", async () => {
-    // Pas de `Promise.withResolvers` : la CI tourne sous Node 20, qui ne l’a pas.
-    let resolveResponse: (response: Response) => void = () => {};
-    fetchMock.mockReturnValue(new Promise<Response>((resolve) => { resolveResponse = resolve; }));
+    const { promise, resolve: resolveResponse } = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValue(promise);
 
     const running = ToggleProbe().toggle(true);
     expect(ToggleProbe().pending).toBe(true);

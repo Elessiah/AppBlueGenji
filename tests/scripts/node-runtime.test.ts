@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import { readSource } from "../helpers/read-source";
 
@@ -15,8 +15,17 @@ type Lockfile = { packages: Record<string, { engines?: { node?: string }; versio
 const manifest = JSON.parse(readSource("package.json")) as Manifest;
 const lockfile = JSON.parse(readSource("package-lock.json")) as Lockfile;
 
+const ROOT = join(__dirname, "..", "..");
+
 function nodeVersions(source: string): string[] {
   return [...source.matchAll(/node-version:\s*(\S+)/g)].map((match) => match[1] ?? "");
+}
+
+/** Chemins (depuis la racine) des fichiers YAML d'un dossier, sous-dossiers compris. */
+function yamlFiles(dir: string, names: RegExp): string[] {
+  return readdirSync(join(ROOT, dir), { recursive: true, encoding: "utf8" })
+    .filter((name) => names.test(name))
+    .map((name) => relative(ROOT, join(ROOT, dir, name)).replaceAll("\\", "/"));
 }
 
 describe("version de Node", () => {
@@ -41,10 +50,34 @@ describe("version de Node", () => {
     expect(nodeVersions(readSource(".github/workflows/version-bump.yml"))).toEqual(["'24'"]);
   });
 
-  it("workflows_noNodeVersionLeftBehind_onlyNode24", () => {
-    const workflows = readdirSync(join(__dirname, "..", "..", ".github", "workflows")).filter((name) => name.endsWith(".yml"));
-    const versions = workflows.flatMap((name) => nodeVersions(readSource(`.github/workflows/${name}`)));
+  it("workflows_ymlAndYaml_onlyNode24", () => {
+    const workflows = yamlFiles(".github/workflows", /\.ya?ml$/);
+    const versions = workflows.flatMap((path) => nodeVersions(readSource(path)));
 
+    expect(workflows).toContain(".github/workflows/ci.yml");
     expect(versions.filter((version) => version !== "'24'")).toEqual([]);
+  });
+
+  it("actions_everyActionYml_onlyNode24", () => {
+    const actions = yamlFiles(".github/actions", /(^|[/\\])action\.ya?ml$/);
+    const versions = actions.flatMap((path) => nodeVersions(readSource(path)));
+
+    expect(actions).toContain(".github/actions/setup/action.yml");
+    expect(versions.filter((version) => version !== "'24'")).toEqual([]);
+  });
+
+  it("changesJob_ciWorkflow_pinsNode24", () => {
+    const ci = readSource(".github/workflows/ci.yml");
+    const changesJob = ci.slice(ci.indexOf("\n  changes:"), ci.indexOf("\n  lint:"));
+
+    expect(changesJob).toContain("uses: actions/setup-node@");
+    expect(nodeVersions(changesJob)).toEqual(["'24'"]);
+  });
+
+  it("readme_prerequisite_saysNode24", () => {
+    const readme = readSource("README.md");
+
+    expect(readme).toContain("Node.js 24+");
+    expect(readme).not.toContain("Node.js 20");
   });
 });

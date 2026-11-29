@@ -8,13 +8,14 @@ Le site **et** le bot tournent sous **Node.js 24 LTS** (maintenu jusqu'en avril 
 |---|---|---|
 | `package.json` → `engines.node` | `>=24` | annonce la version minimale ; `npm ci` avertit (sans échouer, `engine-strict` n'est posé nulle part) sous un Node plus ancien |
 | `package.json` → `@types/node` | `^24` | les types décrivent l'API de Node 24, ni plus ancienne ni plus récente |
-| `.github/actions/setup/action.yml` | `node-version: '24'`, clé de cache `node24-…` | tous les jobs du CI (`CI.md`) ; la clé change avec la version majeure, un `node_modules` d'une autre version n'est jamais repris |
+| `.github/actions/setup/action.yml` | `node-version: '24'`, clé de cache `node24-…` | les jobs du CI qui installent les dépendances (`CI.md`) ; la clé change avec la version majeure, un `node_modules` d'une autre version n'est jamais repris |
 | `.github/workflows/version-bump.yml` | `node-version: '24'` | le bump à la fusion (`VERSIONING.md`) |
+| `.github/workflows/ci.yml`, job `changes` | `node-version: '24'` | le tri des fichiers modifiés, qui n'installe rien et ne passe donc pas par l'action commune |
 | `README.md` | « Node.js 24+ » | prérequis du poste de développement |
 
 Le bot suit la même règle dans son dépôt (`engines`, `ci.yml`, `version-bump.yml`).
 
-`tests/scripts/node-runtime.test.ts` garde ces endroits d'accord : `engines` et `@types/node` sur la même version majeure que le CI, aucun `node-version` resté en arrière. Monter de version, c'est changer **tous** ces endroits ensemble, puis le serveur.
+`tests/scripts/node-runtime.test.ts` garde ces endroits d'accord : `engines` et `@types/node` sur la même version majeure que le CI, aucun `node-version` resté en arrière (tout workflow `.yml`/`.yaml`, toute action de `.github/actions/`), le prérequis du `README.md`. `engines` (`>=24`) n'est qu'un minimum : la seule version éprouvée est la 24 LTS. Les actions GitHub elles-mêmes sont prises dans une version qui tourne sous Node 24 (`runs.using: node24`). Monter de version, c'est changer **tous** ces endroits ensemble, puis le serveur.
 
 ## Le serveur
 

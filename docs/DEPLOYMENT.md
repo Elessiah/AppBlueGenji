@@ -84,7 +84,11 @@ jusqu'au 2026-11-29). npm 11 lit `allowScripts` (`npm install-scripts` existe)
 mais, sans `strict-allow-scripts`, **exécute** un script non couvert et le
 signale seulement à la fin de `npm ci` ; npm 12 le bloquait. Le champ
 `allowScripts` de `package.json` **refuse explicitement** (`false`) les
-scripts ci-dessous, ce qui fait taire l'avertissement sans rien casser :
+scripts ci-dessous, ce qui fait taire l'avertissement sans rien casser. Aucun
+`.npmrc` ne pose `strict-allow-scripts` : la garantie qu'aucun script non relu
+ne tourne repose **sur `--ignore-scripts`** (ci-dessous) ; un `npm install` ou
+un `npm ci` sans lui, sur un poste ou à la main sur le serveur, exécute un
+script non couvert en l'avertissant seulement.
 
 | Paquet | Script | Pourquoi on s'en passe |
 |---|---|---|
@@ -126,21 +130,28 @@ node -v && npm -v                           # v24.x, npm 11 (celui de Node 24)
 
 Le paquet remplace `/usr/bin/node` et le npm livré avec lui (l'ancien npm
 global disparaît) ; pm2, dans `/usr/lib/node_modules`, reste en place.
-**Les processus pm2 déjà lancés gardent l'ancien Node en mémoire** : le démon
-et ses applications ne passent à Node 24 qu'au `pm2 update`. D'où l'ordre, au
-déploiement suivant :
+**Les processus déjà lancés gardent l'ancien Node en mémoire.** Une
+application lancée par l'interprète `node` (résolu par le `PATH` du démon) passe
+à Node 24 dès son prochain `pm2 restart` ; le démon pm2 lui-même, et ce qu'il
+n'a pas relancé (`pm2-logrotate`), n'y passent qu'au `pm2 update`. D'où
+l'ordre, au déploiement suivant :
 
 1. `~/apps/updateBlueGenji.sh --force` — `npm ci` et build des deux dépôts sous
-   Node 24 (bot d'abord). Les liaisons natives (`sqlite3` du bot, `sharp` du
+   Node 24 (bot d'abord) ; son `pm2 restart` relance déjà les deux applications
+   sous Node 24. Les liaisons natives (`sqlite3` du bot, `sharp` du
    site) sont en N-API, stables d'une version de Node à l'autre ; elles ont été
    vérifiées chargées sous Node 24 sur place.
 2. `pm2 update` — sauvegarde la liste, relance le démon sous `/usr/bin/node`
-   (désormais Node 24) et ressuscite les applications, qui démarrent en
-   `node` donc sous le Node du démon. Les fichiers de journal sont rouverts
+   (désormais Node 24) et ressuscite les applications, `pm2-logrotate` compris. Les fichiers de journal sont rouverts
    **à la suite** : rien n'est effacé, jamais `rm` ni `pm2 flush` pour l'occasion.
-3. Contrôle : `pm2 describe bluegenji | grep -i 'node.js version'` (même chose
-   pour `bluegenjibot`) annonce 24.x, le site répond 200, les journaux
-   d'erreur des deux processus sont relus.
+3. Contrôle, processus par processus : `"/proc/$(pm2 pid bluegenji)/exe" -v`
+   (même chose pour `bluegenjibot` et `pm2-logrotate`) exécute le binaire
+   **réellement chargé** et doit répondre `v24.x` — un `ls -l` du même lien
+   finissant par `(deleted)` trahit un processus resté sur l'ancien Node.
+   `pm2 describe … | grep -i 'node.js version'` ne vaut pas preuve : il donne la
+   version du démon au lancement de l'application, pas celle de son processus.
+   Puis le site répond 200 et les journaux d'erreur des deux processus sont
+   relus.
 
 L'unité systemd de `pm2 startup` lance `/usr/lib/node_modules/pm2` par
 `/usr/bin/node` : un redémarrage de la machine reste sous Node 24, sans la
@@ -149,7 +160,9 @@ appellent `npm` et `pm2` par le `PATH` : aucun chemin de Node n'y est écrit.
 
 **Retour arrière** — `sudo` requis ; de quoi le faire est gardé dans
 `~/apps/rollback-node22/` (paquets `nodejs_22.23.2` et `22.23.5` de NodeSource,
-ancien fichier de sources) :
+ancien fichier de sources). On réinstalle la **22.23.2**, celle qui a tourné en
+production jusqu'au passage ; la 22.23.5, jamais éprouvée ici, n'est qu'un
+recours si la première refusait de s'installer :
 
 ```bash
 cd ~/apps/rollback-node22
@@ -160,6 +173,12 @@ node -v                                     # v22.23.2
 ~/apps/updateBlueGenji.sh --force           # réinstallation sous Node 22
 pm2 update                                  # démon et applications sous Node 22
 ```
+
+Le paquet de Node 22 ramène **son** npm, le 10.x, et non le npm 12 global
+d'avant le passage (parti avec l'ancien paquet) : npm 10 ignore
+`allowScripts` et exécute tous les scripts d'installation. `./update.sh` n'en
+dépend pas (`--ignore-scripts`, ci-dessus) ; le `sqlite3` du bot, approuvé,
+s'installe de même.
 
 Le code n'a pas à revenir en arrière : `engines` ne fait qu'avertir
 (`engine-strict` n'est posé nulle part), et aucune API propre à Node 24 n'est
