@@ -26,9 +26,11 @@ import type { MatchStatus, TeamRole, TournamentGame } from "./types";
 import { isoTime } from "./iso-time";
 
 /**
- * Délai au-delà duquel un match en lancement part **d'office**, compté depuis
- * l'ouverture du lancement. Sans lui, une équipe absente — ou qui a oublié de
- * cliquer — tiendrait le plateau entier en otage jusqu'à ce qu'un arbitre passe.
+ * Échéance du lancement, comptée depuis son ouverture. Sans elle, une équipe
+ * absente — ou qui a oublié de cliquer — tiendrait le plateau entier en otage
+ * jusqu'à ce qu'un arbitre passe. À l'échéance, le match part si ses deux
+ * engagées sont prêtes ; sinon celle qui ne l'est pas perd par forfait
+ * ({@link unreadyTeamsAtDeadline}, `docs/features/LAUNCH_FORFEIT.md`).
  */
 export const LAUNCH_AUTO_DELAY_MINUTES = 15;
 
@@ -295,6 +297,20 @@ export function allPartiesReady(readiness: LaunchReadiness): boolean {
     readiness.casters.every((caster) => caster.ready) &&
     (readiness.referee?.ready ?? true)
   );
+}
+
+/**
+ * Engagées qui n'ont pas donné leur « Prêt » à l'échéance du lancement
+ * (`LAUNCH_AUTO_DELAY_MINUTES`) : `null` si les deux le sont — le match part
+ * alors, même sans caster ni arbitre prêt —, sinon celle(s) qui perdent par
+ * forfait (`BOTH` : double forfait). Une fantôme est prête d'office.
+ */
+export type UnreadyTeams = "TEAM1" | "TEAM2" | "BOTH";
+
+export function unreadyTeamsAtDeadline(readiness: Pick<LaunchReadiness, "team1Ready" | "team2Ready">): UnreadyTeams | null {
+  if (readiness.team1Ready && readiness.team2Ready) return null;
+  if (!readiness.team1Ready && !readiness.team2Ready) return "BOTH";
+  return readiness.team1Ready ? "TEAM2" : "TEAM1";
 }
 
 /**

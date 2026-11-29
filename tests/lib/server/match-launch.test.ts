@@ -1548,9 +1548,28 @@ describe("maintainMatchLaunches", () => {
     expect(state.writes).toEqual([]);
   });
 
-  it("lance d'office un match dont le délai est écoulé", async () => {
+  it("à l'échéance, ne lance pas un match dont une engagée n'est pas prête (forfait prononcé à part)", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+    });
+    await expect(maintainMatchLaunches(connection(), 7)).resolves.toBe(0);
+    expect(state.match?.launched_at).toBeNull();
+  });
+
+  it("à l'échéance, ne lance pas un match dont aucune engagée n'est prête", async () => {
     state.match = matchState({ lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString() });
-    await expect(maintainMatchLaunches(connection(), 7)).resolves.toBe(1);
+    await maintainMatchLaunches(connection(), 7);
+    expect(state.match?.launched_at).toBeNull();
+  });
+
+  it("à l'échéance, lance un match dont l'engagée absente est une fantôme", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+      team2_is_ghost: 1,
+    });
+    await maintainMatchLaunches(connection(), 7);
     expect(state.match?.launched_at).toBe(STAMP);
   });
 
@@ -3198,6 +3217,7 @@ describe("salons vocaux d'équipe : le départ n'en dépend pas (`MATCH_VOICE.md
       start_at: new Date(Date.now() - 60 * 60_000).toISOString(),
       lobby_opened_at: new Date(Date.now() - 60 * 60_000).toISOString(),
       team1_ready_at: STAMP,
+      team2_ready_at: STAMP,
     });
     await maintainMatchLaunches(connection(), 7);
     expect(state.match?.launched_at).toBe(STAMP);

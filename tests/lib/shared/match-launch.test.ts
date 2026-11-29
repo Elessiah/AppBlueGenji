@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import type { TournamentGame } from "@/lib/shared/types";
 import {
   allPartiesReady,
+  unreadyTeamsAtDeadline,
   autoLaunchAt,
   canDeclareTeamReady,
   canPlayersReportScore,
@@ -207,6 +208,27 @@ describe("lancement d'office", () => {
     expect(autoLaunchAt(null)).toBeNull();
     expect(isAutoLaunchDue(null, NOW)).toBe(false);
     expect(autoLaunchAt("illisible")).toBeNull();
+  });
+});
+
+describe("unreadyTeamsAtDeadline — forfait à l'échéance du lancement", () => {
+  it("rend null quand les deux engagées sont prêtes (le match part)", () => {
+    expect(unreadyTeamsAtDeadline({ team1Ready: true, team2Ready: true })).toBeNull();
+  });
+
+  it("désigne la seule engagée qui n'est pas prête", () => {
+    expect(unreadyTeamsAtDeadline({ team1Ready: false, team2Ready: true })).toBe("TEAM1");
+    expect(unreadyTeamsAtDeadline({ team1Ready: true, team2Ready: false })).toBe("TEAM2");
+  });
+
+  it("rend BOTH quand aucune ne l'est (double forfait)", () => {
+    expect(unreadyTeamsAtDeadline({ team1Ready: false, team2Ready: false })).toBe("BOTH");
+  });
+
+  it("ignore casters et arbitre : seules les engagées comptent", () => {
+    const readiness = { team1Ready: true, team2Ready: true, casters: [{ userId: 1, ready: false }], referee: { ready: false } };
+    expect(allPartiesReady(readiness)).toBe(false);
+    expect(unreadyTeamsAtDeadline(readiness)).toBeNull();
   });
 });
 

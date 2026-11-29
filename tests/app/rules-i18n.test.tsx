@@ -167,7 +167,7 @@ describe("rendu anglais — aucune phrase française", () => {
     expect(html).toContain('href="/en/regles"');
     expect(html).toContain('aria-label="Rules contents"');
     // Délais réels injectés, aucun argument ICU laissé brut.
-    expect(text).toContain("after 15 minutes");
+    expect(text).toContain("After 15 minutes, a team");
     expect(text).not.toMatch(/\{[a-zA-Z]+\}/);
   });
 
@@ -197,7 +197,7 @@ describe("rendu français — inchangé", () => {
     const text = visibleText(await renderIndex("fr"));
     expect(text).toContain("Comment se joue");
     expect(text).toContain("Report des scores et forfaits fonctionnent de la même façon partout.");
-    expect(text).toContain("au bout de 15 minutes.");
+    expect(text).toContain("Au bout de 15 minutes, une équipe");
   });
 
   it("page d'un mode : textes, gras et liens sans préfixe", async () => {

@@ -119,7 +119,7 @@
   "status": {
     "waiting": "En attente des « Prêt » —",
     "ready": "prêts",
-    "autoAt": "lancement automatique à",
+    "autoAt": "forfait si pas prêt à",
     "launched": "Le match est lancé — bonne partie !",
     "startsAt": "Début prévu à"
   },

@@ -750,10 +750,10 @@ describe("listViewerMatchLaunches — lancement d'office", () => {
     expect(jest.mocked(publishMatchUpdatedEvent).mock.calls[0]).toEqual([7, { landingLive: true }]);
   });
 
-  it("lance d'office un match dont le délai est échu", async () => {
+  it("ne lance pas d'office, à l'échéance, un match dont les engagées ne sont pas prêtes", async () => {
     state.candidates = [candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString() })];
     await listViewerMatchLaunches(viewer);
-    expect(state.writes.some((w) => w.includes("SET launched_at = NOW()"))).toBe(true);
+    expect(state.writes.some((w) => w.includes("SET launched_at = NOW()"))).toBe(false);
   });
 
   it("maintainIfDue_maintenanceCommits_flushesCastChangesAfterCommit", async () => {

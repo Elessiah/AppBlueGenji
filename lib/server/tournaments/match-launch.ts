@@ -26,6 +26,7 @@ import {
   launchedForCurrentPairing,
   launchStateIsCurrent,
   matchLaunchPhase,
+  unreadyTeamsAtDeadline,
   type CastBlock,
   type CasterIdentity,
   type LaunchViewerRole,
@@ -1832,6 +1833,21 @@ function enteredLaunch(row: LaunchMatchBaseRow, now: number): boolean {
 }
 
 /**
+ * L'entretien lance-t-il ce match maintenant ? Sans phase de lancement,
+ * toujours ; sinon quand toutes ses parties sont prêtes, ou à l'échéance si
+ * ses deux engagées le sont (caster ou arbitre manquant : il part quand même).
+ * Une engagée pas prête à l'échéance le laisse en lancement : le balayage des
+ * forfaits (`./launch-forfeit`) prononce son forfait — jamais ici, au milieu
+ * d'une synchronisation que d'autres écritures empruntent.
+ */
+function launchesNow(row: LaunchMatchRow, now: number): boolean {
+  if (Number(row.match_launch_phase ?? 0) !== 1) return true;
+  const readiness = rowReadiness(row);
+  if (allPartiesReady(readiness)) return true;
+  return isAutoLaunchDue(toIso(row.lobby_opened_at), now) && unreadyTeamsAtDeadline(readiness) === null;
+}
+
+/**
  * L'entretien, ses matchs tous verrouillés : les comptes de leurs prods se
  * relisent en **une** lecture courante, puis chaque match adopte son
  * appariement (`adoptCurrentPairing`, la prod qui ne peut plus l'être rendue).
@@ -1871,7 +1887,9 @@ async function adoptLockedPairings(
  *   (c'est l'origine du délai de lancement d'office) ;
  * - lance ceux dont toutes les parties sont prêtes — deux fantômes le sont
  *   d'office, et personne ne cliquerait pour elles ;
- * - lance d'office ceux dont le délai est écoulé ;
+ * - à l'échéance, lance ceux dont les deux engagées sont prêtes (un caster ou
+ *   l'arbitre manquant n'y fait rien) ; une engagée pas prête y perd par
+ *   forfait, prononcé à part (`./launch-forfeit`) ;
  * - sur un tournoi **sans phase de lancement** (`match_launch_phase = 0`),
  *   lance aussitôt tout match qui atteint son heure (ou jouable sans heure).
  *
@@ -1944,11 +1962,7 @@ export async function maintainMatchLaunches(
     if (report && (adopted || released)) report.castCrewReleased = true;
     const undecidedMatch = undecidedCandidate(row);
     if (undecidedMatch) undecided.push(undecidedMatch);
-    const launch =
-      Number(row.match_launch_phase ?? 0) !== 1 ||
-      allPartiesReady(rowReadiness(row)) ||
-      isAutoLaunchDue(toIso(row.lobby_opened_at), now);
-    if (launch) {
+    if (launchesNow(row, now)) {
       await connection.execute(
         `UPDATE bg_matches
          SET launched_at = NOW(), lobby_opened_at = COALESCE(lobby_opened_at, NOW())

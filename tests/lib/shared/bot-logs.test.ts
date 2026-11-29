@@ -373,6 +373,37 @@ describe("formatMatchResultLog", () => {
     expect(line).toMatch(/\(double forfait, aucune qualifiée\) — date butoir de planification passée sans horaire\.$/);
   });
 
+  it("formatMatchResultLog_launchForfeit_saysWhy", () => {
+    const line = formatMatchResultLog({
+      tournament: TOURNAMENT,
+      bracket: "UPPER",
+      roundNumber: 2,
+      team1: { name: "Les Renards", participantType: "TEAM" },
+      team2: { name: "Team Nova", participantType: "TEAM" },
+      team1Score: 3,
+      team2Score: 0,
+      forfeit: true,
+      launchForfeit: true,
+    });
+
+    expect(line).toMatch(/ — « Prêt » manquant à la fin du lancement\.$/);
+  });
+
+  it("formatMatchResultLog_withoutLaunchForfeit_noLaunchMention", () => {
+    const line = formatMatchResultLog({
+      tournament: TOURNAMENT,
+      bracket: "UPPER",
+      roundNumber: 2,
+      team1: { name: "Les Renards", participantType: "TEAM" },
+      team2: { name: "Team Nova", participantType: "TEAM" },
+      team1Score: 3,
+      team2Score: 0,
+      forfeit: true,
+    });
+
+    expect(line).not.toContain("Prêt");
+  });
+
   it("formatMatchResultLog_doubleForfeitWithoutDeadline_noDeadlineMention", () => {
     const line = formatMatchResultLog({
       tournament: TOURNAMENT,

@@ -23,7 +23,7 @@ import {
 import { checkEntrantEligibility } from "./registration-eligibility";
 import type { PhaseConfig } from "@/lib/shared/tournament-phases";
 import { hasTeamManagementRole } from "@/lib/shared/team-roles";
-import { canDeclareTeamReady } from "@/lib/shared/match-launch";
+import { canDeclareTeamReady, type UnreadyTeams } from "@/lib/shared/match-launch";
 import { canViewTournament } from "@/lib/shared/tournament-visibility";
 import { computeTournamentState as sharedComputeTournamentState } from "@/lib/shared/tournament-state";
 import { parseTournamentDates } from "./validation";
@@ -1729,6 +1729,33 @@ export async function forfeitMissedScheduleDeadlinePublic(
     ),
   );
   return forfeited;
+}
+
+/**
+ * Forfait d'une engagée (ou double forfait) pas prête à l'échéance du
+ * lancement (`./launch-forfeit`, `LAUNCH_FORFEIT.md`), par la même chaîne
+ * qu'un forfait d'arbitrage : réconciliations, clôture, plateau publié. Tout
+ * se relit sous verrou ; rend le forfait prononcé, `null` sinon.
+ */
+export async function forfeitUnreadyLaunchPublic(
+  tournamentId: number,
+  matchId: number,
+  now: number = Date.now(),
+): Promise<UnreadyTeams | null> {
+  const { forfeitUnreadyLaunch, launchForfeitDue } = await import("./launch-forfeit");
+  if (!(await launchForfeitDue(tournamentId, matchId, now))) return null;
+  let verdict: UnreadyTeams | null = null;
+  await retryOnDeadlock(() =>
+    runPlayerMatchWrite(
+      tournamentId,
+      () => (verdict === null ? null : matchId),
+      async (connection) => {
+        verdict = await forfeitUnreadyLaunch(connection, tournamentId, matchId, now);
+      },
+      "resolved",
+    ),
+  );
+  return verdict;
 }
 
 /**

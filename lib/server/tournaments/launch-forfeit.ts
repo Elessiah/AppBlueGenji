@@ -1,0 +1,255 @@
+/**
+ * Forfait à l'échéance du lancement : un match en lancement dont le délai
+ * (`LAUNCH_AUTO_DELAY_MINUTES`) est écoulé ne part pas tant qu'une de ses
+ * engagées — équipe, ou joueur d'un tournoi individuel — n'a pas donné son
+ * « Prêt » (`maintainMatchLaunches`) ; celle qui ne l'a pas donné perd ici par
+ * forfait, les deux absentes par double forfait. Les casters et l'arbitre ne
+ * comptent pas : sans eux, le match part à l'échéance comme avant.
+ *
+ * Le forfait suit la chaîne d'un forfait d'arbitrage
+ * (`forfeitUnreadyLaunchPublic`, `./index`) : réconciliations, clôture,
+ * plateau publié. Un balayage périodique le prononce, si bien qu'il tombe même
+ * quand personne n'a la page ouverte.
+ *
+ * Voir `docs/features/LAUNCH_FORFEIT.md`.
+ */
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { getDatabase } from "@/lib/server/database";
+import { failureReason } from "@/lib/server/failure-reason";
+import { NamedLockUnavailableError, withNamedLock } from "@/lib/server/named-lock";
+import { startPeriodicClock } from "@/lib/server/periodic-clock";
+import { toIso } from "@/lib/server/serialization";
+import {
+  LAUNCH_AUTO_DELAY_MINUTES,
+  isAutoLaunchDue,
+  launchPairingKey,
+  launchReadiness,
+  matchLaunchPhase,
+  unreadyTeamsAtDeadline,
+  type UnreadyTeams,
+} from "@/lib/shared/match-launch";
+import { nullableId } from "@/lib/shared/nullable-id";
+import type { MatchStatus } from "@/lib/shared/types";
+import { adminResolveMatch } from "./admin";
+import { markLaunchForfeit } from "./bot-logs";
+import { lockTournamentRow } from "./registration";
+
+/** Verrou nommé du balayage : un seul processus à la fois. */
+export const LAUNCH_FORFEITS_LOCK = "bg_launch_forfeits";
+
+/** Pas du balayage : le forfait tombe au plus une demi-minute après l'échéance. */
+const SWEEP_TICK_MS = 30 * 1000;
+const FIRST_SWEEP_DELAY_MS = 60 * 1000;
+/** Plafond de forfaits par passage : le reste attend le passage suivant. */
+const SWEEP_MAX_FORFEITS = 50;
+
+/**
+ * Candidats au forfait, pré-tri SQL que la règle pure rejuge sous verrou :
+ * tournoi en cours à phase de lancement, match jouable non lancé, lancement
+ * ouvert pour **l'appariement courant** depuis plus que le délai, et au moins
+ * une engagée (non fantôme) sans « Prêt ».
+ */
+const DUE_FORFEIT_SQL = `
+  SELECT m.id, m.tournament_id
+    FROM bg_matches m
+    JOIN bg_tournaments t ON t.id = m.tournament_id
+    LEFT JOIN bg_teams t1 ON t1.id = m.team1_id
+    LEFT JOIN bg_teams t2 ON t2.id = m.team2_id
+   WHERE t.state = 'RUNNING' AND t.match_launch_phase = 1
+     AND m.status = 'READY' AND m.is_bye = 0
+     AND m.team1_id IS NOT NULL AND m.team2_id IS NOT NULL
+     AND m.launched_at IS NULL
+     AND m.launch_pairing <=> CONCAT(m.team1_id, ':', m.team2_id)
+     AND (m.start_at IS NULL OR m.start_at <= NOW())
+     AND m.lobby_opened_at <= NOW() - INTERVAL ${LAUNCH_AUTO_DELAY_MINUTES} MINUTE
+     AND ((m.team1_ready_at IS NULL AND COALESCE(t1.is_ghost, 0) = 0)
+          OR (m.team2_ready_at IS NULL AND COALESCE(t2.is_ghost, 0) = 0))
+   ORDER BY m.lobby_opened_at, m.id
+   LIMIT ${SWEEP_MAX_FORFEITS}`;
+
+type CandidateRow = RowDataPacket & { id: number; tournament_id: number };
+
+/** Ce que le forfait relit sous verrou. */
+export type LaunchForfeitRow = RowDataPacket & {
+  id: number;
+  tournament_id: number;
+  status: MatchStatus;
+  is_bye: number;
+  team1_id: number | null;
+  team2_id: number | null;
+  start_at: Date | string | null;
+  launch_pairing: string | null;
+  lobby_opened_at: Date | string | null;
+  launched_at: Date | string | null;
+  team1_ready_at: Date | string | null;
+  team2_ready_at: Date | string | null;
+  team1_is_ghost: number | null;
+  team2_is_ghost: number | null;
+  tournament_state: string | null;
+  referee_scheduling: number | null;
+  match_launch_phase: number | null;
+};
+
+/**
+ * La règle, sur une ligne relue : qui perd par forfait, ou `null` si rien
+ * n'est dû (option éteinte, tournoi arrêté, match lancé, reprogrammé, rendu à
+ * planifier, réapparié, délai pas écoulé, ou les deux engagées prêtes).
+ */
+export function launchForfeitVerdict(row: LaunchForfeitRow, now: number): UnreadyTeams | null {
+  if (row.tournament_state !== "RUNNING" || Number(row.match_launch_phase ?? 0) !== 1) return null;
+  if (Number(row.is_bye ?? 0) === 1) return null;
+  const team1Id = nullableId(row.team1_id);
+  const team2Id = nullableId(row.team2_id);
+  // Un état posé pour un autre appariement ne vaut rien : l'entretien rouvre
+  // le lancement de la paire actuelle, qui a droit à son propre délai.
+  if (row.launch_pairing !== launchPairingKey(team1Id, team2Id)) return null;
+  const phase = matchLaunchPhase(
+    {
+      status: row.status,
+      team1Id,
+      team2Id,
+      startAt: toIso(row.start_at),
+      launchedAt: toIso(row.launched_at),
+      refereeScheduling: Number(row.referee_scheduling ?? 0) === 1,
+      launchPhase: true,
+    },
+    now,
+  );
+  if (phase !== "LOBBY") return null;
+  if (!isAutoLaunchDue(toIso(row.lobby_opened_at), now)) return null;
+  return unreadyTeamsAtDeadline(
+    launchReadiness({
+      team1ReadyAt: toIso(row.team1_ready_at),
+      team2ReadyAt: toIso(row.team2_ready_at),
+      team1IsGhost: Number(row.team1_is_ghost ?? 0) === 1,
+      team2IsGhost: Number(row.team2_is_ghost ?? 0) === 1,
+      casters: [],
+    }),
+  );
+}
+
+async function readForfeitRow(
+  executor: Pick<PoolConnection, "execute">,
+  matchId: number,
+  tournamentId: number,
+  locked: boolean,
+): Promise<LaunchForfeitRow | null> {
+  // Verrou de la seule ligne du match (requête sans jointure : MariaDB) ; le
+  // tournoi et les fantômes se lisent à part — le tournoi est déjà verrouillé.
+  const [rows] = await executor.execute<LaunchForfeitRow[]>(
+    `SELECT id, tournament_id, status, is_bye, team1_id, team2_id, start_at, launch_pairing,
+            lobby_opened_at, launched_at, team1_ready_at, team2_ready_at
+       FROM bg_matches WHERE id = ? AND tournament_id = ? LIMIT 1${locked ? " FOR UPDATE" : ""}`,
+    [matchId, tournamentId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const [context] = await executor.execute<RowDataPacket[]>(
+    `SELECT t.state AS tournament_state, t.referee_scheduling, t.match_launch_phase,
+            (SELECT is_ghost FROM bg_teams WHERE id = ?) AS team1_is_ghost,
+            (SELECT is_ghost FROM bg_teams WHERE id = ?) AS team2_is_ghost
+       FROM bg_tournaments t WHERE t.id = ? LIMIT 1`,
+    [nullableId(row.team1_id), nullableId(row.team2_id), tournamentId],
+  );
+  const tournament = context[0];
+  if (!tournament) return null;
+  return Object.assign(row, {
+    tournament_state: tournament.tournament_state ?? null,
+    referee_scheduling: tournament.referee_scheduling ?? 0,
+    match_launch_phase: tournament.match_launch_phase ?? 0,
+    team1_is_ghost: tournament.team1_is_ghost ?? null,
+    team2_is_ghost: tournament.team2_is_ghost ?? null,
+  });
+}
+
+/**
+ * Le forfait est-il dû, **sans verrou** : écarte d'avance un forfait que le
+ * verrou refuserait, sans lancer la chaîne (réconciliations, clôture) sur
+ * tout le tournoi.
+ */
+export async function launchForfeitDue(tournamentId: number, matchId: number, now: number): Promise<boolean> {
+  const row = await readForfeitRow(await getDatabase(), matchId, tournamentId, false);
+  return row !== null && launchForfeitVerdict(row, now) !== null;
+}
+
+/**
+ * Prononce le forfait, sur la transaction de l'appelant
+ * (`forfeitUnreadyLaunchPublic`, qui enchaîne réconciliations et clôture).
+ * Verrou du tournoi **en première instruction**, puis de la ligne du match :
+ * un « Prêt » donné, un lancement forcé, un horaire déplacé ou un résultat
+ * saisi entre le relevé et ce verrou annulent ou réduisent le forfait.
+ *
+ * @returns le forfait prononcé, `null` si rien n'était plus dû.
+ */
+export async function forfeitUnreadyLaunch(
+  connection: PoolConnection,
+  tournamentId: number,
+  matchId: number,
+  now: number,
+): Promise<UnreadyTeams | null> {
+  await lockTournamentRow(connection, tournamentId);
+  const row = await readForfeitRow(connection, matchId, tournamentId, true);
+  if (!row) return null;
+  const verdict = launchForfeitVerdict(row, now);
+  if (verdict === null) return null;
+  const team1Id = Number(row.team1_id);
+  const team2Id = Number(row.team2_id);
+  await adminResolveMatch(
+    connection,
+    matchId,
+    verdict === "BOTH" ? { doubleForfeit: true } : { forfeitTeamId: verdict === "TEAM1" ? team1Id : team2Id },
+  );
+  // L'ouverture du lancement s'efface : une rencontre rendue « à jouer » par un
+  // retour en arrière (`./rollback`) repart d'un lancement neuf, avec son
+  // propre délai, au lieu d'être forfaitée de nouveau au balayage suivant.
+  await connection.execute(`UPDATE bg_matches SET lobby_opened_at = NULL WHERE id = ?`, [matchId]);
+  markLaunchForfeit(connection, matchId);
+  return verdict;
+}
+
+/**
+ * Un passage : relève les matchs dus et prononce chaque forfait par sa propre
+ * chaîne. Idempotent (tout se rejuge sous verrou), un seul processus à la fois
+ * (verrou nommé pris sans attendre). Rend le nombre de forfaits prononcés.
+ */
+export async function sweepLaunchForfeits(now: () => number = Date.now): Promise<number> {
+  const db = await getDatabase();
+  let candidates: CandidateRow[] = [];
+  try {
+    candidates = await withNamedLock(db, LAUNCH_FORFEITS_LOCK, 0, async (connection) => {
+      const [rows] = await connection.execute<CandidateRow[]>(DUE_FORFEIT_SQL);
+      return rows;
+    });
+  } catch (error) {
+    if (error instanceof NamedLockUnavailableError) return 0;
+    throw error;
+  }
+  const { forfeitUnreadyLaunchPublic } = await import("./index");
+  let forfeited = 0;
+  for (const candidate of candidates) {
+    const matchId = Number(candidate.id);
+    try {
+      const verdict = await forfeitUnreadyLaunchPublic(Number(candidate.tournament_id), matchId, now());
+      if (verdict === null) continue;
+      forfeited += 1;
+      console.info(
+        `[launch-forfeit] match ${matchId} : ${verdict === "BOTH" ? "double forfait" : "forfait"}, « Prêt » manquant à l'échéance`,
+      );
+    } catch (error) {
+      // Un match qui échoue n'emporte pas les suivants ; le passage d'après le retente.
+      console.warn(`[launch-forfeit] match ${matchId} : forfait impossible (${failureReason(error)})`);
+    }
+  }
+  return forfeited;
+}
+
+/** Lance le balayage des forfaits de lancement (une fois par processus). */
+export function startLaunchForfeitClock(): void {
+  startPeriodicClock({
+    key: "launch-forfeits",
+    firstDelayMs: FIRST_SWEEP_DELAY_MS,
+    tickMs: SWEEP_TICK_MS,
+    run: () => sweepLaunchForfeits(),
+    failureMessage: "[launch-forfeit] Balayage des forfaits de lancement impossible.",
+  });
+}
