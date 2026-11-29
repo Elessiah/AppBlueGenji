@@ -469,7 +469,7 @@ export function MatchLaunchCenter({
                 </BusyButton>
               )
             )}
-            {current.phase === "LOBBY" && !current.viewer.canDeclareReady && (
+            {showsNotLeaderHint(current.phase, current.viewer) && (
               <p className={styles.hint}>
                 {t("notLeader")}
               </p>
@@ -668,6 +668,20 @@ function LaunchFab({
       </span>
     </button>
   );
+}
+
+/**
+ * L'indice « le capitaine, un manager ou le propriétaire déclare prête » ne
+ * s'adresse qu'au joueur d'une engagée qui ne peut pas la déclarer prête lui-même
+ * (rôle `TEAM1`/`TEAM2`, `canDeclareReady` faux), en lancement. Un arbitre du
+ * staff qui n'est pas l'arbitre désigné (rôle `REFEREE`) n'a pas d'équipe : rien.
+ * Caster et arbitre désigné déclarent toujours leur « Prêt ».
+ */
+export function showsNotLeaderHint(
+  phase: MatchLaunchInfo["phase"],
+  viewer: Pick<MatchLaunchInfo["viewer"], "role" | "canDeclareReady">,
+): boolean {
+  return phase === "LOBBY" && !viewer.canDeclareReady && (viewer.role === "TEAM1" || viewer.role === "TEAM2");
 }
 
 /**
