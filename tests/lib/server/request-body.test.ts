@@ -199,7 +199,7 @@ describe("readImageUploadForm", () => {
   });
 
   it("readImageUploadForm_streamedMultipartOverLimit_returnsImageTooLarge", async () => {
-    const response = await readImageUploadForm(upload(IMAGE_UPLOAD_BODY_MAX_BYTES + 1), 7);
+    const response = await readImageUploadForm(await serializedUpload(IMAGE_UPLOAD_BODY_MAX_BYTES + 1), 7);
 
     expect((response as Response).status).toBe(400);
     await expect((response as Response).json()).resolves.toEqual({ error: "IMAGE_TOO_LARGE" });

@@ -237,7 +237,7 @@ describe("workflow CI", () => {
 
 describe("depsHash", () => {
   const HASH_SCRIPT = join(__dirname, "..", "..", "scripts", "ci-deps-hash.cjs");
-  const { depsHash } = require(HASH_SCRIPT) as { depsHash: (pkg: string, lock: string) => string };
+  const { depsHash } = require(HASH_SCRIPT) as { depsHash: (pkg: string, lock: string, nodeMajor?: string) => string };
   const pkg = (version: string, deps: Record<string, string> = { next: "^15" }) =>
     JSON.stringify({ name: "x", version, dependencies: deps });
   const lock = (version: string, next = "15.5.27") =>
@@ -253,6 +253,11 @@ describe("depsHash", () => {
 
   it("change quand le verrou résout une autre version", () => {
     expect(depsHash(pkg("1.0.0"), lock("1.0.0"))).not.toBe(depsHash(pkg("1.0.0"), lock("1.0.0", "15.5.28")));
+  });
+
+  it("change avec la version majeure de Node, pour tous les caches qui en dérivent", () => {
+    expect(depsHash(pkg("1.0.0"), lock("1.0.0"), "24")).not.toBe(depsHash(pkg("1.0.0"), lock("1.0.0"), "26"));
+    expect(depsHash(pkg("1.0.0"), lock("1.0.0"), "24")).toBe(depsHash(pkg("1.0.1"), lock("1.0.1"), "24"));
   });
 
   it("tolère un verrou sans racine", () => {

@@ -120,7 +120,11 @@ Node vient du dépôt APT **NodeSource** (`/etc/apt/sources.list.d/nodesource.so
 `/usr/bin/node`, pour pm2, le site et le bot. pm2 7 est installé globalement
 dans `/usr/lib/node_modules`.
 
-**Passage de Node 22 à Node 24 (fait le 2026-11-29)** — `sudo` requis :
+**Passage de Node 22 à Node 24 (fait le 2026-11-29)** — `sudo` requis. Le
+paquet ne touche pas aux processus en marche, mais le déploiement qui suit
+**redémarre deux fois** le site et le bot (le script, puis `pm2 update`) : deux
+courtes coupures, flux SSE réinitialisés — à placer dans la fenêtre de nuit
+(01 h–05 h, heure de Paris) :
 
 ```bash
 sudo sed -i 's/node_22\.x/node_24\.x/' /etc/apt/sources.list.d/nodesource.sources
