@@ -306,10 +306,28 @@ describe("forfeitLaunchIfDue — mise à l'écart des échecs", () => {
   it("retente une fois la mise à l'écart passée", async () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     jest.mocked(forfeitUnreadyLaunchPublic).mockRejectedValueOnce(new Error("ER_LOCK_DEADLOCK")).mockResolvedValueOnce("TEAM1");
-    jest.spyOn(console, "info").mockImplementation(() => undefined);
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
     await forfeitLaunchIfDue(7, 42, NOW);
     await expect(forfeitLaunchIfDue(7, 42, NOW + FAILED_FORFEIT_PARK_MS)).resolves.toBe("TEAM1");
     warn.mockRestore();
+    info.mockRestore();
+  });
+
+  it("un seul forfait en vol par match : les appels concurrents attendent le même", async () => {
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    const gate: { release?: (value: "TEAM1") => void } = {};
+    jest.mocked(forfeitUnreadyLaunchPublic).mockReturnValueOnce(
+      new Promise((resolve) => {
+        gate.release = resolve;
+      }),
+    );
+    const first = forfeitLaunchIfDue(7, 42, NOW);
+    const second = forfeitLaunchIfDue(7, 42, NOW);
+    await Promise.resolve();
+    gate.release?.("TEAM1");
+    await expect(Promise.all([first, second])).resolves.toEqual(["TEAM1", "TEAM1"]);
+    expect(forfeitUnreadyLaunchPublic).toHaveBeenCalledTimes(1);
+    info.mockRestore();
   });
 
   it("n'écarte pas les autres matchs", async () => {

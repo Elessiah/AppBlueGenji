@@ -173,7 +173,7 @@ describe("notifications push — anglais", () => {
   it("rédige les cas principaux", () => {
     expect(en["matchStart.lobby"]).toMatchObject({
       title: "Your match is starting",
-      body: "Les Renards vs Team Nova · Coupe BlueGenji. Mark yourself ready within 15 min, or forfeit.",
+      body: "Les Renards vs Team Nova · Coupe BlueGenji. Mark yourself ready, or forfeit when the launch ends.",
       url: "/en/tournois/7#match-31",
     });
     expect(en["reminder.LOWER.2.P1D"].title).toBe("Match in less than 24 hours");

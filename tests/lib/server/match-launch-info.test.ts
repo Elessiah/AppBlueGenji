@@ -789,9 +789,28 @@ describe("listViewerMatchLaunches — lancement d'office", () => {
     state.candidates = [
       candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString(), team1_ready_at: new Date().toISOString() }),
     ];
+    let connectionHeld = false;
+    let heldDuringForfeit: boolean | null = null;
+    const connection = connectionFor(state);
+    jest.mocked(withConnection).mockImplementation(async (run) => {
+      connectionHeld = true;
+      try {
+        return await run(connection);
+      } finally {
+        connectionHeld = false;
+      }
+    });
+    jest.mocked(forfeitLaunchIfDue).mockImplementation(async () => {
+      heldDuringForfeit = connectionHeld;
+      return "TEAM2";
+    });
     await listViewerMatchLaunches(viewer);
     expect(state.writes.some((w) => w.includes("SET launched_at = NOW()"))).toBe(false);
     expect(forfeitLaunchIfDue).toHaveBeenCalledWith(7, 42, expect.any(Number));
+    // Jamais deux connexions du pool à la fois : le forfait part après la lecture.
+    expect(heldDuringForfeit).toBe(false);
+    // Le forfait tombé : une seule relecture, qui ne retente pas le forfait.
+    expect(forfeitLaunchIfDue).toHaveBeenCalledTimes(1);
   });
 
   it("à l'échéance, deux engagées prêtes : l'entretien lance, aucun forfait", async () => {

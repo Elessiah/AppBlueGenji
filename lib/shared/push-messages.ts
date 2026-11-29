@@ -41,7 +41,6 @@ import {
 } from "./discord-notifications";
 import { isEndurancePlayoffRound, PLAYOFF_ROUND_OFFSET } from "./bg-survie/rounds";
 import { CHECK_IN_PATH } from "./discord";
-import { LAUNCH_AUTO_DELAY_MINUTES } from "./match-launch";
 import { matchPageHref, tournamentHref, tournamentMatchHref } from "./match-anchor";
 import { reportConcernedHref, type ReportCategory } from "./content-reports";
 import { cached } from "./intl-cache";
@@ -126,13 +125,20 @@ function matchTag(matchId: number): string {
  * par l'arbitrage). Même étiquette pour les deux : l'annonce du départ
  * remplace l'appel aux « Prêt » au lieu de s'y empiler.
  */
-export function matchStartPush(side: MatchSide, phase: "LOBBY" | "LAUNCHED", locale: Locale = DEFAULT_LOCALE): PushContent {
+export function matchStartPush(
+  side: MatchSide,
+  phase: "LOBBY" | "LAUNCHED",
+  locale: Locale = DEFAULT_LOCALE,
+  party: "ENTRANT" | "CASTER" = "ENTRANT",
+): PushContent {
   const text = TEXT[locale];
-  // `delay` : l'échéance du lancement, au-delà de laquelle une engagée pas prête perd par forfait (`LAUNCH_FORFEIT.md`).
-  const values = { pairing: pairing(side, text), tournament: shown(side.tournamentName), delay: LAUNCH_AUTO_DELAY_MINUTES };
+  const values = { pairing: pairing(side, text), tournament: shown(side.tournamentName) };
+  // Une engagée pas prête à l'échéance perd par forfait (`LAUNCH_FORFEIT.md`) ;
+  // un caster, jamais : le match part sans lui.
+  const lobbyBody = party === "CASTER" ? text.t("matchStart.bodyLobbyCaster", values) : text.t("matchStart.bodyLobby", values);
   return {
     title: phase === "LOBBY" ? text.t("matchStart.titleLobby") : text.t("matchStart.titleLaunched"),
-    body: phase === "LOBBY" ? text.t("matchStart.bodyLobby", values) : text.t("matchStart.bodyLaunched", values),
+    body: phase === "LOBBY" ? lobbyBody : text.t("matchStart.bodyLaunched", values),
     url: localeHref(tournamentMatchHref(side.tournamentId, side.matchId), locale),
     tag: matchTag(side.matchId),
   };

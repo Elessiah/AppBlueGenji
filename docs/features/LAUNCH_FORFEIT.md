@@ -60,7 +60,11 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
 - La relève de la modale (`maintainIfDue`, `match-launch-info.ts`) classe
   chaque match (`launchNeed`) : à l'échéance, une engagée pas prête n'y
   déclenche plus l'entretien (il n'aurait rien à faire) mais le forfait,
-  aussitôt, sans attendre le balayage. De même, `DUE_LAUNCH_SQL`
+  aussitôt, sans attendre le balayage — **après** que la lecture a rendu sa
+  connexion (`withConnection`), jamais en tenant deux connexions du pool. Un
+  seul forfait par match est en vol dans un processus (`forfeitLaunchIfDue` :
+  les relèves concurrentes attendent le même), si bien qu'une rafale de
+  lecteurs n'empile pas des transactions sur le verrou du tournoi. De même, `DUE_LAUNCH_SQL`
   (`sync-scope.ts`) ne tient un lancement échu pour dû que si ses deux
   engagées sont prêtes : la synchronisation passive ne se relance pas en
   boucle sur un match qui attend son forfait.
@@ -75,9 +79,11 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
   HH:MM » ; sa propre équipe pas prête : « forfait si pas prêt à HH:MM » ;
   sinon (équipe prête, caster, arbitre) : « forfait de qui n'est pas prêt à
   HH:MM » (FR + EN), à la place de « lancement automatique à ».
-- Push « Départ de match » (`MATCH_START`, phase `LOBBY`) : « Déclare-toi prêt
-  sous 15 min, sinon forfait. » — l'avertissement part avec l'appel aux
-  « Prêt », sans sujet de notification nouveau.
+- Push « Départ de match » (`MATCH_START`, phase `LOBBY`) : « Déclare-toi prêt,
+  ou forfait à l'échéance du lancement. » aux joueurs des engagées — sans
+  durée chiffrée, le push pouvant partir quelques minutes après l'ouverture ;
+  aux casters, que le forfait ne concerne pas, « Déclare-toi prêt. »
+  (`bodyLobbyCaster`). Aucun sujet de notification nouveau.
 - `/regles` (section « Lancement d'un match ») et l'aide de la case « Phase de
   lancement des matchs » du formulaire le disent (FR + EN).
 

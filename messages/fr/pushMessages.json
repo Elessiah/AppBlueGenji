@@ -4,7 +4,8 @@
   "matchStart": {
     "titleLobby": "Ton match commence",
     "titleLaunched": "Ton match est lancé",
-    "bodyLobby": "{pairing} · {tournament}. Déclare-toi prêt sous {delay} min, sinon forfait.",
+    "bodyLobby": "{pairing} · {tournament}. Déclare-toi prêt, ou forfait à l'échéance du lancement.",
+    "bodyLobbyCaster": "{pairing} · {tournament}. Déclare-toi prêt.",
     "bodyLaunched": "{pairing} · {tournament}. Bonne partie !"
   },
   "lobbyBrief": {

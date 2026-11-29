@@ -271,6 +271,26 @@ export async function forfeitLaunchIfDue(tournamentId: number, matchId: number, 
   const parked = parkedUntil();
   const until = parked.get(matchId);
   if (until !== undefined && until > now) return null;
+  // Un seul forfait en vol par match : les relèves concurrentes de la modale
+  // attendent le même au lieu d'empiler des transactions sur le verrou du tournoi.
+  const flights = inFlight();
+  const pending = flights.get(matchId);
+  if (pending) return pending;
+  const flight = runForfeit(tournamentId, matchId, now).finally(() => flights.delete(matchId));
+  flights.set(matchId, flight);
+  return flight;
+}
+
+const IN_FLIGHT_KEY = Symbol.for("bluegenji.launchForfeit.inFlight");
+
+function inFlight(): Map<number, Promise<UnreadyTeams | null>> {
+  const holder = globalThis as typeof globalThis & { [IN_FLIGHT_KEY]?: Map<number, Promise<UnreadyTeams | null>> };
+  holder[IN_FLIGHT_KEY] ??= new Map();
+  return holder[IN_FLIGHT_KEY];
+}
+
+async function runForfeit(tournamentId: number, matchId: number, now: number): Promise<UnreadyTeams | null> {
+  const parked = parkedUntil();
   try {
     const { forfeitUnreadyLaunchPublic } = await import("./index");
     const verdict = await forfeitUnreadyLaunchPublic(tournamentId, matchId, now);

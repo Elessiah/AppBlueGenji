@@ -396,3 +396,25 @@ describe("tournamentStaffMessagePush", () => {
     expect([...actual.body].length).toBeLessThanOrEqual(240);
   });
 });
+
+describe("matchStartPush — avertissement du forfait de lancement", () => {
+  const side = {
+    tournamentId: 4,
+    tournamentName: "Coupe BlueGenji",
+    matchId: 9,
+    teamName: "Les Renards",
+    opponentName: "Team Nova",
+    solo: false,
+  };
+
+  it("avertit les engagées du forfait à l'échéance", () => {
+    expect(matchStartPush(side, "LOBBY").body).toContain("ou forfait à l'échéance du lancement");
+    expect(matchStartPush(side, "LOBBY", "en").body).toContain("or forfeit when the launch ends");
+  });
+
+  it("ne parle pas de forfait à un caster", () => {
+    expect(matchStartPush(side, "LOBBY", "fr", "CASTER").body).not.toContain("forfait");
+    expect(matchStartPush(side, "LOBBY", "en", "CASTER").body).not.toContain("forfeit");
+    expect(matchStartPush(side, "LOBBY", "fr", "CASTER").body).toContain("Déclare-toi prêt.");
+  });
+});
