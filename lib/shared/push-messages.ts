@@ -125,12 +125,22 @@ function matchTag(matchId: number): string {
  * par l'arbitrage). Même étiquette pour les deux : l'annonce du départ
  * remplace l'appel aux « Prêt » au lieu de s'y empiler.
  */
-export function matchStartPush(side: MatchSide, phase: "LOBBY" | "LAUNCHED", locale: Locale = DEFAULT_LOCALE): PushContent {
+export function matchStartPush(
+  side: MatchSide,
+  phase: "LOBBY" | "LAUNCHED",
+  locale: Locale = DEFAULT_LOCALE,
+  party: "ENTRANT" | "CASTER" = "ENTRANT",
+): PushContent {
   const text = TEXT[locale];
   const values = { pairing: pairing(side, text), tournament: shown(side.tournamentName) };
+  // Une engagée pas prête à l'échéance perd par forfait (`LAUNCH_FORFEIT.md`) ;
+  // un caster, jamais : le match part sans lui.
+  let lobbyBody = text.t("matchStart.bodyLobby", values);
+  if (party === "CASTER") lobbyBody = text.t("matchStart.bodyLobbyCaster", values);
+  else if (side.solo) lobbyBody = text.t("matchStart.bodyLobbySolo", values);
   return {
     title: phase === "LOBBY" ? text.t("matchStart.titleLobby") : text.t("matchStart.titleLaunched"),
-    body: phase === "LOBBY" ? text.t("matchStart.bodyLobby", values) : text.t("matchStart.bodyLaunched", values),
+    body: phase === "LOBBY" ? lobbyBody : text.t("matchStart.bodyLaunched", values),
     url: localeHref(tournamentMatchHref(side.tournamentId, side.matchId), locale),
     tag: matchTag(side.matchId),
   };

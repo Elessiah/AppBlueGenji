@@ -23,7 +23,7 @@ import {
 import { checkEntrantEligibility } from "./registration-eligibility";
 import type { PhaseConfig } from "@/lib/shared/tournament-phases";
 import { hasTeamManagementRole } from "@/lib/shared/team-roles";
-import { canDeclareTeamReady } from "@/lib/shared/match-launch";
+import { canDeclareTeamReady, type UnreadyTeams } from "@/lib/shared/match-launch";
 import { canViewTournament } from "@/lib/shared/tournament-visibility";
 import { computeTournamentState as sharedComputeTournamentState } from "@/lib/shared/tournament-state";
 import { parseTournamentDates } from "./validation";
@@ -1732,16 +1732,61 @@ export async function forfeitMissedScheduleDeadlinePublic(
 }
 
 /**
+ * Forfaits des engagées pas prêtes à l'échéance du lancement, pour des matchs
+ * d'**un** tournoi (`./launch-forfeit`, `LAUNCH_FORFEIT.md`), en **une** chaîne
+ * d'un forfait d'arbitrage : un verrou du tournoi, les forfaits, puis une seule
+ * réconciliation, clôture et publication — une manche entière qui atteint son
+ * échéance ne rejoue pas le tournoi match par match. Contrôle sans verrou
+ * d'abord ; tout se relit sous verrou. Rend les forfaits prononcés.
+ */
+export async function forfeitUnreadyLaunchesPublic(
+  tournamentId: number,
+  matchIds: readonly number[],
+  now: number = Date.now(),
+): Promise<Map<number, UnreadyTeams>> {
+  const { forfeitUnreadyLaunch, launchForfeitDue } = await import("./launch-forfeit");
+  const due: number[] = [];
+  for (const matchId of matchIds) {
+    if (await launchForfeitDue(tournamentId, matchId, now)) due.push(matchId);
+  }
+  if (due.length === 0) return new Map();
+  let forfeits = new Map<number, UnreadyTeams>();
+  await retryOnDeadlock(() =>
+    runPlayerMatchWrite(
+      tournamentId,
+      () => forfeits.keys().next().value ?? null,
+      async (connection) => {
+        // Rejouée sur interblocage : le résultat repart de zéro.
+        forfeits = new Map();
+        for (const matchId of due) {
+          const verdict = await forfeitUnreadyLaunch(connection, tournamentId, matchId, now);
+          if (verdict !== null) forfeits.set(matchId, verdict);
+        }
+        // Tout rejugé « pas dû » sous verrou : rien à réconcilier ni à publier.
+        return forfeits.size === 0 ? NOTHING_WRITTEN : undefined;
+      },
+      "resolved",
+    ),
+  );
+  return forfeits;
+}
+
+/**
  * Transaction d'une écriture de résultat **par un engagé** (report de score,
  * forfait sur sa manche), suivie de la chaîne qui en tire les conséquences :
  * reports expirés, exemptions, réconciliation des modes à classement et des
  * phases, clôture du tournoi. Écrite une fois : un chemin joueur qui oublierait
  * une réconciliation laisserait la manche suivante non appariée.
  */
+/** Rendu par l'écriture de `runPlayerMatchWrite` quand rien n'a été écrit. */
+const NOTHING_WRITTEN = Symbol("nothing-written");
+
 async function runPlayerMatchWrite(
   tournamentId: number,
   // Un id, ou sa lecture après l'écriture quand c'est elle qui le choisit (`null` : aucun match touché).
   matchId: number | (() => number | null),
+  // `NOTHING_WRITTEN` : rien n'a été écrit (tout rejugé sous verrou), la
+  // transaction se valide sans la chaîne — ni réconciliations, ni publication.
   write: (connection: PoolConnection) => Promise<unknown>,
   // « reported » : un score attend la confirmation de l'adversaire ;
   // « resolved » : le match est clos (forfait d'arbitrage), rien à confirmer.
@@ -1754,7 +1799,10 @@ async function runPlayerMatchWrite(
   try {
     await connection.beginTransaction();
 
-    await write(connection);
+    if ((await write(connection)) === NOTHING_WRITTEN) {
+      await connection.commit();
+      return;
+    }
 
     await resolveExpiredScoreReports(connection, tournamentId);
     await tryAutoResolveByes(connection, tournamentId);

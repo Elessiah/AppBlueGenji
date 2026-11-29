@@ -9,6 +9,7 @@ const STATUSES: Readonly<Record<string, number>> = {
   TOURNAMENT_NOT_RUNNING: 409,
   MATCH_ALREADY_LAUNCHED: 409,
   MATCH_NOT_IN_LOBBY: 409,
+  MATCH_LAUNCH_FORFEITED: 409,
   NOT_MATCH_PARTY: 403,
   NOT_TEAM_READY_ROLE: 403,
   // Caster devenu inéligible : le motif du blocage du cast.

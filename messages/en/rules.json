@@ -159,7 +159,7 @@
       ],
       "bullets": [
         "Each team confirms it's ready — captain, manager or owner; in a solo tournament, the player themselves. Each signed-up caster confirms too, for themselves.",
-        "The match is launched once everyone is ready, when a referee forces it, or automatically after {launchDelay} minutes.",
+        "The match is launched once everyone is ready or when a referee forces it. After {launchDelay} minutes, a team — or, in a solo tournament, a player — that is not ready loses the match by forfeit (double forfeit if neither is); if both are ready, the match starts, even without a ready caster or referee.",
         "No score can be reported before the launch."
       ]
     },

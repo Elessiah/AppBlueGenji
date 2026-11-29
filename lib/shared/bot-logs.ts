@@ -648,6 +648,11 @@ export function formatMatchResultLog(context: {
    */
   deadlineForfeit?: boolean;
   /**
+   * Forfait prononcé faute de « Prêt » à l'échéance du lancement
+   * (`LAUNCH_FORFEIT.md`) : la ligne en dit la raison.
+   */
+  launchForfeit?: boolean;
+  /**
    * Format Duel / Arcade : points de chaque carte, dans l'ordre du plateau
    * (« points : 5–3 · 2–5 ») — aucun nom de joueur, seulement des chiffres.
    */
@@ -664,8 +669,9 @@ export function formatMatchResultLog(context: {
       : `${team1} ${context.team1Score}–${context.team2Score} ${team2}`;
   const validated = context.staffValidated ? ` — résultat validé par ${ANONYMOUS_STAFF_LABEL}` : "";
   const deadline = context.deadlineForfeit ? " — date butoir de planification passée sans horaire" : "";
+  const launch = context.launchForfeit ? " — « Prêt » manquant à la fin du lancement" : "";
   const points = context.mapPoints && context.mapPoints.length > 0 ? ` (points : ${mapPointsLine(context.mapPoints)})` : "";
-  return `${lead("🏁", "Match terminé", context.tournament)} · ${round} : ${score}${points}${forfeitNote(context)}${validated}${deadline}.`;
+  return `${lead("🏁", "Match terminé", context.tournament)} · ${round} : ${score}${points}${forfeitNote(context)}${validated}${deadline}${launch}.`;
 }
 
 /**

@@ -50,6 +50,12 @@ export async function register(): Promise<void> {
         await logStartupFailure("[schedule-deadline] Balayage des dates butoir non lancé.", error);
       }
       try {
+        const { startLaunchForfeitClock } = await import("@/lib/server/tournaments/launch-forfeit");
+        startLaunchForfeitClock();
+      } catch (error) {
+        await logStartupFailure("[launch-forfeit] Balayage des forfaits de lancement non lancé.", error);
+      }
+      try {
         const { startPlanningAutoConfirmClock } = await import("@/lib/server/planning/auto-confirm");
         startPlanningAutoConfirmClock();
       } catch (error) {
