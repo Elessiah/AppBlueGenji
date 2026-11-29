@@ -30,6 +30,7 @@ import {
   readyCount,
   type LaunchDeadlineNotice,
   type MatchLaunchInfo,
+  type MatchLaunchViewerRole,
 } from "@/lib/shared/match-launch";
 import { PRIVACY_CHANGES_ANSWERED_EVENT } from "@/lib/shared/privacy-changes";
 import styles from "./MatchLaunchCenter.module.css";
@@ -681,8 +682,20 @@ export function showsNotLeaderHint(
   phase: MatchLaunchInfo["phase"],
   viewer: Pick<MatchLaunchInfo["viewer"], "role" | "canDeclareReady">,
 ): boolean {
-  return phase === "LOBBY" && !viewer.canDeclareReady && (viewer.role === "TEAM1" || viewer.role === "TEAM2");
+  return phase === "LOBBY" && !viewer.canDeclareReady && NOT_LEADER_HINT_ROLES[viewer.role];
 }
+
+/**
+ * Rôles auxquels l'indice s'adresse quand ils n'ont pas le « Prêt » : la table
+ * couvre tout `MatchLaunchViewerRole`, un rôle ajouté plus tard impose un choix.
+ */
+const NOT_LEADER_HINT_ROLES = {
+  TEAM1: true,
+  TEAM2: true,
+  CASTER: false,
+  MATCH_REFEREE: false,
+  REFEREE: false,
+} as const satisfies Record<MatchLaunchViewerRole, boolean>;
 
 /**
  * Libellé de l'échéance du lancement, selon ce qu'elle fera pour le lecteur

@@ -18,6 +18,14 @@ async function skipWithoutList(page: Page): Promise<void> {
 }
 
 test.describe("GETI Info — page publique", () => {
+  // Sous plusieurs workers, le serveur de développement rend chaque page de GETI
+  // en 3 à 13 s (mesuré, `GET /geti-info/lfp … in 11943ms`) : un test qui
+  // enchaîne trois rendus (chargement, filtre au clavier, réinitialisation)
+  // prenait 27-28 s quand il passait et dépassait les 30 s par défaut une passe
+  // sur deux, alors qu'il réussit seul. Le budget est élargi pour ce seul fichier :
+  // un test qui pend ailleurs échoue toujours à 30 s.
+  test.describe.configure({ timeout: 60_000 });
+
   test("six catégories, chacune à son adresse", async ({ page }) => {
     await page.goto("/geti-info");
     await expect(page.getByRole("heading", { level: 1, name: /GETI Info/ })).toBeVisible();
@@ -172,9 +180,12 @@ test.describe("GETI Info — page publique", () => {
   // workers, chaque rendu du serveur de développement coûte jusqu'à ~13 s.
   test("base seedée : page au-delà de la dernière", async ({ page }) => {
     await page.goto("/geti-info/lfp?p=50");
-    // Le compteur de l'onglet dit s'il y a des annonces sans recharger la page 1.
-    const tab = page.getByRole("navigation", { name: "Je cherche" }).getByRole("link", { name: /^Un joueur , [1-9]\d* annonce/ });
-    test.skip((await tab.count()) === 0, "Aucune annonce : base absente ou non seedée."); // NOSONAR typescript:S1607 — skip conditionnel, sa raison est le second argument
+    // Le compteur des résultats porte le total même au-delà de la dernière page :
+    // attendu rendu, il dit sans recharger la page 1 s'il y a des annonces (« Aucune
+    // annonce » et « Annonces non chargées » n'ont pas de chiffre).
+    const count = page.getByTestId("geti-count");
+    await expect(count).toBeVisible();
+    test.skip(!/\d/.test(await count.innerText()), "Aucune annonce : base absente ou non seedée."); // NOSONAR typescript:S1607 — skip conditionnel, sa raison est le second argument
     const beyond = page.getByTestId("geti-beyond");
     await expect(beyond).toContainText("Cette page n'existe plus");
     await expect(page.getByRole("navigation", { name: /pagination|pages/i })).toHaveCount(0);

@@ -20,6 +20,14 @@ describe("showsNotLeaderHint", () => {
     expect(showsNotLeaderHint("LOBBY", { role: "MATCH_REFEREE", canDeclareReady: true })).toBe(false);
   });
 
+  it("caster sans « Prêt » (session sans `live`) : aucun indice, il n'a pas d'équipe", () => {
+    expect(showsNotLeaderHint("LOBBY", { role: "CASTER", canDeclareReady: false })).toBe(false);
+  });
+
+  it("arbitre désigné sans « Prêt » : aucun indice, il n'a pas d'équipe", () => {
+    expect(showsNotLeaderHint("LOBBY", { role: "MATCH_REFEREE", canDeclareReady: false })).toBe(false);
+  });
+
   it("hors lancement : aucun indice", () => {
     expect(showsNotLeaderHint("SCHEDULED", { role: "TEAM1", canDeclareReady: false })).toBe(false);
     expect(showsNotLeaderHint("TO_PLAN", { role: "TEAM1", canDeclareReady: false })).toBe(false);

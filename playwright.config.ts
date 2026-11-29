@@ -37,12 +37,6 @@ export default defineConfig({
   // mène à `/`). Le délai est donc posé ici, pour toute la suite, et non sur la
   // seule assertion où la panne s'est vue.
   expect: { timeout: 15_000 },
-  // Sous plusieurs workers, le serveur de développement rend chaque page en 3 à
-  // 13 s (mesuré, `GET /geti-info/lfp … in 11943ms`) : un test qui enchaîne trois
-  // rendus — chargement, filtre, réinitialisation (`geti-info.spec.ts`) — prenait
-  // 27-28 s quand il passait et dépassait les 30 s par défaut une passe sur deux,
-  // alors qu'il réussit seul. Le budget d'un test couvre donc plusieurs attentes.
-  timeout: 60_000,
 
   use: {
     baseURL,
