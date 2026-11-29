@@ -147,6 +147,11 @@ l'ordre, au déploiement suivant :
 2. `pm2 update` — sauvegarde la liste, relance le démon sous `/usr/bin/node`
    (désormais Node 24) et ressuscite les applications, `pm2-logrotate` compris. Les fichiers de journal sont rouverts
    **à la suite** : rien n'est effacé, jamais `rm` ni `pm2 flush` pour l'occasion.
+   **Ne pas l'enfermer dans un `timeout`** et vérifier aussitôt `pm2 ls` : le
+   2026-11-29, un `pm2 update` lancé sous `timeout 120` a laissé un démon neuf
+   avec le seul `pm2-logrotate` — site et bot arrêtés environ 2 min. Si une
+   application manque : `pm2 resurrect` (relit `~/.pm2/dump.pm2`, écrit par
+   `pm2 update` juste avant), contrôle, puis `pm2 save`.
 3. Contrôle, processus par processus : `"/proc/$(pm2 pid bluegenji)/exe" -v`
    (même chose pour `bluegenjibot` et `pm2-logrotate`) exécute le binaire
    **réellement chargé** et doit répondre `v24.x` — un `ls -l` du même lien
