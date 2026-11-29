@@ -110,7 +110,13 @@ ni score à saisir ni lancement à suivre.
 pour la seule lecture d'une carte ; la requête du match lève alors la clause
 « partie du match » (`1 = 1 OR …`), `exposesMatchContacts` le traite comme un joueur,
 et `viewerRole` lui rend le rôle `REFEREE` (`MatchLaunchViewerRole`), sans
-« Prêt ». La modale de lancement ne lui présente rien. Les contacts du caster
+« Prêt ». La modale de lancement ne lui présente rien — ni l'indice « le
+capitaine, un manager ou le propriétaire de ton équipe la déclare prête »
+(`notLeader`), réservé au joueur d'une engagée sans ce droit
+(`showsNotLeaderHint`), dans une région d'état montée hors de la barre
+d'actions et remontée à chaque match (`NotLeaderHintRegion`, `key`). Un droit de
+« Prêt » perdu pendant la confirmation la referme (`showsReadyConfirmation`) :
+pas de « Confirmer » voué au refus 403. Les contacts du caster
 lui sont rendus dès que les deux adversaires sont connus (décision de
 l'utilisateur, 2026-10-21 : `exposesCaster` ouvert au rôle `REFEREE`,
 `CasterCard` côté modales, sans relecture à l'heure de départ). Un arbitre

@@ -28,10 +28,12 @@ import {
   MATCH_LAUNCH_REFRESH_EVENT,
   matchUnderway,
   readyCount,
+  showsReadyConfirmation,
   type LaunchDeadlineNotice,
   type MatchLaunchInfo,
 } from "@/lib/shared/match-launch";
 import { PRIVACY_CHANGES_ANSWERED_EVENT } from "@/lib/shared/privacy-changes";
+import { NotLeaderHintRegion } from "./NotLeaderHintRegion";
 import styles from "./MatchLaunchCenter.module.css";
 import { CasterCards, RefereeCard, SideCard } from "./LaunchContactCards";
 
@@ -296,6 +298,16 @@ export function MatchLaunchCenter({
     (element ?? dialogRef.current)?.focus();
   });
 
+  // Droit de « Prêt » perdu pendant la confirmation (rôle retiré, relève du
+  // flux) : elle se referme pour de bon, sans revenir si le droit revient ; le
+  // focus, dont le bouton disparaît, revient à la modale.
+  const readyRight = current?.viewer.canDeclareReady ?? false;
+  useEffect(() => {
+    if (readyRight || !confirming) return;
+    pendingFocusRef.current = "ready";
+    setConfirming(false);
+  }, [readyRight, confirming]);
+
   const pending = launches.filter((info) => matchUnderway(info.phase));
 
   if (!current) {
@@ -401,7 +413,17 @@ export function MatchLaunchCenter({
 
         {/* La confirmation n'a d'objet qu'en lancement : un match lancé entre-temps
             (arbitrage, délai) la referme d'elle-même. */}
-        {confirming && current.phase === "LOBBY" ? (
+        {/* Hors de l'alternative confirmation / barre : la région d'état reste montée
+            quand la confirmation se referme, et annonce l'indice si le droit de
+            « Prêt » disparaît. Clé par match : passer à un autre match la
+            remonte, sans annoncer un indice qui n'est pas un changement. */}
+        <NotLeaderHintRegion
+          key={current.matchId}
+          phase={current.phase}
+          viewer={current.viewer}
+          text={t("notLeader")}
+        />
+        {showsReadyConfirmation(confirming, current.phase, current.viewer) ? (
           <fieldset
             ref={confirmRef}
             className={`native-group ${styles.confirm}`}
@@ -468,11 +490,6 @@ export function MatchLaunchCenter({
                   {partyWord}
                 </BusyButton>
               )
-            )}
-            {current.phase === "LOBBY" && !current.viewer.canDeclareReady && (
-              <p className={styles.hint}>
-                {t("notLeader")}
-              </p>
             )}
             <div className={styles.links}>
               {nextMatchId !== null && (
