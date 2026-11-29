@@ -17,6 +17,7 @@ import { markLaunchForfeit } from "@/lib/server/tournaments/bot-logs";
 import { forfeitUnreadyLaunchesPublic } from "@/lib/server/tournaments/index";
 import {
   FAILED_FORFEIT_PARK_MS,
+  FORFEIT_CHUNK_SIZE,
   LAUNCH_FORFEITS_LOCK,
   forfeitLaunchIfDue,
   forfeitLaunchesIfDue,
@@ -349,6 +350,25 @@ describe("forfeitLaunchesIfDue — lots, vols et mises à l'écart", () => {
     jest.mocked(forfeitUnreadyLaunchesPublic).mockResolvedValueOnce(new Map());
     await forfeitLaunchesIfDue(7, [42, 43], NOW + 1);
     expect(forfeitUnreadyLaunchesPublic).toHaveBeenLastCalledWith(7, [43], NOW + 1);
+  });
+
+  it("un grand lot se découpe en transactions de taille bornée, dans le même vol", async () => {
+    jest.mocked(forfeitUnreadyLaunchesPublic).mockResolvedValue(new Map());
+    const ids = Array.from({ length: 23 }, (_, index) => 100 + index);
+    await forfeitLaunchesIfDue(7, ids, NOW);
+    const sizes = jest.mocked(forfeitUnreadyLaunchesPublic).mock.calls.map(([, chunk]) => chunk.length);
+    expect(FORFEIT_CHUNK_SIZE).toBe(10);
+    expect(sizes).toEqual([10, 10, 3]);
+  });
+
+  it("une contention n'est la faute d'aucun match : le lot entier est écarté, sans reprise match par match", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.mocked(forfeitUnreadyLaunchesPublic).mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "ER_LOCK_DEADLOCK" }));
+    await expect(forfeitLaunchesIfDue(7, [42, 43], NOW)).resolves.toEqual(new Map());
+    expect(forfeitUnreadyLaunchesPublic).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(2);
+    await expect(forfeitLaunchesIfDue(7, [42, 43], NOW + 1)).resolves.toEqual(new Map());
+    expect(forfeitUnreadyLaunchesPublic).toHaveBeenCalledTimes(1);
   });
 
   it("un seul lot en vol par tournoi : les appels concurrents rejoignent le même", async () => {

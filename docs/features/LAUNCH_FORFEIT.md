@@ -49,7 +49,11 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
     contrôle sans verrou de chaque match, puis une seule chaîne d'un forfait
     d'arbitrage pour tout le lot (un verrou du tournoi, une réconciliation, une
     publication : une manche entière qui atteint son échéance ne rejoue pas le
-    tournoi match par match). Un lot en échec est repris match par match. La
+    tournoi match par match). Un lot se découpe en transactions de 10 matchs
+    au plus (`FORFEIT_CHUNK_SIZE`), dans le même vol : le verrou du tournoi
+    n'est jamais tenu au-delà de l'attente courte d'un geste de joueur. Un lot
+    en échec par **contention** (après `retryOnDeadlock`) est écarté en entier ;
+    par un échec propre à un match, il est repris match par match. La
     chaîne (`runPlayerMatchWrite`, `"resolved"` :
     réconciliations des modes à classement et des phases, clôture, plateau
     publié), rejouée sur interblocage.
@@ -69,8 +73,12 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
   seul lot est en vol par tournoi dans un processus (`forfeitLaunchesIfDue` :
   les relèves concurrentes le rejoignent), si bien qu'une rafale de lecteurs
   n'empile pas des transactions — ni des connexions — sur le verrou du
-  tournoi. La lecture n'attend pas le forfait : il publie `score_resolved`,
-  qui fait relire la modale. De même, `DUE_LAUNCH_SQL`
+  tournoi. Un appel qui rejoint un lot en vol n'en tire que ce lot : ses
+  autres matchs attendent le passage suivant (30 s au plus) — de la latence,
+  pas de charge. La lecture n'attend pas le forfait : la relève suivante de la
+  modale (toutes les 8 s) montre le match clos. `launchNeed` et
+  `launchForfeitVerdict` jugent la même phase (`matchLaunchPhase`, un match à
+  planifier n'est ni l'un ni l'autre), comme le relevé SQL du balayage. De même, `DUE_LAUNCH_SQL`
   (`sync-scope.ts`) ne tient un lancement échu pour dû que si ses deux
   engagées sont prêtes : la synchronisation passive ne se relance pas en
   boucle sur un match qui attend son forfait.

@@ -1183,9 +1183,10 @@ async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null):
   await queueDeferredNoRefereeAlerts(undecided);
   // Forfaits de lancement dus, connexion de la lecture rendue, **sans les
   // attendre** : la réponse ne porte pas la durée de la chaîne (ni l'attente du
-  // verrou du tournoi) ; le forfait publié (`score_resolved`) fait relire la
-  // modale. Ne lève jamais.
-  void forfeitDueLaunches(forfeits, Date.now());
+  // verrou du tournoi) ; la relève suivante de la modale montre le match clos.
+  void forfeitDueLaunches(forfeits, Date.now()).catch((error: unknown) => {
+    console.warn("[match-launch] forfaits de lancement non prononcés", failureDiagnostic(error));
+  });
   return launches;
 }
 

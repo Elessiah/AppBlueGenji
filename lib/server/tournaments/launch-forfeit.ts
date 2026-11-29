@@ -32,6 +32,7 @@ import { nullableId } from "@/lib/shared/nullable-id";
 import type { MatchStatus } from "@/lib/shared/types";
 import { adminResolveMatch } from "./admin";
 import { markLaunchForfeit } from "./bot-logs";
+import { isReplayableContention } from "./deadlock-retry";
 import { lockTournamentRow } from "./registration";
 
 /** Verrou nommé du balayage : un seul processus à la fois. */
@@ -322,26 +323,50 @@ function logForfeits(forfeits: LaunchForfeits): void {
   }
 }
 
+/**
+ * Taille d'une transaction de forfaits : un lot plus grand se découpe, dans le
+ * même vol (une connexion à la fois), pour que le verrou du tournoi ne soit
+ * jamais tenu au-delà de ce que tolère l'attente courte d'un geste de joueur
+ * (`SHORT_LOCK_WAIT_SECONDS`).
+ */
+export const FORFEIT_CHUNK_SIZE = 10;
+
 async function runTournamentForfeits(tournamentId: number, matchIds: readonly number[], now: number): Promise<LaunchForfeits> {
+  const forfeits: LaunchForfeits = new Map();
+  for (let start = 0; start < matchIds.length; start += FORFEIT_CHUNK_SIZE) {
+    for (const [id, verdict] of await runForfeitChunk(tournamentId, matchIds.slice(start, start + FORFEIT_CHUNK_SIZE), now)) {
+      forfeits.set(id, verdict);
+    }
+  }
+  logForfeits(forfeits);
+  return forfeits;
+}
+
+/** Une transaction de forfaits ; ne lève jamais. */
+async function runForfeitChunk(tournamentId: number, matchIds: readonly number[], now: number): Promise<LaunchForfeits> {
   const parked = parkedUntil();
-  const { forfeitUnreadyLaunchesPublic } = await import("./index");
+  const startedAt = Date.now();
   try {
+    const { forfeitUnreadyLaunchesPublic } = await import("./index");
     const forfeits = await forfeitUnreadyLaunchesPublic(tournamentId, matchIds, now);
     for (const id of matchIds) parked.delete(id);
-    logForfeits(forfeits);
     return forfeits;
   } catch (error) {
-    // Un lot d'un seul match : son échec est le sien.
-    if (matchIds.length === 1) {
-      parkFailed(matchIds[0], now, error);
+    // Un lot d'un seul match : son échec est le sien. Une contention (déjà
+    // rejouée par `retryOnDeadlock`) n'est la faute d'aucun match : reprendre
+    // match par match sous la même contention ne ferait que la prolonger — le
+    // lot entier est écarté, et retenté plus tard.
+    if (matchIds.length === 1 || isReplayableContention(error, Date.now() - startedAt)) {
+      for (const id of matchIds) parkFailed(id, now, error);
       return new Map();
     }
-    // Le lot est défait en entier : chaque match est repris seul, pour que
-    // celui qui échoue n'emporte pas les autres.
+    // Échec propre à un match (résultat d'aval déjà saisi…) : le lot est défait
+    // en entier, chaque match est repris seul pour que le fautif n'emporte pas les autres.
   }
   const forfeits: LaunchForfeits = new Map();
   for (const matchId of matchIds) {
     try {
+      const { forfeitUnreadyLaunchesPublic } = await import("./index");
       const single = await forfeitUnreadyLaunchesPublic(tournamentId, [matchId], now);
       parked.delete(matchId);
       for (const [id, verdict] of single) forfeits.set(id, verdict);
@@ -349,7 +374,6 @@ async function runTournamentForfeits(tournamentId: number, matchIds: readonly nu
       parkFailed(matchId, now, error);
     }
   }
-  logForfeits(forfeits);
   return forfeits;
 }
 
