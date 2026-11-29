@@ -135,7 +135,9 @@ export function matchStartPush(
   const values = { pairing: pairing(side, text), tournament: shown(side.tournamentName) };
   // Une engagée pas prête à l'échéance perd par forfait (`LAUNCH_FORFEIT.md`) ;
   // un caster, jamais : le match part sans lui.
-  const lobbyBody = party === "CASTER" ? text.t("matchStart.bodyLobbyCaster", values) : text.t("matchStart.bodyLobby", values);
+  let lobbyBody = text.t("matchStart.bodyLobby", values);
+  if (party === "CASTER") lobbyBody = text.t("matchStart.bodyLobbyCaster", values);
+  else if (side.solo) lobbyBody = text.t("matchStart.bodyLobbySolo", values);
   return {
     title: phase === "LOBBY" ? text.t("matchStart.titleLobby") : text.t("matchStart.titleLaunched"),
     body: phase === "LOBBY" ? lobbyBody : text.t("matchStart.bodyLaunched", values),

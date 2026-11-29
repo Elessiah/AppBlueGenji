@@ -7,7 +7,7 @@
  * comptent pas : sans eux, le match part à l'échéance comme avant.
  *
  * Le forfait suit la chaîne d'un forfait d'arbitrage
- * (`forfeitUnreadyLaunchPublic`, `./index`) : réconciliations, clôture,
+ * (`forfeitUnreadyLaunchesPublic`, `./index`, un lot par tournoi) : réconciliations, clôture,
  * plateau publié. Un balayage périodique le prononce, si bien qu'il tombe même
  * quand personne n'a la page ouverte.
  *
@@ -85,6 +85,7 @@ function dueForfeitSql(skipCount: number): string {
      AND m.launched_at IS NULL
      AND m.launch_pairing <=> CONCAT(m.team1_id, ':', m.team2_id)
      AND (m.start_at IS NULL OR m.start_at <= NOW())
+     AND (m.start_at IS NOT NULL OR t.referee_scheduling = 0)
      AND m.lobby_opened_at <= NOW() - INTERVAL ${LAUNCH_AUTO_DELAY_MINUTES} MINUTE
      AND ((m.team1_ready_at IS NULL AND COALESCE(t1.is_ghost, 0) = 0)
           OR (m.team2_ready_at IS NULL AND COALESCE(t2.is_ghost, 0) = 0))
@@ -200,11 +201,11 @@ export async function launchForfeitDue(tournamentId: number, matchId: number, no
 
 /**
  * Prononce le forfait, sur la transaction de l'appelant
- * (`forfeitUnreadyLaunchPublic`, qui enchaîne réconciliations et clôture).
+ * (`forfeitUnreadyLaunchesPublic`, qui enchaîne réconciliations et clôture).
  * Verrou du tournoi **en première instruction**, puis de la ligne du match —
  * l'ordre inverse des gestes des joueurs (match, puis tournoi), comme le
  * forfait d'une date butoir : un interblocage se rejoue (`retryOnDeadlock`),
- * puis le match est écarté un temps (`forfeitLaunchIfDue`). Ensuite :
+ * puis le match est écarté un temps (`forfeitLaunchesIfDue`). Ensuite :
  * un « Prêt » donné, un lancement forcé, un horaire déplacé ou un résultat
  * saisi entre le relevé et ce verrou annulent ou réduisent le forfait.
  *
@@ -237,9 +238,10 @@ export async function forfeitUnreadyLaunch(
 }
 
 /**
- * Un passage : relève les matchs dus et prononce chaque forfait par sa propre
- * chaîne. Idempotent (tout se rejuge sous verrou), un seul processus à la fois
- * (verrou nommé pris sans attendre). Rend le nombre de forfaits prononcés.
+ * Un passage : relève les matchs dus et prononce leurs forfaits, **un lot par
+ * tournoi** (`forfeitLaunchesIfDue`). Idempotent (tout se rejuge sous verrou),
+ * un seul processus à la fois (verrou nommé pris sans attendre). Rend le
+ * nombre de forfaits prononcés.
  */
 export async function sweepLaunchForfeits(now: () => number = Date.now): Promise<number> {
   const db = await getDatabase();
@@ -254,63 +256,109 @@ export async function sweepLaunchForfeits(now: () => number = Date.now): Promise
     if (error instanceof NamedLockUnavailableError) return 0;
     throw error;
   }
-  let forfeited = 0;
+  const byTournament = new Map<number, number[]>();
   for (const candidate of candidates) {
-    if ((await forfeitLaunchIfDue(Number(candidate.tournament_id), Number(candidate.id), now())) !== null) forfeited += 1;
+    const tournamentId = Number(candidate.tournament_id);
+    byTournament.set(tournamentId, [...(byTournament.get(tournamentId) ?? []), Number(candidate.id)]);
+  }
+  let forfeited = 0;
+  for (const [tournamentId, matchIds] of byTournament) {
+    forfeited += (await forfeitLaunchesIfDue(tournamentId, matchIds, now())).size;
   }
   return forfeited;
 }
 
+/** Forfaits prononcés par un lot : match → engagée(s) forfaitée(s). */
+export type LaunchForfeits = Map<number, UnreadyTeams>;
+
 /**
- * Prononce le forfait d'un match s'il est dû (`forfeitUnreadyLaunchPublic`),
- * sans jamais lever : un échec écarte le match {@link FAILED_FORFEIT_PARK_MS}
- * et se journalise une fois. Appelé par le balayage et par la relève de la
- * modale (`./match-launch-info`), qui n'attend pas le balayage suivant.
+ * Prononce, s'ils sont dus, les forfaits des matchs d'**un** tournoi, en une
+ * transaction (`forfeitUnreadyLaunchesPublic` : un verrou du tournoi, une
+ * réconciliation, une publication), sans jamais lever. Appelé par le balayage
+ * et par la relève de la modale (`./match-launch-info`).
+ *
+ * - **Un seul lot en vol par tournoi** : un appel qui en trouve un en cours le
+ *   rejoint (son verdict, jugé à l'heure du premier appel) au lieu de prendre
+ *   une connexion de plus pour attendre le verrou du tournoi ; un match qu'il
+ *   n'y trouve pas attend le passage suivant.
+ * - **Échec du lot** : chaque match est repris seul, et celui qui échoue encore
+ *   est écarté {@link FAILED_FORFEIT_PARK_MS}, son échec journalisé une fois.
  */
-export async function forfeitLaunchIfDue(tournamentId: number, matchId: number, now: number): Promise<UnreadyTeams | null> {
+export async function forfeitLaunchesIfDue(
+  tournamentId: number,
+  matchIds: readonly number[],
+  now: number,
+): Promise<LaunchForfeits> {
   const parked = parkedUntil();
-  const until = parked.get(matchId);
-  if (until !== undefined && until > now) return null;
-  // Un seul forfait en vol par match : les relèves concurrentes de la modale
-  // attendent le même au lieu d'empiler des transactions sur le verrou du tournoi.
-  // Qui le rejoint adopte son verdict, jugé à l'heure du premier appel (toutes
-  // deux passées l'échéance, à quelques secondes près).
+  const open = matchIds.filter((id) => (parked.get(id) ?? 0) <= now);
+  if (open.length === 0) return new Map();
   const flights = inFlight();
-  const pending = flights.get(matchId);
+  const pending = flights.get(tournamentId);
   if (pending) return pending;
-  const flight = runForfeit(tournamentId, matchId, now).finally(() => flights.delete(matchId));
-  flights.set(matchId, flight);
+  const flight = runTournamentForfeits(tournamentId, open, now).finally(() => flights.delete(tournamentId));
+  flights.set(tournamentId, flight);
   return flight;
+}
+
+/** Le forfait d'un seul match (`forfeitLaunchesIfDue` sur un lot d'un). */
+export async function forfeitLaunchIfDue(tournamentId: number, matchId: number, now: number): Promise<UnreadyTeams | null> {
+  return (await forfeitLaunchesIfDue(tournamentId, [matchId], now)).get(matchId) ?? null;
 }
 
 const IN_FLIGHT_KEY = Symbol.for("bluegenji.launchForfeit.inFlight");
 
-function inFlight(): Map<number, Promise<UnreadyTeams | null>> {
-  const holder = globalThis as typeof globalThis & { [IN_FLIGHT_KEY]?: Map<number, Promise<UnreadyTeams | null>> };
+/** Lots en vol, par tournoi, dans ce processus. */
+function inFlight(): Map<number, Promise<LaunchForfeits>> {
+  const holder = globalThis as typeof globalThis & { [IN_FLIGHT_KEY]?: Map<number, Promise<LaunchForfeits>> };
   holder[IN_FLIGHT_KEY] ??= new Map();
   return holder[IN_FLIGHT_KEY];
 }
 
-async function runForfeit(tournamentId: number, matchId: number, now: number): Promise<UnreadyTeams | null> {
-  const parked = parkedUntil();
-  try {
-    const { forfeitUnreadyLaunchPublic } = await import("./index");
-    const verdict = await forfeitUnreadyLaunchPublic(tournamentId, matchId, now);
-    parked.delete(matchId);
-    if (verdict !== null) {
-      console.info(
-        `[launch-forfeit] match ${matchId} : ${verdict === "BOTH" ? "double forfait" : "forfait"}, « Prêt » manquant à l'échéance`,
-      );
-    }
-    return verdict;
-  } catch (error) {
-    // Un match qui échoue n'emporte pas les suivants, et n'est retenté qu'après sa mise à l'écart.
-    parked.set(matchId, now + FAILED_FORFEIT_PARK_MS);
-    console.warn(
-      `[launch-forfeit] match ${matchId} : forfait impossible (${failureReason(error)}), retenté dans ${FAILED_FORFEIT_PARK_MS / 60_000} min`,
+function logForfeits(forfeits: LaunchForfeits): void {
+  for (const [matchId, verdict] of forfeits) {
+    console.info(
+      `[launch-forfeit] match ${matchId} : ${verdict === "BOTH" ? "double forfait" : "forfait"}, « Prêt » manquant à l'échéance`,
     );
-    return null;
   }
+}
+
+async function runTournamentForfeits(tournamentId: number, matchIds: readonly number[], now: number): Promise<LaunchForfeits> {
+  const parked = parkedUntil();
+  const { forfeitUnreadyLaunchesPublic } = await import("./index");
+  try {
+    const forfeits = await forfeitUnreadyLaunchesPublic(tournamentId, matchIds, now);
+    for (const id of matchIds) parked.delete(id);
+    logForfeits(forfeits);
+    return forfeits;
+  } catch (error) {
+    // Un lot d'un seul match : son échec est le sien.
+    if (matchIds.length === 1) {
+      parkFailed(matchIds[0], now, error);
+      return new Map();
+    }
+    // Le lot est défait en entier : chaque match est repris seul, pour que
+    // celui qui échoue n'emporte pas les autres.
+  }
+  const forfeits: LaunchForfeits = new Map();
+  for (const matchId of matchIds) {
+    try {
+      const single = await forfeitUnreadyLaunchesPublic(tournamentId, [matchId], now);
+      parked.delete(matchId);
+      for (const [id, verdict] of single) forfeits.set(id, verdict);
+    } catch (error) {
+      parkFailed(matchId, now, error);
+    }
+  }
+  logForfeits(forfeits);
+  return forfeits;
+}
+
+/** Écarte un match dont le forfait a échoué ; son échec se journalise une fois par mise à l'écart. */
+function parkFailed(matchId: number, now: number, error: unknown): void {
+  parkedUntil().set(matchId, now + FAILED_FORFEIT_PARK_MS);
+  console.warn(
+    `[launch-forfeit] match ${matchId} : forfait impossible (${failureReason(error)}), retenté dans ${FAILED_FORFEIT_PARK_MS / 60_000} min`,
+  );
 }
 
 /** Oublie les mises à l'écart (tests). */

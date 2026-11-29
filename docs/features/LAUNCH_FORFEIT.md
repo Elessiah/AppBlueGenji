@@ -39,14 +39,18 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
     tournoi `RUNNING` à phase de lancement, match `READY` non lancé, lancement
     ouvert pour l'appariement courant depuis 15 min, une engagée non fantôme
     sans « Prêt »).
-  - `forfeitLaunchIfDue` : le geste commun au balayage et à la relève de la
+  - `forfeitLaunchesIfDue` : le geste commun au balayage et à la relève de la
     modale — ne lève jamais. Un échec (résultat d'aval déjà saisi après une
     correction, interblocage épuisé…) **écarte le match 10 min**
     (`FAILED_FORFEIT_PARK_MS`, par processus) : il sort du relevé (il ne
     bloque pas les 50 places) et son échec ne se journalise qu'une fois par
     mise à l'écart. Le staff garde « Forcer le lancement » et le forfait manuel.
-  - `forfeitUnreadyLaunchPublic` (`index.ts`) : contrôle sans verrou, puis la
-    chaîne d'un forfait d'arbitrage (`runPlayerMatchWrite`, `"resolved"` :
+  - `forfeitUnreadyLaunchesPublic` (`index.ts`) : **un lot par tournoi** —
+    contrôle sans verrou de chaque match, puis une seule chaîne d'un forfait
+    d'arbitrage pour tout le lot (un verrou du tournoi, une réconciliation, une
+    publication : une manche entière qui atteint son échéance ne rejoue pas le
+    tournoi match par match). Un lot en échec est repris match par match. La
+    chaîne (`runPlayerMatchWrite`, `"resolved"` :
     réconciliations des modes à classement et des phases, clôture, plateau
     publié), rejouée sur interblocage.
   - `forfeitUnreadyLaunch` : verrou du tournoi **en première instruction**,
@@ -62,9 +66,11 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
   déclenche plus l'entretien (il n'aurait rien à faire) mais le forfait,
   aussitôt, sans attendre le balayage — **après** que la lecture a rendu sa
   connexion (`withConnection`), jamais en tenant deux connexions du pool. Un
-  seul forfait par match est en vol dans un processus (`forfeitLaunchIfDue` :
-  les relèves concurrentes attendent le même), si bien qu'une rafale de
-  lecteurs n'empile pas des transactions sur le verrou du tournoi. De même, `DUE_LAUNCH_SQL`
+  seul lot est en vol par tournoi dans un processus (`forfeitLaunchesIfDue` :
+  les relèves concurrentes le rejoignent), si bien qu'une rafale de lecteurs
+  n'empile pas des transactions — ni des connexions — sur le verrou du
+  tournoi. La lecture n'attend pas le forfait : il publie `score_resolved`,
+  qui fait relire la modale. De même, `DUE_LAUNCH_SQL`
   (`sync-scope.ts`) ne tient un lancement échu pour dû que si ses deux
   engagées sont prêtes : la synchronisation passive ne se relance pas en
   boucle sur un match qui attend son forfait.
@@ -75,15 +81,19 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
 ## Interface
 
 - Modale de lancement : l'échéance se lit selon le lecteur
-  (`launchDeadlineNotice`) — deux engagées prêtes : « départ au plus tard à
-  HH:MM » ; sa propre équipe pas prête : « forfait si pas prêt à HH:MM » ;
-  sinon (équipe prête, caster, arbitre) : « forfait de qui n'est pas prêt à
-  HH:MM » (FR + EN), à la place de « lancement automatique à ».
-- Push « Départ de match » (`MATCH_START`, phase `LOBBY`) : « Déclare-toi prêt,
-  ou forfait à l'échéance du lancement. » aux joueurs des engagées — sans
-  durée chiffrée, le push pouvant partir quelques minutes après l'ouverture ;
-  aux casters, que le forfait ne concerne pas, « Déclare-toi prêt. »
-  (`bodyLobbyCaster`). Aucun sujet de notification nouveau.
+  (`launchDeadlineNotice`, puis `deadlineNoticeKey` pour l'équipe ou le joueur) —
+  deux engagées prêtes : « départ au plus tard à HH:MM » ; sa propre équipe pas
+  prête : « forfait si ton équipe n'est pas prête à HH:MM » (« si tu n'es pas
+  prêt » en individuel) ; sinon (équipe prête, caster, arbitre) : « forfait de
+  l'équipe pas prête à HH:MM » (« du joueur pas prêt ») ; l'heure passée sans
+  départ : « forfait imminent faute de « Prêt » — échéance passée à HH:MM »
+  (FR + EN), à la place de « lancement automatique à ».
+- Push « Départ de match » (`MATCH_START`, phase `LOBBY`) : « Ton équipe doit
+  se déclarer prête, sinon forfait à la fin du lancement. » (en individuel :
+  « Déclare-toi prêt, sinon forfait… », `bodyLobbySolo`) — sans durée chiffrée,
+  le push pouvant partir quelques minutes après l'ouverture ; aux casters, que
+  le forfait ne concerne pas, « Déclare-toi prêt. » (`bodyLobbyCaster`). Aucun
+  sujet de notification nouveau.
 - `/regles` (section « Lancement d'un match ») et l'aide de la case « Phase de
   lancement des matchs » du formulaire le disent (FR + EN).
 

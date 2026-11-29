@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("@/lib/server/database");
 jest.mock("@/lib/server/tournaments/notifications");
-jest.mock("@/lib/server/tournaments/launch-forfeit", () => ({ forfeitLaunchIfDue: jest.fn() }));
+jest.mock("@/lib/server/tournaments/launch-forfeit", () => ({ forfeitLaunchesIfDue: jest.fn() }));
 
 import type { PoolConnection } from "mysql2/promise";
 import { withConnection } from "@/lib/server/database";
 import { publishMatchUpdatedEvent } from "@/lib/server/tournaments/notifications";
 import { launchNeed, listViewerMatchLaunches, loadMemberships, loadViewerMatchContacts, shownName } from "@/lib/server/tournaments/match-launch-info";
-import { forfeitLaunchIfDue } from "@/lib/server/tournaments/launch-forfeit";
+import { forfeitLaunchesIfDue } from "@/lib/server/tournaments/launch-forfeit";
 import { invalidateTournamentLists } from "@/lib/server/tournaments/list-cache";
 import * as castNotices from "@/lib/server/tournaments/cast-notices";
 import { isUnsettled } from "@/lib/server/tournaments/lock-wait";
@@ -785,7 +785,7 @@ describe("listViewerMatchLaunches — lancement d'office", () => {
   });
 
   it("à l'échéance, une engagée pas prête : forfait prononcé tout de suite, sans entretien ni lancement", async () => {
-    jest.mocked(forfeitLaunchIfDue).mockReset().mockResolvedValue("TEAM2");
+    jest.mocked(forfeitLaunchesIfDue).mockReset().mockResolvedValue(new Map([[42, "TEAM2"]]));
     state.candidates = [
       candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString(), team1_ready_at: new Date().toISOString() }),
     ];
@@ -800,27 +800,28 @@ describe("listViewerMatchLaunches — lancement d'office", () => {
         connectionHeld = false;
       }
     });
-    jest.mocked(forfeitLaunchIfDue).mockImplementation(async () => {
+    jest.mocked(forfeitLaunchesIfDue).mockImplementation(async () => {
       heldDuringForfeit = connectionHeld;
-      return "TEAM2";
+      return new Map([[42, "TEAM2"]]);
     });
     await listViewerMatchLaunches(viewer);
     expect(state.writes.some((w) => w.includes("SET launched_at = NOW()"))).toBe(false);
-    expect(forfeitLaunchIfDue).toHaveBeenCalledWith(7, 42, expect.any(Number));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(forfeitLaunchesIfDue).toHaveBeenCalledWith(7, [42], expect.any(Number));
     // Jamais deux connexions du pool à la fois : le forfait part après la lecture.
     expect(heldDuringForfeit).toBe(false);
-    // Le forfait tombé : une seule relecture, qui ne retente pas le forfait.
-    expect(forfeitLaunchIfDue).toHaveBeenCalledTimes(1);
+    expect(forfeitLaunchesIfDue).toHaveBeenCalledTimes(1);
   });
 
   it("à l'échéance, deux engagées prêtes : l'entretien lance, aucun forfait", async () => {
-    jest.mocked(forfeitLaunchIfDue).mockReset();
+    jest.mocked(forfeitLaunchesIfDue).mockReset();
     const ready = new Date().toISOString();
     state.candidates = [
       candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString(), team1_ready_at: ready, team2_ready_at: ready }),
     ];
     await listViewerMatchLaunches(viewer);
-    expect(forfeitLaunchIfDue).not.toHaveBeenCalled();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(forfeitLaunchesIfDue).not.toHaveBeenCalled();
   });
 
   it("maintainIfDue_maintenanceCommits_flushesCastChangesAfterCommit", async () => {

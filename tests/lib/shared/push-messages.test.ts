@@ -32,7 +32,7 @@ describe("matchStartPush", () => {
     const content = matchStartPush(SIDE, "LOBBY");
     expect(content.title).toBe("Ton match commence");
     expect(content.body).toContain("Les Renards contre Team Nova");
-    expect(content.body).toContain("Déclare-toi prêt");
+    expect(content.body).toContain("Ton équipe doit se déclarer prête");
     expect(content.url).toBe("/tournois/7#match-31");
   });
 
@@ -407,9 +407,15 @@ describe("matchStartPush — avertissement du forfait de lancement", () => {
     solo: false,
   };
 
-  it("avertit les engagées du forfait à l'échéance", () => {
-    expect(matchStartPush(side, "LOBBY").body).toContain("ou forfait à l'échéance du lancement");
-    expect(matchStartPush(side, "LOBBY", "en").body).toContain("or you lose by forfeit when the launch ends");
+  it("avertit l'équipe : c'est elle qui doit se déclarer prête, sinon forfait", () => {
+    expect(matchStartPush(side, "LOBBY").body).toContain("Ton équipe doit se déclarer prête, sinon forfait à la fin du lancement.");
+    expect(matchStartPush(side, "LOBBY", "en").body).toContain("Your team must mark itself ready, or it loses by forfeit");
+  });
+
+  it("en tournoi individuel, s'adresse au joueur lui-même", () => {
+    const solo = { ...side, solo: true };
+    expect(matchStartPush(solo, "LOBBY").body).toContain("Déclare-toi prêt, sinon forfait à la fin du lancement.");
+    expect(matchStartPush(solo, "LOBBY", "en").body).toContain("Mark yourself ready, or you lose by forfeit");
   });
 
   it("ne parle pas de forfait à un caster", () => {

@@ -304,7 +304,7 @@ Sans caster inscrit, les deux équipes suffisent ; avec plusieurs, le lancement
 attend chacun d'eux (ou le délai d'office). Le « Prêt » se retire tant que
 le match n'est pas lancé ; une fois parti, il l'est.
 
-## Lancement d'office
+## Échéance du lancement (départ ou forfait)
 
 `maintainMatchLaunches` (appelé par `syncTournamentState` pour tout tournoi en
 cours, et par la lecture de la modale) pose `lobby_opened_at`, lance les matchs
@@ -660,8 +660,8 @@ ne coûte plus qu'une lecture de session.
 ## Salons vocaux d'équipe
 
 Avec l'option « Salons vocaux d'équipe » (`MATCH_VOICE.md`), le lancement n'en
-dépend pas (EF-43, décision du 2026-11-04) : « Prêt », le lancement d'office après
-15 min et le lancement forcé se jouent comme dans tout autre tournoi, que les salons
+dépend pas (EF-43, décision du 2026-11-04) : « Prêt », le départ ou le forfait à
+l'échéance des 15 min et le lancement forcé se jouent comme dans tout autre tournoi, que les salons
 soient pleins ou non ; le site ne compte personne.
 
 ## Notes reprises de CLAUDE.md

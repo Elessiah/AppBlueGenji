@@ -1732,30 +1732,41 @@ export async function forfeitMissedScheduleDeadlinePublic(
 }
 
 /**
- * Forfait d'une engagée (ou double forfait) pas prête à l'échéance du
- * lancement (`./launch-forfeit`, `LAUNCH_FORFEIT.md`), par la même chaîne
- * qu'un forfait d'arbitrage : réconciliations, clôture, plateau publié. Tout
- * se relit sous verrou ; rend le forfait prononcé, `null` sinon.
+ * Forfaits des engagées pas prêtes à l'échéance du lancement, pour des matchs
+ * d'**un** tournoi (`./launch-forfeit`, `LAUNCH_FORFEIT.md`), en **une** chaîne
+ * d'un forfait d'arbitrage : un verrou du tournoi, les forfaits, puis une seule
+ * réconciliation, clôture et publication — une manche entière qui atteint son
+ * échéance ne rejoue pas le tournoi match par match. Contrôle sans verrou
+ * d'abord ; tout se relit sous verrou. Rend les forfaits prononcés.
  */
-export async function forfeitUnreadyLaunchPublic(
+export async function forfeitUnreadyLaunchesPublic(
   tournamentId: number,
-  matchId: number,
+  matchIds: readonly number[],
   now: number = Date.now(),
-): Promise<UnreadyTeams | null> {
+): Promise<Map<number, UnreadyTeams>> {
   const { forfeitUnreadyLaunch, launchForfeitDue } = await import("./launch-forfeit");
-  if (!(await launchForfeitDue(tournamentId, matchId, now))) return null;
-  let verdict: UnreadyTeams | null = null;
+  const due: number[] = [];
+  for (const matchId of matchIds) {
+    if (await launchForfeitDue(tournamentId, matchId, now)) due.push(matchId);
+  }
+  if (due.length === 0) return new Map();
+  let forfeits = new Map<number, UnreadyTeams>();
   await retryOnDeadlock(() =>
     runPlayerMatchWrite(
       tournamentId,
-      () => (verdict === null ? null : matchId),
+      () => forfeits.keys().next().value ?? null,
       async (connection) => {
-        verdict = await forfeitUnreadyLaunch(connection, tournamentId, matchId, now);
+        // Rejouée sur interblocage : le résultat repart de zéro.
+        forfeits = new Map();
+        for (const matchId of due) {
+          const verdict = await forfeitUnreadyLaunch(connection, tournamentId, matchId, now);
+          if (verdict !== null) forfeits.set(matchId, verdict);
+        }
       },
       "resolved",
     ),
   );
-  return verdict;
+  return forfeits;
 }
 
 /**

@@ -120,8 +120,11 @@
     "waiting": "Waiting for “Ready” —",
     "ready": "ready",
     "deadlineStart": "starts at the latest at",
-    "deadlineOwnForfeit": "forfeit if not ready at",
-    "deadlineForfeit": "whoever is not ready forfeits at",
+    "deadlineOwnForfeit": "your team forfeits if not ready at",
+    "deadlineOwnForfeitSolo": "you forfeit if not ready at",
+    "deadlineForfeit": "the unready team forfeits at",
+    "deadlineForfeitSolo": "the unready player forfeits at",
+    "deadlinePassed": "forfeit imminent without “Ready” — deadline passed at",
     "launched": "The match is launched — good game!",
     "startsAt": "Scheduled start at"
   },

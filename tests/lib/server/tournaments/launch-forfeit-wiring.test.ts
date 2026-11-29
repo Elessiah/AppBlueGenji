@@ -21,18 +21,21 @@ function body(source: string, signature: string): string {
   return source.slice(start, next === -1 ? undefined : next);
 }
 
-describe("forfeitUnreadyLaunchPublic", () => {
+describe("forfeitUnreadyLaunchesPublic", () => {
   it("passe par la chaîne d'un forfait d'arbitrage, rejouée sur interblocage", () => {
-    const wrapper = body(index, "export async function forfeitUnreadyLaunchPublic(");
+    const wrapper = body(index, "export async function forfeitUnreadyLaunchesPublic(");
     expect(wrapper).toContain("retryOnDeadlock(");
     expect(wrapper).toContain("runPlayerMatchWrite(");
+    // Tous les forfaits du lot dans la même écriture : une réconciliation pour la manche entière.
+    expect(wrapper).toContain("for (const matchId of due) {");
     expect(wrapper).toContain("forfeitUnreadyLaunch(connection, tournamentId, matchId, now)");
     expect(wrapper).toContain('"resolved"');
   });
 
   it("contrôle sans verrou avant la chaîne : rien de dû, ni réconciliations ni clôture", () => {
-    const wrapper = body(index, "export async function forfeitUnreadyLaunchPublic(");
-    expect(wrapper).toContain("if (!(await launchForfeitDue(tournamentId, matchId, now))) return null;");
+    const wrapper = body(index, "export async function forfeitUnreadyLaunchesPublic(");
+    expect(wrapper).toContain("if (await launchForfeitDue(tournamentId, matchId, now)) due.push(matchId);");
+    expect(wrapper).toContain("if (due.length === 0) return new Map();");
     expect(wrapper.indexOf("launchForfeitDue(")).toBeLessThan(wrapper.indexOf("runPlayerMatchWrite("));
   });
 });

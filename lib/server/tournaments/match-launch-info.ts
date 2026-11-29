@@ -465,15 +465,16 @@ export function launchNeed(row: CandidateRow, now: number): "NONE" | "MAINTAIN" 
   return unready !== null && Number(row.match_launch_phase ?? 0) === 1 ? "FORFEIT" : "MAINTAIN";
 }
 
-/** Prononce les forfaits dus (jamais d'exception : un échec écarte le match) ; vrai si l'un est tombé. */
-async function forfeitDueLaunches(forfeits: readonly DueForfeit[], now: number): Promise<boolean> {
-  if (forfeits.length === 0) return false;
-  const { forfeitLaunchIfDue } = await import("./launch-forfeit");
-  let forfeited = false;
+/** Prononce les forfaits dus, un lot par tournoi (jamais d'exception : un échec écarte le match). */
+async function forfeitDueLaunches(forfeits: readonly DueForfeit[], now: number): Promise<void> {
+  if (forfeits.length === 0) return;
+  const byTournament = new Map<number, number[]>();
   for (const { tournamentId, matchId } of forfeits) {
-    if ((await forfeitLaunchIfDue(tournamentId, matchId, now)) !== null) forfeited = true;
+    byTournament.set(tournamentId, [...(byTournament.get(tournamentId) ?? []), matchId]);
   }
-  return forfeited;
+  const { forfeitLaunchesIfDue } = await import("./launch-forfeit");
+  // Un lot par tournoi, comme le balayage : une seule chaîne pour la manche.
+  for (const [tournamentId, matchIds] of byTournament) await forfeitLaunchesIfDue(tournamentId, matchIds, now);
 }
 
 /** `ROLLBACK` raté : jamais rejouée par `retryOnDeadlock` (l'erreur d'origine en `cause`). */
@@ -1064,7 +1065,7 @@ export async function loadViewerMatchContacts(
   return info ?? null;
 }
 
-async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null, afterForfeit = false): Promise<MatchLaunchInfo[]> {
+async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null): Promise<MatchLaunchInfo[]> {
   const forCard = matchId !== null;
   if (!(await hasRunningTournament(!forCard))) return [];
   // Arbitre (permission `tournaments`) : par la carte seulement, les mêmes
@@ -1079,7 +1080,7 @@ async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null, 
   const launches = await withConnection(async (connection) => {
     let rows = await loadCandidates(connection, viewer.id, matchId, referee);
     if (rows.length === 0) return [];
-    if (await maintainIfDue(connection, rows, afterForfeit ? [] : forfeits)) {
+    if (await maintainIfDue(connection, rows, forfeits)) {
       rows = await loadCandidates(connection, viewer.id, matchId, referee);
       if (rows.length === 0) return [];
     }
@@ -1180,9 +1181,11 @@ async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null, 
   }
   // Les matchs partis sans arbitre sont signalés ensemble, par manche.
   await queueDeferredNoRefereeAlerts(undecided);
-  // Forfaits de lancement dus, connexion de la lecture rendue : un forfait
-  // tombé change ce que le lecteur doit voir, d'où **une** relecture.
-  if (await forfeitDueLaunches(forfeits, Date.now())) return readViewerLaunches(viewer, matchId, true);
+  // Forfaits de lancement dus, connexion de la lecture rendue, **sans les
+  // attendre** : la réponse ne porte pas la durée de la chaîne (ni l'attente du
+  // verrou du tournoi) ; le forfait publié (`score_resolved`) fait relire la
+  // modale. Ne lève jamais.
+  void forfeitDueLaunches(forfeits, Date.now());
   return launches;
 }
 

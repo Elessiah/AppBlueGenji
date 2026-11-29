@@ -120,8 +120,11 @@
     "waiting": "En attente des « Prêt » —",
     "ready": "prêts",
     "deadlineStart": "départ au plus tard à",
-    "deadlineOwnForfeit": "forfait si pas prêt à",
-    "deadlineForfeit": "forfait de qui n'est pas prêt à",
+    "deadlineOwnForfeit": "forfait si ton équipe n'est pas prête à",
+    "deadlineOwnForfeitSolo": "forfait si tu n'es pas prêt à",
+    "deadlineForfeit": "forfait de l'équipe pas prête à",
+    "deadlineForfeitSolo": "forfait du joueur pas prêt à",
+    "deadlinePassed": "forfait imminent faute de « Prêt » — échéance passée à",
     "launched": "Le match est lancé — bonne partie !",
     "startsAt": "Début prévu à"
   },

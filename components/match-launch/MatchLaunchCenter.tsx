@@ -366,10 +366,14 @@ export function MatchLaunchCenter({
                 count={count}
                 autoAt={autoAt}
                 startAt={startAt}
-                deadlineNotice={launchDeadlineNotice(current.viewer.role, {
-                  team1Ready: current.team1.ready,
-                  team2Ready: current.team2.ready,
-                })}
+                deadlineKey={deadlineNoticeKey(
+                  launchDeadlineNotice(current.viewer.role, {
+                    team1Ready: current.team1.ready,
+                    team2Ready: current.team2.ready,
+                  }),
+                  current.team1.isSolo,
+                  current.autoLaunchAt !== null && Date.parse(current.autoLaunchAt) <= Date.now(),
+                )}
               />
             </p>
           </header>
@@ -666,12 +670,17 @@ function LaunchFab({
   );
 }
 
-/** Libellé de l'échéance du lancement, selon ce qu'elle fera pour le lecteur (`launchDeadlineNotice`). */
-const DEADLINE_NOTICE_KEYS: Record<LaunchDeadlineNotice, LaunchKey> = {
-  START: "status.deadlineStart",
-  OWN_FORFEIT: "status.deadlineOwnForfeit",
-  FORFEIT: "status.deadlineForfeit",
-};
+/**
+ * Libellé de l'échéance du lancement, selon ce qu'elle fera pour le lecteur
+ * (`launchDeadlineNotice`) et le type d'engagé (équipe ou joueur) ; échéance
+ * passée sans départ, le forfait est imminent (le balayage le prononce).
+ */
+export function deadlineNoticeKey(notice: LaunchDeadlineNotice, solo: boolean, passed: boolean): LaunchKey {
+  if (notice === "START") return "status.deadlineStart";
+  if (passed) return "status.deadlinePassed";
+  if (notice === "OWN_FORFEIT") return solo ? "status.deadlineOwnForfeitSolo" : "status.deadlineOwnForfeit";
+  return solo ? "status.deadlineForfeitSolo" : "status.deadlineForfeit";
+}
 
 /** État du lancement, annoncé aux technologies d'assistance. */
 function LaunchStatus({
@@ -679,13 +688,13 @@ function LaunchStatus({
   count,
   autoAt,
   startAt,
-  deadlineNotice,
+  deadlineKey,
 }: Readonly<{
   phase: MatchLaunchInfo["phase"];
   count: { ready: number; expected: number };
   autoAt: string | null;
   startAt: string | null;
-  deadlineNotice: LaunchDeadlineNotice;
+  deadlineKey: LaunchKey;
 }>) {
   const { t } = useLaunchText();
   return (
@@ -697,7 +706,7 @@ function LaunchStatus({
             {count.ready}/{count.expected}
           </strong>{" "}
           {t("status.ready")}
-          {autoAt && <> · {t(DEADLINE_NOTICE_KEYS[deadlineNotice])} <span className="num">{autoAt}</span></>}
+          {autoAt && <> · {t(deadlineKey)} <span className="num">{autoAt}</span></>}
         </>
       )}
       {phase === "LAUNCHED" && <>{t("status.launched")}</>}

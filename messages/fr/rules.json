@@ -159,7 +159,7 @@
       ],
       "bullets": [
         "Chaque équipe confirme qu'elle est prête — capitaine, manager ou propriétaire ; en tournoi individuel, le joueur lui-même. Chaque caster inscrit confirme aussi, pour lui-même.",
-        "Le match est lancé quand toutes les parties sont prêtes ou quand un arbitre le force. Au bout de {launchDelay} minutes, une équipe — ou, en tournoi individuel, un joueur — qui n'est pas prête perd le match par forfait (double forfait si aucune ne l'est) ; si les deux le sont, le match part, même sans caster ni arbitre prêt.",
+        "Le match est lancé quand toutes les parties sont prêtes ou quand un arbitre le force. Au bout de {launchDelay} minutes, une équipe — ou, en tournoi individuel, un joueur — qui n'a pas donné son « Prêt » perd le match par forfait (double forfait si aucun des deux ne l'a donné) ; si les deux l'ont donné, le match part, même sans caster ni arbitre prêt.",
         "Aucun score ne peut être déclaré avant le lancement."
       ]
     },
