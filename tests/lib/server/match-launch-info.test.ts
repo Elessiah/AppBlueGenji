@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("@/lib/server/database");
 jest.mock("@/lib/server/tournaments/notifications");
+jest.mock("@/lib/server/tournaments/launch-forfeit", () => ({ forfeitLaunchIfDue: jest.fn() }));
 
 import type { PoolConnection } from "mysql2/promise";
 import { withConnection } from "@/lib/server/database";
 import { publishMatchUpdatedEvent } from "@/lib/server/tournaments/notifications";
-import { listViewerMatchLaunches, loadMemberships, loadViewerMatchContacts, shownName } from "@/lib/server/tournaments/match-launch-info";
+import { launchNeed, listViewerMatchLaunches, loadMemberships, loadViewerMatchContacts, shownName } from "@/lib/server/tournaments/match-launch-info";
+import { forfeitLaunchIfDue } from "@/lib/server/tournaments/launch-forfeit";
 import { invalidateTournamentLists } from "@/lib/server/tournaments/list-cache";
 import * as castNotices from "@/lib/server/tournaments/cast-notices";
 import { isUnsettled } from "@/lib/server/tournaments/lock-wait";
@@ -250,6 +252,38 @@ beforeEach(() => {
 });
 
 const viewer = { id: VIEWER, roles: [], playerView: false };
+
+describe("launchNeed — ce que la relève doit à un match", () => {
+  const now = Date.now();
+  const late = new Date(now - 16 * 60_000).toISOString();
+  const recent = new Date(now - 60_000).toISOString();
+  const ready = new Date(now - 30_000).toISOString();
+  const row = (overrides: Candidate) => candidate(overrides) as Parameters<typeof launchNeed>[0];
+
+  it("entretien pour un lancement pas encore ouvert", () => {
+    expect(launchNeed(row({ lobby_opened_at: null }), now)).toBe("MAINTAIN");
+  });
+
+  it("rien avant l'échéance, ni hors lancement", () => {
+    expect(launchNeed(row({ lobby_opened_at: recent }), now)).toBe("NONE");
+    expect(launchNeed(row({ lobby_opened_at: late, launched_at: ready }), now)).toBe("NONE");
+    expect(launchNeed(row({ status: "COMPLETED" }), now)).toBe("NONE");
+  });
+
+  it("forfait à l'échéance quand une engagée n'est pas prête", () => {
+    expect(launchNeed(row({ lobby_opened_at: late, team1_ready_at: ready }), now)).toBe("FORFEIT");
+    expect(launchNeed(row({ lobby_opened_at: late }), now)).toBe("FORFEIT");
+  });
+
+  it("entretien à l'échéance quand les deux engagées sont prêtes (fantôme comprise)", () => {
+    expect(launchNeed(row({ lobby_opened_at: late, team1_ready_at: ready, team2_ready_at: ready }), now)).toBe("MAINTAIN");
+    expect(launchNeed(row({ lobby_opened_at: late, team1_ready_at: ready, team2_is_ghost: 1 }), now)).toBe("MAINTAIN");
+  });
+
+  it("jamais de forfait sur un tournoi sans phase de lancement", () => {
+    expect(launchNeed(row({ lobby_opened_at: late, match_launch_phase: 0 }), now)).not.toBe("FORFEIT");
+  });
+});
 
 describe("listViewerMatchLaunches — le match et la place du lecteur", () => {
   it("rend un match en lancement avec son tournoi, ses équipes et l'hôte par défaut", async () => {
@@ -750,10 +784,24 @@ describe("listViewerMatchLaunches — lancement d'office", () => {
     expect(jest.mocked(publishMatchUpdatedEvent).mock.calls[0]).toEqual([7, { landingLive: true }]);
   });
 
-  it("ne lance pas d'office, à l'échéance, un match dont les engagées ne sont pas prêtes", async () => {
-    state.candidates = [candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString() })];
+  it("à l'échéance, une engagée pas prête : forfait prononcé tout de suite, sans entretien ni lancement", async () => {
+    jest.mocked(forfeitLaunchIfDue).mockReset().mockResolvedValue("TEAM2");
+    state.candidates = [
+      candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString(), team1_ready_at: new Date().toISOString() }),
+    ];
     await listViewerMatchLaunches(viewer);
     expect(state.writes.some((w) => w.includes("SET launched_at = NOW()"))).toBe(false);
+    expect(forfeitLaunchIfDue).toHaveBeenCalledWith(7, 42, expect.any(Number));
+  });
+
+  it("à l'échéance, deux engagées prêtes : l'entretien lance, aucun forfait", async () => {
+    jest.mocked(forfeitLaunchIfDue).mockReset();
+    const ready = new Date().toISOString();
+    state.candidates = [
+      candidate({ lobby_opened_at: new Date(Date.now() - 20 * 60_000).toISOString(), team1_ready_at: ready, team2_ready_at: ready }),
+    ];
+    await listViewerMatchLaunches(viewer);
+    expect(forfeitLaunchIfDue).not.toHaveBeenCalled();
   });
 
   it("maintainIfDue_maintenanceCommits_flushesCastChangesAfterCommit", async () => {

@@ -118,9 +118,9 @@ export function refereeReadyRereadDue(launch: MatchLaunchInfo | null): boolean {
 export const REFEREE_READY_REREAD_MAX = 180;
 
 /**
- * Ce que fait un battement de la relève : `stop` à l'heure du lancement
- * d'office (`autoLaunchAt` : le match part, l'instantané fera relire la
- * modale) ou au plafond de relectures, le premier des deux ; `skip` tant
+ * Ce que fait un battement de la relève : `stop` à l'échéance du lancement
+ * (`autoLaunchAt` : le match part ou une engagée absente perd par forfait,
+ * l'instantané fera relire la modale) ou au plafond de relectures, le premier des deux ; `skip` tant
  * qu'une relecture ratée attend sa reprise (échecs, `Retry-After`) — la chaîne
  * de reprise s'en charge ; `read` sinon. `now` est l'heure **du serveur**
  * (horloge du poste corrigée de son écart, `serverClockSkew`) : `autoLaunchAt`

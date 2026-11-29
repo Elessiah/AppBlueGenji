@@ -39,6 +39,7 @@ import {
   exposesMatchContacts,
   matchLaunchPhase,
   readsContactsEarly,
+  unreadyTeamsAtDeadline,
   pickLaunchContacts,
   type ContactCandidate,
   type LaunchCaster,
@@ -389,17 +390,19 @@ function casterContactsRole(
 /**
  * Lance d'office ce qui doit l'être avant de répondre : la modale interroge
  * toutes les quelques secondes, et sans ce passage un lancement d'office
- * attendrait que quelqu'un ouvre la liste des tournois.
+ * attendrait que quelqu'un ouvre la liste des tournois. À l'échéance, une
+ * engagée pas prête ne relance pas l'entretien (il n'aurait rien à faire) :
+ * son forfait est prononcé ici, après coup (`forfeitLaunchIfDue`), sans
+ * attendre le balayage.
  */
 async function maintainIfDue(connection: PoolConnection, rows: CandidateRow[]): Promise<boolean> {
   const now = Date.now();
   const due = new Set<number>();
+  const forfeits: { tournamentId: number; matchId: number }[] = [];
   for (const row of rows) {
-    if (matchLaunchPhase(toLaunchInput(row), now) !== "LOBBY") continue;
-    const opened = rowLaunchState(row).lobbyOpenedAt;
-    if (opened === null || isAutoLaunchDue(opened, now)) {
-      due.add(Number(row.tournament_id));
-    }
+    const need = launchNeed(row, now);
+    if (need === "FORFEIT") forfeits.push({ tournamentId: Number(row.tournament_id), matchId: Number(row.id) });
+    else if (need === "MAINTAIN") due.add(Number(row.tournament_id));
   }
   for (const tournamentId of due) {
     try {
@@ -438,7 +441,37 @@ async function maintainIfDue(connection: PoolConnection, rows: CandidateRow[]): 
       console.error("[match-launch] entretien impossible", failureDiagnostic(error));
     }
   }
-  return due.size > 0;
+  const forfeited = await forfeitDueLaunches(forfeits, now);
+  return due.size > 0 || forfeited;
+}
+
+/**
+ * Ce que la relève doit à un match lu : rien, l'entretien du tournoi (lancement
+ * à ouvrir, échéance avec deux engagées prêtes), ou le forfait d'une engagée
+ * pas prête à l'échéance (`LAUNCH_FORFEIT.md`).
+ */
+export function launchNeed(row: CandidateRow, now: number): "NONE" | "MAINTAIN" | "FORFEIT" {
+  if (matchLaunchPhase(toLaunchInput(row), now) !== "LOBBY") return "NONE";
+  const launch = rowLaunchState(row);
+  const opened = launch.lobbyOpenedAt;
+  if (opened === null) return "MAINTAIN";
+  if (!isAutoLaunchDue(opened, now)) return "NONE";
+  const unready = unreadyTeamsAtDeadline({
+    team1Ready: launch.team1ReadyAt !== null || Number(row.team1_is_ghost ?? 0) === 1,
+    team2Ready: launch.team2ReadyAt !== null || Number(row.team2_is_ghost ?? 0) === 1,
+  });
+  return unready !== null && Number(row.match_launch_phase ?? 0) === 1 ? "FORFEIT" : "MAINTAIN";
+}
+
+/** Prononce les forfaits dus (jamais d'exception : un échec écarte le match) ; vrai si l'un est tombé. */
+async function forfeitDueLaunches(forfeits: readonly { tournamentId: number; matchId: number }[], now: number): Promise<boolean> {
+  if (forfeits.length === 0) return false;
+  const { forfeitLaunchIfDue } = await import("./launch-forfeit");
+  let forfeited = false;
+  for (const { tournamentId, matchId } of forfeits) {
+    if ((await forfeitLaunchIfDue(tournamentId, matchId, now)) !== null) forfeited = true;
+  }
+  return forfeited;
 }
 
 /** `ROLLBACK` raté : jamais rejouée par `retryOnDeadlock` (l'erreur d'origine en `cause`). */

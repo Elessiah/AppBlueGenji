@@ -20,6 +20,7 @@ import { useDialogBehavior } from "@/lib/shared/hooks/useDialogBehavior";
 import { anotherModalOpen, watchModalsClosed } from "@/lib/shared/dialog-focus";
 import { isMemberMatchPageOf, matchPagePath } from "@/lib/shared/match-page";
 import {
+  launchDeadlineNotice,
   launchModalKey,
   launchModalWaits,
   MATCH_LAUNCH_OPEN_EVENT,
@@ -27,6 +28,7 @@ import {
   MATCH_LAUNCH_REFRESH_EVENT,
   matchUnderway,
   readyCount,
+  type LaunchDeadlineNotice,
   type MatchLaunchInfo,
 } from "@/lib/shared/match-launch";
 import { PRIVACY_CHANGES_ANSWERED_EVENT } from "@/lib/shared/privacy-changes";
@@ -359,7 +361,16 @@ export function MatchLaunchCenter({
               <span className={styles.titleTeam}>{current.team2.name}</span>
             </h2>
             <p /* NOSONAR S6819 — région live d'état, pas le résultat d'un formulaire */ id={statusId} className={styles.status} data-phase={current.phase} role="status">
-              <LaunchStatus phase={current.phase} count={count} autoAt={autoAt} startAt={startAt} />
+              <LaunchStatus
+                phase={current.phase}
+                count={count}
+                autoAt={autoAt}
+                startAt={startAt}
+                deadlineNotice={launchDeadlineNotice(current.viewer.role, {
+                  team1Ready: current.team1.ready,
+                  team2Ready: current.team2.ready,
+                })}
+              />
             </p>
           </header>
 
@@ -655,17 +666,26 @@ function LaunchFab({
   );
 }
 
+/** Libellé de l'échéance du lancement, selon ce qu'elle fera pour le lecteur (`launchDeadlineNotice`). */
+const DEADLINE_NOTICE_KEYS: Record<LaunchDeadlineNotice, LaunchKey> = {
+  START: "status.deadlineStart",
+  OWN_FORFEIT: "status.deadlineOwnForfeit",
+  FORFEIT: "status.deadlineForfeit",
+};
+
 /** État du lancement, annoncé aux technologies d'assistance. */
 function LaunchStatus({
   phase,
   count,
   autoAt,
   startAt,
+  deadlineNotice,
 }: Readonly<{
   phase: MatchLaunchInfo["phase"];
   count: { ready: number; expected: number };
   autoAt: string | null;
   startAt: string | null;
+  deadlineNotice: LaunchDeadlineNotice;
 }>) {
   const { t } = useLaunchText();
   return (
@@ -677,7 +697,7 @@ function LaunchStatus({
             {count.ready}/{count.expected}
           </strong>{" "}
           {t("status.ready")}
-          {autoAt && <> · {t("status.autoAt")} <span className="num">{autoAt}</span></>}
+          {autoAt && <> · {t(DEADLINE_NOTICE_KEYS[deadlineNotice])} <span className="num">{autoAt}</span></>}
         </>
       )}
       {phase === "LAUNCHED" && <>{t("status.launched")}</>}

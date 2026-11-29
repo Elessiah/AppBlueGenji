@@ -42,6 +42,28 @@ const SWEEP_TICK_MS = 30 * 1000;
 const FIRST_SWEEP_DELAY_MS = 60 * 1000;
 /** Plafond de forfaits par passage : le reste attend le passage suivant. */
 const SWEEP_MAX_FORFEITS = 50;
+/**
+ * Mise à l'écart d'un match dont le forfait a échoué : il n'est plus retenté
+ * avant ce délai, ne prend plus de place dans le relevé, et son échec ne se
+ * journalise qu'une fois par mise à l'écart. Le staff garde la main (forcer
+ * le lancement, forfait manuel).
+ */
+export const FAILED_FORFEIT_PARK_MS = 10 * 60 * 1000;
+
+const PARKED_KEY = Symbol.for("bluegenji.launchForfeit.parked");
+
+/** Matchs écartés → fin de la mise à l'écart (ms), par processus. */
+function parkedUntil(): Map<number, number> {
+  const holder = globalThis as typeof globalThis & { [PARKED_KEY]?: Map<number, number> };
+  holder[PARKED_KEY] ??= new Map();
+  return holder[PARKED_KEY];
+}
+
+function parkedIds(now: number): number[] {
+  const parked = parkedUntil();
+  for (const [id, until] of parked) if (until <= now) parked.delete(id);
+  return [...parked.keys()];
+}
 
 /**
  * Candidats au forfait, pré-tri SQL que la règle pure rejuge sous verrou :
@@ -49,7 +71,9 @@ const SWEEP_MAX_FORFEITS = 50;
  * ouvert pour **l'appariement courant** depuis plus que le délai, et au moins
  * une engagée (non fantôme) sans « Prêt ».
  */
-const DUE_FORFEIT_SQL = `
+function dueForfeitSql(skipCount: number): string {
+  const skip = skipCount === 0 ? "" : `AND m.id NOT IN (${Array.from({ length: skipCount }, () => "?").join(", ")})`;
+  return `
   SELECT m.id, m.tournament_id
     FROM bg_matches m
     JOIN bg_tournaments t ON t.id = m.tournament_id
@@ -64,8 +88,10 @@ const DUE_FORFEIT_SQL = `
      AND m.lobby_opened_at <= NOW() - INTERVAL ${LAUNCH_AUTO_DELAY_MINUTES} MINUTE
      AND ((m.team1_ready_at IS NULL AND COALESCE(t1.is_ghost, 0) = 0)
           OR (m.team2_ready_at IS NULL AND COALESCE(t2.is_ghost, 0) = 0))
+     ${skip}
    ORDER BY m.lobby_opened_at, m.id
    LIMIT ${SWEEP_MAX_FORFEITS}`;
+}
 
 type CandidateRow = RowDataPacket & { id: number; tournament_id: number };
 
@@ -175,7 +201,10 @@ export async function launchForfeitDue(tournamentId: number, matchId: number, no
 /**
  * Prononce le forfait, sur la transaction de l'appelant
  * (`forfeitUnreadyLaunchPublic`, qui enchaîne réconciliations et clôture).
- * Verrou du tournoi **en première instruction**, puis de la ligne du match :
+ * Verrou du tournoi **en première instruction**, puis de la ligne du match —
+ * l'ordre inverse des gestes des joueurs (match, puis tournoi), comme le
+ * forfait d'une date butoir : un interblocage se rejoue (`retryOnDeadlock`),
+ * puis le match est écarté un temps (`forfeitLaunchIfDue`). Ensuite :
  * un « Prêt » donné, un lancement forcé, un horaire déplacé ou un résultat
  * saisi entre le relevé et ce verrou annulent ou réduisent le forfait.
  *
@@ -217,30 +246,54 @@ export async function sweepLaunchForfeits(now: () => number = Date.now): Promise
   let candidates: CandidateRow[] = [];
   try {
     candidates = await withNamedLock(db, LAUNCH_FORFEITS_LOCK, 0, async (connection) => {
-      const [rows] = await connection.execute<CandidateRow[]>(DUE_FORFEIT_SQL);
+      const skip = parkedIds(now());
+      const [rows] = await connection.execute<CandidateRow[]>(dueForfeitSql(skip.length), skip);
       return rows;
     });
   } catch (error) {
     if (error instanceof NamedLockUnavailableError) return 0;
     throw error;
   }
-  const { forfeitUnreadyLaunchPublic } = await import("./index");
   let forfeited = 0;
   for (const candidate of candidates) {
-    const matchId = Number(candidate.id);
-    try {
-      const verdict = await forfeitUnreadyLaunchPublic(Number(candidate.tournament_id), matchId, now());
-      if (verdict === null) continue;
-      forfeited += 1;
+    if ((await forfeitLaunchIfDue(Number(candidate.tournament_id), Number(candidate.id), now())) !== null) forfeited += 1;
+  }
+  return forfeited;
+}
+
+/**
+ * Prononce le forfait d'un match s'il est dû (`forfeitUnreadyLaunchPublic`),
+ * sans jamais lever : un échec écarte le match {@link FAILED_FORFEIT_PARK_MS}
+ * et se journalise une fois. Appelé par le balayage et par la relève de la
+ * modale (`./match-launch-info`), qui n'attend pas le balayage suivant.
+ */
+export async function forfeitLaunchIfDue(tournamentId: number, matchId: number, now: number): Promise<UnreadyTeams | null> {
+  const parked = parkedUntil();
+  const until = parked.get(matchId);
+  if (until !== undefined && until > now) return null;
+  try {
+    const { forfeitUnreadyLaunchPublic } = await import("./index");
+    const verdict = await forfeitUnreadyLaunchPublic(tournamentId, matchId, now);
+    parked.delete(matchId);
+    if (verdict !== null) {
       console.info(
         `[launch-forfeit] match ${matchId} : ${verdict === "BOTH" ? "double forfait" : "forfait"}, « Prêt » manquant à l'échéance`,
       );
-    } catch (error) {
-      // Un match qui échoue n'emporte pas les suivants ; le passage d'après le retente.
-      console.warn(`[launch-forfeit] match ${matchId} : forfait impossible (${failureReason(error)})`);
     }
+    return verdict;
+  } catch (error) {
+    // Un match qui échoue n'emporte pas les suivants, et n'est retenté qu'après sa mise à l'écart.
+    parked.set(matchId, now + FAILED_FORFEIT_PARK_MS);
+    console.warn(
+      `[launch-forfeit] match ${matchId} : forfait impossible (${failureReason(error)}), retenté dans ${FAILED_FORFEIT_PARK_MS / 60_000} min`,
+    );
+    return null;
   }
-  return forfeited;
+}
+
+/** Oublie les mises à l'écart (tests). */
+export function resetLaunchForfeitParking(): void {
+  parkedUntil().clear();
 }
 
 /** Lance le balayage des forfaits de lancement (une fois par processus). */

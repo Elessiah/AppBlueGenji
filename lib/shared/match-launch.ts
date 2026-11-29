@@ -6,8 +6,9 @@
  * à son heure de début — ou dès qu'il devient jouable s'il n'a pas d'horaire —
  * il entre en **lancement**. Les deux équipes, et chacun de ses casters s'il en
  * a, déclarent alors qu'ils sont prêts ; le match est **lancé** quand toutes
- * les parties le sont, quand l'arbitrage le force, ou d'office passé
- * {@link LAUNCH_AUTO_DELAY_MINUTES} minutes. Tant qu'il ne l'est pas, les
+ * les parties le sont ou quand l'arbitrage le force. Passé
+ * {@link LAUNCH_AUTO_DELAY_MINUTES} minutes, il part si ses deux engagées sont
+ * prêtes ; sinon l'absente perd par forfait. Tant qu'il ne l'est pas, les
  * engagés ne peuvent pas y reporter de score (l'arbitrage garde la main).
  *
  * L'état n'est **pas une valeur de `bg_matches.status`** : l'ENUM du moteur
@@ -311,6 +312,24 @@ export function unreadyTeamsAtDeadline(readiness: Pick<LaunchReadiness, "team1Re
   if (readiness.team1Ready && readiness.team2Ready) return null;
   if (!readiness.team1Ready && !readiness.team2Ready) return "BOTH";
   return readiness.team1Ready ? "TEAM2" : "TEAM1";
+}
+
+/**
+ * Ce que la modale annonce pour l'échéance du lancement, selon le lecteur :
+ * `START` quand les deux engagées sont prêtes (le match part au plus tard à
+ * l'échéance) ; `OWN_FORFEIT` quand c'est **sa** partie (équipe 1 ou 2) qui
+ * n'est pas prête ; `FORFEIT` sinon — caster, arbitre, ou équipe prête dont
+ * l'adversaire ne l'est pas : seule l'absente perdra par forfait.
+ */
+export type LaunchDeadlineNotice = "START" | "OWN_FORFEIT" | "FORFEIT";
+
+export function launchDeadlineNotice(
+  role: string,
+  readiness: Pick<LaunchReadiness, "team1Ready" | "team2Ready">,
+): LaunchDeadlineNotice {
+  if (unreadyTeamsAtDeadline(readiness) === null) return "START";
+  if ((role === "TEAM1" && !readiness.team1Ready) || (role === "TEAM2" && !readiness.team2Ready)) return "OWN_FORFEIT";
+  return "FORFEIT";
 }
 
 /**

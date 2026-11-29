@@ -41,6 +41,7 @@ import {
 } from "./discord-notifications";
 import { isEndurancePlayoffRound, PLAYOFF_ROUND_OFFSET } from "./bg-survie/rounds";
 import { CHECK_IN_PATH } from "./discord";
+import { LAUNCH_AUTO_DELAY_MINUTES } from "./match-launch";
 import { matchPageHref, tournamentHref, tournamentMatchHref } from "./match-anchor";
 import { reportConcernedHref, type ReportCategory } from "./content-reports";
 import { cached } from "./intl-cache";
@@ -127,7 +128,8 @@ function matchTag(matchId: number): string {
  */
 export function matchStartPush(side: MatchSide, phase: "LOBBY" | "LAUNCHED", locale: Locale = DEFAULT_LOCALE): PushContent {
   const text = TEXT[locale];
-  const values = { pairing: pairing(side, text), tournament: shown(side.tournamentName) };
+  // `delay` : l'échéance du lancement, au-delà de laquelle une engagée pas prête perd par forfait (`LAUNCH_FORFEIT.md`).
+  const values = { pairing: pairing(side, text), tournament: shown(side.tournamentName), delay: LAUNCH_AUTO_DELAY_MINUTES };
   return {
     title: phase === "LOBBY" ? text.t("matchStart.titleLobby") : text.t("matchStart.titleLaunched"),
     body: phase === "LOBBY" ? text.t("matchStart.bodyLobby", values) : text.t("matchStart.bodyLaunched", values),

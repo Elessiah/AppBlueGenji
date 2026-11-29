@@ -1,7 +1,7 @@
 {
   "matchStart.lobby": {
     "title": "Ton match commence",
-    "body": "Les Renards contre Team Nova · Coupe BlueGenji. Déclare-toi prêt.",
+    "body": "Les Renards contre Team Nova · Coupe BlueGenji. Déclare-toi prêt sous 15 min, sinon forfait.",
     "url": "/tournois/7#match-31",
     "tag": "rencontre-31"
   },
@@ -13,7 +13,7 @@
   },
   "matchStart.solo": {
     "title": "Ton match commence",
-    "body": "Ton match · Coupe BlueGenji. Déclare-toi prêt.",
+    "body": "Ton match · Coupe BlueGenji. Déclare-toi prêt sous 15 min, sinon forfait.",
     "url": "/tournois/7#match-31",
     "tag": "rencontre-31"
   },

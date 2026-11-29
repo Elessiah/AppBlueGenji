@@ -128,9 +128,10 @@ function isScoreConflict(match: DeadlineMatch): boolean {
  * que l'entretien à la lecture joue (`maintainMatchLaunches`) :
  *
  * - l'heure de début d'un match **en attente de départ** — le lancement s'y
- *   ouvre (`lobby_opened_at`), point de départ du lancement d'office ;
- * - le lancement d'office d'un match **en lancement**, quinze minutes après
- *   son ouverture.
+ *   ouvre (`lobby_opened_at`), point de départ de son échéance ;
+ * - l'échéance d'un match **en lancement**, quinze minutes après son
+ *   ouverture : il part (deux engagées prêtes) ou l'absente y perd par forfait
+ *   (`LAUNCH_FORFEIT.md`, balayage de `launch-forfeit.ts`, qui publie).
  *
  * Sans elles, la salle attendait son filet de cinq minutes : le client voyait
  * bien le match passer « en lancement » à la seconde dite (il dérive la phase
@@ -226,8 +227,8 @@ function scoreWakeOf(match: DeadlineMatch, now: number): number | null {
  * - Sinon, la plus proche de : la prochaine bascule d'état (ouverture ou
  *   clôture des inscriptions, coup d'envoi), le délai de report de score le
  *   plus proche (`score_deadline_at`, que l'entretien à la lecture tranche),
- *   l'escalade d'un conflit de score à l'arbitrage, l'heure de départ et le
- *   lancement d'office d'un match (`launchDeadlinesOf`), et le filet de
+ *   l'escalade d'un conflit de score à l'arbitrage, l'heure de départ et
+ *   l'échéance du lancement d'un match (`launchDeadlinesOf`), et le filet de
  *   sécurité.
  * - Une échéance **déjà passée** que l'instantané ne reflète pas encore
  *   ({@link isRoomOverdue}) se rattrape après `catchUpMs` : les échéances

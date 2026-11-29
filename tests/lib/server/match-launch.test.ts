@@ -1563,6 +1563,32 @@ describe("maintainMatchLaunches", () => {
     expect(state.match?.launched_at).toBeNull();
   });
 
+  it("à l'échéance, lance un match dont les deux engagées sont prêtes, caster pas prêt", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+      team2_ready_at: STAMP,
+      caster_user_id: CASTER,
+    });
+    state.users[CASTER] = ELIGIBLE_CASTER;
+    await maintainMatchLaunches(connection(), 7);
+    expect(casterOf(state)).toBe(CASTER);
+    expect(casterReadyOf(state)).toBeNull();
+    expect(state.match?.launched_at).toBe(STAMP);
+  });
+
+  it("avant l'échéance, attend le caster même quand les deux engagées sont prêtes", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+      team2_ready_at: STAMP,
+      caster_user_id: CASTER,
+    });
+    state.users[CASTER] = ELIGIBLE_CASTER;
+    await maintainMatchLaunches(connection(), 7);
+    expect(state.match?.launched_at).toBeNull();
+  });
+
   it("à l'échéance, lance un match dont l'engagée absente est une fantôme", async () => {
     state.match = matchState({
       lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),

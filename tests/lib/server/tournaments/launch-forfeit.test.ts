@@ -16,8 +16,11 @@ import { adminResolveMatch } from "@/lib/server/tournaments/admin";
 import { markLaunchForfeit } from "@/lib/server/tournaments/bot-logs";
 import { forfeitUnreadyLaunchPublic } from "@/lib/server/tournaments/index";
 import {
+  FAILED_FORFEIT_PARK_MS,
   LAUNCH_FORFEITS_LOCK,
+  forfeitLaunchIfDue,
   forfeitUnreadyLaunch,
+  resetLaunchForfeitParking,
   launchForfeitDue,
   launchForfeitVerdict,
   sweepLaunchForfeits,
@@ -206,6 +209,7 @@ describe("sweepLaunchForfeits", () => {
   const select = jest.fn<SqlQuery>();
 
   beforeEach(() => {
+    resetLaunchForfeitParking();
     select.mockReset();
     jest.mocked(forfeitUnreadyLaunchPublic).mockReset();
     jest.mocked(getDatabase).mockResolvedValue(fakePool({}));
@@ -250,6 +254,19 @@ describe("sweepLaunchForfeits", () => {
     info.mockRestore();
   });
 
+  it("écarte du relevé un match dont le forfait vient d'échouer", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    select.mockResolvedValue([[{ id: 42, tournament_id: 7 }]]);
+    jest.mocked(forfeitUnreadyLaunchPublic).mockRejectedValueOnce(new Error("DOWNSTREAM_MATCH_HAS_SCORE"));
+    await sweepLaunchForfeits(() => NOW);
+    select.mockResolvedValue([[]]);
+    await sweepLaunchForfeits(() => NOW + 30_000);
+    const [sql, params] = select.mock.calls[1] ?? [];
+    expect(String(sql)).toContain("AND m.id NOT IN (?)");
+    expect(params).toEqual([42]);
+    warn.mockRestore();
+  });
+
   it("un autre passage en cours : rien à faire ici", async () => {
     jest.mocked(withNamedLock).mockRejectedValueOnce(new NamedLockUnavailableError(LAUNCH_FORFEITS_LOCK, 0));
     await expect(sweepLaunchForfeits(() => NOW)).resolves.toBe(0);
@@ -259,5 +276,48 @@ describe("sweepLaunchForfeits", () => {
   it("une autre erreur du relevé remonte (l'horloge la journalise)", async () => {
     jest.mocked(withNamedLock).mockRejectedValueOnce(new Error("ECONNREFUSED"));
     await expect(sweepLaunchForfeits(() => NOW)).rejects.toThrow("ECONNREFUSED");
+  });
+});
+
+describe("forfeitLaunchIfDue — mise à l'écart des échecs", () => {
+  beforeEach(() => {
+    resetLaunchForfeitParking();
+    jest.mocked(forfeitUnreadyLaunchPublic).mockReset();
+  });
+
+  it("rend le forfait prononcé", async () => {
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    jest.mocked(forfeitUnreadyLaunchPublic).mockResolvedValueOnce("BOTH");
+    await expect(forfeitLaunchIfDue(7, 42, NOW)).resolves.toBe("BOTH");
+    expect(info).toHaveBeenCalledTimes(1);
+    info.mockRestore();
+  });
+
+  it("ne lève jamais ; un échec écarte le match et ne se journalise qu'une fois", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.mocked(forfeitUnreadyLaunchPublic).mockRejectedValue(new Error("DOWNSTREAM_MATCH_HAS_SCORE"));
+    await expect(forfeitLaunchIfDue(7, 42, NOW)).resolves.toBeNull();
+    await expect(forfeitLaunchIfDue(7, 42, NOW + 60_000)).resolves.toBeNull();
+    expect(forfeitUnreadyLaunchPublic).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("retente une fois la mise à l'écart passée", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.mocked(forfeitUnreadyLaunchPublic).mockRejectedValueOnce(new Error("ER_LOCK_DEADLOCK")).mockResolvedValueOnce("TEAM1");
+    jest.spyOn(console, "info").mockImplementation(() => undefined);
+    await forfeitLaunchIfDue(7, 42, NOW);
+    await expect(forfeitLaunchIfDue(7, 42, NOW + FAILED_FORFEIT_PARK_MS)).resolves.toBe("TEAM1");
+    warn.mockRestore();
+  });
+
+  it("n'écarte pas les autres matchs", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.mocked(forfeitUnreadyLaunchPublic).mockRejectedValueOnce(new Error("X")).mockResolvedValueOnce(null);
+    await forfeitLaunchIfDue(7, 42, NOW);
+    await forfeitLaunchIfDue(7, 43, NOW);
+    expect(forfeitUnreadyLaunchPublic).toHaveBeenLastCalledWith(7, 43, NOW);
+    warn.mockRestore();
   });
 });

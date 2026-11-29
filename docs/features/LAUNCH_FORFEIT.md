@@ -38,25 +38,46 @@ Celle qui ne l'a pas fait **perd le match par forfait**.
     sans attendre ; relève au plus 50 matchs par passage (`DUE_FORFEIT_SQL` :
     tournoi `RUNNING` à phase de lancement, match `READY` non lancé, lancement
     ouvert pour l'appariement courant depuis 15 min, une engagée non fantôme
-    sans « Prêt »). Un échec n'emporte pas les suivants.
+    sans « Prêt »).
+  - `forfeitLaunchIfDue` : le geste commun au balayage et à la relève de la
+    modale — ne lève jamais. Un échec (résultat d'aval déjà saisi après une
+    correction, interblocage épuisé…) **écarte le match 10 min**
+    (`FAILED_FORFEIT_PARK_MS`, par processus) : il sort du relevé (il ne
+    bloque pas les 50 places) et son échec ne se journalise qu'une fois par
+    mise à l'écart. Le staff garde « Forcer le lancement » et le forfait manuel.
   - `forfeitUnreadyLaunchPublic` (`index.ts`) : contrôle sans verrou, puis la
     chaîne d'un forfait d'arbitrage (`runPlayerMatchWrite`, `"resolved"` :
     réconciliations des modes à classement et des phases, clôture, plateau
     publié), rejouée sur interblocage.
   - `forfeitUnreadyLaunch` : verrou du tournoi **en première instruction**,
-    puis de la ligne du match ; tout se rejuge (`launchForfeitVerdict` :
+    puis de la ligne du match — l'ordre inverse des gestes des joueurs, comme
+    le forfait d'une date butoir : un interblocage se rejoue
+    (`retryOnDeadlock`), puis le match est écarté ; tout se rejuge (`launchForfeitVerdict` :
     option, état du tournoi, appariement, phase `LOBBY`, échéance, « Prêt »),
     puis `adminResolveMatch`. L'ouverture du lancement (`lobby_opened_at`)
     est effacée : une rencontre rendue « à jouer » par un retour en arrière
     repart d'un lancement neuf, au lieu d'être reforfaitée au passage suivant.
+- La relève de la modale (`maintainIfDue`, `match-launch-info.ts`) classe
+  chaque match (`launchNeed`) : à l'échéance, une engagée pas prête n'y
+  déclenche plus l'entretien (il n'aurait rien à faire) mais le forfait,
+  aussitôt, sans attendre le balayage. De même, `DUE_LAUNCH_SQL`
+  (`sync-scope.ts`) ne tient un lancement échu pour dû que si ses deux
+  engagées sont prêtes : la synchronisation passive ne se relance pas en
+  boucle sur un match qui attend son forfait.
 - Journal Discord : la ligne « Match terminé » finit par « — « Prêt » manquant
   à la fin du lancement » (`markLaunchForfeit`). Noms d'équipe seulement, comme
   toute ligne de résultat.
 
 ## Interface
 
-- Modale de lancement : « forfait si pas prêt à HH:MM » (FR) / « forfeit if not
-  ready at HH:MM » (EN), à la place de « lancement automatique à ».
+- Modale de lancement : l'échéance se lit selon le lecteur
+  (`launchDeadlineNotice`) — deux engagées prêtes : « départ au plus tard à
+  HH:MM » ; sa propre équipe pas prête : « forfait si pas prêt à HH:MM » ;
+  sinon (équipe prête, caster, arbitre) : « forfait de qui n'est pas prêt à
+  HH:MM » (FR + EN), à la place de « lancement automatique à ».
+- Push « Départ de match » (`MATCH_START`, phase `LOBBY`) : « Déclare-toi prêt
+  sous 15 min, sinon forfait. » — l'avertissement part avec l'appel aux
+  « Prêt », sans sujet de notification nouveau.
 - `/regles` (section « Lancement d'un match ») et l'aide de la case « Phase de
   lancement des matchs » du formulaire le disent (FR + EN).
 

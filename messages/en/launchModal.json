@@ -119,7 +119,9 @@
   "status": {
     "waiting": "Waiting for “Ready” —",
     "ready": "ready",
-    "autoAt": "forfeit if not ready at",
+    "deadlineStart": "starts at the latest at",
+    "deadlineOwnForfeit": "forfeit if not ready at",
+    "deadlineForfeit": "whoever is not ready forfeits at",
     "launched": "The match is launched — good game!",
     "startsAt": "Scheduled start at"
   },
