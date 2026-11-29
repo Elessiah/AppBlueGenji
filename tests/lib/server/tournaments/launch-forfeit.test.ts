@@ -327,7 +327,22 @@ describe("forfeitLaunchIfDue — mise à l'écart des échecs", () => {
     gate.release?.("TEAM1");
     await expect(Promise.all([first, second])).resolves.toEqual(["TEAM1", "TEAM1"]);
     expect(forfeitUnreadyLaunchPublic).toHaveBeenCalledTimes(1);
+    // Fini, le forfait quitte la table des vols : l'appel suivant repart.
+    jest.mocked(forfeitUnreadyLaunchPublic).mockResolvedValueOnce(null);
+    await expect(forfeitLaunchIfDue(7, 42, NOW)).resolves.toBeNull();
+    expect(forfeitUnreadyLaunchPublic).toHaveBeenCalledTimes(2);
     info.mockRestore();
+  });
+
+  it("un vol en échec quitte aussi la table, et laisse le match écarté", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.mocked(forfeitUnreadyLaunchPublic).mockRejectedValueOnce(new Error("X")).mockResolvedValueOnce(null);
+    await forfeitLaunchIfDue(7, 42, NOW);
+    await expect(forfeitLaunchIfDue(7, 42, NOW + 1)).resolves.toBeNull();
+    expect(forfeitUnreadyLaunchPublic).toHaveBeenCalledTimes(1);
+    await forfeitLaunchIfDue(7, 42, NOW + FAILED_FORFEIT_PARK_MS);
+    expect(forfeitUnreadyLaunchPublic).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 
   it("n'écarte pas les autres matchs", async () => {

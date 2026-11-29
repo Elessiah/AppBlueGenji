@@ -409,7 +409,7 @@ describe("matchStartPush — avertissement du forfait de lancement", () => {
 
   it("avertit les engagées du forfait à l'échéance", () => {
     expect(matchStartPush(side, "LOBBY").body).toContain("ou forfait à l'échéance du lancement");
-    expect(matchStartPush(side, "LOBBY", "en").body).toContain("or forfeit when the launch ends");
+    expect(matchStartPush(side, "LOBBY", "en").body).toContain("or you lose by forfeit when the launch ends");
   });
 
   it("ne parle pas de forfait à un caster", () => {

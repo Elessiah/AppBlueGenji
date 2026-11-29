@@ -273,6 +273,8 @@ export async function forfeitLaunchIfDue(tournamentId: number, matchId: number, 
   if (until !== undefined && until > now) return null;
   // Un seul forfait en vol par match : les relèves concurrentes de la modale
   // attendent le même au lieu d'empiler des transactions sur le verrou du tournoi.
+  // Qui le rejoint adopte son verdict, jugé à l'heure du premier appel (toutes
+  // deux passées l'échéance, à quelques secondes près).
   const flights = inFlight();
   const pending = flights.get(matchId);
   if (pending) return pending;

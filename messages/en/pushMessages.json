@@ -4,7 +4,7 @@
   "matchStart": {
     "titleLobby": "Your match is starting",
     "titleLaunched": "Your match has been launched",
-    "bodyLobby": "{pairing} · {tournament}. Mark yourself ready, or forfeit when the launch ends.",
+    "bodyLobby": "{pairing} · {tournament}. Mark yourself ready, or you lose by forfeit when the launch ends.",
     "bodyLobbyCaster": "{pairing} · {tournament}. Mark yourself ready.",
     "bodyLaunched": "{pairing} · {tournament}. Have a good game!"
   },
