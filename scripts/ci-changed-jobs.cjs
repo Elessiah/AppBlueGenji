@@ -18,8 +18,8 @@
 /** Plafond de l'API `pulls/{n}/files` : au-delà, la liste est tronquée. */
 const API_FILE_LIMIT = 3000;
 
-/** Le CI lui-même (workflows, action commune, scripts du CI) et les dépendances. */
-const RUN_ALL = /^(\.github\/|scripts\/ci-|package\.json$|package-lock\.json$)/;
+/** Le CI lui-même (workflows, action commune, scripts du CI), les dépendances et la configuration de npm. */
+const RUN_ALL = /^(\.github\/|scripts\/ci-|package\.json$|package-lock\.json$|\.npmrc$)/;
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs|json)$|^eslint-rules\//;
 /**
  * Ce que `next build` compile ou type-vérifie (TypeScript 5) : `tsconfig.json`

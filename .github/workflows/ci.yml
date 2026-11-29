@@ -23,7 +23,9 @@ on:
       - 'LICENSE'
       - 'NOTICE'
 
-# Aucun droit par défaut : chaque job déclare les siens (lecture seule).
+# Aucun droit par défaut : chaque job déclare les siens (lecture seule). Aucun
+# checkout ne laisse le jeton dans `.git/config` (`persist-credentials: false`) :
+# le code de la PR (tests, build) ne peut pas l'y lire.
 permissions: {}
 
 # Sur une PR, une poussée annule la précédente ; sur main, les fusions
@@ -57,6 +59,7 @@ jobs:
       # modifier fait tout jouer, `RUN_ALL`).
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           sparse-checkout: scripts/ci-changed-jobs.cjs
           sparse-checkout-cone-mode: false
@@ -100,6 +103,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       # `next build` ne vérifie que le code de l'application : `tests/` est
@@ -132,6 +137,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       - name: Restaurer le cache Next
@@ -159,6 +166,8 @@ jobs:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       # Cache de transformation ts-jest, indexé par contenu : sûr à réutiliser.
@@ -181,6 +190,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       - name: Version de Playwright

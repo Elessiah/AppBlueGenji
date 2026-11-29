@@ -81,14 +81,13 @@ par `docs/features/BACKUP_DATA_PROTECTION.md`. Ce qui concerne le site, en bref 
 
 Le serveur tourne sous le **npm 11** livré avec Node 24 (il a eu npm 12
 jusqu'au 2026-11-29). npm 11 lit `allowScripts` (`npm install-scripts` existe)
-mais, sans `strict-allow-scripts`, **exécute** un script non couvert et le
-signale seulement à la fin de `npm ci` ; npm 12 le bloquait. Le champ
-`allowScripts` de `package.json` **refuse explicitement** (`false`) les
-scripts ci-dessous, ce qui fait taire l'avertissement sans rien casser. Aucun
-`.npmrc` ne pose `strict-allow-scripts` : la garantie qu'aucun script non relu
-ne tourne repose **sur `--ignore-scripts`** (ci-dessous) ; un `npm install` ou
-un `npm ci` sans lui, sur un poste ou à la main sur le serveur, exécute un
-script non couvert en l'avertissant seulement.
+mais, par défaut, **exécute** un script non couvert et le signale seulement ;
+npm 12 le bloquait. Le `.npmrc` du dépôt (et celui du bot) pose donc
+**`strict-allow-scripts=true`** : un paquet à script absent d'`allowScripts`
+fait échouer `npm ci` / `npm install` (`ESTRICTALLOWSCRIPTS`), sur un poste
+comme sur le serveur, au lieu de tourner. Le champ `allowScripts` de
+`package.json` **refuse explicitement** (`false`) les scripts ci-dessous, ce
+qui suffit à les tenir hors d'exécution sans rien casser.
 
 | Paquet | Script | Pourquoi on s'en passe |
 |---|---|---|
@@ -102,7 +101,7 @@ script non couvert en l'avertissant seulement.
 son binaire vient de `@img/sharp-<plateforme>` —, si bien que rien ne change
 aujourd'hui.
 
-Un nouveau paquet à script apparaîtra de nouveau dans l'avertissement : le
+Un nouveau paquet à script fera échouer l'installation (`ESTRICTALLOWSCRIPTS`) : le
 relire (`npm install-scripts ls`), puis le refuser (`npm install-scripts deny
 <pkg>`) ou, s'il en a réellement besoin, l'approuver (`npm install-scripts
 approve <pkg>`, épinglé à la version relue) **et** ajouter `npm rebuild <pkg>`
@@ -162,27 +161,36 @@ L'unité systemd de `pm2 startup` lance `/usr/lib/node_modules/pm2` par
 régénérer. `~/apps/updateBlueGenji.sh` (non versionné) et `./update.sh`
 appellent `npm` et `pm2` par le `PATH` : aucun chemin de Node n'y est écrit.
 
-**Retour arrière** — `sudo` requis ; de quoi le faire est gardé dans
-`~/apps/rollback-node22/` (paquets `nodejs_22.23.2` et `22.23.5` de NodeSource,
-ancien fichier de sources). On réinstalle la **22.23.2**, celle qui a tourné en
-production jusqu'au passage ; la 22.23.5, jamais éprouvée ici, n'est qu'un
-recours si la première refusait de s'installer :
+**Retour arrière** — `sudo` requis. On revient à la **dernière 22.x** du dépôt
+NodeSource signé (ses correctifs de sécurité compris), installée par apt, qui
+vérifie la signature du dépôt — aucun fichier venu d'un dossier de
+l'utilisateur ne passe par `root` :
 
 ```bash
-cd ~/apps/rollback-node22
-sudo cp nodesource.sources.node22 /etc/apt/sources.list.d/nodesource.sources
+sudo sed -i 's/node_24\.x/node_22\.x/' /etc/apt/sources.list.d/nodesource.sources
 sudo apt-get update
-sudo apt-get install --allow-downgrades ./nodejs_22.23.2-1nodesource1_arm64.deb
-node -v                                     # v22.23.2
+apt-cache madison nodejs | grep ' 22\.'      # la plus récente en tête
+sudo apt-get install --allow-downgrades nodejs=<version 22.x relevée>
+node -v                                     # v22.x
+sudo npm install -g npm@11.19.1             # garde allowScripts et strict-allow-scripts
 ~/apps/updateBlueGenji.sh --force           # réinstallation sous Node 22
 pm2 update                                  # démon et applications sous Node 22
 ```
 
-Le paquet de Node 22 ramène **son** npm, le 10.x, et non le npm 12 global
-d'avant le passage (parti avec l'ancien paquet) : npm 10 ignore
-`allowScripts` et exécute tous les scripts d'installation. `./update.sh` n'en
-dépend pas (`--ignore-scripts`, ci-dessus) ; le `sqlite3` du bot, approuvé,
-s'installe de même.
+Le paquet de Node 22 ramène **son** npm, le 10.x, qui ignore `allowScripts`
+et `strict-allow-scripts` : il exécuterait tous les scripts d'installation du
+bot au `npm ci`. D'où le npm 11 réinstallé **avant** le script de
+déploiement — jamais `updateBlueGenji.sh` sous npm 10.
+
+Les paquets `.deb` gardés au passage dans `~/apps/rollback-node22/` ne servent
+que si le dépôt ne sert plus aucune 22.x. Ce dossier appartient à l'utilisateur
+qui fait tourner le site et le bot : ne jamais l'installer tel quel en `root`.
+Le déplacer d'abord hors de sa portée (`sudo mv ~/apps/rollback-node22
+/root/ && sudo chown -R root:root /root/rollback-node22 && sudo chmod 700
+/root/rollback-node22`), puis comparer `sha256sum` de chaque `.deb` à la somme
+`SHA256` publiée par l'index signé (`apt-cache show nodejs=<version>`, tant que
+le dépôt la liste) ; une somme qui diffère, ou qu'on ne peut plus vérifier,
+écarte le paquet.
 
 Le code n'a pas à revenir en arrière : `engines` ne fait qu'avertir
 (`engine-strict` n'est posé nulle part), et aucune API propre à Node 24 n'est

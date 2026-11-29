@@ -66,6 +66,7 @@ describe("classifyChangedFiles", () => {
     [".github/actions/setup/action.yml"],
     ["package.json"],
     ["package-lock.json"],
+    [".npmrc"],
     ["scripts/ci-changed-jobs.cjs"],
     ["scripts/ci-deps-hash.cjs"],
   ])("joue tout quand %s change", (file) => {
@@ -271,5 +272,16 @@ describe("depsHash", () => {
   it("lit les fichiers du dépôt en ligne de commande", () => {
     const out = execFileSync(process.execPath, [HASH_SCRIPT], { cwd: join(__dirname, "..", ".."), encoding: "utf8" });
     expect(out).toMatch(/^[0-9a-f]{64}\n$/);
+  });
+});
+
+describe("jeton du CI", () => {
+  it("checkouts_everyJob_persistCredentialsFalse", () => {
+    const ci = readSource(".github/workflows/ci.yml");
+    const checkouts = ci.match(/uses: actions\/checkout@/g) ?? [];
+    const unpersisted = ci.match(/^\s+persist-credentials: false$/gm) ?? [];
+
+    expect(checkouts.length).toBeGreaterThanOrEqual(5);
+    expect(unpersisted).toHaveLength(checkouts.length);
   });
 });

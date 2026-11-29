@@ -81,3 +81,38 @@ describe("version de Node", () => {
     expect(readme).not.toContain("Node.js 20");
   });
 });
+
+/**
+ * Versions épinglées dont l'`action.yml` déclare `runs.using: node24` (lu sur
+ * GitHub). En épingler une autre, c'est l'ajouter ici après l'avoir lu.
+ */
+const NODE24_ACTIONS = new Set([
+  "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", // v5.1.0
+  "actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444", // v5.0.0
+  "actions/cache@caa296126883cff596d87d8935842f9db880ef25", // v5.1.0
+  "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f", // v6.0.0
+]);
+
+const githubYaml = [
+  ...yamlFiles(".github/workflows", /\.ya?ml$/),
+  ...yamlFiles(".github/actions", /(^|[/\\])action\.ya?ml$/),
+].map(readSource).join("\n");
+
+const remoteUses = [...githubYaml.matchAll(/uses:\s*([^\s#]+)/g)]
+  .map((match) => match[1] ?? "")
+  .filter((target) => !target.startsWith("./"));
+
+describe("actions GitHub", () => {
+  it("actions_everyUses_pinnedByFullSha", () => {
+    expect(remoteUses.length).toBeGreaterThan(0);
+    expect(remoteUses.filter((target) => !/@[0-9a-f]{40}$/.test(target))).toEqual([]);
+  });
+
+  it("actions_everyPinnedUses_onNode24AllowList", () => {
+    expect(remoteUses.filter((target) => !NODE24_ACTIONS.has(target))).toEqual([]);
+  });
+
+  it("workflows_nodeVersionFile_notUsed", () => {
+    expect(githubYaml).not.toContain("node-version-file");
+  });
+});

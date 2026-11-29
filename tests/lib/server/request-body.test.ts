@@ -178,7 +178,9 @@ describe("readImageUploadForm", () => {
    * Le même envoi, déjà sérialisé en octets : la lecture bornée annule alors un
    * simple flux d'octets, et non le générateur multipart d'undici, que certaines
    * versions de Node (24.14) refermaient deux fois (« ReadableStream is already
-   * closed », ERREUR.txt EF-74) — le test ne dépend plus de la version locale.
+   * closed », ERREUR.txt EF-74) — ce cas ne dépend plus de la version locale.
+   * Le flux multipart lui-même reste joué juste après : il passe sous la 24.22
+   * de la production, et le code avale déjà l'échec de `reader.cancel()`.
    */
   async function serializedUpload(size: number): Promise<Request> {
     const form = new FormData();
@@ -199,7 +201,7 @@ describe("readImageUploadForm", () => {
   });
 
   it("readImageUploadForm_streamedMultipartOverLimit_returnsImageTooLarge", async () => {
-    const response = await readImageUploadForm(await serializedUpload(IMAGE_UPLOAD_BODY_MAX_BYTES + 1), 7);
+    const response = await readImageUploadForm(upload(IMAGE_UPLOAD_BODY_MAX_BYTES + 1), 7);
 
     expect((response as Response).status).toBe(400);
     await expect((response as Response).json()).resolves.toEqual({ error: "IMAGE_TOO_LARGE" });

@@ -6,10 +6,11 @@ import { join } from "node:path";
  * Ce que `npm ci` affiche en production, gardé depuis le lockfile.
  *
  * Le serveur et le CI tournent sous le npm 11 de Node 24, qui lit
- * `allowScripts` mais, sans `strict-allow-scripts`, exécute un script non
- * couvert en le signalant seulement (npm 12, que le serveur a eu, le bloquait).
- * Un avertissement se perd dans un journal de CI vert : une dépendance à
- * script ajoutée demain ne se verrait qu'au `./update.sh`. D'où une lecture du lockfile, qui porte
+ * `allowScripts` ; le `.npmrc` y ajoute `strict-allow-scripts=true`, si bien
+ * qu'un script non couvert fait échouer l'installation (comme npm 12 le
+ * bloquait). Le CI installe en `--ignore-scripts` et ne le verrait pas : une
+ * dépendance à script ajoutée demain ne casserait qu'au `./update.sh` ou sur un
+ * poste. D'où une lecture du lockfile, qui porte
  * déjà tout ce qu'il faut (`hasInstallScript`, `os`, les versions résolues).
  * Voir `docs/DEPLOYMENT.md`.
  */
@@ -80,5 +81,18 @@ describe("paquets dépréciés signalés par npm ci", () => {
   it("aucun glob antérieur à la 11 (7 et 10 sont annoncés dépréciés)", () => {
     const old = resolved.filter((p) => p.name === "glob" && Number(p.version.split(".")[0]) < 11);
     expect(old).toEqual([]);
+  });
+});
+
+describe(".npmrc — un script non tranché fait échouer l'installation", () => {
+  const npmrc = readFileSync(join(process.cwd(), ".npmrc"), "utf8");
+
+  it("npmrc_strictAllowScripts_enabled", () => {
+    expect(npmrc).toMatch(/^strict-allow-scripts=true$/m);
+  });
+
+  it("npmrc_noBypass_dangerouslyAllowAllScriptsAbsent", () => {
+    expect(npmrc).not.toContain("dangerously-allow-all-scripts");
+    expect(npmrc).not.toMatch(/^ignore-scripts=false$/m);
   });
 });
