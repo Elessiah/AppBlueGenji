@@ -23,7 +23,9 @@ on:
       - 'LICENSE'
       - 'NOTICE'
 
-# Aucun droit par défaut : chaque job déclare les siens (lecture seule).
+# Aucun droit par défaut : chaque job déclare les siens (lecture seule). Aucun
+# checkout ne laisse le jeton dans `.git/config` (`persist-credentials: false`) :
+# le code de la PR (tests, build) ne peut pas l'y lire.
 permissions: {}
 
 # Sur une PR, une poussée annule la précédente ; sur main, les fusions
@@ -55,11 +57,17 @@ jobs:
       # Seul le script de tri est extrait, et depuis la **base** de la PR : une PR
       # qui le modifie ne choisit pas elle-même ce qu'elle doit passer (et le
       # modifier fait tout jouer, `RUN_ALL`).
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           sparse-checkout: scripts/ci-changed-jobs.cjs
           sparse-checkout-cone-mode: false
+      # Même Node que les autres jobs (`docs/features/NODE_RUNTIME.md`), pas celui
+      # de l'image du runner ; sans cache : rien n'est installé ici.
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
       - name: Classer les fichiers modifiés
         id: filter
         shell: bash  # -eo pipefail : un script en erreur fait échouer le pas, malgré `tee`
@@ -94,7 +102,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       # `next build` ne vérifie que le code de l'application : `tests/` est
@@ -109,7 +119,7 @@ jobs:
       # La clé suit le verrou et la config ; ESLint invalide aussi de lui-même
       # quand sa configuration change.
       - name: Restaurer le cache ESLint
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .next/cache/eslint
           key: eslint-${{ steps.setup.outputs.deps-hash }}-${{ hashFiles('eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
@@ -126,11 +136,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       - name: Restaurer le cache Next
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .next/cache
           key: next-${{ steps.setup.outputs.deps-hash }}-${{ github.sha }}
@@ -153,12 +165,14 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       # Cache de transformation ts-jest, indexé par contenu : sûr à réutiliser.
       - name: Restaurer le cache Jest
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/jest-cache
           key: jest-${{ matrix.shard }}-${{ steps.setup.outputs.deps-hash }}-${{ hashFiles('jest.config.cjs', 'tsconfig*.json') }}-${{ github.sha }}
@@ -175,7 +189,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         id: setup
       - name: Version de Playwright
@@ -185,7 +201,7 @@ jobs:
       # téléchargé s'il existe déjà) ; les tests ne tournent que sur une PR.
       - name: Restaurer Chromium
         id: browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu-24.04-${{ steps.playwright.outputs.version }}
@@ -207,7 +223,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload Playwright report
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: playwright-report
           path: playwright-report/

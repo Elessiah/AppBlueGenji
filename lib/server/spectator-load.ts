@@ -7,7 +7,7 @@
  * rythme des lectures publiques. La décision (seuils, cadences) vit dans le
  * module pur `lib/shared/spectator-view.ts`.
  */
-import { monitorEventLoopDelay, type IntervalHistogram } from "node:perf_hooks";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { openStreamCount } from "@/lib/server/tournament-broadcast";
 import {
   spectatorLoadLevel,
@@ -35,7 +35,8 @@ export const LOOP_DELAY_RESOLUTION_MS = 20;
  */
 export const LOOP_PROBE_IDLE_MS = 5 * 60_000;
 
-let histogram: IntervalHistogram | null = null;
+// Type tiré de la fonction : `@types/node` 24 a renommé `IntervalHistogram` en `ELDHistogram`.
+let histogram: ReturnType<typeof monitorEventLoopDelay> | null = null;
 let sampleTimer: ReturnType<typeof setInterval> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 /** Dernière activité publique (lecture servie, ou mesure de la charge). */

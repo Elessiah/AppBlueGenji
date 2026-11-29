@@ -66,6 +66,7 @@ describe("classifyChangedFiles", () => {
     [".github/actions/setup/action.yml"],
     ["package.json"],
     ["package-lock.json"],
+    [".npmrc"],
     ["scripts/ci-changed-jobs.cjs"],
     ["scripts/ci-deps-hash.cjs"],
   ])("joue tout quand %s change", (file) => {
@@ -206,7 +207,7 @@ describe("workflow CI", () => {
 
   it("indexe node_modules sur l'empreinte des dépendances et n'installe qu'en cas d'absence", () => {
     expect(setup).toContain("path: node_modules");
-    expect(setup).toContain("node20-${{ steps.deps.outputs.hash }}");
+    expect(setup).toContain("node24-${{ steps.deps.outputs.hash }}");
     expect(setup).toMatch(/hash=\$\(node scripts\/ci-deps-hash\.cjs\)\n\s+echo "hash=\$hash"/);
     expect(setup).toContain("if: steps.node-modules.outputs.cache-hit != 'true'");
     expect(setup).toContain("run: npm ci --ignore-scripts");
@@ -237,7 +238,7 @@ describe("workflow CI", () => {
 
 describe("depsHash", () => {
   const HASH_SCRIPT = join(__dirname, "..", "..", "scripts", "ci-deps-hash.cjs");
-  const { depsHash } = require(HASH_SCRIPT) as { depsHash: (pkg: string, lock: string) => string };
+  const { depsHash } = require(HASH_SCRIPT) as { depsHash: (pkg: string, lock: string, nodeMajor?: string) => string };
   const pkg = (version: string, deps: Record<string, string> = { next: "^15" }) =>
     JSON.stringify({ name: "x", version, dependencies: deps });
   const lock = (version: string, next = "15.5.27") =>
@@ -255,6 +256,11 @@ describe("depsHash", () => {
     expect(depsHash(pkg("1.0.0"), lock("1.0.0"))).not.toBe(depsHash(pkg("1.0.0"), lock("1.0.0", "15.5.28")));
   });
 
+  it("change avec la version majeure de Node, pour tous les caches qui en dérivent", () => {
+    expect(depsHash(pkg("1.0.0"), lock("1.0.0"), "24")).not.toBe(depsHash(pkg("1.0.0"), lock("1.0.0"), "26"));
+    expect(depsHash(pkg("1.0.0"), lock("1.0.0"), "24")).toBe(depsHash(pkg("1.0.1"), lock("1.0.1"), "24"));
+  });
+
   it("tolère un verrou sans racine", () => {
     expect(depsHash(pkg("1"), JSON.stringify({ version: "1" }))).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -266,5 +272,16 @@ describe("depsHash", () => {
   it("lit les fichiers du dépôt en ligne de commande", () => {
     const out = execFileSync(process.execPath, [HASH_SCRIPT], { cwd: join(__dirname, "..", ".."), encoding: "utf8" });
     expect(out).toMatch(/^[0-9a-f]{64}\n$/);
+  });
+});
+
+describe("jeton du CI", () => {
+  it("checkouts_everyJob_persistCredentialsFalse", () => {
+    const ci = readSource(".github/workflows/ci.yml");
+    const checkouts = ci.match(/uses: actions\/checkout@/g) ?? [];
+    const unpersisted = ci.match(/^\s+persist-credentials: false$/gm) ?? [];
+
+    expect(checkouts.length).toBeGreaterThanOrEqual(5);
+    expect(unpersisted).toHaveLength(checkouts.length);
   });
 });

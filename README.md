@@ -22,7 +22,7 @@ Site de l'association **BlueGenji Esport** : tournois amateurs francophones sur 
 
 ## Prérequis
 
-- Node.js 20+
+- Node.js 24+
 - MySQL 8+ (ou MariaDB 11+)
 - Le bot `blueGenjiBot` démarré avec son API interne, pour les codes de connexion et les messages Discord (le site fonctionne sans, en mode dégradé)
 

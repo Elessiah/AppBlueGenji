@@ -54,7 +54,7 @@ describe("workflow de bump de version", () => {
 
   it("pousse commit et tag ensemble, recalculés sur main à chaque essai", () => {
     expect(workflow).toContain("git reset -q --hard origin/main");
-    expect(workflow).toContain('git push --atomic origin HEAD:main "refs/tags/$version"');
+    expect(workflow).toContain('git_auth push --atomic origin HEAD:main "refs/tags/$version"');
   });
 
   it("reprend la version déjà posée pour la PR au lieu d'en monter une seconde", () => {
@@ -80,6 +80,25 @@ describe("workflow de bump de version", () => {
     for (const action of workflow.match(/uses: \S+/g) ?? []) {
       expect(ci).toContain(action);
     }
+  });
+});
+
+describe("jeton d'écriture du bump", () => {
+  const checkout = workflow.slice(workflow.indexOf("uses: actions/checkout@"), workflow.indexOf("uses: actions/setup-node@"));
+
+  it("checkout_versionBump_doesNotPersistToken", () => {
+    expect(checkout).toContain("persist-credentials: false");
+    expect(checkout).not.toMatch(/^\s*token:/m);
+  });
+
+  it("gitRemoteCalls_versionBump_goThroughMaskedGitAuth", () => {
+    expect(workflow).toContain('echo "::add-mask::$auth"');
+    expect(workflow).toContain('git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"; }');
+    expect(workflow).not.toMatch(/^\s*(if\s+)?git (fetch|push)\b/m);
+  });
+
+  it("setupNode_versionBump_noPackageManagerCache", () => {
+    expect(workflow).toContain("package-manager-cache: false");
   });
 });
 
