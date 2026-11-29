@@ -1,7 +1,12 @@
 import { describe, expect, it } from "@jest/globals";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NotLeaderHintRegion } from "@/components/match-launch/NotLeaderHintRegion";
-import { showsNotLeaderHint, type MatchLaunchPhase, type MatchLaunchViewerRole } from "@/lib/shared/match-launch";
+import {
+  showsNotLeaderHint,
+  showsReadyConfirmation,
+  type MatchLaunchPhase,
+  type MatchLaunchViewerRole,
+} from "@/lib/shared/match-launch";
 import enLaunch from "@/messages/en/launchModal.json";
 import frLaunch from "@/messages/fr/launchModal.json";
 
@@ -59,5 +64,26 @@ describe("NotLeaderHintRegion", () => {
   it("droit de « Prêt » ou hors lancement : région vide, toujours rendue", () => {
     expect(region("LOBBY", "TEAM1", true)).toBe(EMPTY_REGION);
     expect(region("LAUNCHED", "TEAM1", false)).toBe(EMPTY_REGION);
+  });
+});
+
+describe("showsReadyConfirmation", () => {
+  it("confirmation ouverte en lancement avec le droit de « Prêt » : affichée", () => {
+    expect(showsReadyConfirmation(true, "LOBBY", { canDeclareReady: true })).toBe(true);
+  });
+
+  it("droit de « Prêt » retiré pendant la confirmation : refermée", () => {
+    expect(showsReadyConfirmation(true, "LOBBY", { canDeclareReady: false })).toBe(false);
+  });
+
+  it("confirmation non demandée : rien", () => {
+    expect(showsReadyConfirmation(false, "LOBBY", { canDeclareReady: true })).toBe(false);
+  });
+
+  it("hors lancement : refermée", () => {
+    expect(showsReadyConfirmation(true, "LAUNCHED", { canDeclareReady: true })).toBe(false);
+    expect(showsReadyConfirmation(true, "SCHEDULED", { canDeclareReady: true })).toBe(false);
+    expect(showsReadyConfirmation(true, "TO_PLAN", { canDeclareReady: true })).toBe(false);
+    expect(showsReadyConfirmation(true, "NONE", { canDeclareReady: true })).toBe(false);
   });
 });

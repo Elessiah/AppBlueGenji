@@ -981,6 +981,19 @@ export const MATCH_LAUNCH_OPEN_EVENT = "bg:match-launch-open";
 export const MATCH_LAUNCH_REFRESH_EVENT = "bg:match-launch-refresh";
 
 /**
+ * La confirmation du « Prêt » ne s'affiche qu'en lancement et tant que le lecteur
+ * garde le droit de déclarer : un rôle d'équipe retiré en direct (relève du flux)
+ * la referme, au lieu de laisser un bouton « Confirmer » voué au refus 403.
+ */
+export function showsReadyConfirmation(
+  confirming: boolean,
+  phase: MatchLaunchPhase,
+  viewer: { canDeclareReady: boolean },
+): boolean {
+  return confirming && phase === "LOBBY" && viewer.canDeclareReady;
+}
+
+/**
  * L'indice « le capitaine, un manager ou le propriétaire déclare prête » ne
  * s'adresse qu'au joueur d'une engagée qui ne peut pas la déclarer prête lui-même
  * (rôle `TEAM1`/`TEAM2`, `canDeclareReady` faux), en lancement. Un arbitre du

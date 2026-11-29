@@ -397,6 +397,19 @@
   display: none;
 }
 
+/* Hors de la barre d'actions (toujours montée, voir `NotLeaderHintRegion`) :
+   même fond et même marge que la barre, qu'elle précède sans filet. */
+.hintLive {
+  flex-shrink: 0;
+  padding: 14px var(--modal-pad) 0;
+  background: var(--cyber-bg-1, #0c0f14);
+  border-top: 1px solid var(--line-soft, rgba(255, 255, 255, 0.08));
+}
+
+.hintLive:not(:empty) + .footer {
+  border-top: 0;
+}
+
 .hint {
   margin: 0;
   font-size: 13px;

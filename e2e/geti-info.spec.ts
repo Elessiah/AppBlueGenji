@@ -11,6 +11,16 @@ import { test, expect, type Page } from "./helpers/test";
  */
 const GETI_INVITE = "https://discord.gg/geti-geeking-time-318519377752227840";
 
+/**
+ * Sous plusieurs workers, le serveur de développement rend chaque page de GETI
+ * en 3 à 13 s (mesuré, `GET /geti-info/lfp … in 11943ms`) : un test qui enchaîne
+ * plusieurs rendus (chargement, filtre au clavier, réinitialisation) prenait
+ * 27-28 s quand il passait et dépassait les 30 s par défaut une passe sur deux,
+ * alors qu'il réussit seul. Seuls ces tests-là reçoivent ce budget : un test qui
+ * pend ailleurs échoue toujours à 30 s.
+ */
+const MULTI_RENDER_TIMEOUT = 60_000;
+
 /** Sans base (CI), la liste est indisponible et ses filtres ne sont pas rendus : ces contrôles ne jouent pas. */
 async function skipWithoutList(page: Page): Promise<void> {
   const unavailable = await page.getByTestId("geti-count").filter({ hasText: /non chargées|not loaded/ }).count();
@@ -18,14 +28,6 @@ async function skipWithoutList(page: Page): Promise<void> {
 }
 
 test.describe("GETI Info — page publique", () => {
-  // Sous plusieurs workers, le serveur de développement rend chaque page de GETI
-  // en 3 à 13 s (mesuré, `GET /geti-info/lfp … in 11943ms`) : un test qui
-  // enchaîne trois rendus (chargement, filtre au clavier, réinitialisation)
-  // prenait 27-28 s quand il passait et dépassait les 30 s par défaut une passe
-  // sur deux, alors qu'il réussit seul. Le budget est élargi pour ce seul fichier :
-  // un test qui pend ailleurs échoue toujours à 30 s.
-  test.describe.configure({ timeout: 60_000 });
-
   test("six catégories, chacune à son adresse", async ({ page }) => {
     await page.goto("/geti-info");
     await expect(page.getByRole("heading", { level: 1, name: /GETI Info/ })).toBeVisible();
@@ -115,6 +117,7 @@ test.describe("GETI Info — page publique", () => {
   });
 
   test("un filtre coché au clavier s'écrit dans l'adresse, et se réinitialise", async ({ page }) => {
+    test.setTimeout(MULTI_RENDER_TIMEOUT);
     await page.goto("/geti-info/lfp");
     await skipWithoutList(page);
     const filters = page.getByRole("form", { name: "Filtres" });
@@ -179,7 +182,10 @@ test.describe("GETI Info — page publique", () => {
   // Un chargement de moins que lorsque ce test suivait le précédent : sous plusieurs
   // workers, chaque rendu du serveur de développement coûte jusqu'à ~13 s.
   test("base seedée : page au-delà de la dernière", async ({ page }) => {
-    await page.goto("/geti-info/lfp?p=50");
+    test.setTimeout(MULTI_RENDER_TIMEOUT);
+    // Page 1000 : au-delà de la dernière quel que soit le volume seedé (30 annonces
+    // par page), la page de repli se lit sur le lien que le serveur calcule.
+    await page.goto("/geti-info/lfp?p=1000");
     // Le compteur des résultats porte le total même au-delà de la dernière page :
     // attendu rendu, il dit sans recharger la page 1 s'il y a des annonces (« Aucune
     // annonce » et « Annonces non chargées » n'ont pas de chiffre).
@@ -189,9 +195,13 @@ test.describe("GETI Info — page publique", () => {
     const beyond = page.getByTestId("geti-beyond");
     await expect(beyond).toContainText("Cette page n'existe plus");
     await expect(page.getByRole("navigation", { name: /pagination|pages/i })).toHaveCount(0);
-    await expect(page.getByText(/Page 50 sur/)).toHaveCount(0);
-    await beyond.getByRole("link", { name: "Aller à la page 1" }).click();
-    await expect(page).toHaveURL(/\/geti-info\/lfp$/);
+    await expect(page.getByText(/Page 1000 sur/)).toHaveCount(0);
+    const back = beyond.getByRole("link", { name: /^Aller à la page \d+$/ });
+    const last = Number(/\d+/.exec(await back.innerText())?.[0]);
+    expect(last).toBeGreaterThanOrEqual(1);
+    expect(last).toBeLessThan(1000);
+    await back.click();
+    await expect(page).toHaveURL(last === 1 ? /\/geti-info\/lfp$/ : new RegExp(String.raw`/geti-info/lfp\?p=${last}$`));
     await expect(page.getByTestId("geti-post").first()).toBeVisible();
   });
 
