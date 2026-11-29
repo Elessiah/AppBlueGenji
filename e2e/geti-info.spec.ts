@@ -162,12 +162,19 @@ test.describe("GETI Info — page publique", () => {
     await expect(posts.filter({ hasText: "jeudi 20h" })).toHaveCount(0);
   });
 
-  test("base seedée : texte hors extraits, page au-delà de la dernière", async ({ page }) => {
+  test("base seedée : texte hors extraits", async ({ page }) => {
     await page.goto("/geti-info/lfp");
     test.skip((await page.getByTestId("geti-post").count()) === 0, "Aucune annonce : base absente ou non seedée."); // NOSONAR typescript:S1607 — skip conditionnel, sa raison est le second argument
     await expect(page.locator("div[data-nosnippet] [data-testid=geti-post]").first()).toBeVisible();
+  });
 
+  // Un chargement de moins que lorsque ce test suivait le précédent : sous plusieurs
+  // workers, chaque rendu du serveur de développement coûte jusqu'à ~13 s.
+  test("base seedée : page au-delà de la dernière", async ({ page }) => {
     await page.goto("/geti-info/lfp?p=50");
+    // Le compteur de l'onglet dit s'il y a des annonces sans recharger la page 1.
+    const tab = page.getByRole("navigation", { name: "Je cherche" }).getByRole("link", { name: /^Un joueur , [1-9]\d* annonce/ });
+    test.skip((await tab.count()) === 0, "Aucune annonce : base absente ou non seedée."); // NOSONAR typescript:S1607 — skip conditionnel, sa raison est le second argument
     const beyond = page.getByTestId("geti-beyond");
     await expect(beyond).toContainText("Cette page n'existe plus");
     await expect(page.getByRole("navigation", { name: /pagination|pages/i })).toHaveCount(0);
