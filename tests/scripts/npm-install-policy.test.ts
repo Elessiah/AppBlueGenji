@@ -5,11 +5,11 @@ import { join } from "node:path";
 /**
  * Ce que `npm ci` affiche en production, gardé depuis le lockfile.
  *
- * Le serveur tourne sous npm 12, qui bloque les scripts d'installation non
- * couverts par `allowScripts` et le signale à chaque déploiement. Le CI, lui,
- * tourne sous npm 10 : il ignore le champ, exécute tous les scripts et
- * n'affiche rien — une dépendance à script ajoutée demain passerait au vert et
- * ne se verrait qu'au `./update.sh`. D'où une lecture du lockfile, qui porte
+ * Le serveur et le CI tournent sous le npm 11 de Node 24, qui lit
+ * `allowScripts` mais, sans `strict-allow-scripts`, exécute un script non
+ * couvert en le signalant seulement (npm 12, que le serveur a eu, le bloquait).
+ * Un avertissement se perd dans un journal de CI vert : une dépendance à
+ * script ajoutée demain ne se verrait qu'au `./update.sh`. D'où une lecture du lockfile, qui porte
  * déjà tout ce qu'il faut (`hasInstallScript`, `os`, les versions résolues).
  * Voir `docs/DEPLOYMENT.md`.
  */

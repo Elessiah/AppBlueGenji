@@ -206,7 +206,7 @@ describe("workflow CI", () => {
 
   it("indexe node_modules sur l'empreinte des dépendances et n'installe qu'en cas d'absence", () => {
     expect(setup).toContain("path: node_modules");
-    expect(setup).toContain("node20-${{ steps.deps.outputs.hash }}");
+    expect(setup).toContain("node24-${{ steps.deps.outputs.hash }}");
     expect(setup).toMatch(/hash=\$\(node scripts\/ci-deps-hash\.cjs\)\n\s+echo "hash=\$hash"/);
     expect(setup).toContain("if: steps.node-modules.outputs.cache-hit != 'true'");
     expect(setup).toContain("run: npm ci --ignore-scripts");

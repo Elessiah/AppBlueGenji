@@ -1,0 +1,21 @@
+# Version de Node.js
+
+Le site **et** le bot tournent sous **Node.js 24 LTS** (maintenu jusqu'en avril 2028). Node 20 est en fin de vie depuis le 30 avril 2026 ; la production tournait sous Node 22, le CI sous Node 20 — trois versions pour un même code.
+
+## Où la version est fixée
+
+| Endroit | Valeur | Rôle |
+|---|---|---|
+| `package.json` → `engines.node` | `>=24` | annonce la version minimale ; `npm ci` avertit (sans échouer, `engine-strict` n'est posé nulle part) sous un Node plus ancien |
+| `package.json` → `@types/node` | `^24` | les types décrivent l'API de Node 24, ni plus ancienne ni plus récente |
+| `.github/actions/setup/action.yml` | `node-version: '24'`, clé de cache `node24-…` | tous les jobs du CI (`CI.md`) ; la clé change avec la version majeure, un `node_modules` d'une autre version n'est jamais repris |
+| `.github/workflows/version-bump.yml` | `node-version: '24'` | le bump à la fusion (`VERSIONING.md`) |
+| `README.md` | « Node.js 24+ » | prérequis du poste de développement |
+
+Le bot suit la même règle dans son dépôt (`engines`, `ci.yml`, `version-bump.yml`).
+
+`tests/scripts/node-runtime.test.ts` garde ces endroits d'accord : `engines` et `@types/node` sur la même version majeure que le CI, aucun `node-version` resté en arrière. Monter de version, c'est changer **tous** ces endroits ensemble, puis le serveur.
+
+## Le serveur
+
+Node 24 vient du dépôt APT NodeSource (`/usr/bin/node`), pour pm2, le site et le bot ; les applications ne passent à la nouvelle version qu'au `pm2 update` qui suit le `npm ci`. Procédure, `sudo` compris, et retour arrière vers Node 22 : `docs/DEPLOYMENT.md` § « Version de Node.js sur le serveur ». npm 11 (celui de Node 24) exécute un script d'installation non couvert par `allowScripts` en l'avertissant, là où npm 12 le bloquait : § « `npm ci` : scripts d'installation ».
