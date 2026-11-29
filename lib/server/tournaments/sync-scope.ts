@@ -45,11 +45,20 @@ import type { TournamentRow } from "./_internal";
 /** Prédicats de report (`./score-report-sql`), réexportés pour les appelants existants. */
 export { BOTH_REPORTED_SQL, SINGLE_REPORT_SQL };
 
+/** Les deux engagées du match `m` sont prêtes (une fantôme l'est d'office). */
+const TEAMS_READY_SQL = `(m.team1_ready_at IS NOT NULL
+                         OR EXISTS (SELECT 1 FROM bg_teams g1 WHERE g1.id = m.team1_id AND g1.is_ghost = 1))
+                     AND (m.team2_ready_at IS NOT NULL
+                         OR EXISTS (SELECT 1 FROM bg_teams g2 WHERE g2.id = m.team2_id AND g2.is_ghost = 1))`;
+
 /**
  * Un lancement est **dû** sur ce match (alias `m`, tournoi `t`) : jouable,
  * heure atteinte ou absente — jamais un match **à planifier** —, et soit son
- * appariement a changé, soit son lancement n'est pas ouvert, soit le délai du
- * lancement d'office est écoulé (`maintainMatchLaunches`). Partagé par le
+ * appariement a changé, soit son lancement n'est pas ouvert, soit l'échéance
+ * est passée **avec ses deux engagées prêtes** (`maintainMatchLaunches` le
+ * lance). Une engagée pas prête à l'échéance n'y est pas due : son forfait
+ * revient au balayage de `./launch-forfeit` (`LAUNCH_FORFEIT.md`), et
+ * l'entretien n'aurait rien à faire. Partagé par le
  * balayage passif et par la lecture de l'instantané (`./snapshot`) : deux
  * copies auraient divergé au premier cas ajouté.
  */
@@ -60,7 +69,8 @@ export const DUE_LAUNCH_SQL = `(m.status = 'READY'
   AND (NOT (m.launch_pairing <=> CONCAT(m.team1_id, ':', m.team2_id))
        OR (m.launched_at IS NULL
            AND (m.lobby_opened_at IS NULL
-                OR m.lobby_opened_at <= NOW() - INTERVAL ${LAUNCH_AUTO_DELAY_MINUTES} MINUTE))))`;
+                OR (m.lobby_opened_at <= NOW() - INTERVAL ${LAUNCH_AUTO_DELAY_MINUTES} MINUTE
+                    AND ${TEAMS_READY_SQL})))))`;
 
 type ScheduleRow = RowDataPacket &
   Pick<

@@ -2,6 +2,8 @@ import { describe, expect, it } from "@jest/globals";
 import type { TournamentGame } from "@/lib/shared/types";
 import {
   allPartiesReady,
+  unreadyTeamsAtDeadline,
+  launchDeadlineNotice,
   autoLaunchAt,
   canDeclareTeamReady,
   canPlayersReportScore,
@@ -207,6 +209,49 @@ describe("lancement d'office", () => {
     expect(autoLaunchAt(null)).toBeNull();
     expect(isAutoLaunchDue(null, NOW)).toBe(false);
     expect(autoLaunchAt("illisible")).toBeNull();
+  });
+});
+
+describe("unreadyTeamsAtDeadline — forfait à l'échéance du lancement", () => {
+  it("rend null quand les deux engagées sont prêtes (le match part)", () => {
+    expect(unreadyTeamsAtDeadline({ team1Ready: true, team2Ready: true })).toBeNull();
+  });
+
+  it("désigne la seule engagée qui n'est pas prête", () => {
+    expect(unreadyTeamsAtDeadline({ team1Ready: false, team2Ready: true })).toBe("TEAM1");
+    expect(unreadyTeamsAtDeadline({ team1Ready: true, team2Ready: false })).toBe("TEAM2");
+  });
+
+  it("rend BOTH quand aucune ne l'est (double forfait)", () => {
+    expect(unreadyTeamsAtDeadline({ team1Ready: false, team2Ready: false })).toBe("BOTH");
+  });
+
+  it("ignore casters et arbitre : seules les engagées comptent", () => {
+    const readiness = { team1Ready: true, team2Ready: true, casters: [{ userId: 1, ready: false }], referee: { ready: false } };
+    expect(allPartiesReady(readiness)).toBe(false);
+    expect(unreadyTeamsAtDeadline(readiness)).toBeNull();
+  });
+});
+
+describe("launchDeadlineNotice — libellé de l'échéance dans la modale", () => {
+  const bothReady = { team1Ready: true, team2Ready: true };
+  const onlyTeam2 = { team1Ready: false, team2Ready: true };
+
+  it("annonce le départ quand les deux engagées sont prêtes, à tout lecteur", () => {
+    for (const role of ["TEAM1", "TEAM2", "CASTER", "MATCH_REFEREE", "REFEREE"]) {
+      expect(launchDeadlineNotice(role, bothReady)).toBe("START");
+    }
+  });
+
+  it("avertit l'équipe pas prête de son propre forfait", () => {
+    expect(launchDeadlineNotice("TEAM1", onlyTeam2)).toBe("OWN_FORFEIT");
+    expect(launchDeadlineNotice("TEAM2", { team1Ready: true, team2Ready: false })).toBe("OWN_FORFEIT");
+  });
+
+  it("dit seulement que l'absente perdra, à l'équipe prête, au caster et à l'arbitre", () => {
+    expect(launchDeadlineNotice("TEAM2", onlyTeam2)).toBe("FORFEIT");
+    expect(launchDeadlineNotice("CASTER", onlyTeam2)).toBe("FORFEIT");
+    expect(launchDeadlineNotice("MATCH_REFEREE", { team1Ready: false, team2Ready: false })).toBe("FORFEIT");
   });
 });
 

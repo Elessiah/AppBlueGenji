@@ -32,7 +32,7 @@ describe("matchStartPush", () => {
     const content = matchStartPush(SIDE, "LOBBY");
     expect(content.title).toBe("Ton match commence");
     expect(content.body).toContain("Les Renards contre Team Nova");
-    expect(content.body).toContain("Déclare-toi prêt");
+    expect(content.body).toContain("Ton équipe doit se déclarer prête");
     expect(content.url).toBe("/tournois/7#match-31");
   });
 
@@ -394,5 +394,33 @@ describe("tournamentStaffMessagePush", () => {
     const actual = tournamentStaffMessagePush({ ...input, message: "a".repeat(1200) }, "fr");
 
     expect([...actual.body].length).toBeLessThanOrEqual(240);
+  });
+});
+
+describe("matchStartPush — avertissement du forfait de lancement", () => {
+  const side = {
+    tournamentId: 4,
+    tournamentName: "Coupe BlueGenji",
+    matchId: 9,
+    teamName: "Les Renards",
+    opponentName: "Team Nova",
+    solo: false,
+  };
+
+  it("avertit l'équipe : c'est elle qui doit se déclarer prête, sinon forfait", () => {
+    expect(matchStartPush(side, "LOBBY").body).toContain("Ton équipe doit se déclarer prête, sinon forfait à la fin du lancement.");
+    expect(matchStartPush(side, "LOBBY", "en").body).toContain("Your team must mark itself ready, or it loses by forfeit");
+  });
+
+  it("en tournoi individuel, s'adresse au joueur lui-même", () => {
+    const solo = { ...side, solo: true };
+    expect(matchStartPush(solo, "LOBBY").body).toContain("Déclare-toi prêt, sinon forfait à la fin du lancement.");
+    expect(matchStartPush(solo, "LOBBY", "en").body).toContain("Mark yourself ready, or you lose by forfeit");
+  });
+
+  it("ne parle pas de forfait à un caster", () => {
+    expect(matchStartPush(side, "LOBBY", "fr", "CASTER").body).not.toContain("forfait");
+    expect(matchStartPush(side, "LOBBY", "en", "CASTER").body).not.toContain("forfeit");
+    expect(matchStartPush(side, "LOBBY", "fr", "CASTER").body).toContain("Déclare-toi prêt.");
   });
 });

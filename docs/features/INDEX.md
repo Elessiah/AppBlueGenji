@@ -19,6 +19,7 @@ Une ligne par document de `docs/features/`, rangée par domaine. Lire le documen
 - `REGISTRATION_FILTERS.md` — Conditions d'inscription : effectif minimal, Discord certifié, compte Blizzard.
 - `UNDERFILLED_TOURNAMENTS.md` — Tournoi sans adversaires : 0 ou 1 engagée au coup d'envoi → clos.
 - `MATCH_LAUNCH.md` — Lancement d'un match : lobby, trois « Prêt », contacts, inscription du caster ; option du tournoi (éteinte par défaut) et bouton « Contacts » de la carte.
+- `LAUNCH_FORFEIT.md` — Forfait à l'échéance du lancement (15 min) : une engagée (équipe ou joueur) sans « Prêt » perd le match par forfait, double forfait si aucune ; balayage de 30 s, chaîne d'un forfait d'arbitrage.
 - `MATCH_VOICE.md` — Salons vocaux d'équipe : option du tournoi (éteinte par défaut), salons Discord de 5 places ouverts 15 min avant le match, sans effet sur son lancement, état « Salon vocal : ouvert » (ni qui s'y trouve, ni combien : rien n'est compté).
 - `MATCH_REFEREE.md` — Arbitre désigné d'un match (4e « Prêt », nommé aux seules parties du match), autogestion par match ou par manche, première carte, hôte à gauche et premier ban ; avertissement « sans arbitre » au staff, jamais d'autogestion d'office ; opposition d'un arbitre retenue par le staff (retrait de ses matchs non terminés, arbitrage fermé).
 - `MATCH_CHECK_IN_SETTING.md` — Option « Check-in des matchs » (cochée par défaut, modifiable jusqu'à la clôture, même en cours) : décochée, ni check-in 15 min avant, ni rappel 10 h, ni ligne de check-in ; lue à l'envoi, rallumée sans rattrapage.

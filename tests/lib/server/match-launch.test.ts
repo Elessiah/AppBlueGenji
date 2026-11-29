@@ -64,6 +64,8 @@ const ACCOUNT_SESSION = { playerView: false };
 
 type MatchState = {
   id: number;
+  forfeit_team_id?: number | null;
+  double_forfeit?: number;
   tournament_id: number;
   tournament_state: string;
   /** Jeu du tournoi (la condition de cast et d'arbitrage en dépend). */
@@ -678,6 +680,18 @@ describe("setMatchReady", () => {
   it("refuse hors d'un tournoi en cours", async () => {
     state.match = matchState({ tournament_state: "FINISHED" });
     await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("TOURNAMENT_NOT_RUNNING");
+  });
+
+  it("refuse un « Prêt » arrivé après le forfait de lancement, par son propre code", async () => {
+    state.match = matchState({ status: "COMPLETED", lobby_opened_at: STAMP, forfeit_team_id: TEAM1 });
+    await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("MATCH_LAUNCH_FORFEITED");
+    state.match = matchState({ status: "COMPLETED", lobby_opened_at: STAMP, double_forfeit: 1 });
+    await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("MATCH_LAUNCH_FORFEITED");
+  });
+
+  it("un match terminé sur un score garde « pas en lancement »", async () => {
+    state.match = matchState({ status: "COMPLETED", lobby_opened_at: STAMP, launched_at: STAMP });
+    await expect(setMatchReady(42, 1, true, ACCOUNT_SESSION)).rejects.toThrow("MATCH_NOT_IN_LOBBY");
   });
 
   it("refuse avant l'heure de début", async () => {
@@ -1548,9 +1562,54 @@ describe("maintainMatchLaunches", () => {
     expect(state.writes).toEqual([]);
   });
 
-  it("lance d'office un match dont le délai est écoulé", async () => {
+  it("à l'échéance, ne lance pas un match dont une engagée n'est pas prête (forfait prononcé à part)", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+    });
+    await expect(maintainMatchLaunches(connection(), 7)).resolves.toBe(0);
+    expect(state.match?.launched_at).toBeNull();
+  });
+
+  it("à l'échéance, ne lance pas un match dont aucune engagée n'est prête", async () => {
     state.match = matchState({ lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString() });
-    await expect(maintainMatchLaunches(connection(), 7)).resolves.toBe(1);
+    await maintainMatchLaunches(connection(), 7);
+    expect(state.match?.launched_at).toBeNull();
+  });
+
+  it("à l'échéance, lance un match dont les deux engagées sont prêtes, caster pas prêt", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+      team2_ready_at: STAMP,
+      caster_user_id: CASTER,
+    });
+    state.users[CASTER] = ELIGIBLE_CASTER;
+    await maintainMatchLaunches(connection(), 7);
+    expect(casterOf(state)).toBe(CASTER);
+    expect(casterReadyOf(state)).toBeNull();
+    expect(state.match?.launched_at).toBe(STAMP);
+  });
+
+  it("avant l'échéance, attend le caster même quand les deux engagées sont prêtes", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+      team2_ready_at: STAMP,
+      caster_user_id: CASTER,
+    });
+    state.users[CASTER] = ELIGIBLE_CASTER;
+    await maintainMatchLaunches(connection(), 7);
+    expect(state.match?.launched_at).toBeNull();
+  });
+
+  it("à l'échéance, lance un match dont l'engagée absente est une fantôme", async () => {
+    state.match = matchState({
+      lobby_opened_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+      team1_ready_at: STAMP,
+      team2_is_ghost: 1,
+    });
+    await maintainMatchLaunches(connection(), 7);
     expect(state.match?.launched_at).toBe(STAMP);
   });
 
@@ -3198,6 +3257,7 @@ describe("salons vocaux d'équipe : le départ n'en dépend pas (`MATCH_VOICE.md
       start_at: new Date(Date.now() - 60 * 60_000).toISOString(),
       lobby_opened_at: new Date(Date.now() - 60 * 60_000).toISOString(),
       team1_ready_at: STAMP,
+      team2_ready_at: STAMP,
     });
     await maintainMatchLaunches(connection(), 7);
     expect(state.match?.launched_at).toBe(STAMP);

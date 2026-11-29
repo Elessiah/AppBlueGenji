@@ -206,7 +206,7 @@
     },
     "launchPhase": {
       "label": "Phase de lancement des matchs",
-      "description": "Allumée : à son heure, chaque match attend que les deux équipes (et chacun de ses casters) cliquent « Prêt » ; l'arbitrage peut le forcer, et il part d'office après {launchDelay} minutes. Éteinte (par défaut) : un match part dès son heure ou, sans heure, dès que ses deux adversaires sont connus (sauf planification par l'arbitrage).",
+      "description": "Allumée : à son heure, chaque match attend que les deux équipes (et chacun de ses casters) cliquent « Prêt » ; l'arbitrage peut le forcer ; après {launchDelay} minutes, l'engagé (équipe ou joueur) qui n'a pas cliqué « Prêt » perd le match par forfait ; si les deux l'ont fait, il part, même sans caster. Éteinte (par défaut) : un match part dès son heure ou, sans heure, dès que ses deux adversaires sont connus (sauf planification par l'arbitrage).",
       "scope": "Modifiable jusqu'au début du tournoi, puis figée.",
       "locked": "Le tournoi a commencé : l'option n'est plus modifiable."
     },

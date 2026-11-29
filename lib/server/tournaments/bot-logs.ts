@@ -97,7 +97,8 @@ export type PendingBotLog =
   | { kind: "forfeit"; tournamentId: number; teamId: number }
   // `staffValidated` : tranché par « Valider le résultat » (`markResultValidatedByStaff`).
   // `deadlineForfeit` : double forfait d'une date butoir passée (`markDeadlineForfeit`).
-  | { kind: "match_finished"; matchId: number; staffValidated?: boolean; deadlineForfeit?: boolean }
+  // `launchForfeit` : forfait d'une engagée pas prête à l'échéance du lancement (`markLaunchForfeit`).
+  | { kind: "match_finished"; matchId: number; staffValidated?: boolean; deadlineForfeit?: boolean; launchForfeit?: boolean }
   | { kind: "score_conflict"; matchId: number; claimId?: number }
   | { kind: "score_report_stalled"; matchId: number; claimId?: number }
   // `pairing` : l'appariement lancé — une alerte par appariement, pas par match.
@@ -295,6 +296,12 @@ const staffValidatedMatches = createTransactionState<Set<number>>(() => new Set(
 const deadlineForfeitMatches = createTransactionState<Set<number>>(() => new Set());
 
 /**
+ * Manches closes par forfait faute de « Prêt » à l'échéance du lancement
+ * (`./launch-forfeit`) dans la transaction en cours (`markLaunchForfeit`).
+ */
+const launchForfeitMatches = createTransactionState<Set<number>>(() => new Set());
+
+/**
  * Ordre des passages : chaque `flushBotLogs` range ses lignes de journal
  * **après** celles du passage précédent, c'est-à-dire dans l'ordre des commits.
  * Sans lui, deux transactions rapprochées (score de la finale, puis clôture par
@@ -396,6 +403,15 @@ export function markDeadlineForfeit(connection: PoolConnection, matchId: number)
   deadlineForfeitMatches.ensure(connection).add(matchId);
 }
 
+/**
+ * Note que la transaction en cours vient de clore une manche par forfait d'une
+ * engagée (ou des deux) pas prête à l'échéance du lancement : sa ligne « Match
+ * terminé » en dit la raison. En mémoire et synchrone.
+ */
+export function markLaunchForfeit(connection: PoolConnection, matchId: number): void {
+  launchForfeitMatches.ensure(connection).add(matchId);
+}
+
 /** Jette les lignes réservées : la transaction n'a pas abouti. */
 export function discardBotLogs(connection: PoolConnection): void {
   pending.discard(connection);
@@ -411,6 +427,7 @@ export function discardBotLogs(connection: PoolConnection): void {
   resolvedMatches.discard(connection);
   staffValidatedMatches.discard(connection);
   deadlineForfeitMatches.discard(connection);
+  launchForfeitMatches.discard(connection);
   // Et toute autre file « après commit » (`./transaction-state`), branchée ici ou non.
   clearTransactionStates(connection);
 }
@@ -525,11 +542,13 @@ export function flushBotLogs(connection: PoolConnection): void {
   flushProdChanges(connection);
   const validated = staffValidatedMatches.take(connection);
   const deadlineForfeits = deadlineForfeitMatches.take(connection);
+  const launchForfeits = launchForfeitMatches.take(connection);
   const queue = (pending.take(connection) ?? []).map((entry) => {
     if (entry.kind !== "match_finished") return entry;
     let marked: PendingBotLog = entry;
     if (validated?.has(entry.matchId)) marked = { ...marked, staffValidated: true };
     if (deadlineForfeits?.has(entry.matchId)) marked = { ...marked, deadlineForfeit: true };
+    if (launchForfeits?.has(entry.matchId)) marked = { ...marked, launchForfeit: true };
     return marked;
   });
   const settled = resolvedMatches.take(connection) ?? new Set<number>();
@@ -1610,6 +1629,7 @@ async function resolveMatchFinishedLog(
     doubleForfeit,
     staffValidated: entry.staffValidated === true,
     deadlineForfeit: entry.deadlineForfeit === true,
+    launchForfeit: entry.launchForfeit === true,
     mapPoints: forfeit || doubleForfeit ? null : parseLoggedMapPoints(match.final_map_points),
   });
   return { message, tournamentId: Number(match.tournament_id) };

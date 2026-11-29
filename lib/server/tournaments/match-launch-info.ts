@@ -39,6 +39,7 @@ import {
   exposesMatchContacts,
   matchLaunchPhase,
   readsContactsEarly,
+  unreadyTeamsAtDeadline,
   pickLaunchContacts,
   type ContactCandidate,
   type LaunchCaster,
@@ -389,17 +390,19 @@ function casterContactsRole(
 /**
  * Lance d'office ce qui doit l'être avant de répondre : la modale interroge
  * toutes les quelques secondes, et sans ce passage un lancement d'office
- * attendrait que quelqu'un ouvre la liste des tournois.
+ * attendrait que quelqu'un ouvre la liste des tournois. À l'échéance, une
+ * engagée pas prête ne relance pas l'entretien (il n'aurait rien à faire) :
+ * son match est rangé dans `forfeits`, que l'appelant prononce **après** avoir
+ * rendu sa connexion (`forfeitDueLaunches`) — jamais deux connexions du pool
+ * tenues à la fois par une lecture.
  */
-async function maintainIfDue(connection: PoolConnection, rows: CandidateRow[]): Promise<boolean> {
+async function maintainIfDue(connection: PoolConnection, rows: CandidateRow[], forfeits: DueForfeit[]): Promise<boolean> {
   const now = Date.now();
   const due = new Set<number>();
   for (const row of rows) {
-    if (matchLaunchPhase(toLaunchInput(row), now) !== "LOBBY") continue;
-    const opened = rowLaunchState(row).lobbyOpenedAt;
-    if (opened === null || isAutoLaunchDue(opened, now)) {
-      due.add(Number(row.tournament_id));
-    }
+    const need = launchNeed(row, now);
+    if (need === "FORFEIT") forfeits.push({ tournamentId: Number(row.tournament_id), matchId: Number(row.id) });
+    else if (need === "MAINTAIN") due.add(Number(row.tournament_id));
   }
   for (const tournamentId of due) {
     try {
@@ -439,6 +442,39 @@ async function maintainIfDue(connection: PoolConnection, rows: CandidateRow[]): 
     }
   }
   return due.size > 0;
+}
+
+/** Un match dont le forfait de lancement est dû, relevé par la relève de la modale. */
+type DueForfeit = { tournamentId: number; matchId: number };
+
+/**
+ * Ce que la relève doit à un match lu : rien, l'entretien du tournoi (lancement
+ * à ouvrir, échéance avec deux engagées prêtes), ou le forfait d'une engagée
+ * pas prête à l'échéance (`LAUNCH_FORFEIT.md`).
+ */
+export function launchNeed(row: CandidateRow, now: number): "NONE" | "MAINTAIN" | "FORFEIT" {
+  if (matchLaunchPhase(toLaunchInput(row), now) !== "LOBBY") return "NONE";
+  const launch = rowLaunchState(row);
+  const opened = launch.lobbyOpenedAt;
+  if (opened === null) return "MAINTAIN";
+  if (!isAutoLaunchDue(opened, now)) return "NONE";
+  const unready = unreadyTeamsAtDeadline({
+    team1Ready: launch.team1ReadyAt !== null || Number(row.team1_is_ghost ?? 0) === 1,
+    team2Ready: launch.team2ReadyAt !== null || Number(row.team2_is_ghost ?? 0) === 1,
+  });
+  return unready !== null && Number(row.match_launch_phase ?? 0) === 1 ? "FORFEIT" : "MAINTAIN";
+}
+
+/** Prononce les forfaits dus, un lot par tournoi (jamais d'exception : un échec écarte le match). */
+async function forfeitDueLaunches(forfeits: readonly DueForfeit[], now: number): Promise<void> {
+  if (forfeits.length === 0) return;
+  const byTournament = new Map<number, number[]>();
+  for (const { tournamentId, matchId } of forfeits) {
+    byTournament.set(tournamentId, [...(byTournament.get(tournamentId) ?? []), matchId]);
+  }
+  const { forfeitLaunchesIfDue } = await import("./launch-forfeit");
+  // Un lot par tournoi, comme le balayage : une seule chaîne pour la manche.
+  for (const [tournamentId, matchIds] of byTournament) await forfeitLaunchesIfDue(tournamentId, matchIds, now);
 }
 
 /** `ROLLBACK` raté : jamais rejouée par `retryOnDeadlock` (l'erreur d'origine en `cause`). */
@@ -1040,10 +1076,11 @@ async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null):
 
   const revokedCasts: { matchId: number; casterId: number }[] = [];
   const revokedReferees: RevokedReferee[] = [];
+  const forfeits: DueForfeit[] = [];
   const launches = await withConnection(async (connection) => {
     let rows = await loadCandidates(connection, viewer.id, matchId, referee);
     if (rows.length === 0) return [];
-    if (await maintainIfDue(connection, rows)) {
+    if (await maintainIfDue(connection, rows, forfeits)) {
       rows = await loadCandidates(connection, viewer.id, matchId, referee);
       if (rows.length === 0) return [];
     }
@@ -1144,6 +1181,12 @@ async function readViewerLaunches(viewer: LaunchViewer, matchId: number | null):
   }
   // Les matchs partis sans arbitre sont signalés ensemble, par manche.
   await queueDeferredNoRefereeAlerts(undecided);
+  // Forfaits de lancement dus, connexion de la lecture rendue, **sans les
+  // attendre** : la réponse ne porte pas la durée de la chaîne (ni l'attente du
+  // verrou du tournoi) ; la relève suivante de la modale montre le match clos.
+  void forfeitDueLaunches(forfeits, Date.now()).catch((error: unknown) => {
+    console.warn("[match-launch] forfaits de lancement non prononcés", failureDiagnostic(error));
+  });
   return launches;
 }
 

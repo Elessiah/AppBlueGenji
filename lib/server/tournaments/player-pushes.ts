@@ -263,7 +263,8 @@ async function runMatchStartSweep(): Promise<number> {
       pushed += await pushTo(
         casterIds,
         "MATCH_START",
-        (locale) => matchStartPush({ ...base, teamName: sides[0].teamName, opponentName: sides[0].opponentName }, phase, locale),
+        (locale) =>
+          matchStartPush({ ...base, teamName: sides[0].teamName, opponentName: sides[0].opponentName }, phase, locale, "CASTER"),
         true,
       );
     }
