@@ -253,6 +253,9 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
       signal: AbortSignal.timeout(BOT_LOGIN_FETCH_TIMEOUT_MS),
     });
   } catch (error) {
+    // Aucune réponse du tout (pas même le `504` que le bot rend lui-même à
+    // son échéance) : bot arrêté ou figé, le contrôle « prêt » gardé est oublié.
+    resetBotReadyCache();
     throw new Error(resolveFailureCode(error));
   }
 
@@ -309,13 +312,19 @@ export async function assertBotReadyForLoginCode(now: number = Date.now()): Prom
   // dizaines de ms, sa file ne doit pas grossir de nos contrôles). Les appels
   // simultanés partagent la même sonde ; un échec n'est **jamais** gardé.
   if (readyUntil > now) return;
-  inflightHealthCheck ??= probeBotReadyForLoginCode().then(
-    () => {
-      readyUntil = Date.now() + BOT_READY_CACHE_MS;
-    },
-  ).finally(() => {
-    inflightHealthCheck = null;
-  });
+  if (!inflightHealthCheck) {
+    // Une sonde partie avant un `resetBotReadyCache` ne remet pas le bot
+    // « prêt » et n'efface pas la sonde qui l'a remplacée.
+    const generation = readyGeneration;
+    const probe: Promise<void> = probeBotReadyForLoginCode().then(
+      () => {
+        if (generation === readyGeneration) readyUntil = Date.now() + BOT_READY_CACHE_MS;
+      },
+    ).finally(() => {
+      if (inflightHealthCheck === probe) inflightHealthCheck = null;
+    });
+    inflightHealthCheck = probe;
+  }
   await inflightHealthCheck;
 }
 
@@ -323,9 +332,16 @@ export async function assertBotReadyForLoginCode(now: number = Date.now()): Prom
 const BOT_READY_CACHE_MS = 5000;
 let readyUntil = 0;
 let inflightHealthCheck: Promise<void> | null = null;
+/** Avancée à chaque oubli : une sonde d'une génération passée ne compte plus. */
+let readyGeneration = 0;
 
-/** Oublie le dernier contrôle réussi (tests). */
+/**
+ * Oublie le dernier contrôle réussi, et rend caduque toute sonde en cours :
+ * appelé quand un envoi ou une recherche montre le bot injoignable ou figé,
+ * pour que la demande suivante le resonde au lieu de dire « envoyé ».
+ */
 export function resetBotReadyCache(): void {
+  readyGeneration += 1;
   readyUntil = 0;
   inflightHealthCheck = null;
 }

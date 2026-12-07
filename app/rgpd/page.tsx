@@ -707,7 +707,7 @@ function RgpdFr({
               <strong>__Host-bg_oauth</strong> — déposé <strong>le temps d&apos;une connexion</strong>{" "}
               par Google, Discord ou Blizzard, et supprimé dès le retour. Il dure dix minutes
               au plus et ne contient qu&apos;un jeton aléatoire à usage unique (protection
-              anti-CSRF), le nom du fournisseur, la page où vous ramener, l&apos;objet de la
+              anti-CSRF), pour Google et Discord un vérificateur PKCE aléatoire à usage unique, le nom du fournisseur, la page où vous ramener, l&apos;objet de la
               connexion (se connecter ou rattacher un compte), si vous avez accepté les conditions
               d&apos;utilisation (avec la version acceptée, et si vous venez de les accepter sur la page de
               connexion) et si la connexion a été lancée depuis une page du site (sans

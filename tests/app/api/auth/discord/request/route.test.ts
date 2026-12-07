@@ -271,6 +271,30 @@ describe("POST /api/auth/discord/request", () => {
     warn.mockRestore();
   });
 
+  it("POST_sendDeliveryUnknown_forgetsBotReadyCache", async () => {
+    jest.mocked(resetBotReadyCache).mockClear();
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new BotDeliveryUnknownError());
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await POST(buildRequest({ discordId: DISCORD_ID }));
+    await flushBackground();
+
+    expect(resetBotReadyCache).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("POST_resolveTimeout504_keepsBotReadyCache", async () => {
+    jest.mocked(resetBotReadyCache).mockClear();
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("BOT_RESOLVE_TIMEOUT"));
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await POST(buildRequest({ handle: "slow_tag" }));
+    await flushBackground();
+
+    expect(resetBotReadyCache).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("POST_dmFailed_keepsBotReadyCache", async () => {
     jest.mocked(resetBotReadyCache).mockClear();
     jest.mocked(sendDiscordLoginCode).mockRejectedValue(new Error("DISCORD_DM_FAILED"));

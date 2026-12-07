@@ -99,12 +99,14 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
  * Le travail en base passe par {@link ISSUE_DB_GATE} : sans place avant
  * `deadlineAt` (fin de l'emplacement de file) moins le délai d'un envoi
  * (`BOT_LOGIN_FETCH_TIMEOUT_MS`), l'émission renonce sans rien écrire
- * (`ISSUE_DB_STALLED`) — l'envoi tient ainsi dans l'emplacement, et la file
- * borne toujours le nombre d'appels au bot en cours.
+ * (`ISSUE_DB_STALLED`) — l'envoi tient dans l'emplacement tant que la base
+ * répond vite ; le travail en base qui suit la place n'a pas de délai, et une
+ * base lente peut repousser l'envoi au-delà, hors de la file.
  *
- * Un bot injoignable pendant l'émission oublie le contrôle « prêt » gardé
- * quelques secondes (`resetBotReadyCache`) : la demande suivante le resonde,
- * et se voit refuser (`BOT_INTERNAL_UNREACHABLE`) plutôt que dire « envoyé ».
+ * Un bot injoignable pendant l'émission, ou un envoi coupé en route, oublie le
+ * contrôle « prêt » gardé quelques secondes (`resetBotReadyCache`) : la
+ * demande suivante le resonde, et se voit refuser (`BOT_INTERNAL_UNREACHABLE`)
+ * plutôt que dire « envoyé ».
  *
  * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
  * qui désignent une personne.
@@ -150,7 +152,12 @@ async function issueCodeAfterReply(handle: string, challengeToken: string, deadl
       await discardDiscordChallenge(issued.challenge.challengeId).catch(() => undefined);
     }
     const code = deliveryUnknown ? "BOT_SEND_TIMEOUT" : issueFailureCode(error);
-    if (code === "BOT_INTERNAL_UNREACHABLE") resetBotReadyCache();
+    // Bot injoignable, ou envoi coupé en route (bot redémarré, délai dépassé) :
+    // la demande suivante le resonde. Une recherche sans réponse du tout l'a
+    // déjà fait (`resolveDiscordUser`) ; un `504` du bot, lui, vient d'un bot
+    // vivant dont des serveurs tardent — et plus souvent pour un tag absent :
+    // il ne change rien au contrôle, qui ne trahit ainsi aucun tag.
+    if (deliveryUnknown || code === "BOT_INTERNAL_UNREACHABLE") resetBotReadyCache();
     // Les issues ordinaires d'un tag absent ou d'un compte plafonné ne sont pas
     // des pannes : seules les autres laissent une trace. Une recherche expirée
     // en laisse une : un bot lent ne se voit nulle part ailleurs, le joueur

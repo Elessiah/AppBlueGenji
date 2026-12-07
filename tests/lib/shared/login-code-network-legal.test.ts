@@ -83,6 +83,20 @@ describe("part de demandes de code par réseau — textes légaux", () => {
   const registerFr = (ref: string) => JSON.stringify(PROCESSING_ACTIVITIES.find((activity) => activity.ref === ref));
   const registerEn = (ref: string) => JSON.stringify(PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === ref));
 
+  it("register_T02_capExceptionNamesNumericIdFrEn", () => {
+    expect(registerFr("T02")).toContain("un compte du serveur, ou un identifiant Discord numérique saisi tel quel");
+    expect(registerEn("T02")).toContain("an account on the server, or a numeric Discord ID entered as is");
+    expect(registerFr("T02")).not.toContain("forcément");
+  });
+
+  it("rgpd_oauthCookie_listsPkceVerifierFrEn", () => {
+    const fr = readFileSync(join(process.cwd(), "app/rgpd/page.tsx"), "utf8");
+    const en = readFileSync(join(process.cwd(), "app/rgpd/RgpdEn.tsx"), "utf8");
+
+    expect(fr).toContain("pour Google et Discord un vérificateur PKCE aléatoire à usage unique");
+    expect(en).toContain("for Google and Discord a single-use random PKCE verifier");
+  });
+
   it("register_T02_uniformReplyQualifiedAtSiteCapFrEn", () => {
     expect(registerFr("T02")).toContain("sauf au plafond journalier du site");
     expect(registerEn("T02")).toContain("except at the site's daily cap");
@@ -109,10 +123,12 @@ describe("part de demandes de code par réseau — textes légaux", () => {
 
     expect(fr).toContain("huit caractères");
     expect(fr).toContain("HMAC-SHA-256 sous un secret du serveur");
-    expect(fr).toContain("dix codes par quart d'heure");
+    expect(fr).toContain(`ne fait pas partir plus de ${BOT_LOGIN_CODES_PER_RECIPIENT} codes par quart d'heure`);
+    expect(fr).toContain("vérificateur, aléatoire et à usage unique, est gardé le temps de la connexion dans le cookie __Host-bg_oauth");
     expect(en).toContain("eight characters");
     expect(en).toContain("HMAC-SHA-256 digest of it under a server secret");
-    expect(en).toContain("ten codes per quarter of an hour");
+    expect(en).toContain(`no more than ${BOT_LOGIN_CODES_PER_RECIPIENT} codes per quarter of an hour`);
+    expect(en).toContain("single-use random verifier is kept for the duration of the login in the __Host-bg_oauth cookie");
   });
 
   it("privacyChange_networkShare_linksBotPolicyWithEnglishLabel", () => {
