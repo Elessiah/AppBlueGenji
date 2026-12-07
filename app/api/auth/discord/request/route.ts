@@ -25,6 +25,7 @@ import { rejectCrossSiteRequest } from "@/lib/server/request-origin";
 import {
   createDiscordLoginChallenge,
   discardDiscordChallenge,
+  isDiscordChallengeToken,
   newLoginChallengeTicket,
   siteLoginCodesPaused,
   type DiscordChallenge,
@@ -33,6 +34,7 @@ import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
 import {
   DISCORD_CODE_ISSUE_SLOT_FLOOR_MS,
+  DISCORD_CODE_MAX_DETACHED_ISSUES,
   DISCORD_CODE_REPLY_FLOOR_MS,
   DISCORD_CODE_REPLY_JITTER_MS,
   holdReplyUntil,
@@ -168,19 +170,28 @@ const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
  */
 const ISSUE_QUEUE = createBoundedTaskQueue(16, 32);
 
-/** Clé commune des demandes sans adresse lisible : une seule part pour toutes. */
+/** Émissions sorties de la file à l'échéance de leur place et encore en cours (`DISCORD_CODE_MAX_DETACHED_ISSUES`). */
+let detachedIssues = 0;
+
+/** Clé commune des demandes sans adresse lisible (hors production) : une seule part pour toutes. */
 const UNATTRIBUTED_NETWORK_KEY = "?";
 
 /**
  * Réseau appelant (`loginCodeNetworkKey`), ou la clé commune s'il est
- * illisible. Illisible en production, c'est un relais mal réglé
- * (`X-Forwarded-For` absent, `TRUSTED_PROXY_HOPS`) : toutes les demandes
- * partagent alors une seule part — une ligne plafonnée le signale.
+ * illisible, ou `null` en production : là, une adresse illisible est un relais
+ * mal réglé (`X-Forwarded-For` absent, `TRUSTED_PROXY_HOPS`), et une part
+ * commune à toutes les demandes fermerait la connexion par code à tout le site
+ * sous un message faux (« trop de comptes depuis ce réseau »). La demande est
+ * alors refusée telle quelle (`503 DISCORD_LOGIN_UNAVAILABLE`), une ligne
+ * plafonnée le signale.
  */
-function callerNetwork(req: Request): string {
+function callerNetwork(req: Request): string | null {
   const network = loginCodeNetworkKey(requestClientIp(req));
   if (network !== null) return network;
-  if (process.env.NODE_ENV === "production") ISSUE_WARNING.warn("UNATTRIBUTED_NETWORK");
+  if (process.env.NODE_ENV === "production") {
+    ISSUE_WARNING.warn("UNATTRIBUTED_NETWORK");
+    return null;
+  }
   return UNATTRIBUTED_NETWORK_KEY;
 }
 
@@ -197,11 +208,22 @@ function callerNetwork(req: Request): string {
 function withSlotFloor(task: () => Promise<void>): () => Promise<void> {
   return async () => {
     const startedAt = Date.now();
+    let done = false;
+    let detached = false;
     // Rattrapée ici : la file ne la suit plus une fois la place rendue.
     void Promise.resolve()
       .then(task)
-      .catch((error: unknown) => ISSUE_WARNING.warn(issueFailureCode(error)));
+      .catch((error: unknown) => ISSUE_WARNING.warn(issueFailureCode(error)))
+      .finally(() => {
+        done = true;
+        if (detached) detachedIssues -= 1;
+      });
     await holdReplyUntil(startedAt, DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
+    // Toujours en cours à l'échéance : comptée hors file jusqu'à sa fin.
+    if (!done) {
+      detached = true;
+      detachedIssues += 1;
+    }
   };
 }
 
@@ -265,14 +287,23 @@ export async function POST(req: Request) {
   // Par réseau (une adresse IPv4, un préfixe IPv6 `/56`) : un abonné IPv6 tire
   // une adresse, et même un `/64`, neufs à chaque requête dans son préfixe.
   const network = callerNetwork(req);
+  if (network === null) return fail("DISCORD_LOGIN_UNAVAILABLE", 503);
   const ipThrottled = enforceRateLimit(DISCORD_CODE_REQUEST_IP_RULE, network === UNATTRIBUTED_NETWORK_KEY ? null : network);
   if (ipThrottled) return ipThrottled;
 
   const startedAt = Date.now();
   try {
-    const body = (await readJsonBody(req, SMALL_JSON_BODY_MAX_BYTES)) as { discordId?: string; handle?: string };
+    const body = (await readJsonBody(req, SMALL_JSON_BODY_MAX_BYTES)) as {
+      discordId?: string;
+      handle?: string;
+      previousChallenge?: unknown;
+    };
     // `handle` = tag Discord ou ID ; `discordId` conservé pour rétrocompat.
     const handle = (body.handle ?? body.discordId ?? "").trim();
+    // Jeton rendu à la demande précédente de ce navigateur : un renvoi pour le
+    // même tag reprend sa place dans la part du réseau. Toute autre valeur
+    // est ignorée (la demande prend alors une place neuve).
+    const previousChallenge = isDiscordChallengeToken(body.previousChallenge) ? body.previousChallenge : null;
 
     // Forme seule, la même pour tout tag : un tag démesuré n'est envoyé ni au
     // bot ni en file.
@@ -287,16 +318,24 @@ export async function POST(req: Request) {
     }
     await assertBotReadyForLoginCode();
 
+    // Émissions restées hors file au-delà de leur place (base lente) : ne
+    // dépend d'aucun tag, se dit comme une file pleine.
+    if (detachedIssues >= DISCORD_CODE_MAX_DETACHED_ISSUES) {
+      ISSUE_WARNING.warn("ISSUE_TASKS_STALLED");
+      throw new Error("DISCORD_LOGIN_BUSY");
+    }
+
     // Part du réseau appelant dans la file commune, comptée dans le temps :
     // ne dépend que de lui, elle peut se dire (429).
     const share = reserveRateLimit(DISCORD_CODE_ISSUE_NETWORK_RULE, network);
     if (share.refused) return networkBusy(share.refused);
 
-    // Part du réseau en cibles distinctes, **sur la saisie et avant toute
-    // résolution** : un tag inconnu y coûte autant qu'un membre, son refus ne
-    // dépend que de l'appelant et se dit (429) — un seul appelant ne remplit
+    // Part du réseau en demandes, **avant toute résolution** : un tag inconnu
+    // y coûte autant qu'un membre, et chaque demande y prend une place (sauf
+    // le renvoi, jeton précédent à l'appui) — son refus ne dépend que de ce
+    // que l'appelant a demandé et se dit (429) ; un seul appelant ne remplit
     // pas le plafond du site (`login-code-network-targets.ts`).
-    const target = admitLoginCodeTarget(network, handle);
+    const target = admitLoginCodeTarget(network, handle, Date.now(), previousChallenge);
     if (!target.admitted) {
       share.refund();
       return networkTargetsExceeded(target.retryAfterMs);
@@ -312,6 +351,7 @@ export async function POST(req: Request) {
       ISSUE_WARNING.warn("ISSUE_QUEUE_FULL");
       throw new Error("DISCORD_LOGIN_BUSY");
     }
+    target.bind(ticket.challengeToken);
     await holdReplyUntil(startedAt, DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS);
     return challengeReply(ticket);
   } catch (error) {

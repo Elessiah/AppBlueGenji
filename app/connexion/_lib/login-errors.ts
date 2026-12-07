@@ -67,8 +67,8 @@ const LOGIN_ERRORS: Readonly<Record<LoginErrorCode, true>> = {
   // File d'émission des codes pleine (rafale sur la route) : rien ne partirait,
   // pour personne. Réessayer plus tard ou passer par OAuth.
   DISCORD_LOGIN_BUSY: true,
-  // Part du réseau en comptes distincts atteinte (`login-code-network-targets.ts`,
-  // quatre heures) : ne dépend que de l'appelant. Le bouton Discord reste ouvert.
+  // Part du réseau en demandes de code atteinte (`login-code-network-targets.ts`,
+  // quatre heures) : ne dépend que de ce que l'appelant a demandé. Le bouton Discord reste ouvert.
   DISCORD_LOGIN_NETWORK_LIMIT: true,
   // Défi absent ou illisible : l'onglet est antérieur à la demande de code, ou
   // la page a été rechargée entre les deux étapes.

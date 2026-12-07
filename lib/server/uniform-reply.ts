@@ -51,6 +51,16 @@ export const DISCORD_CODE_REPLY_JITTER_MS = 250;
 export const DISCORD_CODE_ISSUE_SLOT_FLOOR_MS = 7500;
 
 /**
+ * Émissions qui ont dépassé leur place ({@link DISCORD_CODE_ISSUE_SLOT_FLOOR_MS})
+ * et tournent encore hors de la file, au plus. Une base lente (sauvegarde,
+ * verrous) les ferait s'empiler à seize toutes les 7,5 s et prendre toutes les
+ * connexions du site ; au-delà, toute demande est refusée
+ * (`503 DISCORD_LOGIN_BUSY`), quel que soit le tag. En temps normal aucune
+ * tâche ne dépasse sa place (deux appels au bot bornés à 3 s) : jamais atteint.
+ */
+export const DISCORD_CODE_MAX_DETACHED_ISSUES = 32;
+
+/**
  * Plancher du **refus** de `/api/auth/discord/verify` : un jeton de défi existe
  * pour tout tag (D117), mais sa ligne seulement pour un membre à qui l'on a
  * écrit. Sans plancher, le refus d'un mauvais code durerait quelques

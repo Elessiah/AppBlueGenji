@@ -43,3 +43,16 @@ describe("notifications longues", () => {
     expect(readSource(file)).toContain("LONG_TOAST_DURATION_MS");
   });
 });
+
+describe("renvoi d'un code", () => {
+  it("requestCode_sendsLastChallengeAsPreviousChallenge", () => {
+    // Un renvoi pour le même tag reprend sa place dans la part du réseau
+    // (`login-code-network-targets.ts`) : le jeton rendu est présenté, et
+    // « changer de compte » ne l'oublie pas.
+    const source = readSource("app/connexion/_components/LoginForm.tsx");
+
+    expect(source).toContain("previousChallenge: lastChallenge.current ?? undefined");
+    expect(source).toContain("lastChallenge.current = payload.challenge");
+    expect(source).not.toContain("lastChallenge.current = null");
+  });
+});

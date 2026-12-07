@@ -374,8 +374,8 @@ export function RgpdEn({
           page and its live feed, the browser&apos;s security reports, report without an account, Discord
           login code, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
           /48 networks and a short digest of the browser), to cap their requests: two minutes at most after its last request, thirty-one
-          minutes for a report without an account, sixteen for a Discord code (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — requests at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} distinct
-          Discord tags or IDs, that network and a digest of each, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
+          minutes for a report without an account, sixteen for a Discord code (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
+          requests, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
           bot page&apos;s live feed stays open (same register, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, ...NOTE_STYLE }}>

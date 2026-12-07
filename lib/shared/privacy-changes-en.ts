@@ -1300,10 +1300,10 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
   },
   "2026-12-code-discord-part-par-reseau": {
     linkLabels: ["Read record T02 of the register"],
-    title: "Discord login code: number of accounts targeted per network",
-    summary: `So that a single caller cannot close code login for the whole site, the site limits to ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of distinct Discord tags or IDs a single network can request in ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours.`,
+    title: "Discord login code: number of requests per network",
+    summary: `So that a single caller cannot close code login for the whole site, the site limits to ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of code requests a single network can send in ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours (a code resent to whoever requested it does not count).`,
     details: [
-      `To do so, it keeps in memory only, never in the database or in a log, the network of whoever requests a code (the IPv4 address, or the /56 prefix in IPv6) and a digest of each Discord tag or ID requested from it (HMAC-SHA-256 under a key drawn when the site starts, which never leaves its memory), ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request; a restart of the site erases everything. The rate limits of this request are now also counted per network (the IPv4 address, or the /56 prefix in IPv6); the IP address they hold is still kept sixteen minutes at most, as before. Legal basis: the association's legitimate interest in the security and availability of the service.`,
+      `To do so, it keeps in memory only, never in the database or in a log, the network of whoever requests a code (the IPv4 address, or the /56 prefix in IPv6) and, for each request sent, a digest of the Discord tag or ID requested and of the challenge token returned (HMAC-SHA-256 under a key drawn when the site starts, which never leaves its memory), ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request; a restart of the site erases everything. The rate limits of this request are now also counted per network (the IPv4 address, or the /56 prefix in IPv6); the IP address they hold is still kept sixteen minutes at most, as before. Legal basis: the association's legitimate interest in the security and availability of the service.`,
     ],
   },
 };

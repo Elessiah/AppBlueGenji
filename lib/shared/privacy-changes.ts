@@ -2462,17 +2462,17 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     ],
   },
   {
-    // PQ-1 (revue de sécurité) : part de comptes visés par réseau pour la
+    // PQ-1 (revue de sécurité) : part de demandes par réseau pour la
     // demande de code Discord (`login-code-network-targets.ts`), registre T02
     // et T17, /rgpd § journaux. Datée comme `REGISTER_UPDATED_AT` (mise en
     // ligne) : les avancer ensemble si le déploiement glisse.
     id: "2026-12-code-discord-part-par-reseau",
     publishedAt: "2026-12-09",
-    title: "Code de connexion Discord : nombre de comptes visés par réseau",
+    title: "Code de connexion Discord : nombre de demandes par réseau",
     links: [{ href: "/rgpd/registre#t02", label: "Lire la fiche T02 du registre" }],
-    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de tags ou identifiants Discord distincts qu'un même réseau peut demander en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures.`,
+    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de demandes de code qu'un même réseau peut faire partir en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures (le renvoi d'un code par qui l'a demandé ne compte pas).`,
     details: [
-      `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /56 en IPv6) et une empreinte de chaque tag ou identifiant Discord demandé depuis lui (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout. Les plafonds de débit de cette demande se comptent désormais aussi par réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) ; l'adresse IP qu'ils tiennent reste gardée seize minutes au plus, comme jusqu'ici. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
+      `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout. Les plafonds de débit de cette demande se comptent désormais aussi par réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) ; l'adresse IP qu'ils tiennent reste gardée seize minutes au plus, comme jusqu'ici. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
     ],
   },
 ];

@@ -118,6 +118,10 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
   // doublée) liraient encore `loading` à faux. Les boutons restent focalisables
   // pendant l'envoi (`aria-disabled` + `aria-busy`, pas `disabled` natif).
   const inFlight = useRef(false);
+  // Dernier jeton de défi rendu, gardé même après « changer de compte » : une
+  // nouvelle demande pour le même tag le présente, et le renvoi reprend sa
+  // place dans la part du réseau au lieu d'en prendre une neuve.
+  const lastChallenge = useRef<string | null>(null);
   // Navigation qui n'aboutit pas (serveur lent, échec du chargement) : elle
   // est relancée en chargement complet au bout de ce délai, formulaire fermé.
   const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -253,7 +257,7 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
       const response = await fetch("/api/auth/discord/request", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ handle }),
+        body: JSON.stringify({ handle, previousChallenge: lastChallenge.current ?? undefined }),
       });
       const payload = (await response.json()) as {
         error?: string;
@@ -265,6 +269,7 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
         throw new CodedError(code, loginErrorMessage(code, text));
       }
       setChallenge(typeof payload.challenge === "string" ? payload.challenge : null);
+      if (typeof payload.challenge === "string") lastChallenge.current = payload.challenge;
       setRequested(true);
       // Neutre, pas un succès : la réponse est la même pour tout tag (D117),
       // rien ne dit qu'un code est réellement parti.

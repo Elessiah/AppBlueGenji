@@ -1136,8 +1136,9 @@ export const DISCORD_CODE_REQUEST_IP_RULE: RateLimitRule = {
   name: "discord-code-request-ip",
   limit: 120,
   windowMs: 15 * 60_000,
-  // Réseaux fabriqués en masse : saturer le seau ne rend ses plafonds à personne.
-  overflow: "refuse",
+  // Réseaux fabriqués en masse : saturer le seau n'oublie que la plus ancienne
+  // fenêtre (vider le rendait à tous, refuser fermait la porte à tous).
+  overflow: "evict",
 };
 
 /**
@@ -1153,12 +1154,17 @@ export const DISCORD_CODE_REQUEST_IP_RULE: RateLimitRule = {
  * tâches disait, par l'instant où le refus cessait, si un tag était membre
  * (D117). Douze par minute laissent servie une adresse partagée (salle de
  * tournoi, école, NAT d'opérateur).
+ *
+ * Regroupé par `/56` en IPv6, et non par `/64` : un abonné à domicile reçoit
+ * un `/56`, qui lui valait 256 parts. Limite connue : un opérateur mobile qui
+ * range plusieurs appareils dans un même `/56` les fait partager cette part
+ * (et la part de demandes sur quatre heures) — ils gardent les boutons OAuth.
  */
 export const DISCORD_CODE_ISSUE_NETWORK_RULE: RateLimitRule = {
   name: "discord-code-issue-network",
   limit: 12,
   windowMs: 60_000,
-  overflow: "refuse",
+  overflow: "evict",
 };
 
 /**

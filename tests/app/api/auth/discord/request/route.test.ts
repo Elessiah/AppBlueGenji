@@ -32,6 +32,7 @@ import { DISCORD_CODE_ISSUE_WARNING } from "@/lib/server/throttled-warning";
 import { DISCORD_HANDLE_MAX_LENGTH } from "@/lib/shared/discord-code";
 import {
   DISCORD_CODE_ISSUE_SLOT_FLOOR_MS,
+  DISCORD_CODE_MAX_DETACHED_ISSUES,
   DISCORD_CODE_REPLY_FLOOR_MS,
   DISCORD_CODE_REPLY_JITTER_MS,
   holdReplyUntil,
@@ -51,6 +52,9 @@ jest.mock("@/lib/server/users/account-locale", () => ({
 }));
 
 jest.mock("@/lib/server/users/discord-challenges", () => ({
+  isDiscordChallengeToken: jest.requireActual<typeof import("@/lib/server/users/discord-challenges")>(
+    "@/lib/server/users/discord-challenges",
+  ).isDiscordChallengeToken,
   createDiscordLoginChallenge: jest.fn(),
   discardDiscordChallenge: jest.fn(),
   newLoginChallengeTicket: jest.fn(),
@@ -615,16 +619,18 @@ describe("POST /api/auth/discord/request", () => {
   });
 
   it("POST_networkTargetsExceeded_refundsIssueShare", async () => {
-    // Refusée par la part de cibles, la demande ne coûte rien à la part
-    // d'émissions par minute du réseau.
-    for (let i = 0; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.72", `tag_${i}`);
+    // Refusée par la part de demandes, la demande ne coûte rien à la part
+    // d'émissions par minute du réseau : un renvoi passe encore ensuite.
+    const first = await POST(buildRequest({ handle: "keryan" }, { "x-forwarded-for": "203.0.113.72" }));
+    const { challenge: previousChallenge } = (await first.json()) as { challenge: string };
+    for (let i = 1; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.72", `tag_${i}`);
     for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
       await POST(buildRequest({ handle: `nouveau_${i}` }, { "x-forwarded-for": "203.0.113.72" }));
     }
 
-    const known = await POST(buildRequest({ handle: "tag_0" }, { "x-forwarded-for": "203.0.113.72" }));
+    const resend = await POST(buildRequest({ handle: "keryan", previousChallenge }, { "x-forwarded-for": "203.0.113.72" }));
 
-    expect(known.status).toBe(200);
+    expect(resend.status).toBe(200);
     await flushBackground();
   });
 
@@ -642,16 +648,38 @@ describe("POST /api/auth/discord/request", () => {
     expect(await next.json()).toEqual({ error: "DISCORD_LOGIN_NETWORK_LIMIT" });
   });
 
-  it("POST_sameHandleAgainWhenFull_stillServed", async () => {
-    // Une saisie déjà comptée depuis ce réseau passe toujours, part pleine ou non.
-    admitLoginCodeTarget("203.0.113.71", "keryan");
+  it("POST_sameHandleAgainWithoutChallengeWhenFull_returns429", async () => {
+    // Pas d'exemption pour un tag déjà demandé depuis ce réseau : un voisin
+    // ne lit pas, part pleine, quels tags ont été demandés.
+    await POST(buildRequest({ handle: "keryan" }, { "x-forwarded-for": "203.0.113.71" }));
     for (let i = 1; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.71", `tag_${i}`);
 
     const response = await POST(buildRequest({ handle: "@Keryan" }, { "x-forwarded-for": "203.0.113.71" }));
     await flushBackground();
 
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "DISCORD_LOGIN_NETWORK_LIMIT" });
+  });
+
+  it("POST_resendWithPreviousChallengeWhenFull_served", async () => {
+    // Le renvoi par qui a demandé le code (jeton rendu à l'appui) reprend sa place.
+    const first = await POST(buildRequest({ handle: "keryan" }, { "x-forwarded-for": "203.0.113.74" }));
+    const { challenge: previousChallenge } = (await first.json()) as { challenge: string };
+    for (let i = 1; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.74", `tag_${i}`);
+
+    const response = await POST(buildRequest({ handle: "@Keryan", previousChallenge }, { "x-forwarded-for": "203.0.113.74" }));
+    await flushBackground();
+
     expect(response.status).toBe(200);
     expect(createDiscordLoginChallenge).toHaveBeenCalledWith(DISCORD_ID, "@Keryan", "login", undefined, TICKET.challengeToken);
+  });
+
+  it("POST_malformedPreviousChallenge_takesNewPlace", async () => {
+    for (let i = 0; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.75", `tag_${i}`);
+
+    const response = await POST(buildRequest({ handle: "tag_0", previousChallenge: 42 }, { "x-forwarded-for": "203.0.113.75" }));
+
+    expect(response.status).toBe(429);
   });
 
   it("POST_queueFull_releasesTargetPlace", async () => {
@@ -693,23 +721,36 @@ describe("POST /api/auth/discord/request", () => {
   it("POST_slotHeldToFloor_evenWhileTaskStillRunning", async () => {
     // La place se rend à l'échéance, pas à la fin de la tâche : une recherche
     // encore en cours ne la retient pas au-delà (D117).
-    jest.mocked(resolveDiscordUser).mockReturnValue(new Promise<string>(() => undefined));
+    let finish: (id: string) => void = (_id: string) => undefined;
+    jest.mocked(resolveDiscordUser).mockReturnValue(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    );
 
     await POST(buildRequest({ handle: "lent" }));
     await flushBackground();
 
     expect(holdReplyUntil).toHaveBeenCalledWith(expect.any(Number), DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
+    // Laisse finir la tâche : elle ne reste pas comptée hors file.
+    finish(DISCORD_ID);
+    await flushBackground();
   });
 
-  it("POST_noReadableIpInProduction_logsUnattributedNetwork", async () => {
+  it("POST_noReadableIpInProduction_returns503UnavailableAndLogs", async () => {
+    // Relais mal réglé : une part commune fermerait la porte à tous sous un
+    // message faux ; la demande est refusée telle quelle, sans résolution.
     const env = process.env as Record<string, string | undefined>;
     const previous = env.NODE_ENV;
     env.NODE_ENV = "production";
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      await POST(buildRequest({ handle: "sans_adresse" }));
+      const response = await POST(buildRequest({ handle: "sans_adresse" }));
       await flushBackground();
 
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "DISCORD_LOGIN_UNAVAILABLE" });
+      expect(resolveDiscordUser).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : UNATTRIBUTED_NETWORK");
     } finally {
       env.NODE_ENV = previous;
@@ -744,5 +785,32 @@ describe("POST /api/auth/discord/request", () => {
     expect(warn.mock.calls.flat().join(" ")).not.toContain("panne_");
     warn.mockRestore();
     error.mockRestore();
+  });
+
+  it("POST_detachedTasksAtCap_returns503BusyThenServedOnceFinished", async () => {
+    // Des émissions qui dépassent leur place (base lente) ne s'empilent pas
+    // sans fin hors de la file : au plafond, la demande est refusée pour tous.
+    let finish: (id: string) => void = (_id: string) => undefined;
+    const stuck = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (let i = 0; i < DISCORD_CODE_MAX_DETACHED_ISSUES; i += 1) {
+      await POST(buildRequest({ handle: `lent_${i}` }, { "x-forwarded-for": `198.51.101.${i + 1}` }));
+      await flushBackground();
+    }
+
+    const busy = await POST(buildRequest({ handle: "suivant" }, { "x-forwarded-for": "192.0.2.50" }));
+    finish(DISCORD_ID);
+    for (let i = 0; i < 10; i += 1) await flushBackground();
+    jest.mocked(resolveDiscordUser).mockResolvedValue(DISCORD_ID);
+    const after = await POST(buildRequest({ handle: "suivant" }, { "x-forwarded-for": "192.0.2.50" }));
+
+    expect(busy.status).toBe(503);
+    expect(await busy.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+    expect(after.status).toBe(200);
+    await flushBackground();
+    warn.mockRestore();
   });
 });

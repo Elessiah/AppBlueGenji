@@ -68,7 +68,7 @@
     "DISCORD_LOGIN_CODES_PAUSED": "Login by code is closed for now (too many requests on the site). Log in with one of the buttons above.",
     "DISCORD_LOGIN_UNAVAILABLE": "Login by code is unavailable for now. Log in with one of the buttons above.",
     "DISCORD_LOGIN_BUSY": "Too many code requests right now. Try again in a minute, or log in with one of the buttons above.",
-    "DISCORD_LOGIN_NETWORK_LIMIT": "Too many accounts requested from this network in the last few hours. Log in with one of the buttons above, or try again later."
+    "DISCORD_LOGIN_NETWORK_LIMIT": "Too many code requests from this network in the last few hours. Log in with one of the buttons above, or try again later."
   },
   "oauthErrors": {
     "providerFallback": "OAuth",
