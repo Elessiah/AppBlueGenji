@@ -1073,8 +1073,19 @@ describe("bot /unban reserved for the association's staff", () => {
   const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
 
   it("says in the terms, FR and EN, that only the association's staff lifts an exclusion", () => {
-    expect(JSON.stringify(TERMS_OF_SERVICE.fr)).toContain("lève une exclusion (**/unban**) ; les administrateurs des autres serveurs le lui demandent.");
-    expect(JSON.stringify(TERMS_OF_SERVICE.en)).toContain("lifts an exclusion (**/unban**); the administrators of other servers ask it to.");
+    expect(JSON.stringify(TERMS_OF_SERVICE.fr)).toContain("Seul le staff de l'association lève une exclusion, par la commande **/unban** : le titulaire du Bot et la présidence de l'association, d'où qu'ils lancent cette commande");
+    expect(JSON.stringify(TERMS_OF_SERVICE.fr)).toContain("les administrateurs des autres serveurs (ou les titulaires du rôle d'administration du Bot qu'ils désignent) le lui demandent.");
+    expect(JSON.stringify(TERMS_OF_SERVICE.en)).toContain("Only the association's staff lifts an exclusion, with the **/unban** command: the Bot's owner and the association's presidency, wherever they run that command");
+    expect(JSON.stringify(TERMS_OF_SERVICE.en)).toContain("the administrators of other servers (or the holders of the Bot administration role they designate) ask it to.");
+  });
+
+  it("gives the abuse-prevention limits their legal basis in the policy, the register and the change entry, FR and EN", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("La limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du Bot, plafond des rappels récurrents, limite des lignes de journal d'un refus) repose elle aussi sur son intérêt légitime");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("Abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the Bot's name, cap on recurring reminders, limit on the log lines of a refusal) also rests on its legitimate interest");
+    expect(t08Fr?.legalBasis).toContain("la limitation des abus (délai entre deux recherches /scrim et /recrute,");
+    expect(t08En?.legalBasis).toContain("abuse prevention (delay between two /scrim and /recrute searches,");
+    expect(change?.details?.join(" ")).toContain("Ces limites reposent sur l'intérêt légitime de l'association");
+    expect(changeEn?.details?.join(" ")).toContain("These limits rest on the association's legitimate interest");
   });
 
   it("no longer says in the policy that partner admins lift exclusions", () => {
@@ -1104,7 +1115,7 @@ describe("bot /unban reserved for the association's staff", () => {
   });
 
   it("gives T08 a legal basis for abuse prevention, FR and EN", () => {
-    expect(t08Fr?.legalBasis).toContain("la limitation des abus (quota des envois du staff au nom du bot");
-    expect(t08En?.legalBasis).toContain("abuse prevention (quota on the staff's sends in the bot's name");
+    expect(t08Fr?.legalBasis).toContain("la limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot");
+    expect(t08En?.legalBasis).toContain("abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the bot's name");
   });
 });
