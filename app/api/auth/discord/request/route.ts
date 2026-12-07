@@ -3,6 +3,8 @@ import {
   DISCORD_CODE_ISSUE_NETWORK_RULE,
   DISCORD_CODE_REQUEST_IP_RULE,
   DISCORD_CODE_REQUEST_RULE,
+  DISCORD_CODE_TAG_SEARCH_KEY,
+  DISCORD_CODE_TAG_SEARCH_RULE,
   enforceRateLimit,
   loginCodeNetworkKey,
   requestClientIp,
@@ -12,6 +14,7 @@ import {
   BOT_LOGIN_FETCH_TIMEOUT_MS,
   BotDeliveryUnknownError,
   assertBotReadyForLoginCode,
+  isDiscordIdHandle,
   resetBotReadyCache,
   resolveDiscordUser,
   sendDiscordLoginCode,
@@ -119,11 +122,17 @@ async function issueCodeAfterReply(handle: string, challengeToken: string, deadl
     const discordId = await resolveDiscordUser(handle);
 
     // Plafonné sur le compte visé, et non sur l'appelant : chaque appel envoie
-    // un message privé à quelqu'un et remet en jeu un code neuf.
-    if (enforceRateLimit(DISCORD_CODE_REQUEST_RULE, discordId)) return;
+    // un message privé à quelqu'un et remet en jeu un code neuf. Réservé, et
+    // rendu si la base n'a pas de place à temps : rien n'est alors parti, le
+    // compte ne perd pas une demande.
+    const accountQuota = reserveRateLimit(DISCORD_CODE_REQUEST_RULE, discordId);
+    if (accountQuota.refused) return;
 
-    const releaseDb = await ISSUE_DB_GATE.acquire(deadlineAt - BOT_LOGIN_FETCH_TIMEOUT_MS);
+    // Délai et non date : l'échéance de la place est lue sur l'horloge
+    // monotone (`withSlotFloor`), qu'un saut de l'horloge murale ne déplace pas.
+    const releaseDb = await ISSUE_DB_GATE.acquire(deadlineAt - BOT_LOGIN_FETCH_TIMEOUT_MS - performance.now());
     if (!releaseDb) {
+      accountQuota.refund();
       ISSUE_WARNING.warn("ISSUE_DB_STALLED");
       return;
     }
@@ -247,12 +256,15 @@ function callerNetwork(req: Request): string | null {
  * (`DISCORD_LOGIN_BUSY`). La place se rend à l'échéance même si la tâche dure
  * plus (base lente) : elle se poursuit hors de la file, ses appels au bot
  * restant bornés par leurs délais et son travail en base par
- * {@link ISSUE_DB_GATE}. La tâche reçoit l'échéance de sa place.
+ * {@link ISSUE_DB_GATE}. La tâche reçoit l'échéance de sa place, sur l'horloge
+ * monotone (`performance.now()`).
  */
 function withSlotFloor(task: (deadlineAt: number) => Promise<void>): () => Promise<void> {
   return async () => {
     const startedAt = Date.now();
-    const deadlineAt = startedAt + DISCORD_CODE_ISSUE_SLOT_FLOOR_MS;
+    // Échéance sur l'horloge monotone (`performance.now()`) : lue par la tâche
+    // pour borner son attente d'une place en base.
+    const deadlineAt = performance.now() + DISCORD_CODE_ISSUE_SLOT_FLOOR_MS;
     // Rattrapée ici : la file ne la suit plus une fois la place rendue.
     void Promise.resolve()
       .then(() => task(deadlineAt))
@@ -369,6 +381,20 @@ export async function POST(req: Request) {
       return networkTargetsExceeded(target.retryAfterMs);
     }
 
+    // Budget de recherches par tag de tout le site, sous la capacité du bot
+    // (`DISCORD_CODE_TAG_SEARCH_RULE`) : épuisé, le bot refuserait la recherche
+    // après la réponse — le dire (503), plutôt qu'un « envoyé » sans message.
+    // Ne dépend que du nombre de demandes de la minute, jamais du tag.
+    const tagSearch = isDiscordIdHandle(handle)
+      ? { refused: null, refund: () => undefined }
+      : reserveRateLimit(DISCORD_CODE_TAG_SEARCH_RULE, DISCORD_CODE_TAG_SEARCH_KEY);
+    if (tagSearch.refused) {
+      share.refund();
+      target.release();
+      ISSUE_WARNING.warn("TAG_SEARCH_BUDGET_FULL");
+      throw new Error("DISCORD_LOGIN_BUSY");
+    }
+
     const ticket = newLoginChallengeTicket();
     const accepted = ISSUE_QUEUE.schedule(withSlotFloor((deadlineAt) => issueCodeAfterReply(handle, ticket.challengeToken, deadlineAt)));
     // File pleine : rien ne partira, pour quelque tag que ce soit — le dire
@@ -376,6 +402,7 @@ export async function POST(req: Request) {
     if (!accepted) {
       share.refund();
       target.release();
+      tagSearch.refund();
       ISSUE_WARNING.warn("ISSUE_QUEUE_FULL");
       throw new Error("DISCORD_LOGIN_BUSY");
     }

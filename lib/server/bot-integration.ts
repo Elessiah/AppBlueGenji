@@ -221,6 +221,15 @@ export async function fetchBotStats(): Promise<BotStats> {
 }
 
 /**
+ * Vrai pour un identifiant Discord numérique (5 à 32 chiffres, espaces autour
+ * ignorés) : {@link resolveDiscordUser} le rend tel quel, **sans** recherche
+ * auprès du bot. Ne dépend que de la saisie, jamais d'un compte.
+ */
+export function isDiscordIdHandle(handle: string): boolean {
+  return /^\d{5,32}$/.test(handle.trim());
+}
+
+/**
  * Résout un identifiant Discord fourni par l'utilisateur en Discord ID numérique.
  * - Un ID numérique (5–32 chiffres) est renvoyé tel quel, sans solliciter le bot (option de repli).
  * - Un tag (`pseudo` ou legacy `pseudo#1234`) est résolu par le bot s'il partage un serveur
@@ -234,7 +243,7 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
   const trimmed = handle.trim();
 
   // Repli : ID numérique direct, sans balayer les serveurs du bot.
-  if (/^\d{5,32}$/.test(trimmed)) {
+  if (isDiscordIdHandle(trimmed)) {
     return trimmed;
   }
 
@@ -306,18 +315,32 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
  * juge aussi, n'empêchent pas un message privé de partir (`?scope=discord`
  * épargne au bot la lecture de sa base à chaque demande).
  *
+ * @param now Instant de l'horloge monotone (`performance.now()`, tests).
  * @throws BOT_INTERNAL_UNREACHABLE quand le bot ne répond pas dans le délai des
  *   lectures, ou que son client Discord n'est pas prêt.
  * @throws BOT_INTERNAL_UNAUTHORIZED quand le bot refuse le jeton interne.
  */
-export async function assertBotReadyForLoginCode(now: number = Date.now()): Promise<void> {
+export async function assertBotReadyForLoginCode(now: number = performance.now()): Promise<void> {
   // Un bot vu prêt l'est pour les quelques secondes qui suivent : une rafale de
   // demandes ne fait pas autant de sondes (le bot de la Raspberry répond en
   // dizaines de ms, sa file ne doit pas grossir de nos contrôles). Les appels
   // simultanés partagent la même sonde ; un échec n'est **jamais** gardé.
+  // Horloge monotone (`performance.now()`) : un recul de l'horloge murale ne
+  // prolonge pas un « prêt » vu avant.
   if (readyUntil > now) return;
-  // Génération à l'entrée : un oubli survenu pendant la sonde (un envoi a
-  // trouvé le bot injoignable) rend caduc son succès, pour qui l'attendait aussi.
+  await awaitReadyProbe();
+}
+
+/**
+ * Attend la sonde en cours (ou en lance une). Un oubli survenu pendant la
+ * sonde (`resetBotReadyCache` : un envoi a trouvé le bot injoignable) rend
+ * caduc son succès : qui l'attendait **resonde une fois** au lieu de lire
+ * « prêt » — et non un refus d'office, qu'une connexion coupée pour un seul
+ * membre (socket réutilisée fermée par le bot) infligerait aux demandes
+ * voisines, quel que soit leur tag. Un second oubli pendant la nouvelle sonde
+ * refuse (`BOT_INTERNAL_UNREACHABLE`).
+ */
+async function awaitReadyProbe(retried = false): Promise<void> {
   const joinedGeneration = readyGeneration;
   if (!inflightHealthCheck) {
     // Une sonde partie avant un `resetBotReadyCache` ne remet pas le bot
@@ -325,7 +348,7 @@ export async function assertBotReadyForLoginCode(now: number = Date.now()): Prom
     const generation = readyGeneration;
     const probe: Promise<void> = probeBotReadyForLoginCode().then(
       () => {
-        if (generation === readyGeneration) readyUntil = Date.now() + BOT_READY_CACHE_MS;
+        if (generation === readyGeneration) readyUntil = performance.now() + BOT_READY_CACHE_MS;
       },
     ).finally(() => {
       if (inflightHealthCheck === probe) inflightHealthCheck = null;
@@ -333,7 +356,9 @@ export async function assertBotReadyForLoginCode(now: number = Date.now()): Prom
     inflightHealthCheck = probe;
   }
   await inflightHealthCheck;
-  if (joinedGeneration !== readyGeneration) throw new Error("BOT_INTERNAL_UNREACHABLE");
+  if (joinedGeneration === readyGeneration) return;
+  if (retried) throw new Error("BOT_INTERNAL_UNREACHABLE");
+  await awaitReadyProbe(true);
 }
 
 /** Durée pendant laquelle un bot vu prêt n'est pas resondé. */
@@ -440,6 +465,13 @@ export async function sendDiscordLoginCode(
   const upstreamError = await safeReadError(response);
   if (upstreamError === "DISCORD_DM_FAILED") {
     throw new Error("DISCORD_DM_FAILED");
+  }
+  // Le message était parti vers Discord quand l'envoi a échoué sans refus net
+  // (délai, `5xx` réessayé par discord.js) : il a pu arriver. Comme un envoi
+  // expiré côté site, le défi reste — effacé, il ferait refuser le code reçu.
+  // Bot vivant : rien n'est oublié du contrôle « prêt » (`timedOut`).
+  if (upstreamError === "DISCORD_DM_UNCERTAIN") {
+    throw new BotDeliveryUnknownError(true);
   }
 
   throw new Error(upstreamError);

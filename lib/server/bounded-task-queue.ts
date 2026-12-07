@@ -65,9 +65,11 @@ export function createBoundedTaskQueue(maxConcurrent: number, maxQueued: number)
 }
 
 /**
- * Places de travail à prendre **avant une échéance**, au plus `max` tenues à
+ * Places de travail à prendre **dans un délai**, au plus `max` tenues à
  * la fois : `acquire` rend de quoi libérer la place, ou `null` si aucune ne
- * s'est libérée à temps (l'appelant renonce). Les attentes sont servies dans
+ * s'est libérée à temps (l'appelant renonce). Le délai est une durée, jamais
+ * une date : un saut de l'horloge murale (NTP) n'allonge ni ne raccourcit
+ * l'attente. Les attentes sont servies dans
  * l'ordre d'arrivée ; une attente échue est retirée sans prendre de place.
  *
  * Premier usage : borner les émissions de code qui travaillent en base
@@ -75,7 +77,8 @@ export function createBoundedTaskQueue(maxConcurrent: number, maxQueued: number)
  * laisser prendre toutes les connexions du site.
  */
 export type ConcurrencyGate = {
-  acquire(deadlineAt: number): Promise<(() => void) | null>;
+  /** @param waitMs Attente maximale (ms) ; `<= 0` : une place libre tout de suite, sinon `null`. */
+  acquire(waitMs: number): Promise<(() => void) | null>;
   /** Places tenues et attentes, pour les tests et le diagnostic. */
   size(): { held: number; waiting: number };
 };
@@ -96,13 +99,13 @@ export function createConcurrencyGate(max: number): ConcurrencyGate {
   };
 
   return {
-    acquire(deadlineAt) {
+    acquire(waitMs) {
       if (held < max) {
         held += 1;
         return Promise.resolve(releaser());
       }
-      const remaining = deadlineAt - Date.now();
-      if (remaining <= 0) return Promise.resolve(null);
+      if (Number.isNaN(waitMs) || waitMs <= 0) return Promise.resolve(null);
+      const remaining = waitMs;
       return new Promise((resolve) => {
         const waiter = {
           grant: () => {

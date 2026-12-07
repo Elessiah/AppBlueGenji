@@ -19,6 +19,7 @@ import {
   DISCORD_CODE_ISSUE_NETWORK_RULE,
   DISCORD_CODE_REQUEST_IP_RULE,
   DISCORD_CODE_REQUEST_RULE,
+  DISCORD_CODE_TAG_SEARCH_RULE,
 } from "@/lib/server/api-guard";
 import {
   LOGIN_CODE_TARGET_WINDOW_MS,
@@ -43,6 +44,8 @@ jest.mock("@/lib/server/bot-integration", () => ({
   BotDeliveryUnknownError: jest.requireActual<typeof import("@/lib/server/bot-integration")>("@/lib/server/bot-integration")
     .BotDeliveryUnknownError,
   BOT_LOGIN_FETCH_TIMEOUT_MS: 3000,
+  isDiscordIdHandle: jest.requireActual<typeof import("@/lib/server/bot-integration")>("@/lib/server/bot-integration")
+    .isDiscordIdHandle,
   assertBotReadyForLoginCode: jest.fn(),
   resetBotReadyCache: jest.fn(),
   resolveDiscordUser: jest.fn(),
@@ -153,6 +156,7 @@ describe("POST /api/auth/discord/request", () => {
     resetRateLimit(DISCORD_CODE_REQUEST_RULE.name);
     resetRateLimit(DISCORD_CODE_REQUEST_IP_RULE.name);
     resetRateLimit(DISCORD_CODE_ISSUE_NETWORK_RULE.name);
+    resetRateLimit(DISCORD_CODE_TAG_SEARCH_RULE.name);
     resetLoginCodeTargets();
     DISCORD_CODE_ISSUE_WARNING.reset();
   });
@@ -537,8 +541,10 @@ describe("POST /api/auth/discord/request", () => {
     // qu'« envoyé » ; la ligne de journal n'est écrite qu'une fois par minute.
     const release = holdIssueSlots();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    // Identifiants numériques : la file se remplit sans toucher au budget de
+    // recherches par tag (DISCORD_CODE_TAG_SEARCH_RULE).
     for (let i = 0; i < QUEUE_RUNNING + QUEUE_WAITING; i += 1) {
-      await POST(buildRequest({ handle: `joueur_${i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
+      await POST(buildRequest({ handle: `${100_000 + i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
     }
     await flushBackground();
 
@@ -639,8 +645,10 @@ describe("POST /api/auth/discord/request", () => {
     // à la part de son réseau.
     const release = holdIssueSlots();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    // Identifiants numériques : la file se remplit sans toucher au budget de
+    // recherches par tag (DISCORD_CODE_TAG_SEARCH_RULE).
     for (let i = 0; i < QUEUE_RUNNING + QUEUE_WAITING; i += 1) {
-      await POST(buildRequest({ handle: `plein_${i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
+      await POST(buildRequest({ handle: `${100_000 + i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
     }
     await flushBackground();
     const busy = await POST(buildRequest({ handle: "refuse" }, { "x-forwarded-for": "192.0.2.9" }));
@@ -748,8 +756,10 @@ describe("POST /api/auth/discord/request", () => {
     // Une demande refusée faute de place dans la file ne coûte pas de cible.
     const release = holdIssueSlots();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    // Identifiants numériques : la file se remplit sans toucher au budget de
+    // recherches par tag (DISCORD_CODE_TAG_SEARCH_RULE).
     for (let i = 0; i < QUEUE_RUNNING + QUEUE_WAITING; i += 1) {
-      await POST(buildRequest({ handle: `plein_${i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
+      await POST(buildRequest({ handle: `${100_000 + i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
     }
     for (let i = 0; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK - 1; i += 1) admitLoginCodeTarget("192.0.2.10", `tag_${i}`);
     const busy = await POST(buildRequest({ handle: "refuse" }, { "x-forwarded-for": "192.0.2.10" }));
@@ -849,6 +859,58 @@ describe("POST /api/auth/discord/request", () => {
     error.mockRestore();
   });
 
+  describe("budget de recherches par tag du site (DISCORD_CODE_TAG_SEARCH_RULE)", () => {
+    /** Épuise le budget de la minute, chaque tag venu d'un réseau distinct. */
+    async function exhaustTagSearches(): Promise<void> {
+      for (let i = 0; i < DISCORD_CODE_TAG_SEARCH_RULE.limit; i += 1) {
+        await POST(buildRequest({ handle: `tag_${i}` }, { "x-forwarded-for": `198.51.102.${i + 1}` }));
+      }
+      await flushBackground();
+    }
+
+    it("POST_tagSearchBudgetExhausted_returns503BusyWithoutQueueing", async () => {
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      await exhaustTagSearches();
+
+      const refused = await POST(buildRequest({ handle: "un_de_trop" }, { "x-forwarded-for": "192.0.2.30" }));
+      await flushBackground();
+
+      expect(refused.status).toBe(503);
+      expect(await refused.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+      expect(resolveDiscordUser).not.toHaveBeenCalledWith("un_de_trop");
+      expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : TAG_SEARCH_BUDGET_FULL");
+      warn.mockRestore();
+    });
+
+    it("POST_tagSearchBudgetExhausted_refundsNetworkShareAndTarget", async () => {
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      await exhaustTagSearches();
+      await POST(buildRequest({ handle: "un_de_trop" }, { "x-forwarded-for": "192.0.2.31" }));
+      resetRateLimit(DISCORD_CODE_TAG_SEARCH_RULE.name);
+
+      const statuses: number[] = [];
+      for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
+        statuses.push((await POST(buildRequest({ handle: `ensuite_${i}` }, { "x-forwarded-for": "192.0.2.31" }))).status);
+      }
+      await flushBackground();
+
+      expect(statuses).toEqual(Array.from({ length: DISCORD_CODE_ISSUE_NETWORK_RULE.limit }, () => 200));
+      warn.mockRestore();
+    });
+
+    it("POST_tagSearchBudgetExhausted_numericIdStillAccepted", async () => {
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      await exhaustTagSearches();
+
+      const response = await POST(buildRequest({ handle: DISCORD_ID }, { "x-forwarded-for": "192.0.2.32" }));
+      await flushBackground();
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(COMMON_REPLY);
+      warn.mockRestore();
+    });
+  });
+
   describe("travail en base des émissions (DISCORD_CODE_ISSUE_DB_CONCURRENCY)", () => {
     /** Un identifiant Discord distinct par demande : le plafond par compte ne s'en mêle pas. */
     function distinctAccounts(): void {
@@ -857,7 +919,8 @@ describe("POST /api/auth/discord/request", () => {
 
     /** Une demande par réseau distinct, tâche de fond comprise. */
     async function requestFromNetwork(i: number): Promise<Response> {
-      const response = await POST(buildRequest({ handle: `lent_${i}` }, { "x-forwarded-for": `198.51.101.${i + 1}` }));
+      // Identifiant numérique : hors du budget de recherches par tag.
+      const response = await POST(buildRequest({ handle: `${10_000 + i}` }, { "x-forwarded-for": `198.51.101.${i + 1}` }));
       await flushBackground();
       return response;
     }
@@ -927,6 +990,32 @@ describe("POST /api/auth/discord/request", () => {
       await flushBackground();
 
       expect(warn.mock.calls.flat().join(" ")).toContain("ISSUE_DB_STALLED");
+      warn.mockRestore();
+    });
+
+    it("POST_dbGateStalled_refundsAccountQuota", async () => {
+      // Rien n'est parti : la demande n'use pas le quota du compte visé, qui
+      // reçoit ensuite ses DISCORD_CODE_REQUEST_RULE.limit codes.
+      jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick"] });
+      jest.mocked(resolveDiscordUser).mockResolvedValue(DISCORD_ID);
+      jest.mocked(createDiscordLoginChallenge).mockReturnValue(blocked<DiscordChallenge>());
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      for (let i = 0; i < DISCORD_CODE_ISSUE_DB_CONCURRENCY; i += 1) {
+        await POST(buildRequest({ handle: `${20_000 + i}` }, { "x-forwarded-for": `198.51.103.${i + 1}` }));
+        await flushBackground();
+        resetRateLimit(DISCORD_CODE_REQUEST_RULE.name);
+      }
+      await requestFromNetwork(99);
+      jest.advanceTimersByTime(DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
+      await flushBackground();
+      unblock();
+      for (let i = 0; i < 4; i += 1) await flushBackground();
+      jest.mocked(createDiscordLoginChallenge).mockReset().mockResolvedValue(challenge());
+
+      for (let i = 0; i < DISCORD_CODE_REQUEST_RULE.limit; i += 1) await requestFromNetwork(100 + i);
+
+      expect(warn.mock.calls.flat().join(" ")).toContain("ISSUE_DB_STALLED");
+      expect(createDiscordLoginChallenge).toHaveBeenCalledTimes(DISCORD_CODE_REQUEST_RULE.limit);
       warn.mockRestore();
     });
 

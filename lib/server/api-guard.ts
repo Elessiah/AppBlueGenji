@@ -1168,6 +1168,29 @@ export const DISCORD_CODE_ISSUE_NETWORK_RULE: RateLimitRule = {
 };
 
 /**
+ * Demandes de code **par tag** (un identifiant numérique ne fait rien chercher
+ * au bot) admises sur tout le site, par minute, clé unique `site`.
+ *
+ * Chaque recherche par tag réserve d'un coup tous les serveurs BlueGenji sur
+ * le budget de passerelle du bot (soixante requêtes de membres par minute,
+ * soit trente recherches avec les deux serveurs de l'association) : au-delà,
+ * le bot refuse (`BOT_RESOLVE_BUSY`) **après** la réponse commune, et le
+ * joueur lisait « envoyé » sans rien recevoir. Plafonné ici **avant** la
+ * réponse, sous la capacité du bot (six places laissées aux certifications
+ * et changements de tag des comptes connectés), le refus se dit tel quel
+ * (`503 DISCORD_LOGIN_BUSY`) : il ne dépend d'aucun compte, seulement du
+ * nombre de demandes de la minute, et ne renseigne sur personne.
+ */
+export const DISCORD_CODE_TAG_SEARCH_RULE: RateLimitRule = {
+  name: "discord-code-tag-search",
+  limit: 24,
+  windowMs: 60_000,
+};
+
+/** Clé unique de {@link DISCORD_CODE_TAG_SEARCH_RULE} : un seul budget pour tout le site. */
+export const DISCORD_CODE_TAG_SEARCH_KEY = "site";
+
+/**
  * Vérifications d'un code de connexion Discord, **par couple (défi visé, IP
  * appelante)**.
  *
