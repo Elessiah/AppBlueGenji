@@ -79,6 +79,7 @@ Appels toujours app → bot, dégradation si injoignable — deux exceptions bot
 - **Notifications** : toute notification future = un sujet de `PUSH_TOPICS` + un rédacteur dans `push-messages.ts` + `notifyUsers` / `notifyStaff` (`lib/server/notify.ts`) → `PUSH_NOTIFICATIONS.md`.
 - **Conditions d'utilisation** : avancer `TERMS_VERSION` redemande l'acceptation → `TERMS_OF_USE.md`.
 - **« Live » / « Direct »** : « En cours » = état d'un tournoi ; « En direct » / « le live » = vraie diffusion ; « À jour » / « Reconnexion… » / « Hors ligne » = témoin de flux. Le rouge (`pill-live`) ne sert qu'à ce qui est réellement à l'antenne → `LIVE_STREAMS.md`.
+- **Sécurité post-quantique, sinon post-IA au minimum** (toute fonctionnalité) : cryptographie post-quantique quand une option existe (ML-KEM, ML-DSA, hybrides type X25519MLKEM768) ; sinon classique à marge maximale — clés et empreintes symétriques de 256 bits (AES-256-GCM, SHA-256/512, HMAC-SHA-256), `crypto.randomBytes`/`randomUUID` seulement, comparaison de secrets en temps constant (`timingSafeEqual`), jamais RSA, SHA-1, MD5 ni crypto maison. **Et** une conception qui tient face aux attaques automatisées par IA : identifiants et codes non devinables, assez longs contre la devinette de masse, quotas sur toute route exposée, pas de liste énumérable sans droit.
 - Coordonnées (courriel, téléphone) jamais en clair : encodées, révélées au clic par `ProtectedContact` (`legal-contact.test.ts`) → `LEGAL_PAGE.md`.
 
 ## Design System — « Cyber minimal » → `docs/features/DESIGN_SYSTEM.md`
