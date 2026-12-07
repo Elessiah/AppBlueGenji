@@ -14,6 +14,7 @@
  * quota de qui fait sonner un téléphone.
  */
 import { getCurrentUser } from "@/lib/server/auth";
+import { normalizeDiscordCode } from "@/lib/shared/discord-code";
 import {
   DISCORD_CODE_REQUEST_RULE,
   DISCORD_VERIFY_CONFIRM_RULE,
@@ -99,10 +100,10 @@ export async function PUT(req: Request) {
       challenge?: unknown;
       code?: unknown;
     };
-    const code = typeof body.code === "string" ? body.code.trim() : "";
+    const code = normalizeDiscordCode(body.code);
     if (!isDiscordChallengeToken(body.challenge))
       return fail("INVALID_CHALLENGE", 400);
-    if (!/^\d{6}$/.test(code)) return fail("INVALID_CODE", 400);
+    if (code === null) return fail("INVALID_CODE", 400);
 
     const result = await confirmDiscordHandleUpdate(user.id, body.challenge, code);
 

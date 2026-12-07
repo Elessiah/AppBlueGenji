@@ -414,7 +414,7 @@ async function sendHandleChallenge(
  *
  * Le bot ne **renvoie** jamais le tag d'un compte : il ne sait que résoudre un
  * pseudo qu'on lui donne. Le joueur saisit donc son pseudo, le bot le retrouve et
- * lui envoie un code à six chiffres en message privé, et c'est le code qui
+ * lui envoie un code à huit caractères en message privé, et c'est le code qui
  * prouve que le pseudo est le sien. Le pseudo enregistré est alors « donné par
  * Discord » au même titre que celui d'une connexion
  * (`discord_pseudo_from_discord`), donc certifiable d'un clic ensuite.

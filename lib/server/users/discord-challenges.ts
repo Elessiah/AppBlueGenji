@@ -5,6 +5,8 @@ import { NamedLockUnavailableError, withNamedLock } from "@/lib/server/named-loc
 import { DISCORD_CODE_VALIDITY_MINUTES } from "@/lib/shared/processing-register";
 import { normalizeDiscordHandle } from "./tag-normalization";
 import { DISCORD_CODE_PURPOSE_COLUMN as PURPOSE_COLUMN, type DiscordCodePurpose } from "@/lib/shared/discord-code-purpose";
+import { DISCORD_CODE_ALPHABET, DISCORD_CODE_LENGTH, normalizeDiscordCode } from "@/lib/shared/discord-code";
+import { loginCodePepper } from "@/lib/server/secrets";
 
 /*
  * Codes de connexion Discord envoyés en message privé : création sous quotas,
@@ -22,6 +24,13 @@ export type DiscordChallenge = {
   challengeToken: string;
   code: string;
   expiresAt: Date;
+  /**
+   * Codes de **connexion** émis sur tout le site dans les dernières
+   * {@link DISCORD_CODE_DAY_HOURS} heures, celui-ci compris (`0` pour un code
+   * de tag, qui n'est pas compté). Lu par l'alerte au staff
+   * (`discord-code-alert.ts`).
+   */
+  siteLoginCodesToday: number;
 };
 
 /**
@@ -45,14 +54,28 @@ export type DiscordLoginProof = DiscordChallengeProof & {
   discordId: string;
 };
 
+/** Empreinte SHA-256 d'un jeton de défi (192 bits aléatoires : rien à poivrer). */
+function sha256Hex(value: string): string {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+/**
+ * Empreinte d'un code : **HMAC-SHA-256** sous `LOGIN_CODE_PEPPER`
+ * (`lib/server/secrets.ts`), sur la forme canonique du code.
+ *
+ * Un SHA-256 nu se renversait par énumération dès la base lue : quarante bits
+ * se parcourent hors ligne. Sous une clé que la base ne contient pas, l'empreinte
+ * ne dit plus rien à qui n'a que la base ou une sauvegarde. Les codes émis
+ * avant ce poivre ne se vérifient plus : ils expirent d'eux-mêmes en dix minutes.
+ */
 function hashCode(code: string): string {
-  return crypto.createHash("sha256").update(code).digest("hex");
+  return crypto.createHmac("sha256", loginCodePepper()).update(code).digest("hex");
 }
 
 /**
  * Compare deux empreintes en temps constant.
  *
- * Les deux opérandes sont des SHA-256 en hexadécimal, donc de longueur fixe et
+ * Les deux opérandes sont des HMAC-SHA-256 en hexadécimal, donc de longueur fixe et
  * connue : la comparaison ne fuit rien de plus que « égales ou non ». On
  * n'aurait pas pu extraire le code d'une fuite de temps sur `===` en pratique,
  * mais une comparaison de secret se fait en temps constant, sans exception à
@@ -73,28 +96,49 @@ function randomChallengeToken(): string {
   return crypto.randomBytes(24).toString("base64url");
 }
 
+/**
+ * Un défi **leurre** : jeton de même forme, expiration de même durée, mais
+ * aucune ligne en base — la vérification le refuse comme un code faux. La
+ * demande de code le rend quand aucun code ne part (tag inconnu, plafond du
+ * compte) : la réponse est ainsi la même pour tout tag (D117).
+ */
+export function decoyDiscordChallenge(now: number = Date.now()): Pick<DiscordChallenge, "challengeToken" | "expiresAt"> {
+  return {
+    challengeToken: randomChallengeToken(),
+    expiresAt: new Date(now + DISCORD_CODE_VALIDITY_MINUTES * 60 * 1000),
+  };
+}
+
 /** `true` si `value` a la forme d'un jeton de défi. */
 export function isDiscordChallengeToken(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{32}$/.test(value);
 }
 
-function randomCode(): string {
-  const randomInt = crypto.randomInt(100000, 1000000);
-  return String(randomInt);
+/**
+ * Code neuf : {@link DISCORD_CODE_LENGTH} symboles de l'alphabet de Crockford,
+ * chacun tiré par `crypto.randomInt(32)` — générateur du système, **uniforme**
+ * (rejet interne, aucun biais de modulo).
+ */
+export function randomDiscordCode(): string {
+  let code = "";
+  for (let index = 0; index < DISCORD_CODE_LENGTH; index += 1) {
+    code += DISCORD_CODE_ALPHABET[crypto.randomInt(DISCORD_CODE_ALPHABET.length)];
+  }
+  return code;
 }
 
 /**
  * Nombre d'essais accordés à un code de connexion Discord avant qu'il ne soit
  * brûlé.
  *
- * Le code fait six chiffres : un million de combinaisons, ce qui n'est un
- * secret que si l'on **compte les essais**. La colonne `attempts` existait
+ * Le code fait huit caractères base32 (2^40 valeurs, `lib/shared/discord-code.ts`),
+ * ce qui n'est un secret que si l'on **compte les essais**. La colonne `attempts` existait
  * depuis toujours et n'était lue nulle part — elle s'incrémentait sans jamais
  * rien refuser —, si bien qu'un tiers connaissant le pseudo Discord d'un joueur
  * (une information publique sur n'importe quel serveur) pouvait demander un
- * code puis énumérer les six chiffres jusqu'à ouvrir sa session. Cinq essais
+ * code puis énumérer les combinaisons jusqu'à ouvrir sa session. Cinq essais
  * suffisent à qui a lu son message privé, et ramènent l'attaque à une chance
- * sur deux cent mille par code.
+ * sur deux cents milliards par code.
  */
 export const MAX_DISCORD_CODE_ATTEMPTS = 5;
 
@@ -109,8 +153,7 @@ export const MAX_DISCORD_CODE_ATTEMPTS = 5;
  * gratuite ; la garantie, elle, est en base.
  *
  * Cinq codes par quart d'heure : cinq essais chacun, soit vingt-cinq
- * combinaisons sur un million, et cinq messages privés que la victime voit
- * arriver.
+ * combinaisons sur 2^40, et cinq messages privés que la victime voit arriver.
  */
 export const MAX_DISCORD_CODES_PER_WINDOW = 5;
 
@@ -120,12 +163,11 @@ export const DISCORD_CODE_WINDOW_MINUTES = 15;
 /**
  * Codes délivrables à un même compte Discord sur {@link DISCORD_CODE_DAY_HOURS}.
  *
- * Les deux bornes précédentes ne raisonnaient qu'à l'échelle du quart d'heure :
- * vingt-cinq essais toutes les quinze minutes, soit 2 400 par jour sur 900 000
- * valeurs — environ 0,27 % par jour, **60 % par an**, de prendre la session
- * d'un joueur nommé en rejouant patiemment la même attaque. Dix codes par jour
- * (cinquante essais) ramènent ce risque à environ 2 % par an, au prix de dix
- * messages privés quotidiens chez la victime, qui ne passent pas inaperçus.
+ * Avec l'ancien code à six chiffres, vingt-cinq essais par quart d'heure
+ * faisaient **60 % par an** de prendre la session d'un joueur nommé ; dix codes
+ * par jour (cinquante essais) l'avaient ramené à 2 %. Avec huit caractères
+ * base32, ces cinquante essais quotidiens pèsent environ 10^-8 par an et par
+ * compte — la borne reste, pour les dix messages privés qu'elle épargne.
  *
  * Dix suffisent largement à l'usage réel — un joueur ne se connecte pas dix
  * fois par jour par code, et le bouton Discord (OAuth) ne passe pas par ici.
@@ -134,6 +176,29 @@ export const MAX_DISCORD_CODES_PER_DAY = 10;
 
 /** Fenêtre de {@link MAX_DISCORD_CODES_PER_DAY}, en heures. */
 export const DISCORD_CODE_DAY_HOURS = 24;
+
+/**
+ * Codes de **connexion** délivrables sur **tout le site** en
+ * {@link DISCORD_CODE_DAY_HOURS} heures.
+ *
+ * Les bornes par compte tiennent une victime, pas la devinette de masse : un
+ * script qui demande un code pour chaque tag d'un serveur reste sous chacune.
+ * Ce plafond borne le total, tous comptes confondus — l'usage réel est de
+ * quelques dizaines par jour. Atteint, la connexion par code se ferme jusqu'à
+ * ce que la journée glissante se vide (les boutons OAuth restent ouverts), et
+ * le staff est prévenu (`discord-code-alert.ts`).
+ */
+export const MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY = 300;
+
+/**
+ * Verrou nommé **unique** des codes de connexion : le plafond du site se lit
+ * puis s'écrit sous lui, comme celui de chaque compte. La section protégée
+ * tient en trois instructions courtes ; la connexion par code est rare.
+ */
+const DISCORD_LOGIN_CODE_LOCK = "bg_discord_code:login";
+
+/** Un décompte SQL : mysql2 rend `SUM` en DECIMAL (chaîne), `COUNT` en nombre. */
+type SqlCount = number | string | null;
 
 /**
  * Durée de rétention d'un code déjà expiré.
@@ -187,7 +252,7 @@ const DISCORD_CODE_LOCK_TIMEOUT_SECONDS = 1;
  * écrit en base : le lien vit dans l'empreinte.
  */
 function lookupHash(challengeToken: string, binding: string | undefined): string {
-  return hashCode(binding === undefined ? challengeToken : `${challengeToken}:${binding}`);
+  return sha256Hex(binding === undefined ? challengeToken : `${challengeToken}:${binding}`);
 }
 
 /**
@@ -220,6 +285,12 @@ function lookupHash(challengeToken: string, binding: string | undefined): string
  * (`lib/server/named-lock.ts`) n'a ni intervalle ni ordre de prise : il
  * sérialise les demandes d'un même compte, et ne gêne aucun autre.
  *
+ * **Connexion : un verrou pour tout le site** ({@link DISCORD_LOGIN_CODE_LOCK}),
+ * qui tient aussi le plafond global {@link MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY}.
+ * Les codes de tag gardent un verrou par compte.
+ *
+ * @throws DISCORD_LOGIN_CODES_PAUSED quand le site a déjà émis
+ *   {@link MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY} codes de connexion dans la journée.
  * @throws TOO_MANY_CODE_REQUESTS_TODAY quand le compte a déjà reçu
  *   {@link MAX_DISCORD_CODES_PER_DAY} codes dans la journée.
  * @throws TOO_MANY_CODE_REQUESTS quand le compte a déjà reçu
@@ -234,7 +305,9 @@ export async function createDiscordLoginChallenge(
   binding?: string,
 ): Promise<DiscordChallenge> {
   const db = await getDatabase();
-  const code = randomCode();
+  const code = randomDiscordCode();
+  // Poivre lu **avant** tout travail : en production sans lui, rien n'est écrit.
+  const codeHash = hashCode(code);
   const challengeToken = randomChallengeToken();
   // Le tag n'est retenu que s'il en est un : une demande faite par identifiant
   // numérique n'a pas de tag à certifier, et écrire l'identifiant dans cette
@@ -254,7 +327,7 @@ export async function createDiscordLoginChallenge(
   try {
     return await withNamedLock(
       db,
-      `${DISCORD_CODE_LOCK_PREFIX}${discordId}`,
+      purpose === "login" ? DISCORD_LOGIN_CODE_LOCK : `${DISCORD_CODE_LOCK_PREFIX}${discordId}`,
       DISCORD_CODE_LOCK_TIMEOUT_SECONDS,
       async (connection) => {
         // La borne qui tient réellement la force brute (voir
@@ -272,7 +345,7 @@ export async function createDiscordLoginChallenge(
         // qui l'a demandé (`binding`) : il n'ajoute rien à la force brute de la
         // connexion.
         const [recent] = await connection.execute<
-          (RowDataPacket & { windowCount: number | string | null; dayCount: number | string | null })[]
+          (RowDataPacket & { windowCount: SqlCount; dayCount: SqlCount })[]
         >(
           `SELECT
              SUM(created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)) AS windowCount,
@@ -282,6 +355,21 @@ export async function createDiscordLoginChallenge(
              AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)`,
           [DISCORD_CODE_WINDOW_MINUTES, discordId, PURPOSE_COLUMN[purpose], DISCORD_CODE_DAY_HOURS],
         );
+        // Plafond du site d'abord : il ne dépend pas du compte visé, et le dire
+        // ne renseigne donc sur personne.
+        let siteLoginCodesToday = 0;
+        if (purpose === "login") {
+          const [site] = await connection.execute<(RowDataPacket & { siteCount: SqlCount })[]>(
+            `SELECT COUNT(*) AS siteCount
+             FROM bg_discord_login_challenges
+             WHERE purpose = 'LOGIN' AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)`,
+            [DISCORD_CODE_DAY_HOURS],
+          );
+          siteLoginCodesToday = Number(site[0]?.siteCount ?? 0);
+          if (siteLoginCodesToday >= MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY) {
+            throw new Error("DISCORD_LOGIN_CODES_PAUSED");
+          }
+        }
         if (Number(recent[0]?.dayCount ?? 0) >= MAX_DISCORD_CODES_PER_DAY) {
           throw new Error("TOO_MANY_CODE_REQUESTS_TODAY");
         }
@@ -292,7 +380,7 @@ export async function createDiscordLoginChallenge(
         const [insert] = await connection.execute<ResultSetHeader>(
           `INSERT INTO bg_discord_login_challenges (discord_id, lookup_hash, code_hash, handle, purpose, expires_at)
            VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ${DISCORD_CODE_VALIDITY_MINUTES} MINUTE))`,
-          [discordId, lookupHash(challengeToken, binding), hashCode(code), storedHandle, PURPOSE_COLUMN[purpose]],
+          [discordId, lookupHash(challengeToken, binding), codeHash, storedHandle, PURPOSE_COLUMN[purpose]],
         );
 
         const [rows] = await connection.execute<(RowDataPacket & { expires_at: Date | string })[]>(
@@ -307,6 +395,7 @@ export async function createDiscordLoginChallenge(
           code,
           // mysql2 peut renvoyer expires_at en string selon la config du pool : on normalise en Date.
           expiresAt: rawExpiresAt ? new Date(rawExpiresAt) : new Date(Date.now() + DISCORD_CODE_VALIDITY_MINUTES * 60 * 1000),
+          siteLoginCodesToday: purpose === "login" ? siteLoginCodesToday + 1 : 0,
         };
       },
     );
@@ -374,6 +463,9 @@ export async function consumeDiscordLoginChallenge(
   binding?: string,
 ): Promise<DiscordLoginProof | null> {
   if (!isDiscordChallengeToken(challengeToken)) return null;
+  // Forme canonique (casse, espaces, tirets) : c'est elle qui a été hachée.
+  const canonical = normalizeDiscordCode(code);
+  if (canonical === null) return null;
   const db = await getDatabase();
 
   const [rows] = await db.execute<ChallengeRow[]>(
@@ -390,7 +482,7 @@ export async function consumeDiscordLoginChallenge(
   );
 
   if (rows.length === 0) return null;
-  const proof = await settleChallengeAttempt(db, rows[0], code);
+  const proof = await settleChallengeAttempt(db, rows[0], canonical);
   return proof ? { ...proof, discordId: String(rows[0].discord_id) } : null;
 }
 

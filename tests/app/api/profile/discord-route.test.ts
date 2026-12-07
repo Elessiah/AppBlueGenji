@@ -74,7 +74,7 @@ describe("garde d'accès", () => {
 
     expect((await GET()).status).toBe(401);
     expect((await post({ handle: "keryan" })).status).toBe(401);
-    expect((await put({ challenge: CHALLENGE, code: "123456" })).status).toBe(401);
+    expect((await put({ challenge: CHALLENGE, code: "7K3QX9MD" })).status).toBe(401);
   });
 
   it("ne demande **aucune** permission : c'est son propre compte", async () => {
@@ -193,7 +193,7 @@ describe("PUT — confirmer avec le code", () => {
     }
 
     confirmMock.mockResolvedValue({ tag: "keryan" });
-    const response = await put({ challenge: CHALLENGE, code: "123456" });
+    const response = await put({ challenge: CHALLENGE, code: "7K3QX9MD" });
 
     expect(response.status).toBe(200);
   });
@@ -202,18 +202,18 @@ describe("PUT — confirmer avec le code", () => {
   it("certifie et rend le tag écrit", async () => {
     confirmMock.mockResolvedValue({ tag: "keryan" });
 
-    const response = await put({ challenge: CHALLENGE, code: "123456" });
+    const response = await put({ challenge: CHALLENGE, code: "7K3QX9MD" });
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "VERIFIED", tag: "keryan" });
-    expect(confirmMock).toHaveBeenCalledWith(7, CHALLENGE, "123456");
+    expect(confirmMock).toHaveBeenCalledWith(7, CHALLENGE, "7K3QX9MD");
   });
 
   it("contrôle la forme avant d'appeler le service", async () => {
     for (const body of [
-      { challenge: "pas-un-jeton", code: "123456" },
+      { challenge: "pas-un-jeton", code: "7K3QX9MD" },
       // L'ancienne forme, désignant le défi par l'identifiant Discord.
-      { discordId: "900000000000000002", code: "123456" },
+      { discordId: "900000000000000002", code: "7K3QX9MD" },
 
       { challenge: CHALLENGE, code: "12345" },
       { challenge: CHALLENGE, code: "abcdef" },
@@ -257,7 +257,7 @@ describe("traduction des refus", () => {
   it.each(cases)("rend %s en %i sur PUT, le même statut qu'en POST", async (code, status) => {
     confirmMock.mockRejectedValue(new Error(code));
 
-    const response = await put({ challenge: CHALLENGE, code: "123456" });
+    const response = await put({ challenge: CHALLENGE, code: "7K3QX9MD" });
     expect(response.status).toBe(status);
   });
 });

@@ -130,6 +130,7 @@ beforeEach(() => {
   jest.mocked(createDiscordLoginChallenge).mockResolvedValue({
     challengeId: 77,
     challengeToken: "t".repeat(32),
+    siteLoginCodesToday: 0,
     code: "123456",
     expiresAt: new Date("2026-09-20T12:10:00Z"),
   });

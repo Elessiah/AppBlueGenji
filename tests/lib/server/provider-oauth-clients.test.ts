@@ -258,3 +258,35 @@ describe("Blizzard — échange du code", () => {
     await expect(fetchBlizzardUser("code")).rejects.toThrow("BLIZZARD_ACCESS_TOKEN_MISSING");
   });
 });
+
+describe("Discord — PKCE", () => {
+  beforeEach(() => {
+    process.env.DISCORD_AUTH_CLIENT_ID = "app";
+    process.env.DISCORD_CLIENT_SECRET = "secret";
+    process.env.DISCORD_REDIRECT_URI = "https://bluegenji.test/api/auth/discord/callback";
+  });
+
+  it("buildDiscordAuthorizationUrl_withChallenge_addsS256Params", () => {
+    const url = new URL(buildDiscordAuthorizationUrl("state-token", "defi"));
+
+    expect(url.searchParams.get("code_challenge")).toBe("defi");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("buildDiscordAuthorizationUrl_withoutChallenge_omitsParams", () => {
+    expect(buildDiscordAuthorizationUrl("state-token")).not.toContain("code_challenge");
+  });
+
+  it("fetchDiscordUser_withVerifier_sendsCodeVerifier", async () => {
+    const fetchMock = jest.fn<typeof fetch>(async (input) =>
+      String(input).includes("/token")
+        ? new Response(JSON.stringify({ access_token: "jeton" }))
+        : new Response(JSON.stringify({ id: "123456789012345678", username: "nova" })),
+    );
+    globalThis.fetch = fetchMock;
+
+    await fetchDiscordUser("code", "verificateur");
+
+    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain("code_verifier=verificateur");
+  });
+});

@@ -26,6 +26,7 @@ import { TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { ACCOUNT_PENDING_DELETION_CODE, REACTIVATION_PATH } from "@/lib/shared/account-deletion";
 import { isCertifiableDiscordHandle } from "@/lib/shared/discord-identity";
 import { CodedError, LOGIN_FIELD_ERRORS, errorCode } from "@/lib/shared/field-errors";
+import { DISCORD_CODE_INPUT_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
 import { FieldErrorText } from "@/components/ui/field-error-text";
 import { LOGIN_HELP_TEXT_STYLE } from "../_lib/login-styles";
@@ -98,7 +99,7 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
   const localeHref = useLocaleHref();
   const text = useLoginText();
   const { t } = text;
-  const { showError, showSuccess } = useToast();
+  const { showError, showInfo } = useToast();
   const fieldErrors = useFieldErrors(LOGIN_FIELD_ERRORS, LOGIN_FIELD_IDS);
   // Destination d'après connexion. Toujours **filtrée** : la valeur vient de
   // l'URL, et une redirection ouverte est l'appât classique du hameçonnage
@@ -271,7 +272,9 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
       }
       setChallenge(typeof payload.challenge === "string" ? payload.challenge : null);
       setRequested(true);
-      showSuccess(t("page.codeSent", { time: codeExpiryTime(text.locale, payload.expiresAt) }));
+      // Neutre, pas un succès : la réponse est la même pour tout tag (D117),
+      // rien ne dit qu'un code est réellement parti.
+      showInfo(t("page.codeSent", { time: codeExpiryTime(text.locale, payload.expiresAt) }));
     } catch (e) {
       fieldErrors.report(errorCode(e), (e as Error).message);
       setInviteAfterRefusal(refusalNeedsServerInvite(errorCode(e)));
@@ -533,23 +536,44 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
                 )}
               </div>
               <div className="field">
-                <label htmlFor={LOGIN_FIELD_IDS.code}>{t("page.codeLabel")}</label>
+                <InfoHintRow>
+                  <label htmlFor={LOGIN_FIELD_IDS.code}>{t("page.codeLabel")}</label>
+                  {/* La réponse est la même que le tag soit trouvé ou non (D117) :
+                      le « i » dit quoi faire quand rien n'arrive. */}
+                  <InfoHint id="login-discord-code-help" subject={t("page.codeLabel")}>
+                    <p>
+                      {richNodes(
+                        text.rich("page.codeHelp", {}, {
+                          join: (children) => (
+                            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
+                              {richNodes(children)}
+                            </a>
+                          ),
+                        }),
+                      )}
+                    </p>
+                  </InfoHint>
+                </InfoHintRow>
                 <input
                   id={LOGIN_FIELD_IDS.code}
                   type="text"
                   name="code"
-                  inputMode="numeric"
+                  // Huit caractères base32 (`lib/shared/discord-code.ts`) : casse,
+                  // espaces et tirets tolérés, ramenés à la forme canonique au serveur.
                   autoComplete="one-time-code"
-                  maxLength={6}
-                  pattern="\d{6}"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={DISCORD_CODE_INPUT_MAX_LENGTH}
+                  placeholder={t("page.codePlaceholder")}
                   value={code}
                   onChange={(e) => {
                     setCode(e.target.value);
                     fieldErrors.clear("code");
                   }}
-                  {...fieldErrors.aria("code")}
+                  {...fieldErrors.aria("code", "login-discord-code-help")}
                   className="num"
-                  style={{ fontSize: 20, letterSpacing: "0.3em", textAlign: "center" }}
+                  style={{ fontSize: 20, letterSpacing: "0.2em", textAlign: "center", textTransform: "uppercase" }}
                   required
                 />
                 <FieldErrorText fieldId={LOGIN_FIELD_IDS.code} message={fieldErrors.message("code")} />

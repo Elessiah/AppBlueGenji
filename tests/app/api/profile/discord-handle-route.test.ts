@@ -52,7 +52,7 @@ describe("POST /api/profile/discord/handle", () => {
     jest.mocked(getCurrentUser).mockResolvedValue(null);
     expect((await post({ handle: "keryan" })).status).toBe(401);
     expect(
-      (await put({ challenge: CHALLENGE, code: "123456" })).status,
+      (await put({ challenge: CHALLENGE, code: "7K3QX9MD" })).status,
     ).toBe(401);
     expect(startDiscordHandleUpdate).not.toHaveBeenCalled();
   });
@@ -132,7 +132,7 @@ describe("PUT /api/profile/discord/handle", () => {
 
     const response = await put({
       challenge: CHALLENGE,
-      code: "123456",
+      code: "7K3QX9MD",
       tag: "autre",
     });
 
@@ -141,7 +141,7 @@ describe("PUT /api/profile/discord/handle", () => {
       status: "UPDATED",
       tag: "keryan",
     });
-    expect(confirmDiscordHandleUpdate).toHaveBeenCalledWith(7, CHALLENGE, "123456");
+    expect(confirmDiscordHandleUpdate).toHaveBeenCalledWith(7, CHALLENGE, "7K3QX9MD");
 
   });
 
@@ -149,7 +149,7 @@ describe("PUT /api/profile/discord/handle", () => {
     expect(
       (await put({ challenge: CHALLENGE, code: "12" })).status,
     ).toBe(400);
-    expect((await put({ challenge: "pas-un-jeton", code: "123456" })).status).toBe(400);
+    expect((await put({ challenge: "pas-un-jeton", code: "7K3QX9MD" })).status).toBe(400);
     expect(confirmDiscordHandleUpdate).not.toHaveBeenCalled();
   });
 
@@ -158,7 +158,7 @@ describe("PUT /api/profile/discord/handle", () => {
       .mocked(confirmDiscordHandleUpdate)
       .mockRejectedValue(new Error("CODE_INVALID_OR_EXPIRED"));
     expect(
-      (await put({ challenge: CHALLENGE, code: "000000" })).status,
+      (await put({ challenge: CHALLENGE, code: "00000000" })).status,
     ).toBe(401);
   });
 
@@ -166,7 +166,7 @@ describe("PUT /api/profile/discord/handle", () => {
     jest.mocked(confirmDiscordHandleUpdate).mockRejectedValue(new Error(""));
     const response = await put({
       challenge: CHALLENGE,
-      code: "123456",
+      code: "7K3QX9MD",
     });
     expect(response.status).toBe(500);
     expect(await response.json()).toMatchObject({

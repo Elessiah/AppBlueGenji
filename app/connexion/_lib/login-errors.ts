@@ -58,6 +58,9 @@ const LOGIN_ERRORS: Readonly<Record<LoginErrorCode, true>> = {
   // Plafond **journalier** : la borne qui tient la force brute lente du code.
   // Le bouton Discord (OAuth) n'y est pas soumis — c'est la sortie à nommer.
   TOO_MANY_CODE_REQUESTS_TODAY: true,
+  // Plafond **du site** sur les codes de connexion (devinette de masse) : la
+  // porte par code est fermée pour tous, les boutons OAuth restent ouverts.
+  DISCORD_LOGIN_CODES_PAUSED: true,
   // Défi absent ou illisible : l'onglet est antérieur à la demande de code, ou
   // la page a été rechargée entre les deux étapes.
   INVALID_CHALLENGE: true,

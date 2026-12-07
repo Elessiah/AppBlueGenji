@@ -20,7 +20,7 @@ import { OAUTH_PROVIDERS, OAUTH_PROVIDER_LABELS, type OAuthProvider } from "./oa
  * **Par quel geste** le rattachement Discord a été établi.
  *
  * Discord est le seul fournisseur à avoir deux portes : l'aller-retour OAuth
- * (le bouton), et le code à six chiffres reçu en message privé, que le bot
+ * (le bouton), et le code à huit caractères reçu en message privé, que le bot
  * distribue. Les deux aboutissent au même `bg_users.discord_id` et ouvrent
  * ensuite les mêmes sessions — mais elles ne laissent pas la même trace **chez
  * Discord** : l'une y pose une autorisation d'application, que le joueur peut
@@ -161,7 +161,7 @@ export const DISCORD_BOT_CONNECTION_LABEL = "Bot Discord (code par message priv�
 
 /**
  * Discord a deux portes, et l'écran leur donne **deux lignes** : « Discord »
- * (le bouton, aller-retour OAuth) et « Bot Discord » (le code à six chiffres en
+ * (le bouton, aller-retour OAuth) et « Bot Discord » (le code à huit caractères en
  * message privé). Mais le compte n'a qu'**une** identité Discord
  * (`bg_users.discord_id`) : les deux lignes décrivent le même rattachement, et
  * la méthode qui l'a établi (`discord_link_method`) décide laquelle le porte.

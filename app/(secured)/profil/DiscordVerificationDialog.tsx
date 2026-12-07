@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { DISCORD_CODE_INPUT_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { createPortal } from "react-dom";
 import { useBackdropDismiss } from "@/lib/shared/hooks/useBackdropDismiss";
 import { useDialogBehavior } from "@/lib/shared/hooks/useDialogBehavior";
@@ -315,9 +316,11 @@ export function DiscordVerificationDialog({
               setCode(e.target.value);
               fieldErrors.clear("code");
             }}
-            inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="\d{6}"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={DISCORD_CODE_INPUT_MAX_LENGTH}
             placeholder={t("verify.codePlaceholder")}
             required
             {...fieldErrors.aria("code", "discord-verify-code-help")}

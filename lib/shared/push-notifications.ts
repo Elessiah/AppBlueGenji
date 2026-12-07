@@ -175,6 +175,11 @@ export const PUSH_TOPICS = {
     description: "Un nouveau signalement, ou une contestation, arrive à la modération.",
     audience: "moderation",
   },
+  LOGIN_CODE_ALERT: {
+    label: "Alertes de connexion par code",
+    description: "Le nombre de codes de connexion Discord demandés sur le site en 24 h devient anormal, ou atteint le plafond qui ferme la connexion par code.",
+    audience: "dev",
+  },
 } as const satisfies Record<string, PushTopicDefinition>;
 
 export type PushTopic = keyof typeof PUSH_TOPICS;

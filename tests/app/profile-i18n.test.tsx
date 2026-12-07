@@ -449,7 +449,7 @@ describe("anglais — phrases", () => {
     expect(profileErrorMessage("PSEUDO_TOO_LONG", EN_PROFILE)).toBe(`Your username must be ${PSEUDO_MAX_LENGTH} characters or fewer.`);
     expect(profileErrorMessage("NOPE", EN_PROFILE)).toBe("Saving failed. Try again in a moment.");
     expect(avatarUploadErrorMessage("IMAGE_TOO_LARGE", EN_PROFILE, scopedText("en", EN.teamErrors))).toBe("Image too large: 5 MB maximum.");
-    expect(discordVerificationErrorMessage("INVALID_CODE", EN_PROFILE)).toBe("The code must have 6 digits.");
+    expect(discordVerificationErrorMessage("INVALID_CODE", EN_PROFILE)).toBe("The code has 8 characters, letters and digits.");
     expect(connectionErrorMessage("constructor", EN_PROFILE)).toBe("The operation failed. Try again in a moment.");
     expect(otherSessionsSummary(1, EN_PROFILE)).toBe("1 other session is open on other browsers or devices.");
     expect(otherSessionsSummary(3, EN_PROFILE)).toBe("3 other sessions are open on other browsers or devices.");

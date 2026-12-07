@@ -62,6 +62,7 @@ const OAUTH_PAYLOAD = {
   termsAccepted: false,
   termsAcceptedNow: false,
   localeFromPage: false,
+  codeVerifier: null,
 } as const;
 
 beforeEach(() => {

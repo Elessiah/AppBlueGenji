@@ -13,6 +13,7 @@ import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { isLocale } from "@/lib/shared/locales";
 import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-body";
+import { normalizeDiscordCode } from "@/lib/shared/discord-code";
 
 export async function POST(req: Request) {
   // Avant tout : un formulaire d'un autre site posant le code **de
@@ -34,13 +35,14 @@ export async function POST(req: Request) {
       locale?: unknown;
     };
     const challenge = body.challenge;
-    const code = typeof body.code === "string" ? body.code.trim() : "";
+    // Forme canonique : casse, espaces et tirets tolérés (`discord-code.ts`).
+    const code = normalizeDiscordCode(body.code);
 
     if (!isDiscordChallengeToken(challenge)) {
       return fail("INVALID_CHALLENGE", 400);
     }
 
-    if (!/^\d{6}$/.test(code)) {
+    if (code === null) {
       return fail("INVALID_CODE", 400);
     }
 

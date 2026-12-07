@@ -5,7 +5,7 @@ Le registre décrit les traitements de données personnelles du site et du bot D
 Il décrit aussi le portail de support (Spiceworks), la retransmission des matchs et les journaux techniques du serveur web. La gestion des adhésions à l'association ne relève pas du site : l'association la tient hors du site, et ce registre ne la décrit pas — pour toute question à son sujet, utilisez les moyens de contact de la politique de confidentialité.
 Télécharger le registre (tableur CSV)← Politique de confidentialité
 RESPONSABLE
-ActeursMIS À JOUR LE 29/11/2026
+ActeursMIS À JOUR LE 09/12/2026
 Responsable du traitement
 Bluegenji Esport — Association loi 1901, 4 impasse des Cyprès, 51210 Janvilliers, France
 Contact
@@ -75,7 +75,7 @@ Finalité principale
 Connecter un joueur à son compte sans mot de passe
 Sous-finalités
 Connexion par Google, Discord ou Blizzard (OAuth)
-Connexion par code à six chiffres envoyé en message privé Discord par le bot
+Connexion par code à huit caractères envoyé en message privé Discord par le bot
 Rattachement de plusieurs moyens de connexion à un même compte
 Base légale
 Exécution du service demandé par le joueur (contrat)
@@ -85,7 +85,7 @@ Données
 Identifiants techniques opaques Google, Discord et Blizzard
 Identifiant Discord et pseudo Discord (connexion par code ou par bouton), enregistré sans être certifié — la certification, qui l'expose, est un geste distinct (T04)
 Porte de rattachement du compte Discord (bouton OAuth ou code en message privé)
-Code de connexion (conservé uniquement sous forme d'empreinte), nombre d'essais
+Code de connexion (conservé uniquement sous forme d'empreinte, HMAC-SHA-256 sous un secret du serveur), nombre d'essais
 Langue du compte déjà rattaché à ce compte Discord (T01), lue pour que le bot rédige le code dans cette langue
 Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur
 Données sensibles
@@ -103,8 +103,8 @@ Sécurité
 Accès au serveur réservé au responsable technique (authentification par clé SSH, bannissement automatique des tentatives échouées)
 Chiffrement des échanges (HTTPS)
 Droits d'administration par rôle, limités à ce que chaque mission exige
-Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth
-Cinq essais par code, cinq codes par quart d'heure et par compte, plafonds de débit par adresse IP
+Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth, comparé en temps constant ; PKCE (S256) avec Google et Discord
+Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier de codes sur tout le site (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non
 Seules les autorisations minimales sont demandées aux fournisseurs (ni adresse e-mail, ni liste de serveurs)
 T03 Tournois, équipes et palmarès
 Finalité principale

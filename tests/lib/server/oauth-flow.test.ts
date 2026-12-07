@@ -11,7 +11,7 @@ jest.mock("@/lib/server/users/account-locale", () => ({ recordLoginLocale: jest.
 
 import crypto from "node:crypto";
 import { NextRequest } from "next/server";
-import { completeOAuth, startOAuth } from "@/lib/server/oauth-flow";
+import { completeOAuth, createPkceVerifier, oauthStateMatches, pkceChallenge, startOAuth } from "@/lib/server/oauth-flow";
 import { TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { createSession, getCurrentUser } from "@/lib/server/auth";
 import { consumeOAuthState, saveOAuthState } from "@/lib/server/oauth-state";
@@ -66,11 +66,14 @@ beforeEach(() => {
 });
 
 describe("startOAuth", () => {
-  it.each<[OAuthProvider, string]>([
-    ["GOOGLE", "https://accounts.google.test/auth"],
-    ["DISCORD", "https://discord.test/auth"],
-    ["BLIZZARD", "https://blizzard.test/auth"],
-  ])("envoie chez %s et scelle l'état", async (provider, expected) => {
+  // Le vérificateur PKCE vient du même `randomBytes` simulé (24 octets à 1).
+  const VERIFIER = Buffer.alloc(24, 1).toString("base64url");
+  it.each<[OAuthProvider, string, string | null]>([
+    ["GOOGLE", "https://accounts.google.test/auth", VERIFIER],
+    ["DISCORD", "https://discord.test/auth", VERIFIER],
+    // Blizzard ne documente pas PKCE : pas de vérificateur.
+    ["BLIZZARD", "https://blizzard.test/auth", null],
+  ])("envoie chez %s et scelle l'état", async (provider, expected, codeVerifier) => {
     const response = await startOAuth(
       request("http://localhost:3000/api/auth/x/start?redirect=%2Ftournois"),
       provider,
@@ -85,6 +88,7 @@ describe("startOAuth", () => {
       termsAccepted: false,
       termsAcceptedNow: false,
       localeFromPage: false,
+      codeVerifier,
     });
   });
 
@@ -212,6 +216,7 @@ describe("completeOAuth — contrôles d'état", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
 
     const response = await callback("GOOGLE");
@@ -233,6 +238,7 @@ describe("completeOAuth — contrôles d'état", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
 
     const response = await callback("BLIZZARD");
@@ -251,6 +257,7 @@ describe("completeOAuth — contrôles d'état", () => {
     termsAccepted: false,
     termsAcceptedNow: false,
     localeFromPage: true,
+    codeVerifier: null,
   });
 
   it("ramène au profil un **rattachement** annulé chez le fournisseur", async () => {
@@ -308,6 +315,7 @@ describe("completeOAuth — connexion", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
     return completeOAuth(
       request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
@@ -348,6 +356,7 @@ describe("completeOAuth — connexion", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
     await completeOAuth(request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "GOOGLE");
     expect(recordLoginLocale).toHaveBeenCalledWith(7, "en");
@@ -406,6 +415,7 @@ describe("completeOAuth — connexion", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: false,
+      codeVerifier: null,
     });
     const response = await completeOAuth(request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "GOOGLE");
     expect(createSession).toHaveBeenCalledWith(7, "LOGIN_GOOGLE");
@@ -512,6 +522,7 @@ describe("completeOAuth — connexion", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
 
     const response = await completeOAuth(
@@ -545,6 +556,7 @@ describe("completeOAuth — rattachement", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
     return completeOAuth(
       request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
@@ -595,6 +607,7 @@ describe("completeOAuth — rattachement", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
     const response = await completeOAuth(
       request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
@@ -610,6 +623,7 @@ describe("completeOAuth — rattachement", () => {
       termsAccepted: true,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     });
     const cancelled = await completeOAuth(
       request(`http://localhost:3000/api/auth/x/callback?error=access_denied&state=${STATE}`),
@@ -698,7 +712,7 @@ describe("aller-retour OAuth — la langue du départ", () => {
   const callback = (provider: OAuthProvider, query = `?code=abc&state=${STATE}`) =>
     completeOAuth(request(`http://localhost:3000/api/auth/x/callback${query}`), provider);
   const sealed = (redirectTo: string, provider: OAuthProvider = "GOOGLE") =>
-    jest.mocked(consumeOAuthState).mockResolvedValue({ provider, state: STATE, redirectTo, intent: "LOGIN", termsAccepted: true, termsAcceptedNow: false, localeFromPage: true });
+    jest.mocked(consumeOAuthState).mockResolvedValue({ provider, state: STATE, redirectTo, intent: "LOGIN", termsAccepted: true, termsAcceptedNow: false, localeFromPage: true, codeVerifier: null });
 
   it("scelle la destination dans la langue du départ, même vers une route pas encore traduite", async () => {
     await startOAuth(request("http://localhost:3000/api/auth/x/start?redirect=%2Ftournois%2F4&lang=en"), "DISCORD");
@@ -719,7 +733,7 @@ describe("aller-retour OAuth — la langue du départ", () => {
   it("n'ajoute au cookie d'état que la provenance du départ, jamais la langue à part", async () => {
     await startOAuth(request("http://localhost:3000/api/auth/x/start?lang=en"), "GOOGLE");
     expect(Object.keys(jest.mocked(saveOAuthState).mock.calls[0][0]).sort()).toEqual(
-      ["intent", "localeFromPage", "provider", "redirectTo", "state", "termsAccepted", "termsAcceptedNow"],
+      ["codeVerifier", "intent", "localeFromPage", "provider", "redirectTo", "state", "termsAccepted", "termsAcceptedNow"],
     );
   });
 
@@ -794,5 +808,65 @@ describe("aller-retour OAuth — la langue du départ", () => {
     jest.mocked(consumeOAuthState).mockResolvedValue(null);
     const response = await callback("GOOGLE");
     expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=state&provider=google");
+  });
+});
+
+describe("PKCE et comparaison de l'état", () => {
+  it("pkceChallenge_rfc7636Vector_matchesSpec", () => {
+    // RFC 7636, annexe B.
+    expect(pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+  });
+
+  it("createPkceVerifier_called_returns43CharBase64url", () => {
+    jest.mocked(crypto.randomBytes).mockRestore();
+
+    expect(createPkceVerifier()).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("oauthStateMatches_equal_returnsTrue", () => {
+    expect(oauthStateMatches(STATE, STATE)).toBe(true);
+  });
+
+  it("oauthStateMatches_sameLengthDifferent_returnsFalse", () => {
+    expect(oauthStateMatches("02".repeat(24), STATE)).toBe(false);
+  });
+
+  it("oauthStateMatches_differentLength_returnsFalse", () => {
+    expect(oauthStateMatches(STATE.slice(1), STATE)).toBe(false);
+  });
+
+  it("oauthStateMatches_empty_returnsFalse", () => {
+    expect(oauthStateMatches("", "")).toBe(false);
+  });
+
+  it("startOAuth_google_passesS256ChallengeOfSavedVerifier", async () => {
+    await startOAuth(request("http://localhost:3000/api/auth/x/start"), "GOOGLE");
+
+    const verifier = Buffer.alloc(24, 1).toString("base64url");
+    expect(buildGoogleAuthorizationUrl).toHaveBeenCalledWith(STATE, pkceChallenge(verifier));
+  });
+
+  it("startOAuth_blizzard_sendsNoChallenge", async () => {
+    await startOAuth(request("http://localhost:3000/api/auth/x/start"), "BLIZZARD");
+
+    expect(buildBlizzardAuthorizationUrl).toHaveBeenCalledWith(STATE);
+  });
+
+  it("completeOAuth_savedVerifier_passedToFetchIdentity", async () => {
+    jest.mocked(fetchDiscordUser).mockRejectedValue(new Error("stop"));
+    jest.mocked(consumeOAuthState).mockResolvedValue({
+      provider: "DISCORD",
+      state: STATE,
+      redirectTo: "/tournois",
+      intent: "LOGIN",
+      termsAccepted: true,
+      termsAcceptedNow: false,
+      localeFromPage: true,
+      codeVerifier: "v".repeat(43),
+    });
+
+    await completeOAuth(request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "DISCORD");
+
+    expect(fetchDiscordUser).toHaveBeenCalledWith("abc", "v".repeat(43));
   });
 });

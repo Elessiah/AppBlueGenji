@@ -14,6 +14,18 @@ export async function register(): Promise<void> {
   // Condition écrite en `=== "nodejs"` autour des imports : le paquet edge les
   // élimine (la base, `dotenv`, n'y ont pas cours).
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Secrets absents, trop courts ou réutilisés : signalés au démarrage
+    // (erreur en production, avertissement ailleurs), jamais bloquants ici —
+    // chaque usage refuse lui-même ce qui ne va pas (`lib/server/secrets.ts`).
+    // Pas pendant `next build`, qui ne sert rien et n'a pas le `.env` de prod.
+    if (process.env.NEXT_PHASE !== AUDIENCE_BUILD_PHASE) {
+      try {
+        const { reportSecretsAtBoot } = await import("@/lib/server/secrets");
+        reportSecretsAtBoot();
+      } catch (error) {
+        await logStartupFailure("[secrets] Contrôle des secrets non joué.", error);
+      }
+    }
     try {
       const { installBotLogShutdownFlush } = await import("@/lib/server/bot-log-shutdown");
       installBotLogShutdownFlush();

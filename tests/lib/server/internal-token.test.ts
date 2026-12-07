@@ -3,7 +3,7 @@ import { internalTokenMatches, isLoopbackAddress, rejectWithoutSiteInternalToken
 
 /** Jeton du bot vers le site : route fermée sans secret, en boucle locale seulement, comparaison en temps constant. */
 
-const TOKEN = "a".repeat(32) + "-site-internal-token";
+const TOKEN = "a".repeat(64) + "-site-internal-token";
 const saved = { site: process.env.SITE_INTERNAL_TOKEN, bot: process.env.BOT_INTERNAL_TOKEN };
 afterEach(() => {
   if (saved.site === undefined) delete process.env.SITE_INTERNAL_TOKEN;
@@ -34,16 +34,16 @@ describe("rejectWithoutSiteInternalToken — jeton", () => {
     expect(rejectWithoutSiteInternalToken(request(""))?.status).toBe(503);
   });
 
-  it("rejectWithoutSiteInternalToken_token31Chars_returns503", () => {
-    process.env.SITE_INTERNAL_TOKEN = "b".repeat(31);
+  it("rejectWithoutSiteInternalToken_token63Chars_returns503", () => {
+    process.env.SITE_INTERNAL_TOKEN = "b".repeat(63);
 
-    expect(rejectWithoutSiteInternalToken(request("b".repeat(31)))?.status).toBe(503);
+    expect(rejectWithoutSiteInternalToken(request("b".repeat(63)))?.status).toBe(503);
   });
 
-  it("rejectWithoutSiteInternalToken_token32Chars_returnsNull", () => {
-    process.env.SITE_INTERNAL_TOKEN = "b".repeat(32);
+  it("rejectWithoutSiteInternalToken_token64Chars_returnsNull", () => {
+    process.env.SITE_INTERNAL_TOKEN = "b".repeat(64);
 
-    expect(rejectWithoutSiteInternalToken(request("b".repeat(32)))).toBeNull();
+    expect(rejectWithoutSiteInternalToken(request("b".repeat(64)))).toBeNull();
   });
 
   it("rejectWithoutSiteInternalToken_tokenEqualsBotToken_returns503", () => {

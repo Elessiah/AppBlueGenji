@@ -18,6 +18,7 @@
  * de tous les instantanés arbitrés).
  */
 import { failureDiagnostic } from "@/lib/server/failure-reason";
+import { deriveSubKey } from "@/lib/server/secrets";
 import { createHmac, randomBytes } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { cached, invalidateCached, invalidateCachedPrefix } from "@/lib/server/cache";
@@ -30,23 +31,25 @@ import { refereeEligibilityBlock, refereeKeptColumns, type CastEligibilityFields
 import { playsMatchSql } from "./match-players";
 
 /**
- * Secret des empreintes : dérivé (HMAC, étiquette propre) du sel des visites
- * ou, à défaut, du secret partagé avec le bot — jamais l'un d'eux tel quel.
- * Stable d'un démarrage à l'autre. Sans l'un ni l'autre (poste de dev, tests),
- * un secret tiré au hasard, signalé en production : une constante connue laisserait retrouver
- * l'arbitre d'un match en énumérant les comptes.
+ * Secret des empreintes : sous-clé **HKDF-SHA-256** du sel des visites
+ * (`VISIT_HASH_SALT`, étiquette `bg-referee-key:v2`), jamais le sel tel quel ni
+ * `BOT_INTERNAL_TOKEN` (un jeton d'authentification que le bot détient aussi,
+ * `lib/server/secrets.ts`). Stable d'un démarrage à l'autre. Sans sel (poste
+ * de dev, tests), un secret tiré au hasard, signalé en production : une
+ * constante connue laisserait retrouver l'arbitre d'un match en énumérant les
+ * comptes.
  */
 export function refereeKeySecret(env: NodeJS.ProcessEnv = process.env): Buffer {
-  const base = env.VISIT_HASH_SALT?.trim() || env.BOT_INTERNAL_TOKEN?.trim();
+  const base = env.VISIT_HASH_SALT?.trim();
   if (!base) {
     // En production, l'oubli se signale : chaque redémarrage changerait de
     // nouveau toutes les empreintes (et deux processus n'en auraient pas les mêmes).
     if (env.NODE_ENV === "production") {
-      console.warn("[referee-names] ni VISIT_HASH_SALT ni BOT_INTERNAL_TOKEN : empreintes d'arbitre tirées au hasard à chaque démarrage");
+      console.warn("[referee-names] VISIT_HASH_SALT absent : empreintes d'arbitre tirées au hasard à chaque démarrage");
     }
     return randomBytes(32);
   }
-  return createHmac("sha256", base).update("bg-referee-key:v1").digest();
+  return deriveSubKey(base, "bg-referee-key:v2");
 }
 
 /**

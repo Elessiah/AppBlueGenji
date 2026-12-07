@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import crypto from "node:crypto";
 
 jest.mock("@/lib/server/database");
@@ -7,6 +7,9 @@ jest.mock("@/lib/server/solo-entries-service");
 import {
   consumeDiscordLoginChallenge,
   createDiscordLoginChallenge,
+  decoyDiscordChallenge,
+  randomDiscordCode,
+  MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY,
   isDiscordChallengeToken,
   discardDiscordChallenge,
   DISCORD_CODE_DAY_HOURS,
@@ -16,6 +19,8 @@ import {
   MAX_DISCORD_CODES_PER_WINDOW,
 } from "@/lib/server/users/discord-challenges";
 import { getDatabase } from "@/lib/server/database";
+import { loginCodePepper } from "@/lib/server/secrets";
+import { DISCORD_CODE_VALIDITY_MINUTES } from "@/lib/shared/processing-register";
 import { fakePool } from "../../helpers/sql-double";
 
 /**
@@ -44,6 +49,8 @@ const TOKEN = "A".repeat(32);
 const OTHER_TOKEN = "B".repeat(32);
 
 const hash = (code: string) => crypto.createHash("sha256").update(code).digest("hex");
+/** Empreinte d'un code : HMAC-SHA-256 sous le poivre (celui de dev hors production). */
+const codeHash = (code: string) => crypto.createHmac("sha256", loginCodePepper()).update(code).digest("hex");
 
 /**
  * Base factice qui **rejoue** les écritures plutôt que de les compter : le
@@ -64,6 +71,7 @@ function fakeDb(
   lockAcquired = true,
   dayCodes = recentCodes,
   newerChallengeExists = false,
+  siteCodes = 0,
 ) {
   const state = challenge;
   const trace: { origin: "pool" | "tx"; sql: string }[] = [];
@@ -98,6 +106,11 @@ function fakeDb(
       if (q.startsWith("SELECT c.id, c.discord_id, c.code_hash")) {
         const matches = state !== null && state.lookup_hash === params[0] && state.purpose === params[1] && !newerChallengeExists;
         return [matches ? [{ ...state }] : [], []];
+      }
+
+      // Codes de connexion émis sur tout le site dans la journée.
+      if (q.startsWith("SELECT COUNT(*) AS siteCount")) {
+        return [[{ siteCount: siteCodes }], []];
       }
 
       // Comptage des codes délivrés, sur la fenêtre et sur la journée.
@@ -163,7 +176,7 @@ function pendingChallenge(overrides: Partial<Challenge> = {}): Challenge {
     id: 1,
     discord_id: "123",
     lookup_hash: hash(TOKEN),
-    code_hash: hash("424242"),
+    code_hash: codeHash("7K3QX9MD"),
     purpose: "LOGIN",
     expires_at: new Date(Date.now() + 600_000),
     consumed_at: null,
@@ -189,14 +202,14 @@ describe("verifyDiscordChallenge — quota d'essais", () => {
 
   it("accepte le bon code", async () => {
     fakeDb(pendingChallenge());
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(true);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(true);
   });
 
   it("brûle le code au dernier essai raté, et le bon code ne passe plus", async () => {
     const { state } = fakeDb(pendingChallenge());
 
     for (let attempt = 1; attempt <= MAX_DISCORD_CODE_ATTEMPTS; attempt += 1) {
-      await expect(verifyDiscordChallenge("123", "000000")).resolves.toBe(false);
+      await expect(verifyDiscordChallenge("123", "00000000")).resolves.toBe(false);
     }
 
     expect(state?.attempts).toBe(MAX_DISCORD_CODE_ATTEMPTS);
@@ -204,7 +217,7 @@ describe("verifyDiscordChallenge — quota d'essais", () => {
 
     // Le vrai propriétaire devra redemander un code : c'est le prix, et il est
     // très inférieur à celui d'une session ouverte par énumération.
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(false);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(false);
   });
 
   it("réserve l'essai avant de comparer : pas de dernier essai gratuit", async () => {
@@ -214,7 +227,7 @@ describe("verifyDiscordChallenge — quota d'essais", () => {
       pendingChallenge({ attempts: MAX_DISCORD_CODE_ATTEMPTS, consumed_at: null }),
     );
 
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(false);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(false);
     expect(state?.attempts).toBe(MAX_DISCORD_CODE_ATTEMPTS);
     // Aucune écriture de consommation : la réservation a refusé avant.
     expect(
@@ -233,7 +246,7 @@ describe("verifyDiscordChallenge — quota d'essais", () => {
 
     const results = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
-        verifyDiscordChallenge("123", String(100000 + i)),
+        verifyDiscordChallenge("123", `WRNGCD0${i}`),
       ),
     );
 
@@ -246,23 +259,23 @@ describe("verifyDiscordChallenge — quota d'essais", () => {
     // la réservation atomique : elle précède la comparaison.
     const { state } = fakeDb(pendingChallenge());
 
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(true);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(true);
     expect(state?.attempts).toBe(1);
   });
 
   it("refuse un code déjà consommé", async () => {
     fakeDb(pendingChallenge({ consumed_at: new Date() }));
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(false);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(false);
   });
 
   it("refuse un code expiré", async () => {
     fakeDb(pendingChallenge({ expires_at: new Date(Date.now() - 1000) }));
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(false);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(false);
   });
 
   it("refuse quand aucun code n'a été demandé", async () => {
     fakeDb(null);
-    await expect(verifyDiscordChallenge("123", "424242")).resolves.toBe(false);
+    await expect(verifyDiscordChallenge("123", "7K3QX9MD")).resolves.toBe(false);
   });
 
   it("ne lit que le **dernier** code émis de l'usage", async () => {
@@ -271,7 +284,7 @@ describe("verifyDiscordChallenge — quota d'essais", () => {
     // d'un envoi raté (voir `discardDiscordChallenge`).
     const { execute } = fakeDb(pendingChallenge());
 
-    await verifyDiscordChallenge("123", "424242");
+    await verifyDiscordChallenge("123", "7K3QX9MD");
 
     const read = statementsOf(execute).find((q) => q.startsWith("SELECT c.id, c.discord_id, c.code_hash"))!;
     expect(read).toContain("NOT EXISTS");
@@ -287,7 +300,7 @@ describe("createDiscordLoginChallenge — nombre de codes délivrables", () => {
   it("délivre tant que la fenêtre n'est pas pleine", async () => {
     fakeDb(null, MAX_DISCORD_CODES_PER_WINDOW - 1);
     const challenge = await createDiscordLoginChallenge("123", null, "login");
-    expect(challenge.code).toMatch(/^\d{6}$/);
+    expect(challenge.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
   });
 
   it("refuse au-delà, et n'écrit alors aucune ligne", async () => {
@@ -334,14 +347,24 @@ describe("createDiscordLoginChallenge — nombre de codes délivrables", () => {
     expect(statementsOf(execute).some((q) => q.startsWith("INSERT"))).toBe(false);
   });
 
-  it("porte le verrou sur **le compte visé**, pas sur la table", async () => {
-    // Deux joueurs qui demandent un code au même instant ne s'attendent pas.
+  it("createDiscordLoginChallenge_handlePurpose_locksTheTargetAccount", async () => {
+    // Deux joueurs qui certifient leur tag au même instant ne s'attendent pas.
+    const { connection } = fakeDb(null, 0);
+
+    await createDiscordLoginChallenge("123456789012345678", null, "handle", "5:certify");
+
+    const [, params] = connection.query.mock.calls[0] as unknown as [string, unknown[]];
+    expect(String(params[0])).toContain("123456789012345678");
+  });
+
+  it("createDiscordLoginChallenge_loginPurpose_locksTheSiteWideLoginLock", async () => {
+    // Le plafond du site se lit et s'écrit sous un seul verrou.
     const { connection } = fakeDb(null, 0);
 
     await createDiscordLoginChallenge("123456789012345678", null, "login");
 
     const [, params] = connection.query.mock.calls[0] as unknown as [string, unknown[]];
-    expect(String(params[0])).toContain("123456789012345678");
+    expect(params[0]).toBe("bg_discord_code:login");
   });
 
   it("refuse comme un plafond quand le verrou ne vient pas", async () => {
@@ -424,10 +447,10 @@ describe("createDiscordLoginChallenge — nombre de codes délivrables", () => {
     ).toBe(false);
   });
 
-  it("rend un code à six chiffres", async () => {
+  it("rend un code de 8 caractères base32 (Crockford)", async () => {
     fakeDb(null, 0);
     const challenge = await createDiscordLoginChallenge("123", null, "login");
-    expect(challenge.code).toMatch(/^\d{6}$/);
+    expect(challenge.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
   });
 });
 
@@ -463,7 +486,7 @@ describe("consumeDiscordLoginChallenge — le défi désigné par son jeton", ()
     // ici, qu'il réapparaît — une fois la preuve faite.
     fakeDb(pendingChallenge({ id: 9, discord_id: "555" }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toEqual({
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toEqual({
       discordId: "555",
       handle: null,
     });
@@ -472,7 +495,7 @@ describe("consumeDiscordLoginChallenge — le défi désigné par son jeton", ()
   it("refuse un code faux sans rien rendre, et décompte l'essai", async () => {
     const { state } = fakeDb(pendingChallenge({ id: 9 }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "000000", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "00000000", "login")).resolves.toBeNull();
     expect(state!.attempts).toBe(1);
   });
 
@@ -480,26 +503,26 @@ describe("consumeDiscordLoginChallenge — le défi désigné par son jeton", ()
     const { state } = fakeDb(pendingChallenge({ id: 9 }));
 
     for (let i = 0; i < MAX_DISCORD_CODE_ATTEMPTS; i += 1) {
-      await consumeDiscordLoginChallenge(TOKEN, "000000", "login");
+      await consumeDiscordLoginChallenge(TOKEN, "00000000", "login");
     }
 
     expect(state!.consumed_at).not.toBeNull();
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
   });
 
   it("refuse un défi inconnu", async () => {
     fakeDb(pendingChallenge({ id: 9 }));
-    await expect(consumeDiscordLoginChallenge(OTHER_TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(OTHER_TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
   });
 
   it("refuse un défi remplacé par un plus récent : seul le dernier code émis vaut", async () => {
     fakeDb(pendingChallenge({ id: 9 }), 0, true, 0, true);
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
   });
 
   it("écarte le défi remplacé **dans la requête**", async () => {
     const { execute } = fakeDb(pendingChallenge({ id: 9 }));
-    await consumeDiscordLoginChallenge(TOKEN, "424242", "login");
+    await consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login");
 
     const [sql, params] = execute.mock.calls.find(([q]) =>
       String(q).replace(/\s+/g, " ").trim().startsWith("SELECT c.id"),
@@ -513,13 +536,13 @@ describe("consumeDiscordLoginChallenge — le défi désigné par son jeton", ()
 
   it("refuse un défi expiré", async () => {
     fakeDb(pendingChallenge({ id: 9, expires_at: new Date(Date.now() - 1000) }));
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
   });
 
   it("refuse sans rien lire un jeton mal formé (l'ancien numéro de ligne compris)", async () => {
     const { execute } = fakeDb(pendingChallenge({ id: 9 }));
 
-    await expect(consumeDiscordLoginChallenge("9", "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge("9", "7K3QX9MD", "login")).resolves.toBeNull();
     expect(execute).not.toHaveBeenCalled();
   });
 });
@@ -567,14 +590,14 @@ describe("consumeDiscordLoginChallenge — usage du code (EF-14)", () => {
     // connexion le refuse, sans même le comparer.
     const { state } = fakeDb(pendingChallenge({ id: 9, purpose: "HANDLE" }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
     expect(state!.attempts).toBe(0);
   });
 
   it("consumeDiscordLoginChallenge_tokenRead_scopedToRequestedPurpose", async () => {
     const { execute } = fakeDb(pendingChallenge({ id: 9, purpose: "HANDLE" }));
 
-    await consumeDiscordLoginChallenge(TOKEN, "424242", "handle");
+    await consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle");
 
     const [sql, params] = execute.mock.calls.find(([q]) =>
       String(q).replace(/\s+/g, " ").trim().startsWith("SELECT c.id"),
@@ -586,27 +609,27 @@ describe("consumeDiscordLoginChallenge — usage du code (EF-14)", () => {
   it("consumeDiscordLoginChallenge_loginCodeAtCertification_rejected", async () => {
     fakeDb(pendingChallenge({ id: 9, purpose: "LOGIN" }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "handle")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle")).resolves.toBeNull();
   });
 
   it("consumeDiscordLoginChallenge_matchingHandlePurpose_accepted", async () => {
     fakeDb(pendingChallenge({ id: 9, discord_id: "555", purpose: "HANDLE" }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "handle")).resolves.toEqual({ discordId: "555", handle: null });
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle")).resolves.toEqual({ discordId: "555", handle: null });
   });
 
   it("consumeDiscordLoginChallenge_legacyNullPurpose_rejected", async () => {
     // Défi sans usage : la lecture `purpose = ?` ne le prend pas (le joueur redemande un code).
     const { state } = fakeDb(pendingChallenge({ id: 9, discord_id: "555", purpose: null }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
     expect(state!.attempts).toBe(0);
   });
 
   it("consumeDiscordLoginChallenge_supersession_scopedToSamePurpose", async () => {
     // Une demande de connexion anonyme n'annule pas le code de certification attendu.
     const first = fakeDb(pendingChallenge({ id: 9, purpose: "HANDLE" }));
-    await consumeDiscordLoginChallenge(TOKEN, "424242", "handle");
+    await consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle");
 
     const read = String(first.execute.mock.calls.find(([q]) => String(q).includes("NOT EXISTS"))?.[0]);
     expect(read).toContain("newer.purpose = c.purpose");
@@ -638,13 +661,13 @@ describe("consumeDiscordLoginChallenge — usage du code (EF-14)", () => {
       return result;
     });
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
   });
 
   it("consumeDiscordLoginChallenge_rightCode_consumeGuardedByReadHash", async () => {
     const { execute, state } = fakeDb(pendingChallenge());
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.not.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.not.toBeNull();
 
     const consume = statementsOf(execute).find((q) => q.startsWith("UPDATE bg_discord_login_challenges SET consumed_at = NOW()"));
     expect(consume).toContain("SET consumed_at = NOW(), code_hash = '' WHERE id = ? AND code_hash = ?");
@@ -655,14 +678,14 @@ describe("consumeDiscordLoginChallenge — usage du code (EF-14)", () => {
     // La réservation du dernier essai pose déjà `consumed_at` : le code juste passe quand même.
     const { state } = fakeDb(pendingChallenge({ attempts: MAX_DISCORD_CODE_ATTEMPTS - 1 }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.not.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.not.toBeNull();
     expect(state!.attempts).toBe(MAX_DISCORD_CODE_ATTEMPTS);
   });
 
   it("consumeDiscordLoginChallenge_onlyHandleCodePending_loginRejectedWithoutAttempt", async () => {
     const { state } = fakeDb(pendingChallenge({ purpose: "HANDLE" }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "login")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
     expect(state!.attempts).toBe(0);
   });
 });
@@ -704,26 +727,86 @@ describe("défis de tag liés au compte demandeur et au parcours", () => {
   it("consumeDiscordLoginChallenge_sameAccountAndFlow_accepted", async () => {
     fakeDb(pendingChallenge({ purpose: "HANDLE", lookup_hash: hash(`${TOKEN}:5:certify`) }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "handle", "5:certify")).resolves.not.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle", "5:certify")).resolves.not.toBeNull();
   });
 
   it("consumeDiscordLoginChallenge_otherAccount_rejectedWithoutAttempt", async () => {
     const { state } = fakeDb(pendingChallenge({ purpose: "HANDLE", lookup_hash: hash(`${TOKEN}:5:certify`) }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "handle", "6:certify")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle", "6:certify")).resolves.toBeNull();
     expect(state!.attempts).toBe(0);
   });
 
   it("consumeDiscordLoginChallenge_otherFlow_rejectedWithoutAttempt", async () => {
     const { state } = fakeDb(pendingChallenge({ purpose: "HANDLE", lookup_hash: hash(`${TOKEN}:5:certify`) }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "handle", "5:handle-update")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle", "5:handle-update")).resolves.toBeNull();
     expect(state!.attempts).toBe(0);
   });
 
   it("consumeDiscordLoginChallenge_boundChallengeWithoutBinding_rejected", async () => {
     fakeDb(pendingChallenge({ purpose: "HANDLE", lookup_hash: hash(`${TOKEN}:5:certify`) }));
 
-    await expect(consumeDiscordLoginChallenge(TOKEN, "424242", "handle")).resolves.toBeNull();
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle")).resolves.toBeNull();
+  });
+});
+
+describe("randomDiscordCode", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("randomDiscordCode_called_returns8CharsFromAlphabet", () => {
+    expect(randomDiscordCode()).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
+  });
+
+  it("randomDiscordCode_eachSymbol_drawnUniformlyAmong32", () => {
+    // `randomInt(32)` : uniforme par construction, sans biais de modulo.
+    const draw = jest.spyOn(crypto, "randomInt");
+
+    randomDiscordCode();
+
+    expect(draw.mock.calls).toEqual(Array.from({ length: 8 }, () => [32]));
+  });
+});
+
+describe("decoyDiscordChallenge", () => {
+  it("decoyDiscordChallenge_called_returnsWellFormedTokenAndTtl", () => {
+    const decoy = decoyDiscordChallenge(1_000);
+
+    expect(isDiscordChallengeToken(decoy.challengeToken)).toBe(true);
+    expect(decoy.expiresAt.getTime()).toBe(1_000 + DISCORD_CODE_VALIDITY_MINUTES * 60_000);
+  });
+});
+
+describe("createDiscordLoginChallenge — plafond du site", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("createDiscordLoginChallenge_siteCapReached_throwsPausedWithoutInsert", async () => {
+    const { trace } = fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY);
+
+    await expect(createDiscordLoginChallenge("123", null, "login")).rejects.toThrow("DISCORD_LOGIN_CODES_PAUSED");
+    expect(trace.some(({ sql }) => sql.startsWith("INSERT"))).toBe(false);
+  });
+
+  it("createDiscordLoginChallenge_belowSiteCap_reportsSiteCount", async () => {
+    fakeDb(null, 0, true, 0, false, 41);
+
+    const challenge = await createDiscordLoginChallenge("123", null, "login");
+
+    // Le défi neuf compte : 41 avant lui, 42 avec.
+    expect(challenge.siteLoginCodesToday).toBe(42);
+  });
+
+  it("createDiscordLoginChallenge_handlePurpose_skipsSiteCount", async () => {
+    // Le plafond du site borne la connexion anonyme ; un changement de tag
+    // part d'un compte connecté, plafonné par compte.
+    const { trace } = fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY);
+
+    await createDiscordLoginChallenge("123456789012345678", null, "handle", "5:certify");
+
+    expect(trace.some(({ sql }) => sql.startsWith("SELECT COUNT(*) AS siteCount"))).toBe(false);
   });
 });

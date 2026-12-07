@@ -1,3 +1,4 @@
+import { deriveSubKey } from "@/lib/server/secrets";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("@/lib/server/database", () => ({ withConnection: jest.fn() }));
@@ -114,13 +115,20 @@ describe("refereeKeySecret", () => {
     expect(refereeKeySecret(env).equals(refereeKeySecret(env))).toBe(true);
   });
 
-  it("refereeKeySecret_botTokenOnly_derivesStableSecretDistinctFromToken", () => {
+  it("refereeKeySecret_botTokenOnly_ignoresTokenAndDrawsRandomSecret", () => {
+    // Le jeton du bot authentifie : il ne sert plus de clé (PQ-1 m6).
     const env = { NODE_ENV: "test", BOT_INTERNAL_TOKEN: "jeton" } as NodeJS.ProcessEnv;
+
+    expect(refereeKeySecret(env).equals(refereeKeySecret(env))).toBe(false);
+  });
+
+  it("refereeKeySecret_saltSet_returnsHkdfSubKeyNotRawSalt", () => {
+    const env = { NODE_ENV: "test", VISIT_HASH_SALT: "sel" } as NodeJS.ProcessEnv;
 
     const secret = refereeKeySecret(env);
 
-    expect(secret.equals(refereeKeySecret(env))).toBe(true);
-    expect(secret.toString("utf8")).not.toBe("jeton");
+    expect(secret).toHaveLength(32);
+    expect(secret.equals(deriveSubKey("sel", "bg-referee-key:v2"))).toBe(true);
   });
 
   it("refereeKeySecret_noSecretInProduction_warns", () => {

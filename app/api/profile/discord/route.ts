@@ -14,6 +14,7 @@
  * tag qu'il vient de changer.
  */
 import { getCurrentUser } from "@/lib/server/auth";
+import { normalizeDiscordCode } from "@/lib/shared/discord-code";
 import {
   DISCORD_CODE_REQUEST_RULE,
   DISCORD_VERIFY_CONFIRM_RULE,
@@ -143,9 +144,9 @@ export async function PUT(req: Request) {
     // Le défi est désigné par le jeton que la demande a rendu, jamais par
     // l'identifiant Discord : elle ne le rend plus (voir `CodeSent`).
     const body = (await readJsonBody(req)) as { challenge?: unknown; code?: unknown };
-    const code = typeof body.code === "string" ? body.code.trim() : "";
+    const code = normalizeDiscordCode(body.code);
     if (!isDiscordChallengeToken(body.challenge)) return fail("INVALID_CHALLENGE", 400);
-    if (!/^\d{6}$/.test(code)) return fail("INVALID_CODE", 400);
+    if (code === null) return fail("INVALID_CODE", 400);
 
     const result = await confirmDiscordVerification(user.id, body.challenge, code);
 

@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { POST } from "@/app/api/auth/discord/request/route";
 import { resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
-import { createDiscordLoginChallenge, discardDiscordChallenge } from "@/lib/server/users/discord-challenges";
+import {
+  createDiscordLoginChallenge,
+  decoyDiscordChallenge,
+  discardDiscordChallenge,
+  type DiscordChallenge,
+} from "@/lib/server/users/discord-challenges";
 import { resetRateLimit } from "@/lib/server/rate-limit";
 import { DISCORD_CODE_REQUEST_IP_RULE, DISCORD_CODE_REQUEST_RULE } from "@/lib/server/api-guard";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
+import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
+import { DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 
 jest.mock("@/lib/server/bot-integration", () => ({
   resolveDiscordUser: jest.fn(),
@@ -18,265 +25,277 @@ jest.mock("@/lib/server/users/account-locale", () => ({
 
 jest.mock("@/lib/server/users/discord-challenges", () => ({
   createDiscordLoginChallenge: jest.fn(),
+  decoyDiscordChallenge: jest.fn(),
   discardDiscordChallenge: jest.fn(),
 }));
 
-const resolveDiscordUserMock = resolveDiscordUser as jest.MockedFunction<typeof resolveDiscordUser>;
-const sendDiscordLoginCodeMock = sendDiscordLoginCode as jest.MockedFunction<typeof sendDiscordLoginCode>;
-const createDiscordLoginChallengeMock =
-  createDiscordLoginChallenge as jest.MockedFunction<typeof createDiscordLoginChallenge>;
-const discardChallengeMock =
-  discardDiscordChallenge as jest.MockedFunction<typeof discardDiscordChallenge>;
+jest.mock("@/lib/server/users/discord-code-alert", () => ({ alertLoginCodeVolume: jest.fn() }));
 
-function buildRequest(body: Record<string, unknown>): Request {
+// La durée plancher est vérifiée par l'appel, pas en attendant deux secondes.
+jest.mock("@/lib/server/uniform-reply", () => ({
+  ...jest.requireActual<typeof import("@/lib/server/uniform-reply")>("@/lib/server/uniform-reply"),
+  holdReplyUntil: jest.fn(async () => undefined),
+}));
+
+/**
+ * **Une seule réponse pour tout tag (D117).** Membre du serveur ou non,
+ * message privé fermé ou non, plafonné ou non : `200`, un jeton de défi et une
+ * expiration, à la même durée. Seuls les refus qui ne disent rien du compte
+ * visé (plafond par IP, bot injoignable, plafond du site) restent visibles.
+ */
+
+const EXPIRES = new Date("2030-01-01T10:00:00.000Z");
+const DECOY = { challengeToken: "d".repeat(32), expiresAt: EXPIRES };
+
+function challenge(overrides: Partial<DiscordChallenge> = {}): DiscordChallenge {
+  return { challengeId: 1, challengeToken: "t1", siteLoginCodesToday: 1, code: "7K3QX9MD", expiresAt: EXPIRES, ...overrides };
+}
+
+function buildRequest(body: Record<string, unknown>, headers: Record<string, string> = {}): Request {
   return new Request("http://localhost:3000/api/auth/discord/request", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
 
+/** Le message privé part après la réponse : laisse finir la tâche de fond. */
+async function flushBackground(): Promise<void> {
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+}
+
+const commonReply = (token: string) => ({ success: true, challenge: token, expiresAt: EXPIRES.toISOString() });
+
 describe("POST /api/auth/discord/request", () => {
   beforeEach(() => {
-    resolveDiscordUserMock.mockReset();
-    sendDiscordLoginCodeMock.mockReset();
-    createDiscordLoginChallengeMock.mockReset();
-    discardChallengeMock.mockReset();
-    discardChallengeMock.mockResolvedValue();
-    // Le plafond est par compte Discord visé et vit en mémoire du processus :
-    // sans remise à zéro, les cas suivants héritent des demandes des premiers.
+    jest.mocked(resolveDiscordUser).mockReset();
+    jest.mocked(sendDiscordLoginCode).mockReset();
+    jest.mocked(createDiscordLoginChallenge).mockReset();
+    jest.mocked(discardDiscordChallenge).mockReset();
+    jest.mocked(discardDiscordChallenge).mockResolvedValue();
+    jest.mocked(decoyDiscordChallenge).mockReset();
+    jest.mocked(decoyDiscordChallenge).mockReturnValue(DECOY);
+    jest.mocked(alertLoginCodeVolume).mockReset();
+    jest.mocked(holdReplyUntil).mockClear();
+    jest.mocked(accountLocaleForDiscordId).mockClear();
     resetRateLimit(DISCORD_CODE_REQUEST_RULE.name);
     resetRateLimit(DISCORD_CODE_REQUEST_IP_RULE.name);
-    // Par défaut, resolve renvoie l'identifiant tel quel (cas ID numérique).
-    resolveDiscordUserMock.mockImplementation(async (handle: string) => handle);
+    jest.mocked(resolveDiscordUser).mockImplementation(async (handle: string) => handle);
+    jest.mocked(sendDiscordLoginCode).mockResolvedValue();
   });
 
   it("returns 400 for an empty handle", async () => {
     const response = await POST(buildRequest({ handle: "   " }));
-    const payload = (await response.json()) as { error: string };
 
     expect(response.status).toBe(400);
-    expect(payload.error).toBe("INVALID_DISCORD_HANDLE");
-    expect(resolveDiscordUserMock).not.toHaveBeenCalled();
-    expect(createDiscordLoginChallengeMock).not.toHaveBeenCalled();
-    expect(sendDiscordLoginCodeMock).not.toHaveBeenCalled();
+    expect(await response.json()).toEqual({ error: "INVALID_DISCORD_HANDLE" });
+    expect(resolveDiscordUser).not.toHaveBeenCalled();
   });
 
-  it("returns 200 with the challenge token when the code is generated and sent", async () => {
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 1,
-      challengeToken: "t1",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
+  it("POST_memberHandle_returnsChallengeAndSendsInBackground", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge());
 
     const response = await POST(buildRequest({ discordId: "123456789012345678" }));
-    const payload = (await response.json()) as Record<string, unknown>;
+    await flushBackground();
 
     expect(response.status).toBe(200);
-    expect(payload).toEqual({
-      success: true,
-      challenge: "t1",
-      expiresAt: "2030-01-01T10:00:00.000Z",
-    });
+    expect(await response.json()).toEqual(commonReply("t1"));
     // Aucun compte rattaché à ce Discord : langue inconnue, message bilingue.
-    expect(sendDiscordLoginCodeMock).toHaveBeenCalledWith("123456789012345678", "123456", null, "login");
+    expect(sendDiscordLoginCode).toHaveBeenCalledWith("123456789012345678", "7K3QX9MD", null, "login");
   });
 
   it("écrit le code dans la langue du compte déjà rattaché à ce Discord", async () => {
     jest.mocked(accountLocaleForDiscordId).mockResolvedValueOnce("en");
-    resolveDiscordUserMock.mockResolvedValue("123456789012345670");
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 2,
-      challengeToken: "t-en",
-      code: "222333",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
+    jest.mocked(resolveDiscordUser).mockResolvedValue("123456789012345670");
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ challengeToken: "t-en", code: "2223QQQQ" }));
 
     const response = await POST(buildRequest({ handle: "anglophone" }));
+    await flushBackground();
+
+    expect(await response.json()).toEqual(commonReply("t-en"));
+    expect(sendDiscordLoginCode).toHaveBeenCalledWith("123456789012345670", "2223QQQQ", "en", "login");
+  });
+
+  it("resolves a discord tag to an id and binds the tag to the challenge", async () => {
+    jest.mocked(resolveDiscordUser).mockResolvedValue("999888777666555444");
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge());
+
+    await POST(buildRequest({ handle: "keryan" }));
+
+    expect(resolveDiscordUser).toHaveBeenCalledWith("keryan");
+    expect(createDiscordLoginChallenge).toHaveBeenCalledWith("999888777666555444", "keryan", "login");
+  });
+
+  it("POST_unknownHandle_returnsDecoyWithSameShape", async () => {
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("DISCORD_USER_NOT_FOUND"));
+
+    const response = await POST(buildRequest({ handle: "unknown_tag" }));
 
     expect(response.status).toBe(200);
-    expect(accountLocaleForDiscordId).toHaveBeenCalledWith("123456789012345670");
-    expect(sendDiscordLoginCodeMock).toHaveBeenCalledWith("123456789012345670", "222333", "en", "login");
-    // La réponse ne dit rien de la langue du compte visé.
-    expect(await response.json()).toEqual({ success: true, challenge: "t-en", expiresAt: "2030-01-01T10:00:00.000Z" });
+    expect(await response.json()).toEqual(commonReply(DECOY.challengeToken));
+    expect(createDiscordLoginChallenge).not.toHaveBeenCalled();
+    expect(sendDiscordLoginCode).not.toHaveBeenCalled();
   });
 
-  it("plafonne les demandes par compte visé, message privé compris", async () => {
-    // Chaque appel envoie un message privé à quelqu'un et remet un code neuf en
-    // jeu — donc rouvre un quota d'essais. Sans ce plafond, la demande en
-    // boucle rendait le décompte des essais purement décoratif.
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 1,
-      challengeToken: "t1",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
+  it("POST_dmFails_stillReturns200AndDiscardsChallenge", async () => {
+    // Le message privé fermé ne se lit pas dans la réponse ; la ligne mort-née
+    // disparaît pour rendre au code d'une demande précédente sa place de dernier.
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ challengeId: 42, challengeToken: "t42" }));
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new Error("DISCORD_DM_FAILED"));
 
-    for (let i = 0; i < DISCORD_CODE_REQUEST_RULE.limit; i += 1) {
-      const ok = await POST(buildRequest({ discordId: "123456789012345678" }));
-      expect(ok.status).toBe(200);
-    }
+    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
+    await flushBackground();
 
-    const blocked = await POST(buildRequest({ discordId: "123456789012345678" }));
-    expect(blocked.status).toBe(429);
-    // Ni code neuf, ni message privé : le plafond est posé avant les deux.
-    expect(createDiscordLoginChallengeMock).toHaveBeenCalledTimes(
-      DISCORD_CODE_REQUEST_RULE.limit,
-    );
-    expect(sendDiscordLoginCodeMock).toHaveBeenCalledTimes(DISCORD_CODE_REQUEST_RULE.limit);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(commonReply("t42"));
+    expect(discardDiscordChallenge).toHaveBeenCalledWith(42);
   });
 
-  it("ne plafonne pas un second compte au passage", async () => {
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 1,
-      challengeToken: "t1",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
+  it("POST_dmAndCleanupFail_noUnhandledRejection", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ challengeId: 42 }));
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new Error("BOT_INTERNAL_UNREACHABLE"));
+    jest.mocked(discardDiscordChallenge).mockRejectedValue(new Error("ER_LOCK_WAIT_TIMEOUT"));
 
+    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
+    await flushBackground();
+
+    expect(response.status).toBe(200);
+  });
+
+  it("laisse vivre le code dont le message privé est bien parti", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge());
+
+    await POST(buildRequest({ discordId: "123456789012345678" }));
+    await flushBackground();
+
+    expect(discardDiscordChallenge).not.toHaveBeenCalled();
+  });
+
+  it("POST_accountThrottled_returnsDecoy200NotCreated", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge());
     for (let i = 0; i < DISCORD_CODE_REQUEST_RULE.limit; i += 1) {
       await POST(buildRequest({ discordId: "123456789012345678" }));
     }
 
-    const other = await POST(buildRequest({ discordId: "111222333444555666" }));
-    expect(other.status).toBe(200);
+    const throttled = await POST(buildRequest({ discordId: "123456789012345678" }));
+
+    expect(throttled.status).toBe(200);
+    expect(await throttled.json()).toEqual(commonReply(DECOY.challengeToken));
+    expect(createDiscordLoginChallenge).toHaveBeenCalledTimes(DISCORD_CODE_REQUEST_RULE.limit);
   });
 
-  it("efface le code mort-né quand l'envoi échoue", async () => {
-    // **Rendre au code déjà reçu sa place de dernier.**
-    // Seul le dernier défi émis vaut (`consumeDiscordLoginChallenge`) : laissée en base, la
-    // ligne dont le message privé n'est jamais parti ferait refuser le code que
-    // le joueur tient de sa demande précédente — et lui brûlerait ses cinq
-    // essais sur la mauvaise ligne.
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 42,
-      challengeToken: "t42",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockRejectedValue(new Error("BOT_INTERNAL_UNREACHABLE"));
+  it("ne plafonne pas un second compte au passage", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge());
+    for (let i = 0; i < DISCORD_CODE_REQUEST_RULE.limit; i += 1) {
+      await POST(buildRequest({ discordId: "123456789012345678" }));
+    }
 
-    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
+    await POST(buildRequest({ discordId: "111222333444555666" }));
 
-    expect(response.status).toBe(503);
-    expect(discardChallengeMock).toHaveBeenCalledWith(42);
+    expect(createDiscordLoginChallenge).toHaveBeenLastCalledWith("111222333444555666", "111222333444555666", "login");
   });
 
-  it("rend l'échec d'envoi même si le ménage échoue à son tour", async () => {
-    // Le joueur doit lire pourquoi il n'a rien reçu, pas une erreur de base.
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 42,
-      challengeToken: "t42",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockRejectedValue(new Error("DISCORD_DM_FAILED"));
-    discardChallengeMock.mockRejectedValue(new Error("ER_LOCK_WAIT_TIMEOUT"));
+  it.each(["TOO_MANY_CODE_REQUESTS", "TOO_MANY_CODE_REQUESTS_TODAY"])(
+    "POST_accountQuotaRefused_%s_returnsDecoy200",
+    async (code) => {
+      jest.mocked(createDiscordLoginChallenge).mockRejectedValue(new Error(code));
 
-    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
-    const payload = (await response.json()) as { error: string };
+      const response = await POST(buildRequest({ handle: "keryan" }));
 
-    expect(response.status).toBe(502);
-    expect(payload.error).toBe("DISCORD_DM_FAILED");
-  });
-
-  it("laisse vivre le code dont le message privé est bien parti", async () => {
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 42,
-      challengeToken: "t42",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
-
-    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
-
-    expect(response.status).toBe(200);
-    expect(discardChallengeMock).not.toHaveBeenCalled();
-  });
-
-  it("remonte le plafond de codes en 429", async () => {
-    createDiscordLoginChallengeMock.mockRejectedValue(new Error("TOO_MANY_CODE_REQUESTS"));
-
-    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
-    const payload = (await response.json()) as { error: string };
-
-    expect(response.status).toBe(429);
-    expect(payload.error).toBe("TOO_MANY_CODE_REQUESTS");
-    expect(sendDiscordLoginCodeMock).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(commonReply(DECOY.challengeToken));
+      expect(sendDiscordLoginCode).not.toHaveBeenCalled();
+    },
+  );
 
   it("POST_codeQuotaRefused_accountLocaleNotRead", async () => {
-    // Un refus ne doit pas dépendre de l'existence d'un compte rattaché (EF-14) :
-    // la langue n'est lue qu'une fois le code émis.
-    jest.mocked(accountLocaleForDiscordId).mockClear();
-    createDiscordLoginChallengeMock.mockRejectedValue(new Error("TOO_MANY_CODE_REQUESTS"));
+    // Un refus ne doit pas dépendre de l'existence d'un compte rattaché (EF-14).
+    jest.mocked(createDiscordLoginChallenge).mockRejectedValue(new Error("TOO_MANY_CODE_REQUESTS"));
 
     await POST(buildRequest({ discordId: "123456789012345678" }));
+    await flushBackground();
 
     expect(accountLocaleForDiscordId).not.toHaveBeenCalled();
   });
 
+  it("POST_sitePaused_returns503AndAlertsPaused", async () => {
+    // Le plafond du site ne dit rien d'un compte : il se dit, et les boutons
+    // OAuth restent ouverts.
+    jest.mocked(createDiscordLoginChallenge).mockRejectedValue(new Error("DISCORD_LOGIN_CODES_PAUSED"));
+
+    const response = await POST(buildRequest({ handle: "keryan" }));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "DISCORD_LOGIN_CODES_PAUSED" });
+    expect(alertLoginCodeVolume).toHaveBeenCalledWith(0, true);
+  });
+
+  it("POST_codeIssued_reportsSiteVolumeToAlert", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ siteLoginCodesToday: 137 }));
+
+    await POST(buildRequest({ handle: "keryan" }));
+
+    expect(alertLoginCodeVolume).toHaveBeenCalledWith(137, false);
+  });
+
+  it("POST_anyHandle_holdsReplyToFloor", async () => {
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("DISCORD_USER_NOT_FOUND"));
+
+    await POST(buildRequest({ handle: "unknown_tag" }));
+
+    expect(holdReplyUntil).toHaveBeenCalledWith(expect.any(Number), DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS);
+  });
+
+  it("POST_memberAndStranger_identicalBodies", async () => {
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ challengeToken: DECOY.challengeToken }));
+    const member = await POST(buildRequest({ handle: "membre" }));
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("DISCORD_USER_NOT_FOUND"));
+    const stranger = await POST(buildRequest({ handle: "inconnu" }));
+
+    expect(await member.text()).toBe(await stranger.text());
+  });
+
+  it("POST_botUnreachableOnResolve_returns503", async () => {
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("BOT_INTERNAL_UNREACHABLE"));
+
+    const response = await POST(buildRequest({ handle: "keryan" }));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "BOT_INTERNAL_UNREACHABLE" });
+  });
+
+  it("maps BOT_RESOLVE_TIMEOUT to 504", async () => {
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("BOT_RESOLVE_TIMEOUT"));
+
+    const response = await POST(buildRequest({ discordId: "keryan" }));
+
+    expect(response.status).toBe(504);
+    expect(await response.json()).toEqual({ error: "BOT_RESOLVE_TIMEOUT" });
+  });
+
   it("plafonne par IP **avant** de résoudre le pseudo auprès du bot", async () => {
-    // Le plafond par compte visé ne peut être posé qu'après la résolution :
-    // sans celui-ci, la route anonyme faisait sortir une requête par appel.
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 1,
-      challengeToken: "t1",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
-
-    const fromSameIp = (handle: string) =>
-      POST(
-        new Request("http://localhost:3000/api/auth/discord/request", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" },
-          body: JSON.stringify({ handle }),
-        }),
-      );
-
-    // Des pseudos tous différents : seul le plafond par IP peut les arrêter.
-    // Composés en **chaîne** : un identifiant Discord dépasse 2^53, et
-    // `100000000000000000 + i` rendrait la même valeur pour tout `i`.
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge());
+    const fromSameIp = (handle: string) => POST(buildRequest({ handle }, { "x-forwarded-for": "203.0.113.7" }));
+    // Composés en chaîne : un identifiant Discord dépasse 2^53.
     for (let i = 0; i < DISCORD_CODE_REQUEST_IP_RULE.limit; i += 1) {
-      const ok = await fromSameIp(`100000000000000${String(i).padStart(3, "0")}`);
-      expect(ok.status).toBe(200);
+      await fromSameIp(`100000000000000${String(i).padStart(3, "0")}`);
     }
+    jest.mocked(resolveDiscordUser).mockClear();
 
-    resolveDiscordUserMock.mockClear();
     const blocked = await fromSameIp("999888777666555444");
 
     expect(blocked.status).toBe(429);
-    expect(resolveDiscordUserMock).not.toHaveBeenCalled();
+    expect(resolveDiscordUser).not.toHaveBeenCalled();
   });
 
   it("ne dit ni l'identifiant Discord ni l'existence d'un compte : pas d'oracle", async () => {
-    // La réponse rendait l'identifiant résolu et `isNewAccount` pour n'importe
-    // quel pseudo, à un appelant anonyme. Elle ne porte plus que le jeton du
-    // défi : deux pseudos, dont l'un seul est membre, donnent la même forme.
-    resolveDiscordUserMock.mockResolvedValue("123456789012345678");
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 3,
-      challengeToken: "t3",
-      code: "111222",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
+    jest.mocked(resolveDiscordUser).mockResolvedValue("123456789012345678");
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ challengeToken: "t3" }));
 
-    const response = await POST(buildRequest({ handle: "keryan" }));
-    const text = await response.text();
+    const text = await (await POST(buildRequest({ handle: "keryan" }))).text();
 
-    expect(response.status).toBe(200);
     expect(Object.keys(JSON.parse(text)).sort()).toEqual(["challenge", "expiresAt", "success"]);
     expect(text).not.toContain("123456789012345678");
-    expect(text).not.toContain("isNewAccount");
   });
 
   it("refuse un formulaire venu d'un autre site, avant d'écrire à qui que ce soit", async () => {
@@ -290,8 +309,7 @@ describe("POST /api/auth/discord/request", () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "CROSS_SITE_REQUEST" });
-    expect(resolveDiscordUserMock).not.toHaveBeenCalled();
-    expect(sendDiscordLoginCodeMock).not.toHaveBeenCalled();
+    expect(resolveDiscordUser).not.toHaveBeenCalled();
   });
 
   it("refuse un corps qui n'est pas déclaré en JSON", async () => {
@@ -304,92 +322,6 @@ describe("POST /api/auth/discord/request", () => {
     );
 
     expect(response.status).toBe(415);
-    expect(resolveDiscordUserMock).not.toHaveBeenCalled();
-  });
-
-  it("remonte le plafond journalier en 429, sous son propre code", async () => {
-    createDiscordLoginChallengeMock.mockRejectedValue(new Error("TOO_MANY_CODE_REQUESTS_TODAY"));
-
-    const response = await POST(buildRequest({ handle: "keryan" }));
-
-    expect(response.status).toBe(429);
-    expect(await response.json()).toEqual({ error: "TOO_MANY_CODE_REQUESTS_TODAY" });
-    expect(sendDiscordLoginCodeMock).not.toHaveBeenCalled();
-  });
-
-  it("resolves a discord tag to an id before sending the code", async () => {
-    resolveDiscordUserMock.mockResolvedValue("999888777666555444");
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 2,
-      challengeToken: "t2",
-      code: "654321",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockResolvedValue();
-
-    const response = await POST(buildRequest({ handle: "keryan" }));
-
-    expect(response.status).toBe(200);
-    expect(resolveDiscordUserMock).toHaveBeenCalledWith("keryan");
-    // Le tag part **avec** le défi : c'est lui que la certification écrira si le
-    // code revient juste (`consumeDiscordLoginChallenge`), et il doit être celui qui a
-    // servi à la résolution, pas celui qu'un second appel renverrait.
-    expect(createDiscordLoginChallengeMock).toHaveBeenCalledWith("999888777666555444", "keryan", "login");
-    expect(sendDiscordLoginCodeMock).toHaveBeenCalledWith("999888777666555444", "654321", null, "login");
-  });
-
-  it("maps DISCORD_USER_NOT_FOUND to 404 when the tag cannot be resolved", async () => {
-    resolveDiscordUserMock.mockRejectedValue(new Error("DISCORD_USER_NOT_FOUND"));
-
-    const response = await POST(buildRequest({ handle: "unknown_tag" }));
-    const payload = (await response.json()) as { error: string };
-
-    expect(response.status).toBe(404);
-    expect(payload.error).toBe("DISCORD_USER_NOT_FOUND");
-    expect(createDiscordLoginChallengeMock).not.toHaveBeenCalled();
-    expect(sendDiscordLoginCodeMock).not.toHaveBeenCalled();
-  });
-
-  it("maps BOT_INTERNAL_UNREACHABLE to 503", async () => {
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 1,
-      challengeToken: "t1",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockRejectedValue(new Error("BOT_INTERNAL_UNREACHABLE"));
-
-    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
-    const payload = (await response.json()) as { error: string };
-
-    expect(response.status).toBe(503);
-    expect(payload.error).toBe("BOT_INTERNAL_UNREACHABLE");
-  });
-
-  it("maps BOT_RESOLVE_TIMEOUT to 504", async () => {
-    resolveDiscordUserMock.mockRejectedValue(new Error("BOT_RESOLVE_TIMEOUT"));
-
-    const response = await POST(buildRequest({ discordId: "keryan" }));
-    const payload = (await response.json()) as { error: string };
-
-    expect(response.status).toBe(504);
-    expect(payload.error).toBe("BOT_RESOLVE_TIMEOUT");
-    expect(sendDiscordLoginCodeMock).not.toHaveBeenCalled();
-  });
-
-  it("maps DISCORD_DM_FAILED to 502", async () => {
-    createDiscordLoginChallengeMock.mockResolvedValue({
-      challengeId: 1,
-      challengeToken: "t1",
-      code: "123456",
-      expiresAt: new Date("2030-01-01T10:00:00.000Z"),
-    });
-    sendDiscordLoginCodeMock.mockRejectedValue(new Error("DISCORD_DM_FAILED"));
-
-    const response = await POST(buildRequest({ discordId: "123456789012345678" }));
-    const payload = (await response.json()) as { error: string };
-
-    expect(response.status).toBe(502);
-    expect(payload.error).toBe("DISCORD_DM_FAILED");
+    expect(resolveDiscordUser).not.toHaveBeenCalled();
   });
 });

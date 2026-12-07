@@ -90,8 +90,9 @@ interface VisitStatsRow extends RowDataPacket {
 }
 
 /**
- * Sel de hachage des empreintes. `VISIT_HASH_SALT` en priorité ; à défaut, le
- * secret interne déjà partagé avec le bot.
+ * Sel de hachage des empreintes : `VISIT_HASH_SALT`, **seul**. Le repli sur
+ * `BOT_INTERNAL_TOKEN` est retiré : un jeton d'authentification que le bot
+ * détient aussi ne sert pas de clé de hachage (`lib/server/secrets.ts`).
  *
  * **C'est le sel qui rend l'empreinte irréversible**, et non le hachage : un
  * identifiant de compte se devine en quelques milliers d'essais, une adresse
@@ -103,7 +104,7 @@ interface VisitStatsRow extends RowDataPacket {
  * fonctionnalité utilisable.
  */
 export function visitHashSalt(env: NodeJS.ProcessEnv = process.env): string | null {
-  const secret = env.VISIT_HASH_SALT?.trim() || env.BOT_INTERNAL_TOKEN?.trim();
+  const secret = env.VISIT_HASH_SALT?.trim();
   if (secret) return secret;
   return env.NODE_ENV === "production" ? null : "bg-site-visits";
 }

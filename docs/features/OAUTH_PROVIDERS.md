@@ -10,7 +10,7 @@ d'une supposition :
 
 - **Google OAuth**, qui rattachait une identité neuve à un compte existant dès
   que l'adresse e-mail correspondait ;
-- **le code Discord à six chiffres**, envoyé en message privé par le bot — donc
+- **le code Discord à huit caractères**, envoyé en message privé par le bot — donc
   réservé à qui partage un serveur avec lui.
 
 Trois défauts, qui n'en font qu'un.
@@ -204,7 +204,7 @@ sessions qu'il a pu ouvrir n'en gardaient aucune trace. Voir
 
 **La ligne Discord dit par quelle porte elle est passée**
 (`bg_users.discord_link_method`, `ENUM('DM_CODE','OAUTH')`). Discord est le seul
-fournisseur à en avoir deux — le bouton, et le code à six chiffres reçu en
+fournisseur à en avoir deux — le bouton, et le code à huit caractères reçu en
 message privé — et elles aboutissent au même `discord_id`, mais ne laissent pas
 la même trace **chez Discord** : l'une y pose une autorisation d'application,
 que le joueur peut y consulter et révoquer, l'autre non. C'est exactement ce

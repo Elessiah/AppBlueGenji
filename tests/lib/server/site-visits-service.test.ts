@@ -476,9 +476,13 @@ describe("syncSiteVisitStatsToBot", () => {
 });
 
 describe("visitHashSalt", () => {
-  it("prend VISIT_HASH_SALT, puis le secret interne du bot", () => {
+  it("visitHashSalt_saltSet_returnsTrimmedSalt", () => {
     expect(visitHashSalt({ VISIT_HASH_SALT: " sel ", BOT_INTERNAL_TOKEN: "jeton" } as unknown as NodeJS.ProcessEnv)).toBe("sel");
-    expect(visitHashSalt({ BOT_INTERNAL_TOKEN: "jeton" } as unknown as NodeJS.ProcessEnv)).toBe("jeton");
+  });
+
+  it("visitHashSalt_botTokenOnlyInProduction_returnsNull", () => {
+    // Le jeton du bot authentifie : il ne sert plus de sel (PQ-1 m6).
+    expect(visitHashSalt({ NODE_ENV: "production", BOT_INTERNAL_TOKEN: "jeton" } as unknown as NodeJS.ProcessEnv)).toBeNull();
   });
 
   it("garde une constante hors production", () => {

@@ -113,7 +113,7 @@ dans le modèle de permissions.
 
 ## La preuve
 
-**C'est celle de la connexion, ni plus ni moins** : un code à six chiffres reçu
+**C'est celle de la connexion, ni plus ni moins** : un code à huit caractères reçu
 en message privé sur le compte revendiqué. `bg_discord_login_challenges` est
 réutilisée, avec ses deux bornes en base (cinq essais par code, cinq
 codes par quart d'heure, cf. `docs/AUTHORIZATION_RULES.md` §1.1). Un second

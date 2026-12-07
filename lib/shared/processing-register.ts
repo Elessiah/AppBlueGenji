@@ -99,7 +99,7 @@ import { PLANNING_HISTORY_WEEKS, PLANNING_RETENTION_DAYS } from "@/lib/shared/pl
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
 
 /** Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification. */
-export const REGISTER_UPDATED_AT = "2026-11-29";
+export const REGISTER_UPDATED_AT = "2026-12-09";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et
@@ -541,8 +541,8 @@ const ACTIVITIES = registerActivities({
     subPurposes: [
       frEn("Connexion par Google, Discord ou Blizzard (OAuth)",
         "Login through Google, Discord or Blizzard (OAuth)"),
-      frEn("Connexion par code à six chiffres envoyé en message privé Discord par le bot",
-        "Login with a six-digit code sent by the bot by Discord direct message"),
+      frEn("Connexion par code à huit caractères envoyé en message privé Discord par le bot",
+        "Login with an eight-character code sent by the bot by Discord direct message"),
       frEn("Rattachement de plusieurs moyens de connexion à un même compte",
         "Linking several means of logging in to the same account"),
     ],
@@ -558,8 +558,8 @@ const ACTIVITIES = registerActivities({
         "Discord identifier and Discord username (login by code or by button), recorded without being certified — certification, which exposes it, is a separate action (T04)"),
       frEn("Porte de rattachement du compte Discord (bouton OAuth ou code en message privé)",
         "Way the Discord account was linked (OAuth button or code by direct message)"),
-      frEn("Code de connexion (conservé uniquement sous forme d'empreinte), nombre d'essais",
-        "Login code (kept only as a hash), number of attempts"),
+      frEn("Code de connexion (conservé uniquement sous forme d'empreinte, HMAC-SHA-256 sous un secret du serveur), nombre d'essais",
+        "Login code (kept only as a hash, HMAC-SHA-256 under a server secret), number of attempts"),
       frEn("Langue du compte déjà rattaché à ce compte Discord (T01), lue pour que le bot rédige le code dans cette langue",
         "Language of the account already linked to that Discord account (T01), read so that the bot writes the code in that language"),
       frEn("Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur",
@@ -586,10 +586,10 @@ const ACTIVITIES = registerActivities({
     ],
     security: [
       ...COMMON_SECURITY,
-      frEn("Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth",
-        "Anti-CSRF token and state sealed on the way out for each OAuth login"),
-      frEn("Cinq essais par code, cinq codes par quart d'heure et par compte, plafonds de débit par adresse IP",
-        "Five attempts per code, five codes per quarter of an hour and per account, rate limits per IP address"),
+      frEn("Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth, comparé en temps constant ; PKCE (S256) avec Google et Discord",
+        "Anti-CSRF token and state sealed on the way out for each OAuth login, compared in constant time; PKCE (S256) with Google and Discord"),
+      frEn("Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier de codes sur tout le site (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non",
+        "Five attempts per code, five codes per quarter of an hour and per account, a site-wide daily cap on codes (alert to the technical team, which only receives a count), rate limits per IP address; the code request answers the same way, and in the same time, whether or not the account is on the server"),
       frEn("Seules les autorisations minimales sont demandées aux fournisseurs (ni adresse e-mail, ni liste de serveurs)",
         "Only the minimum permissions are requested from providers (neither email address nor server list)"),
     ],

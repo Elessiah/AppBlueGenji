@@ -72,7 +72,7 @@ function attempt(challenge: unknown, code: string, ip: string | null = ATTACKER_
 
 const exhaust = async (challenge: string, ip: string) => {
   for (let i = 0; i < DISCORD_CODE_VERIFY_RULE.limit; i += 1) {
-    await attempt(challenge, "000000", ip);
+    await attempt(challenge, "00000000", ip);
   }
 };
 
@@ -87,10 +87,10 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
 
   it("refuse un code faux en 401, puis coupe court en 429", async () => {
     for (let i = 0; i < DISCORD_CODE_VERIFY_RULE.limit; i += 1) {
-      expect((await attempt(VICTIM_CHALLENGE, "000000")).status).toBe(401);
+      expect((await attempt(VICTIM_CHALLENGE, "00000000")).status).toBe(401);
     }
 
-    const blocked = await attempt(VICTIM_CHALLENGE, "000000");
+    const blocked = await attempt(VICTIM_CHALLENGE, "00000000");
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toBeTruthy();
   });
@@ -99,7 +99,7 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
     await exhaust(VICTIM_CHALLENGE, ATTACKER_IP);
     verifyMock.mockClear();
 
-    await attempt(VICTIM_CHALLENGE, "000000");
+    await attempt(VICTIM_CHALLENGE, "00000000");
     expect(verifyMock).not.toHaveBeenCalled();
   });
 
@@ -110,7 +110,7 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
     await exhaust(VICTIM_CHALLENGE, ATTACKER_IP);
     verifyMock.mockResolvedValue({ discordId: VICTIM_DISCORD, handle: "keryan" });
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242", VICTIM_IP);
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K", VICTIM_IP);
 
     expect(res.status).toBe(200);
     expect(createSessionMock).toHaveBeenCalledWith(42, "LOGIN_DISCORD_CODE");
@@ -119,8 +119,8 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
   it("ne rend pas un essai de plus à l'attaquant qui change de défi", async () => {
     await exhaust(VICTIM_CHALLENGE, ATTACKER_IP);
 
-    expect((await attempt(OTHER_CHALLENGE, "000000", ATTACKER_IP)).status).toBe(401);
-    expect((await attempt(VICTIM_CHALLENGE, "000000", ATTACKER_IP)).status).toBe(429);
+    expect((await attempt(OTHER_CHALLENGE, "00000000", ATTACKER_IP)).status).toBe(401);
+    expect((await attempt(VICTIM_CHALLENGE, "00000000", ATTACKER_IP)).status).toBe(429);
   });
 
   it("ne plafonne pas du tout quand aucune IP n'est lisible", async () => {
@@ -128,16 +128,16 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
     // plafonnée. Le quota d'essais du code, lui, reste en base et ne dépend
     // d'aucun en-tête.
     for (let i = 0; i < DISCORD_CODE_VERIFY_RULE.limit * 2; i += 1) {
-      expect((await attempt(VICTIM_CHALLENGE, "000000", null)).status).toBe(401);
+      expect((await attempt(VICTIM_CHALLENGE, "00000000", null)).status).toBe(401);
     }
   });
 
   it("laisse passer le bon code tant que le plafond n'est pas atteint", async () => {
     verifyMock.mockResolvedValue({ discordId: VICTIM_DISCORD, handle: "keryan" });
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(200);
-    expect(verifyMock).toHaveBeenCalledWith(VICTIM_CHALLENGE, "424242", "login");
+    expect(verifyMock).toHaveBeenCalledWith(VICTIM_CHALLENGE, "4K4K4K4K", "login");
     expect(createSessionMock).toHaveBeenCalledWith(42, "LOGIN_DISCORD_CODE");
     // Sans langue envoyée (page d'avant le lot) : rien d'écrit, le compte garde la sienne (lot 9-3).
     expect(recordLoginLocale).not.toHaveBeenCalled();
@@ -145,10 +145,10 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
 
   it("retient la langue de la page de connexion, et n'écrit rien pour une valeur inconnue (lot 9-3)", async () => {
     verifyMock.mockResolvedValue({ discordId: VICTIM_DISCORD, handle: "keryan" });
-    expect((await request({ challenge: VICTIM_CHALLENGE, code: "424242", locale: "en" })).status).toBe(200);
+    expect((await request({ challenge: VICTIM_CHALLENGE, code: "4K4K4K4K", locale: "en" })).status).toBe(200);
     expect(recordLoginLocale).toHaveBeenLastCalledWith(42, "en");
     expect(recordLoginLocale).toHaveBeenCalledTimes(1);
-    expect((await request({ challenge: VICTIM_CHALLENGE, code: "424242", locale: "de" })).status).toBe(200);
+    expect((await request({ challenge: VICTIM_CHALLENGE, code: "4K4K4K4K", locale: "de" })).status).toBe(200);
     expect(recordLoginLocale).toHaveBeenCalledTimes(1);
   });
 
@@ -158,7 +158,7 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
     verifyMock.mockResolvedValue({ discordId: VICTIM_DISCORD, handle: "keryan" });
 
     await request(
-      { challenge: VICTIM_CHALLENGE, code: "424242", discordId: "111111111111111111" },
+      { challenge: VICTIM_CHALLENGE, code: "4K4K4K4K", discordId: "111111111111111111" },
       { "x-forwarded-for": ATTACKER_IP },
     );
 
@@ -176,7 +176,7 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
   it("ne retient l'acceptation qu'à la version en vigueur, et « dans la page » qu'avec elle", async () => {
     verifyMock.mockResolvedValue({ discordId: VICTIM_DISCORD, handle: "keryan" });
     const door = (termsAccepted: boolean, acceptedNow: boolean) => ({ method: "DM_CODE" as const, termsAccepted, acceptedNow });
-    const call = (extra: Record<string, unknown>) => request({ challenge: VICTIM_CHALLENGE, code: "424242", ...extra });
+    const call = (extra: Record<string, unknown>) => request({ challenge: VICTIM_CHALLENGE, code: "4K4K4K4K", ...extra });
 
     await call({ termsAccepted: true, termsVersion: TERMS_VERSION, termsAcceptedNow: true });
     expect(createUserMock).toHaveBeenLastCalledWith(VICTIM_DISCORD, undefined, "keryan", door(true, true));
@@ -196,7 +196,7 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
       expect((await attempt(VICTIM_CHALLENGE, "12")).status).toBe(400);
     }
 
-    expect((await attempt(VICTIM_CHALLENGE, "000000")).status).toBe(401);
+    expect((await attempt(VICTIM_CHALLENGE, "00000000")).status).toBe(401);
   });
 
   it.each<[string, unknown]>([
@@ -206,7 +206,7 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
     ["trop long", "a".repeat(33)],
     ["hors alphabet base64url", "+".repeat(32)],
   ])("refuse un jeton de défi %s en 400, sans rien consulter", async (_label, challenge) => {
-    const res = await attempt(challenge, "424242");
+    const res = await attempt(challenge, "4K4K4K4K");
 
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "INVALID_CHALLENGE" });
@@ -227,7 +227,7 @@ describe("POST /api/auth/discord/verify — CSRF de connexion", () => {
   it("refuse le formulaire `text/plain` d'un autre site, sans ouvrir de session", async () => {
     // Le nom de champ reconstitue un JSON valide : `req.json()` l'acceptait, et
     // la victime se retrouvait connectée au compte de l'attaquant.
-    const res = await request(`{"challenge":"${VICTIM_CHALLENGE}","code":"424242","x":"="}`, {
+    const res = await request(`{"challenge":"${VICTIM_CHALLENGE}","code":"4K4K4K4K","x":"="}`, {
       "content-type": "text/plain",
       "sec-fetch-site": "cross-site",
       origin: "https://attaquant.example",
@@ -239,7 +239,7 @@ describe("POST /api/auth/discord/verify — CSRF de connexion", () => {
   });
 
   it("refuse le même formulaire sur un navigateur qui ne pose aucun en-tête de provenance", async () => {
-    const res = await request(`{"challenge":"${VICTIM_CHALLENGE}","code":"424242","x":"="}`, {
+    const res = await request(`{"challenge":"${VICTIM_CHALLENGE}","code":"4K4K4K4K","x":"="}`, {
       "content-type": "text/plain",
     });
 
@@ -249,7 +249,7 @@ describe("POST /api/auth/discord/verify — CSRF de connexion", () => {
 
   it("laisse passer la page de connexion du site", async () => {
     const res = await request(
-      { challenge: VICTIM_CHALLENGE, code: "424242" },
+      { challenge: VICTIM_CHALLENGE, code: "4K4K4K4K" },
       { "sec-fetch-site": "same-origin", origin: "http://localhost:3000" },
     );
 
@@ -272,7 +272,7 @@ describe("POST /api/auth/discord/verify — compte suspendu", () => {
     const notice = { reference: "S-3", reason: "Propos haineux en match", ground: "BEHAVIOR" as const, endsAt: null };
     createSessionMock.mockRejectedValueOnce(new AccountSuspendedError(notice));
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "ACCOUNT_SUSPENDED", suspension: notice });
@@ -282,7 +282,7 @@ describe("POST /api/auth/discord/verify — compte suspendu", () => {
     const notice = { reference: "S-3", reason: "Propos haineux en match", ground: "BEHAVIOR" as const, endsAt: null };
     jest.mocked(assertIdentityNotSuspended).mockRejectedValueOnce(new AccountSuspendedError(notice));
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(403);
     expect(assertIdentityNotSuspended).toHaveBeenCalledWith("DISCORD", VICTIM_DISCORD);
@@ -303,7 +303,7 @@ describe("POST /api/auth/discord/verify — erreur interne", () => {
   it("POST_sqlErrorSentence_returnsDiscordAuthFailed500", async () => {
     createSessionMock.mockRejectedValueOnce(new Error("connect ECONNREFUSED 127.0.0.1:3306"));
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "DISCORD_AUTH_FAILED" });
@@ -313,7 +313,7 @@ describe("POST /api/auth/discord/verify — erreur interne", () => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
     createSessionMock.mockRejectedValueOnce(new Error("Lock wait timeout exceeded; try restarting transaction"));
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "CONCURRENT_UPDATE_RETRY" });
@@ -322,7 +322,7 @@ describe("POST /api/auth/discord/verify — erreur interne", () => {
   it("POST_codeLikeError_passesCodeThrough500", async () => {
     createSessionMock.mockRejectedValueOnce(new Error("SOME_STORE_FAILURE"));
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "SOME_STORE_FAILURE" });
@@ -331,7 +331,7 @@ describe("POST /api/auth/discord/verify — erreur interne", () => {
   it("POST_reactivationWindowClosed_answers410AccountDeleted", async () => {
     createSessionMock.mockRejectedValueOnce(new AccountDeletedError());
 
-    const res = await attempt(VICTIM_CHALLENGE, "424242");
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
 
     expect(res.status).toBe(410);
     expect(await res.json()).toEqual({ error: "ACCOUNT_DELETED" });

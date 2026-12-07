@@ -1,7 +1,7 @@
 /**
  * Connexion par OAuth Discord.
  *
- * **À ne pas confondre avec le code à six chiffres** (`/api/auth/discord/request`
+ * **À ne pas confondre avec le code à huit caractères** (`/api/auth/discord/request`
  * et `/verify`), qui reste en place et qui sert un autre cas : le joueur *déjà
  * présent sur le serveur BlueGenji*, à qui le bot sait écrire en message privé.
  * Les deux chemins aboutissent au même endroit — `createOrGetDiscordUser`, donc
@@ -75,7 +75,8 @@ export function getDiscordRedirectUri(): string {
   return `${appUrl.replace(/\/$/, "")}/api/auth/discord/callback`;
 }
 
-export function buildDiscordAuthorizationUrl(state: string): string {
+/** URL d'autorisation ; `codeChallenge` : défi PKCE `S256`, ou `null`. */
+export function buildDiscordAuthorizationUrl(state: string, codeChallenge: string | null = null): string {
   const params = new URLSearchParams({
     client_id: getDiscordClientId(),
     redirect_uri: getDiscordRedirectUri(),
@@ -83,6 +84,10 @@ export function buildDiscordAuthorizationUrl(state: string): string {
     scope: SCOPE,
     state,
   });
+  if (codeChallenge !== null) {
+    params.set("code_challenge", codeChallenge);
+    params.set("code_challenge_method", "S256");
+  }
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 
@@ -112,7 +117,8 @@ export function discordAvatarUrl(user: DiscordUserInfo): string | null {
   return `${CDN_URL}/avatars/${user.id}/${user.avatar}.png?size=256`;
 }
 
-export async function fetchDiscordUser(code: string): Promise<DiscordUserInfo> {
+/** Échange du code ; `codeVerifier` : le vérificateur PKCE de l'aller, ou `null`. */
+export async function fetchDiscordUser(code: string, codeVerifier: string | null = null): Promise<DiscordUserInfo> {
   const tokenResponse = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -122,6 +128,7 @@ export async function fetchDiscordUser(code: string): Promise<DiscordUserInfo> {
       grant_type: "authorization_code",
       code,
       redirect_uri: getDiscordRedirectUri(),
+      ...(codeVerifier === null ? {} : { code_verifier: codeVerifier }),
     }),
     cache: "no-store",
   });

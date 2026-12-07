@@ -62,6 +62,7 @@ ait un producteur côté serveur.
 | `PLANNING_UNFILLED` (« Places à pourvoir ») | Désistement sans remplaçant (tardif signalé) (`tournaments`) | Ligne anonyme au canal de logs (alerte `staff-removal`) et message privé `proven` au staff `tournaments` (`loadStaffIds`, même sélection que `notifyStaff`), coupé avec le sujet |
 | `STAFF_REPORT` | Signalement ou contestation reçu (`moderation`) | Oui (direction) |
 | `REFEREE_RELEASED` (« Arbitrage retiré ») | L'arbitrage d'un match est retiré à l'arbitre désigné par le staff, confié à un autre, passé en autogestion, ou retiré d'office (conditions plus remplies, il devient joueur du match avant son lancement), avec le motif ; une opposition retenue envoie **un** récapitulatif pour tous ses matchs retirés ; jamais quand il se retire lui-même (`MATCH_REFEREE.md`) (`tournaments`) | Non (push seul) ; ligne anonyme au journal Discord |
+| `LOGIN_CODE_ALERT` (« Alertes de connexion par code ») | 100 codes de connexion Discord demandés sur le site en 24 h, puis plafond de 300 atteint (connexion par code fermée) ; un nombre, jamais un compte ; une alerte par type et par 6 h (`dev`, `AUTH_SYSTEM.md` § Code Discord) | Non |
 
 Tout nom saisi (équipe, tournoi) passe dans un rédacteur de `push-messages.ts`
 par `shown()` (`visibleText` : NFKC, invisibles et commandes de direction

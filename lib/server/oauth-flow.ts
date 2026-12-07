@@ -77,16 +77,25 @@ import { forgetCertificationPromptsAround } from "@/lib/server/tournaments/certi
 /** Où retombe un rattachement, réussi ou non. */
 const PROFILE_PATH = "/profil";
 
+/**
+ * Un client OAuth. `pkce` dit si le fournisseur accepte PKCE (RFC 7636,
+ * méthode `S256`) : Google et Discord oui ; Battle.net ne le documente pas
+ * (aucune mention dans sa documentation OAuth, demande ouverte sur son forum
+ * des développeurs en 2024) — il reste protégé par l'état et le secret du
+ * client, seuls.
+ */
 type OAuthClient = {
-  authorizationUrl(state: string): string;
-  fetchIdentity(code: string): Promise<OAuthIdentity>;
+  pkce: boolean;
+  authorizationUrl(state: string, codeChallenge: string | null): string;
+  fetchIdentity(code: string, codeVerifier: string | null): Promise<OAuthIdentity>;
 };
 
 const OAUTH_CLIENTS: Record<OAuthProvider, OAuthClient> = {
   GOOGLE: {
+    pkce: true,
     authorizationUrl: buildGoogleAuthorizationUrl,
-    async fetchIdentity(code) {
-      const profile = await fetchGoogleUser(code);
+    async fetchIdentity(code, codeVerifier) {
+      const profile = await fetchGoogleUser(code, codeVerifier);
       return {
         provider: "GOOGLE",
         subject: profile.sub,
@@ -99,9 +108,10 @@ const OAUTH_CLIENTS: Record<OAuthProvider, OAuthClient> = {
     },
   },
   DISCORD: {
+    pkce: true,
     authorizationUrl: buildDiscordAuthorizationUrl,
-    async fetchIdentity(code) {
-      const user = await fetchDiscordUser(code);
+    async fetchIdentity(code, codeVerifier) {
+      const user = await fetchDiscordUser(code, codeVerifier);
       return {
         provider: "DISCORD",
         subject: user.id,
@@ -116,7 +126,8 @@ const OAUTH_CLIENTS: Record<OAuthProvider, OAuthClient> = {
     },
   },
   BLIZZARD: {
-    authorizationUrl: buildBlizzardAuthorizationUrl,
+    pkce: false,
+    authorizationUrl: (state) => buildBlizzardAuthorizationUrl(state),
     async fetchIdentity(code) {
       const user = await fetchBlizzardUser(code);
       return {
@@ -129,6 +140,38 @@ const OAUTH_CLIENTS: Record<OAuthProvider, OAuthClient> = {
     },
   },
 };
+
+/**
+ * Vérificateur PKCE : 32 octets aléatoires en base64url (43 caractères, 256
+ * bits), dans la plage 43–128 de la RFC 7636.
+ */
+export function createPkceVerifier(): string {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
+/** Défi PKCE `S256` : SHA-256 du vérificateur, en base64url sans remplissage. */
+export function pkceChallenge(verifier: string): string {
+  return crypto.createHash("sha256").update(verifier, "ascii").digest("base64url");
+}
+
+/** Vérificateur et défi PKCE d'un départ, ou deux `null` pour un fournisseur sans PKCE. */
+function pkcePair(enabled: boolean): { codeVerifier: string | null; codeChallenge: string | null } {
+  if (!enabled) return { codeVerifier: null, codeChallenge: null };
+  const codeVerifier = createPkceVerifier();
+  return { codeVerifier, codeChallenge: pkceChallenge(codeVerifier) };
+}
+
+/**
+ * Compare l'état du rappel à celui du cookie **en temps constant**
+ * (`timingSafeEqual`, longueurs vérifiées d'abord : leur égalité ne dit rien,
+ * l'état fait toujours 48 caractères).
+ */
+export function oauthStateMatches(given: string, expected: string): boolean {
+  const a = Buffer.from(given, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 /**
  * La configuration de ce fournisseur manque-t-elle ?
@@ -204,10 +247,24 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
   }
 
   const state = crypto.randomBytes(24).toString("hex");
+  // PKCE (RFC 7636) : le vérificateur reste dans le cookie d'état, seule son
+  // empreinte part chez le fournisseur. Un code d'autorisation intercepté
+  // (journal, `Referer`, extension) ne s'échange pas sans lui.
+  const client = OAUTH_CLIENTS[provider];
+  const { codeVerifier, codeChallenge } = pkcePair(client.pkce);
 
   try {
-    const authorizationUrl = OAUTH_CLIENTS[provider].authorizationUrl(state);
-    await saveOAuthState({ provider, state, redirectTo, intent, termsAccepted, termsAcceptedNow, localeFromPage });
+    const authorizationUrl = client.authorizationUrl(state, codeChallenge);
+    await saveOAuthState({
+      provider,
+      state,
+      redirectTo,
+      intent,
+      termsAccepted,
+      termsAcceptedNow,
+      localeFromPage,
+      codeVerifier,
+    });
     return NextResponse.redirect(authorizationUrl);
   } catch (error) {
     const missing = isMissingConfiguration(error);
@@ -229,7 +286,8 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
  * Trois contrôles avant toute écriture, dans cet ordre :
  *
  * 1. le rappel porte bien un `code` et un `state` ;
- * 2. le cookie d'état existe, son `state` correspond, et il a été émis **pour ce
+ * 2. le cookie d'état existe, son `state` correspond (en temps constant,
+ *    {@link oauthStateMatches}), et il a été émis **pour ce
  *    fournisseur-ci** — sans quoi un état obtenu sur la porte Google serait
  *    recevable sur celle de Blizzard ;
  * 3. la destination est refiltrée : le cookie n'est pas signé, il ne fait pas
@@ -258,13 +316,13 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   if (!code || !state) {
     return linking ? linkFailure(base, provider, "LINK_CANCELLED", locale) : loginFailure(base, provider, "params", locale);
   }
-  if (saved?.state !== state || saved.provider !== provider) {
+  if (!saved || !oauthStateMatches(state, saved.state) || saved.provider !== provider) {
     return linking ? linkFailure(base, provider, "LINK_STATE_MISMATCH", locale) : loginFailure(base, provider, "state", locale);
   }
 
   let identity: OAuthIdentity;
   try {
-    identity = await OAUTH_CLIENTS[provider].fetchIdentity(code);
+    identity = await OAUTH_CLIENTS[provider].fetchIdentity(code, saved.codeVerifier);
   } catch (error) {
     return identityFailure(base, provider, saved.intent, error, locale);
   }
