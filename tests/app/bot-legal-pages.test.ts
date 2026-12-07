@@ -17,7 +17,10 @@ import {
   DPF_ADEQUACY_DECISION,
   DPF_ADEQUACY_DECISION_EN,
   PROCESSING_ACTIVITIES,
+  PROCESSING_ACTIVITIES_EN,
 } from "@/lib/shared/processing-register";
+import { PRIVACY_CHANGES } from "@/lib/shared/privacy-changes";
+import { PRIVACY_CHANGES_EN } from "@/lib/shared/privacy-changes-en";
 import { SITE_HOST } from "@/lib/shared/site-host";
 import {
   VOICE_BOT_ABANDONED_MAX_HOURS,
@@ -46,6 +49,13 @@ const DOCS: [string, BilingualDoc][] = [
   ["Terms of Service", TERMS_OF_SERVICE],
   ["Privacy Policy", PRIVACY_POLICY],
 ];
+
+// Entrées lues par plusieurs blocs ci-dessous (registre T08, avis de changement PQ-BOT-1 FR et EN).
+const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
+const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
+const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
+const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
 describe("bot legal content is fully bilingual", () => {
   it.each(DOCS)("%s exposes both fr and en variants", (_name, doc) => {
@@ -246,7 +256,6 @@ describe("route pages wire the right documents", () => {
 
 describe("bot legal content matches the bot's code and the association", () => {
   const LANGS = ["fr", "en"] as const;
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
   it.each(DOCS)("%s names the association as controller, with its seat, in both languages", (_name, doc) => {
     for (const lang of LANGS) {
@@ -428,6 +437,43 @@ describe("bot legal content matches the bot's code and the association", () => {
     expect((t08?.recipients ?? []).join(" ")).toContain("/ban-list");
   });
 
+  // PQ-BOT-1 : la liste n'est plus lue par les administrateurs de tout serveur.
+  it("restricts /ban-list readers to the association's staff, in the pages and in T08", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("au seul staff de l'association");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("to the association's staff only");
+    for (const lang of LANGS) {
+      expect(flatOf(PRIVACY_POLICY, lang)).not.toMatch(/tout serveur où le Bot est installé, et les titulaires|any server where the Bot is installed, and the holders/);
+    }
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    const recipients = (t08?.recipients ?? []).join(" ");
+    expect(recipients).toContain("administrateurs des serveurs de l'association");
+    expect(recipients).not.toContain("y compris un serveur créé pour l'y inviter");
+  });
+
+  // PQ-BOT-1, revue : la finalité de T08 ne dit plus la liste ouverte à tout serveur.
+  it("no longer says in T08's purposes that the ban list is open to every server's admins", () => {
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    const subPurposes = (t08?.subPurposes ?? []).join(" ");
+    expect(subPurposes).not.toContain("ouverte aux administrateurs de chaque serveur");
+    expect(subPurposes).toContain("n'est lue, et une exclusion n'est levée (/unban), que par le staff de l'association");
+  });
+
+  // PQ-BOT-1, revue : l'identifiant d'un compte refusé par une commande du staff va dans les seuls journaux.
+  it("declares the refused account's Discord ID written only in the server logs", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("son identifiant Discord n'est écrit que dans les journaux du serveur");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("its Discord ID is written only in the server logs");
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    expect((t08?.dataCategories ?? []).join(" ")).toContain("commande d'adhésion réservée au staff, /ban-list, /unban ou /load-adhesion-files (journaux du serveur seulement");
+  });
+
+  // PQ-BOT-1, revue : le titulaire et la présidence lisent la liste depuis tout serveur où le Bot est installé (commandes de serveur seulement).
+  it("lets the owner and presidency read the ban list from anywhere, in the policy and in T08", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la présidence de l'association, depuis tout serveur où le Bot est installé");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the association's presidency, from any server where the Bot is installed");
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    expect((t08?.recipients ?? []).join(" ")).toContain("(depuis tout serveur où le bot est installé)");
+  });
+
   // blueGenjiBot#33 : `/link` est retirée, et sa table avec.
   it("no longer mentions the removed /link command", () => {
     for (const doc of [PRIVACY_POLICY, TERMS_OF_SERVICE]) {
@@ -550,8 +596,8 @@ describe("politique du bot — pseudo solo dans #live et messages de match (RGPD
     // Retention of the #live post, as on the site (T16).
     expect(fr).toContain("**Annonces #live** (message de la soirée des matchs diffusés : noms d'équipe ou, en tournoi individuel, pseudo public BlueGenji des joueurs) : gardées dans le salon tant qu'il existe, même après la suppression du compte du joueur");
     expect(en).toContain("**#live announcements** (evening message of the streamed matches: team names or, in a solo tournament, the players' public BlueGenji username): kept in the channel as long as it exists, even after the player's account is deleted");
-    // LEGAL-LOT-1 : datée comme le rectificatif du site du 13 novembre 2026.
-    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["29 novembre 2026", "29 November 2026"]);
+    // PQ-BOT-1 : /ban-list réservée au staff de l'association (2026-12-08).
+    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
   });
 });
 
@@ -572,7 +618,7 @@ describe("politique du bot — messages d'équipe (TEAM-INVITE-NOTIFY)", () => {
     const article01 = (lang: "fr" | "en") => JSON.stringify(TERMS_OF_SERVICE[lang].sections[0]);
     expect(article01("fr")).toContain("demandes d'adhésion à une équipe, invitations d'une équipe, reprises d'une équipe fantôme que le staff propose et propriétés d'équipe transférées (qui ne nomment que l'équipe, jamais personne), alertes d'annonces GETI (aux seuls comptes dont le tag Discord est certifié), messages du staff d'un tournoi à ses participants (signés « le staff du tournoi ») et informations sur les données.");
     expect(article01("en")).toContain("team join requests, team invitations, takeovers of a ghost team offered by the staff and team ownership transfers (which only name the team, never anyone), GETI post alerts (only to accounts with a certified Discord tag), messages from a tournament's staff to its participants (signed “the tournament staff”) and data-protection notices.");
-    expect([TERMS_OF_SERVICE.fr.lastUpdated, TERMS_OF_SERVICE.en.lastUpdated]).toEqual(["29 novembre 2026", "29 November 2026"]);
+    expect([TERMS_OF_SERVICE.fr.lastUpdated, TERMS_OF_SERVICE.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
   });
 
   it("terms_article01_neverNamesWhoInvitesOrOffersFrAndEn", () => {
@@ -662,7 +708,6 @@ describe("politique du bot — avis « Match retiré », AutoMod et bases (LEGAL
 });
 
 describe("politique du bot — sauvegardes deux fois par semaine (BACKUP-SCHEDULE)", () => {
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
   it("dit dimanche et mardi soir, en français comme en anglais", () => {
     expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la base du Bot est sauvegardée deux fois par semaine (dimanche et mardi soir), chiffrée,");
@@ -875,5 +920,261 @@ describe("politique du bot — salons vocaux d'équipe (EF-43, registre T18)", (
         ],
       ),
     ).toEqual([]);
+  });
+});
+
+// PQ-BOT-1, revue 2 : lecteurs des rappels, quotas et journaux déclarés en français et en anglais.
+describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
+
+  it("declares who reads the membership reminders, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("que par le staff du serveur où ils ont été enregistrés, et par le titulaire du Bot et la présidence de l'association pour tous les serveurs");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("only by the staff of the server where they were recorded, and by the Bot's owner and the association's presidency for every server");
+  });
+
+  it("declares the /scrim and /recrute cooldown, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("limiter chaque auteur à une recherche toutes les dix minutes par commande");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("limit each author to one search every ten minutes per command");
+  });
+
+  it("declares the in-memory staff direct-message quota, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Quota des envois du staff**");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Staff sending quota**");
+  });
+
+  it("names only the commands whose refusal is logged, and /set-tournoi-lien in the server logs, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("une commande d'adhésion réservée au staff, **/ban-list**, **/unban** ou **/load-adhesion-files**");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("a staff-only membership command, **/ban-list**, **/unban** or **/load-adhesion-files**");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("(**/set-tournoi-lien**) ne va que dans les journaux du serveur");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("(**/set-tournoi-lien**) goes only to the server logs");
+  });
+
+  it("states the T08 changes in English too", () => {
+    expect((t08En?.subPurposes ?? []).join(" ")).toContain("only the association's staff reads the full list of exclusions");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("a staff-only membership command, /ban-list, /unban or /load-adhesion-files without the right to (server logs only");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("Staff sending quota");
+    expect((t08En?.retention ?? []).join(" ")).toContain("Staff sending quota: in memory only, until one hour after the author's last send or send attempt");
+    expect((t08En?.recipients ?? []).join(" ")).toContain("who read and delete these reminders");
+  });
+
+  it("states the T08 reminder readers and quota in French", () => {
+    expect((t08Fr?.recipients ?? []).join(" ")).toContain("qui lisent et suppriment ces rappels");
+    expect((t08Fr?.retention ?? []).join(" ")).toContain("Quota des envois du staff : en mémoire seulement, jusqu'à une heure après le dernier envoi ou essai d'envoi de l'auteur");
+  });
+
+  it("announces the reminder readers and the quotas in the change notice, French and English", () => {
+    expect((change?.details ?? []).join(" ")).toContain("Rappels d'adhésion programmés");
+    expect((change?.details ?? []).join(" ")).toContain("10 envois remis et 20 essais par heure ; un envoi à un rôle, 50 membres au plus, aux administrateurs d'un serveur ou à tous les salons partenaires compte pour un");
+    expect((change?.details ?? []).join(" ")).not.toContain("Le reste ne change pas");
+    expect(changeEn.details.join(" ")).toContain("Scheduled membership reminders");
+    expect(changeEn.details.join(" ")).toContain("10 delivered sends and 20 attempts per hour; a send to a role, 50 members at most, to a server's administrators or to every partner channel counts as one");
+    expect(changeEn.details.join(" ")).not.toContain("Nothing else changes");
+  });
+});
+
+// PQ-BOT-1, revue 3 : /adhesion-perimee compte toujours ; ce que /ban-list affiche, au registre.
+describe("PQ-BOT-1 — review 3 legal wording", () => {
+
+  it("counts /adhesion-perimee in the quota even with its default text, FR and EN", () => {
+    expect(JSON.stringify(PRIVACY_POLICY.fr)).toContain("à un membre : **/adhesion-perimee**, même avec son texte par défaut,");
+    expect(JSON.stringify(PRIVACY_POLICY.en)).toContain("to a member: **/adhesion-perimee**, even with its default text,");
+    expect(JSON.stringify(change)).toContain("(en message privé : /adhesion-perimee, même avec son texte par défaut,");
+    expect(JSON.stringify(changeEn)).toContain("(by direct message: /adhesion-perimee, even with its default text,");
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("(/adhesion-perimee, même avec son texte par défaut,");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("(/adhesion-perimee, even with its default text,");
+  });
+
+  it("lists the excluded user's Discord ID among what /ban-list shows, in the register", () => {
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("date et identifiant Discord de l'exclu affichés par /ban-list");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("date and the excluded user's Discord ID displayed by /ban-list");
+  });
+  it("change notice gives the quota retention from the last send, French and English", () => {
+    expect((change?.details ?? []).join(" ")).toContain("jusqu'à une heure après son dernier envoi");
+    expect((change?.details ?? []).join(" ")).not.toContain("une heure au plus");
+    expect(changeEn.details.join(" ")).toContain("until one hour after their last send");
+    expect(changeEn.details.join(" ")).not.toContain("one hour at most");
+  });
+
+  it("discloses the cap of 5 recurring reminders in the notice, register and policy", () => {
+    expect((change?.details ?? []).join(" ")).toContain("5 rappels récurrents (quels que soient leur texte et leur cible), tous serveurs confondus");
+    expect(changeEn.details.join(" ")).toContain("5 recurring reminders (whatever their text and target), across all servers");
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("5 rappels récurrents (quels que soient leur texte et leur cible), tous serveurs confondus");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("a send to a role, to a server's admins or to every partner channel counts as one");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("limiter chaque auteur à 5 rappels récurrents (quels que soient leur texte et leur cible), tous serveurs confondus");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("limit each author to 5 recurring reminders (whatever their text and target), across all servers");
+  });
+
+  it("states in the policy that a role send counts once and the custom expiry text is outside the quota", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("un envoi à un rôle (50 membres au plus), aux administrateurs d'un serveur ou à tous les salons partenaires compte pour un");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Il oublie l'auteur une heure après son dernier envoi");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("a send to a role (50 members at most), to a server's administrators or to every partner channel counts as one");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("goes out later with the reminder, outside the quota");
+  });
+
+  it("change summary names only the excluded user's ID, French and English", () => {
+    expect(change?.summary).toContain("identifiant de l'exclu, modérateur");
+    expect(changeEn.summary).toContain("excluded user's ID, moderator");
+  });
+});
+
+// PQ-BOT-1, revue de sécurité 1 : quota étendu, plafond tous serveurs, mémoire des refus, finalité anti-abus.
+describe("PQ-BOT-1 — security review 1 legal wording", () => {
+
+  it("policy_quotaCommands_listsContactAdminServerBroadcastAndAttachment", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**/contact-admin-server**");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**/broadcast**");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**/adhesion-valide** avec un texte personnalisé ou une pièce jointe");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**/adhesion-valide** with a custom text or an attached file");
+  });
+
+  it("policy_refusedAccount_declaresOneMinuteMemoryAndOlderMessages", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("le Bot tient pour cela cet identifiant en mémoire une minute");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Les messages de ce salon antérieurs à cette règle peuvent citer ces identifiants");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("for this the Bot holds that ID in memory for one minute");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("Messages in that channel older than this rule may quote these IDs");
+  });
+
+  it("policy_discordLogMention_statesPerCommandThrottle", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("une mention sans identifiant, une par commande toutes les dix minutes");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("a mention without the ID, one per command every ten minutes");
+  });
+
+  it("register_t08_hasAbusePreventionSubPurpose", () => {
+    expect((t08Fr?.subPurposes ?? []).join(" ")).toContain("Limitation des abus");
+    expect((t08En?.subPurposes ?? []).join(" ")).toContain("Abuse prevention");
+  });
+
+  it("register_t08_retentionOfRefusedAccountId_oneMinute", () => {
+    expect((t08Fr?.retention ?? []).join(" ")).toContain("identifiant d'un compte refusé (limite des lignes du journal) : en mémoire seulement, une minute");
+    expect((t08En?.retention ?? []).join(" ")).toContain("ID of a refused account (limit on log lines): in memory only, one minute");
+  });
+
+  it("changeNotice_olderChannelMessages_mayStillQuoteIds", () => {
+    expect((change?.details ?? []).join(" ")).toContain("Les messages du salon antérieurs à ce changement peuvent encore citer ces identifiants");
+    expect(changeEn.details.join(" ")).toContain("Channel messages older than this change may still quote these IDs");
+  });
+});
+
+// PQ-BOT-1, décision D118 (2026-12-07) : /unban réservée au staff BlueGenji.
+describe("bot /unban reserved for the association's staff", () => {
+
+  it("says in the terms, FR and EN, that only the association's staff lifts an exclusion", () => {
+    expect(JSON.stringify(TERMS_OF_SERVICE.fr)).toContain("Seul le staff de l'association lève une exclusion, par la commande **/unban** : le titulaire du Bot et la présidence de l'association, depuis tout serveur où le Bot est installé");
+    expect(JSON.stringify(TERMS_OF_SERVICE.fr)).toContain("les administrateurs des autres serveurs (ou les titulaires du rôle d'administration du Bot qu'ils désignent) le lui demandent.");
+    expect(JSON.stringify(TERMS_OF_SERVICE.en)).toContain("Only the association's staff lifts an exclusion, with the **/unban** command: the Bot's owner and the association's presidency, from any server where the Bot is installed");
+    expect(JSON.stringify(TERMS_OF_SERVICE.en)).toContain("the administrators of other servers (or the holders of the Bot administration role they designate) ask it to.");
+  });
+
+  it("gives the abuse-prevention limits their legal basis in the policy, the register and the change entry, FR and EN", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("La limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du Bot, plafond des rappels récurrents, limite des lignes de journal d'un refus) repose elle aussi sur son intérêt légitime");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("Abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the Bot's name, cap on recurring reminders, limit on the log lines of a refusal) also rests on its legitimate interest");
+    expect(t08Fr?.legalBasis).toContain("la limitation des abus (délai entre deux recherches /scrim et /recrute,");
+    expect(t08En?.legalBasis).toContain("abuse prevention (delay between two /scrim and /recrute searches,");
+    expect(change?.details?.join(" ")).toContain("Ces limites reposent sur l'intérêt légitime de l'association");
+    expect(changeEn?.details?.join(" ")).toContain("These limits rest on the association's legitimate interest");
+  });
+
+  it("no longer says in the policy that partner admins lift exclusions", () => {
+    for (const lang of ["fr", "en"] as const) {
+      expect(flatOf(PRIVACY_POLICY, lang)).not.toMatch(/ils lèvent une exclusion|they lift an exclusion|et levée \(\*\*\/unban\*\*\) par|and lifted \(\*\*\/unban\*\*\) by/);
+    }
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Ce même staff, et lui seul, lève une exclusion (**/unban**");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("That same staff, and it alone, lifts an exclusion (**/unban**");
+  });
+
+  it("names /unban in T08's recipients and sub-purposes, without partner admins lifting exclusions", () => {
+    const recipients = (t08Fr?.recipients ?? []).join(" ");
+    expect(recipients).toContain("seuls à lever une exclusion (/unban)");
+    expect(recipients).not.toContain("prononcent et lèvent");
+    const recipientsEn = (t08En?.recipients ?? []).join(" ");
+    expect(recipientsEn).toContain("the only ones to lift an exclusion (/unban)");
+    expect(recipientsEn).not.toContain("issue and lift");
+    expect((t08Fr?.subPurposes ?? []).join(" ")).toContain("une exclusion n'est levée (/unban), que par le staff");
+    expect((t08En?.subPurposes ?? []).join(" ")).toContain("only the association's staff reads the full list of exclusions and lifts an exclusion (/unban)");
+  });
+
+  it("states the unban restriction in the privacy change, FR and EN", () => {
+    expect(change?.summary).toContain("seul aussi désormais à lever une exclusion (/unban)");
+    expect(changeEn.summary).toContain("also the only one to lift an exclusion (/unban)");
+    expect((change?.details ?? []).join(" ")).not.toContain("prononcent et lèvent toujours");
+    expect(changeEn.details.join(" ")).not.toContain("issue and lift exclusions");
+  });
+
+  it("gives T08 a legal basis for abuse prevention, FR and EN", () => {
+    expect(t08Fr?.legalBasis).toContain("la limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot");
+    expect(t08En?.legalBasis).toContain("abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the bot's name");
+  });
+});
+
+// PQ-BOT-1, revue juridique 1 : l'auteur d'un rappel n'est jamais affiché,
+// commandes de serveur seulement, durées en mémoire listées en section 03.
+describe("bot PQ-BOT-1 legal review 1", () => {
+
+  it("reminderChange_frAndEn_doNotClaimAuthorShown", () => {
+    const fr = (change?.details ?? []).join(" ");
+    const en = changeEn.details.join(" ");
+    expect(fr).toContain("l'auteur n'y est pas affiché");
+    expect(fr).not.toContain("qui est visé, auteur");
+    expect(en).toContain("the author is not shown");
+    expect(en).not.toContain("who is targeted, author");
+  });
+
+  it("reminderChange_links_includeBotPolicyAndTerms", () => {
+    expect(change?.links?.map((link) => link.href)).toEqual(["/rgpd/registre#t08", "/privacy-policy-bot", "/terms-of-service-bot"]);
+    expect(changeEn.linkLabels).toEqual(["Read record T08 of the register", "Read the bot's privacy policy", "Read the bot's terms of service"]);
+  });
+
+  it("ownerPresidency_terms_policy_t08_saySameServerScope", () => {
+    expect(flatOf(TERMS_OF_SERVICE, "fr")).toContain("la présidence de l'association, depuis tout serveur où le Bot est installé");
+    expect(flatOf(TERMS_OF_SERVICE, "en")).toContain("the association's presidency, from any server where the Bot is installed");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la présidence de l'association, depuis tout serveur où le Bot est installé");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the association's presidency, from any server where the Bot is installed");
+    expect((t08Fr?.recipients ?? []).join(" ")).toContain("(depuis tout serveur où le bot est installé)");
+    expect((t08En?.recipients ?? []).join(" ")).toContain("(from any server where the bot is installed)");
+    for (const doc of [TERMS_OF_SERVICE, PRIVACY_POLICY]) {
+      expect(flatOf(doc, "fr")).not.toContain("d'où qu'ils");
+      expect(flatOf(doc, "en")).not.toContain("wherever they run");
+    }
+  });
+
+  it("retention_staffQuotaAndRefusedId_listedInSection03", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Quota des envois du staff** (identifiant Discord de l'auteur et heure de ses envois et essais d'envoi) : en mémoire seulement, jusqu'à une heure après son dernier envoi ou essai d'envoi,");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Staff sending quota** (the author's Discord ID and the time of their sends and send attempts): in memory only, until one hour after their last send or send attempt,");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Compte refusé par une commande réservée au staff** : son identifiant Discord est tenu en mémoire une minute");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Account refused by a staff-only command**: its Discord ID is held in memory for one minute");
+  });
+
+  it("staffQuota_attemptsKeepTheAuthor_frAndEnEverywhere", () => {
+    const changeFr = (change?.details ?? []).join(" ");
+    expect(changeFr).toContain("l'heure de ses envois et essais d'envoi, jusqu'à une heure après son dernier envoi ou essai d'envoi");
+    expect(changeEn.details.join(" ")).toContain("the time of their sends and send attempts, until one hour after their last send or send attempt");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Il oublie l'auteur une heure après son dernier envoi ou essai d'envoi ;");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("It forgets the author one hour after their last send or send attempt;");
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("heure de ses envois et essais d'envoi, en mémoire seulement");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("the time of their sends and send attempts, in memory only");
+    for (const lang of ["fr", "en"] as const) {
+      expect(flatOf(PRIVACY_POLICY, lang)).not.toMatch(/après son dernier envoi(?! ou essai)|after their last send(?! or send attempt)/);
+    }
+  });
+
+  it("refusedAccount_logLimit_perAccountAndCommand", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("qu'une ligne au plus par compte et par commande chaque minute");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("at most one line per account and command each minute");
+    expect(flatOf(PRIVACY_POLICY, "fr")).not.toContain("qu'une ligne par minute");
+    expect(flatOf(PRIVACY_POLICY, "en")).not.toContain("one line a minute");
+  });
+
+  it("reminderReaders_policySection02_authorNotShown", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("réponse visible du seul demandeur ; l'auteur n'y est pas affiché) que par le staff");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("reply visible only to the person who asked; the author is not shown) only by the staff");
+  });
+
+  it("banListChange_ownerPresidencyScope_frAndEn", () => {
+    expect((change?.details ?? [])[0]).toContain("la présidence de l'association, depuis tout serveur où le bot est installé, et les administrateurs");
+    expect(changeEn.details[0]).toContain("the association's presidency, from any server where the bot is installed, and the administrators");
+  });
+
+  it("recipients_reminderReaders_listed", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Le staff du serveur où un rappel d'adhésion a été enregistré, et le titulaire du Bot et la présidence de l'association pour tous les serveurs, qui lisent et suppriment ces rappels");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("The staff of the server where a membership reminder was recorded, and the Bot's owner and the association's presidency for every server, who read and delete these reminders");
   });
 });
