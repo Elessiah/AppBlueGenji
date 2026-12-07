@@ -15,6 +15,7 @@ import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-body";
 import { normalizeDiscordCode } from "@/lib/shared/discord-code";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
+import { DISCORD_CODE_VERIFY_FLOOR_MS, DISCORD_CODE_VERIFY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 
 export async function POST(req: Request) {
   // Avant tout : un formulaire d'un autre site posant le code **de
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   const crossSite = rejectCrossSiteRequest(req, { requireJson: true });
   if (crossSite) return crossSite;
 
+  const startedAt = Date.now();
   try {
     const body = (await readJsonBody(req, SMALL_JSON_BODY_MAX_BYTES)) as {
       challenge?: unknown;
@@ -75,6 +77,10 @@ export async function POST(req: Request) {
     // le code juste.
     const proof = await consumeDiscordLoginChallenge(challenge, code, "login");
     if (!proof) {
+      // Un jeton sans ligne (tag inconnu, message privé refusé, compte plafonné)
+      // se refuse après une lecture ; un jeton avec ligne, après une réservation
+      // d'essai et un hachage de plus. Le même plancher les confond (D117).
+      await holdReplyUntil(startedAt, DISCORD_CODE_VERIFY_FLOOR_MS, DISCORD_CODE_VERIFY_JITTER_MS);
       return fail("CODE_INVALID_OR_EXPIRED", 401);
     }
 

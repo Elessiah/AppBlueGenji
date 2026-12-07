@@ -17,6 +17,11 @@ jest.mock("@/lib/server/users/discord-challenges", () => {
     isDiscordChallengeToken: actual.isDiscordChallengeToken,
   };
 });
+// Le plancher du refus est vérifié par l'appel, pas en attendant.
+jest.mock("@/lib/server/uniform-reply", () => ({
+  ...jest.requireActual<typeof import("@/lib/server/uniform-reply")>("@/lib/server/uniform-reply"),
+  holdReplyUntil: jest.fn(async () => undefined),
+}));
 jest.mock("@/lib/server/users/sign-in", () => ({ createOrGetDiscordUser: jest.fn() }));
 jest.mock("@/lib/server/users/account-locale", () => ({ recordLoginLocale: jest.fn(async () => undefined) }));
 
@@ -29,6 +34,7 @@ import { resetRateLimit } from "@/lib/server/rate-limit";
 import { AccountSuspendedError, assertIdentityNotSuspended } from "@/lib/server/account-suspensions";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { AccountDeletedError } from "@/lib/server/users/account-reactivation";
+import { DISCORD_CODE_VERIFY_FLOOR_MS, DISCORD_CODE_VERIFY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 import { TERMS_VERSION } from "@/lib/shared/terms-of-use";
 
 /**
@@ -93,6 +99,23 @@ describe("POST /api/auth/discord/verify — plafond d'énumération", () => {
     const blocked = await attempt(VICTIM_CHALLENGE, "00000000");
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toBeTruthy();
+  });
+
+  it("verify_wrongCode_holdsRefusalToFloor", async () => {
+    // Un jeton avec ligne se refuse après une réservation d'essai et un
+    // hachage : le plancher le confond avec un jeton sans ligne.
+    const res = await attempt(VICTIM_CHALLENGE, "00000000");
+
+    expect(res.status).toBe(401);
+    expect(holdReplyUntil).toHaveBeenCalledWith(expect.any(Number), DISCORD_CODE_VERIFY_FLOOR_MS, DISCORD_CODE_VERIFY_JITTER_MS);
+  });
+
+  it("verify_rightCode_doesNotHold", async () => {
+    verifyMock.mockResolvedValue({ discordId: VICTIM_DISCORD, handle: "keryan" });
+
+    await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
+
+    expect(holdReplyUntil).not.toHaveBeenCalled();
   });
 
   it("ne consulte plus la base une fois le plafond atteint", async () => {

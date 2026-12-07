@@ -11,10 +11,9 @@
     "handleLabel": "Discord tag or ID",
     "handlePlaceholder": "your_username or 123456789012345678",
     "handleHelp": "Join <join>the BlueGenji server</join> first, with direct messages open: the bot only writes to members of a server it shares with you, and the page doesn't say whether your tag was found. The Discord button above doesn't need it.",
-    "inviteAfterRefusal": "If you're not on the server yet: <join>join the BlueGenji server</join>, then request your code again.",
     "sending": "Sending...",
     "requestCode": "Get a code →",
-    "codeSent": "If this account is on the server, a code has been sent to it. Expires at {time}. Nothing received? Try again with your Discord ID, or use the Discord button.",
+    "codeSent": "If this account is on the server, a code has been sent to it. Expires at {time}. Nothing received? Join the BlueGenji server first, with direct messages open, or use the Discord button.",
     "accountLabel": "Discord account",
     "tagNotice": "This code <strong>saves this tag</strong>, without verifying it: nobody sees it.",
     "codeLabel": "Code received by DM (8 characters)",
@@ -25,7 +24,7 @@
     "verifying": "Checking...",
     "submit": "Log in",
     "changeAccount": "← USE ANOTHER ACCOUNT",
-    "codeHelp": "Nothing received? Join <join>the BlueGenji server</join> first, with direct messages open, check your tag, then request a code again (at most 5 per quarter hour, 10 per day).",
+    "codeHelp": "Nothing received? Join <join>the BlueGenji server</join> first, with direct messages open, check your tag, then request a code again (at most 3 per quarter hour, 10 per day).",
     "codePlaceholder": "7K3QX9MD"
   },
   "oauth": {

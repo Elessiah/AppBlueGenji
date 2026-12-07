@@ -34,3 +34,14 @@ export async function holdReplyUntil(startedAt: number, floorMs: number, jitterM
 export const DISCORD_CODE_REPLY_FLOOR_MS = 500;
 /** Gigue ajoutée au plancher, tirée à chaque réponse. */
 export const DISCORD_CODE_REPLY_JITTER_MS = 250;
+
+/**
+ * Plancher du **refus** de `/api/auth/discord/verify` : un jeton de défi existe
+ * pour tout tag (D117), mais sa ligne seulement pour un membre à qui l'on a
+ * écrit. Sans plancher, le refus d'un mauvais code durerait quelques
+ * millisecondes de plus pour un membre — un oracle de temps sur plusieurs
+ * jetons. Le plancher couvre la réservation d'essai et le hachage.
+ */
+export const DISCORD_CODE_VERIFY_FLOOR_MS = 400;
+/** Gigue ajoutée au plancher du refus de vérification. */
+export const DISCORD_CODE_VERIFY_JITTER_MS = 150;

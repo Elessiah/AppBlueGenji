@@ -279,6 +279,24 @@ abonnements existants muets — chaque joueur devrait réactiver les
 notifications sur chacun de ses appareils. La clé privée se sauvegarde avec le
 reste de la configuration, hors du dépôt.
 
+## Secrets de connexion : à contrôler avant de déployer
+
+Le démarrage **journalise** les secrets absents, courts (moins de 64 caractères) ou réemployés
+(`reportSecretsAtBoot`, `docs/ENVIRONMENT.md`), il n'arrête rien : une valeur
+fautive coupe seulement la fonction qui la lit. Avant un déploiement qui introduit
+ou durcit une de ces exigences (lot « connexion et secrets ») :
+
+```bash
+awk -F= '/^(BOT_INTERNAL_TOKEN|SITE_INTERNAL_TOKEN|VISIT_HASH_SALT|LOGIN_CODE_PEPPER|INTERNAL_API_TOKEN)=/{print $1, length($2)}' .env
+```
+
+dans le `.env` du site **et** celui du bot : chaque longueur doit être d'au moins 64,
+les valeurs distinctes entre elles, et `LOGIN_CODE_PEPPER` ajouté (`openssl rand -hex 32`).
+Un `SITE_INTERNAL_TOKEN` de 32 à 63 caractères ferme `/message-tournoi` et les routes
+GETI (503) ; un poivre absent ferme la connexion par code (503) ; un `VISIT_HASH_SALT`
+absent arrête le comptage des visites. Ordre : corriger les deux `.env`, **bot d'abord**,
+puis le site, puis relire les journaux pm2 du site au premier démarrage.
+
 ## Ce que `start.sh` ne fait pas
 
 `start.sh` démarre le serveur, et rien d'autre. Il a longtemps enchaîné

@@ -11,10 +11,9 @@
     "handleLabel": "Tag Discord ou ID",
     "handlePlaceholder": "ton_pseudo ou 123456789012345678",
     "handleHelp": "Rejoins d'abord <join>le serveur BlueGenji</join>, messages privés ouverts : le bot n'écrit qu'aux membres d'un serveur qu'il partage avec toi, et la page ne dit pas si ton tag a été trouvé. Le bouton Discord ci-dessus s'en passe.",
-    "inviteAfterRefusal": "Si tu n'es pas encore sur le serveur : <join>rejoins le serveur BlueGenji</join>, puis redemande ton code.",
     "sending": "Envoi...",
     "requestCode": "Recevoir un code →",
-    "codeSent": "Si ce compte est sur le serveur, un code lui a été envoyé. Expiration : {time}. Rien reçu ? Réessaie avec ton ID Discord, ou passe par le bouton Discord.",
+    "codeSent": "Si ce compte est sur le serveur, un code lui a été envoyé. Expiration : {time}. Rien reçu ? Rejoins d'abord le serveur BlueGenji, messages privés ouverts, ou passe par le bouton Discord.",
     "accountLabel": "Compte Discord",
     "tagNotice": "Ce code <strong>enregistre ce tag</strong>, sans le certifier : personne ne le voit.",
     "codeLabel": "Code reçu en DM (8 caractères)",
@@ -25,7 +24,7 @@
     "verifying": "Vérification...",
     "submit": "Se connecter",
     "changeAccount": "← CHANGER DE COMPTE",
-    "codeHelp": "Rien reçu ? Rejoins d'abord <join>le serveur BlueGenji</join>, messages privés ouverts, vérifie ton tag, puis redemande un code (5 par quart d'heure, 10 par jour au plus).",
+    "codeHelp": "Rien reçu ? Rejoins d'abord <join>le serveur BlueGenji</join>, messages privés ouverts, vérifie ton tag, puis redemande un code (3 par quart d'heure, 10 par jour au plus).",
     "codePlaceholder": "7K3QX9MD"
   },
   "oauth": {

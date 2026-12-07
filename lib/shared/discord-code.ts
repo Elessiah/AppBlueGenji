@@ -44,10 +44,10 @@ const CANONICAL_CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
  */
 export function normalizeDiscordCode(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > DISCORD_CODE_INPUT_MAX_LENGTH) return null;
-  const compact = raw
-    .toUpperCase()
-    .replace(/[\s-]/g, "")
-    .replace(/O/g, "0")
-    .replace(/[IL]/g, "1");
+  const spaced = raw.replace(/[\s-]/g, "");
+  // Le repli de casse Unicode rapprocherait des caractères du code (`ı` devient
+  // `I`, puis `1` ; `ſ` devient `S`) : hors ASCII, ce n'est pas un code.
+  if (/[^\x00-\x7F]/.test(spaced)) return null;
+  const compact = spaced.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
   return CANONICAL_CODE.test(compact) ? compact : null;
 }

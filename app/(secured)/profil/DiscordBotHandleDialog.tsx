@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useBackdropDismiss } from "@/lib/shared/hooks/useBackdropDismiss";
 import { useDialogBehavior } from "@/lib/shared/hooks/useDialogBehavior";
 import { CyberButton } from "@/components/cyber/CyberButton";
-import { useToast } from "@/components/ui/toast";
+import { LONG_TOAST_DURATION_MS, useToast } from "@/components/ui/toast";
 import { FieldErrorText } from "@/components/ui/field-error-text";
 import { DISCORD_VERIFICATION_FIELD_ERRORS } from "@/lib/shared/field-errors";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
@@ -95,7 +95,7 @@ export function DiscordBotHandleDialog({
       const sentText = t(payload.deliveryUncertain ? "botHandle.codeMaybeSent" : "botHandle.codeSent", {
         time: formatExpiryTime(payload.expiresAt, text.locale),
       });
-      if (payload.deliveryUncertain) showInfo(sentText);
+      if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });
       else showSuccess(sentText);
     } catch (e) {
       refuse(e);

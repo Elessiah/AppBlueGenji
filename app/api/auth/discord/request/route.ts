@@ -51,6 +51,8 @@ function mapRequestError(message: string): { code: string; status: number } {
     return { code: message, status: 503 };
   }
 
+  if (message === "TOO_MANY_REQUESTS") return { code: message, status: 429 };
+
   // Production sans `LOGIN_CODE_PEPPER` : aucun code ne peut être haché.
   if (message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) {
     return { code: "DISCORD_LOGIN_UNAVAILABLE", status: 503 };
@@ -139,6 +141,36 @@ const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
 const ISSUE_QUEUE = createBoundedTaskQueue(8, 64);
 
 /**
+ * Émissions de fond **d'une même adresse** en cours ou en attente. La file est
+ * commune : sans part par appelant, une poignée d'adresses (tags inventés, qui
+ * tiennent un emplacement le temps de la recherche) la saturent et ferment la
+ * connexion par code à tous (`DISCORD_LOGIN_BUSY`). Quatre laissent un usage
+ * normal intact (un joueur n'en a qu'une à la fois). Sans adresse lisible
+ * (proxy qui ne pose pas l'en-tête), pas de part : la règle de la maison.
+ */
+const MAX_PENDING_ISSUES_PER_IP = 4;
+const pendingIssuesByIp = new Map<string, number>();
+
+/** Met l'émission en file au nom de `ip` ; `"ip-busy"` : sa part est prise, `"full"` : la file l'est. */
+function scheduleIssue(ip: string | null, task: () => Promise<void>): "ok" | "ip-busy" | "full" {
+  if (ip === null) return ISSUE_QUEUE.schedule(task) ? "ok" : "full";
+  const pending = pendingIssuesByIp.get(ip) ?? 0;
+  if (pending >= MAX_PENDING_ISSUES_PER_IP) return "ip-busy";
+  const accepted = ISSUE_QUEUE.schedule(async () => {
+    try {
+      await task();
+    } finally {
+      const left = (pendingIssuesByIp.get(ip) ?? 1) - 1;
+      if (left <= 0) pendingIssuesByIp.delete(ip);
+      else pendingIssuesByIp.set(ip, left);
+    }
+  });
+  if (!accepted) return "full";
+  pendingIssuesByIp.set(ip, pending + 1);
+  return "ok";
+}
+
+/**
  * Demande de code de connexion Discord. **La même réponse pour tout tag**
  * (D117) : membre du serveur ou non, plafonné ou non, le corps est un jeton de
  * défi et une expiration, et la durée ne dépend que de contrôles communs à
@@ -181,7 +213,10 @@ export async function POST(req: Request) {
     const ticket = newLoginChallengeTicket();
     // File pleine : rien ne partira, pour quelque tag que ce soit — le dire
     // (503), plutôt qu'un « envoyé » sans message.
-    if (!ISSUE_QUEUE.schedule(() => issueCodeAfterReply(handle, ticket.challengeToken))) {
+    const scheduled = scheduleIssue(requestClientIp(req), () => issueCodeAfterReply(handle, ticket.challengeToken));
+    // Part de l'appelant prise : ne dépend que de lui, il peut se dire (429).
+    if (scheduled === "ip-busy") throw new Error("TOO_MANY_REQUESTS");
+    if (scheduled === "full") {
       ISSUE_WARNING.warn("ISSUE_QUEUE_FULL");
       throw new Error("DISCORD_LOGIN_BUSY");
     }

@@ -5,13 +5,13 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { LocaleLink, useLocaleHref, useLocaleRouter } from "@/components/i18n/locale-navigation";
 import { useLoginText } from "@/components/i18n/login-text";
 import { richNodes } from "@/components/i18n/shell-text";
-import { useToast } from "@/components/ui/toast";
+import { LONG_TOAST_DURATION_MS, useToast } from "@/components/ui/toast";
 import { CyberButton } from "@/components/cyber/CyberButton";
 import { CyberCard } from "@/components/cyber/CyberCard";
 import { RgpdConsentModal } from "@/components/cyber/RgpdConsentModal";
 import { DEFAULT_REDIRECT, loginDestination } from "@/lib/shared/safe-redirect";
 import { codeExpiryTime, suspendedLoginText } from "@/lib/shared/login-text";
-import { loginErrorMessage, oauthErrorMessage, refusalNeedsServerInvite } from "../_lib/login-errors";
+import { loginErrorMessage, oauthErrorMessage } from "../_lib/login-errors";
 import {
   detectLoginEnvironment,
   loginEnvironmentNotice,
@@ -34,7 +34,6 @@ import { AudienceList, InfoHint, InfoHintRow } from "@/components/ui/info-hint";
 import { discordAudienceLines } from "@/lib/shared/identity-audience";
 
 /** Le paragraphe d'invitation au serveur, cité par le champ après un refus qui se lève en le rejoignant. */
-const LOGIN_INVITE_ID = "login-discord-invite-after-refusal";
 
 /**
  * Information d'entrée **lue** dans ce navigateur, à sa version. Ce n'est plus un
@@ -127,8 +126,6 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
   useEffect(() => () => {
     if (releaseTimer.current) clearTimeout(releaseTimer.current);
   }, []);
-  /** Un refus du code qui se lève en rejoignant le serveur : le lien d'invitation s'affiche sous le champ. */
-  const [inviteAfterRefusal, setInviteAfterRefusal] = useState(false);
   // Exposé d'une suspension à afficher : retour OAuth (cookie relu par la
   // page) ou refus du code Discord (corps de la réponse).
   const [suspension, setSuspension] = useState<SuspensionNotice | null>(null);
@@ -253,7 +250,6 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
     if (inFlight.current) return;
     inFlight.current = true;
     fieldErrors.clear();
-    setInviteAfterRefusal(false);
     setLoading(true);
     try {
       const response = await fetch("/api/auth/discord/request", {
@@ -274,10 +270,11 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
       setRequested(true);
       // Neutre, pas un succès : la réponse est la même pour tout tag (D117),
       // rien ne dit qu'un code est réellement parti.
-      showInfo(t("page.codeSent", { time: codeExpiryTime(text.locale, payload.expiresAt) }));
+      showInfo(t("page.codeSent", { time: codeExpiryTime(text.locale, payload.expiresAt) }), {
+        durationMs: LONG_TOAST_DURATION_MS,
+      });
     } catch (e) {
       fieldErrors.report(errorCode(e), (e as Error).message);
-      setInviteAfterRefusal(refusalNeedsServerInvite(errorCode(e)));
       showError((e as Error).message);
     } finally {
       inFlight.current = false;
@@ -437,33 +434,13 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
                   value={handle}
                   onChange={(e) => {
                     setHandle(e.target.value);
-                    setInviteAfterRefusal(false);
                     fieldErrors.clear("handle");
                   }}
                   placeholder={t("page.handlePlaceholder")}
                   required
-                  {...fieldErrors.aria("handle", "login-discord-handle-help", inviteAfterRefusal && LOGIN_INVITE_ID)}
+                  {...fieldErrors.aria("handle", "login-discord-handle-help")}
                 />
                 <FieldErrorText fieldId={LOGIN_FIELD_IDS.handle} message={fieldErrors.message("handle")} />
-                {/* Le seul lien d'invitation était derrière le « i » : après un
-                    refus qui se lève en rejoignant le serveur, il se lit à découvert.
-                    La région `status` est toujours montée (une région live créée
-                    avec son contenu n'est pas annoncée) et le champ la cite. */}
-                <div /* NOSONAR S6819 — région live montée d'avance autour d'un paragraphe à lien ; `<output>` est une valeur de formulaire */ role="status">
-                  {inviteAfterRefusal && (
-                    <p id={LOGIN_INVITE_ID} style={{ ...LOGIN_HELP_TEXT_STYLE, margin: "6px 0 0" }}>
-                      {richNodes(
-                        text.rich("page.inviteAfterRefusal", {}, {
-                          join: (children) => (
-                            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
-                              {richNodes(children)}
-                            </a>
-                          ),
-                        }),
-                      )}
-                    </p>
-                  )}
-                </div>
               </div>
               <CyberButton
                 variant="ghost"

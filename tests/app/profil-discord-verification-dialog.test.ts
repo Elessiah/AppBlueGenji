@@ -92,9 +92,9 @@ describe("envoi du code expiré côté site", () => {
 
   it("dialog_deliveryUncertain_showsMaybeSentAsInfo", () => {
     expect(dialog).toContain('payload.deliveryUncertain ? "verify.codeMaybeSent" : "verify.codeSent"');
-    expect(dialog).toContain("if (payload.deliveryUncertain) showInfo(sentText);");
+    expect(dialog).toContain("if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });");
     expect(handleDialog).toContain('payload.deliveryUncertain ? "botHandle.codeMaybeSent" : "botHandle.codeSent"');
-    expect(handleDialog).toContain("if (payload.deliveryUncertain) showInfo(sentText);");
+    expect(handleDialog).toContain("if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });");
   });
 
   it("messages_codeMaybeSent_presentInFrAndEnWithTime", () => {

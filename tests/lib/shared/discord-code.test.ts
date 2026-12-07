@@ -30,4 +30,15 @@ describe("normalizeDiscordCode", () => {
   it("normalizeDiscordCode_nonString_returnsNull", () => {
     expect(normalizeDiscordCode(12345678)).toBeNull();
   });
+
+  it("normalizeDiscordCode_unicodeCaseFoldingLookalikes_returnsNull", () => {
+    // `ı` (i sans point) se replie en `I`, donc `1` ; `ſ` en `S` : refusés.
+    expect(normalizeDiscordCode("7K3QX9Mı")).toBeNull();
+    expect(normalizeDiscordCode("7K3QX9Mſ")).toBeNull();
+    expect(normalizeDiscordCode("7K3QX9ßD")).toBeNull();
+  });
+
+  it("normalizeDiscordCode_nonBreakingSpaceGrouping_returnsCanonical", () => {
+    expect(normalizeDiscordCode("7K3Q\u00A0X9MD")).toBe("7K3QX9MD");
+  });
 });
