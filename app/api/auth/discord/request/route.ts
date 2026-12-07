@@ -159,14 +159,23 @@ async function issueCodeAfterReply(handle: string, challengeToken: string, deadl
     // dépassé (recherche ou envoi) ou un `504` du bot viennent d'un bot vivant
     // mais lent, plus souvent pour un tag absent (recherche) ou pour un seul
     // membre (envoi) : ils ne changent rien au contrôle, qui ne trahit aucun tag.
-    const connectionLost = deliveryUnknown ? !(error as BotDeliveryUnknownError).timedOut : code === "BOT_INTERNAL_UNREACHABLE";
-    if (connectionLost) resetBotReadyCache();
+    if (lostBotConnection(error, code)) resetBotReadyCache();
     // Les issues ordinaires d'un tag absent ou d'un compte plafonné ne sont pas
     // des pannes : seules les autres laissent une trace. Une recherche expirée
     // en laisse une : un bot lent ne se voit nulle part ailleurs, le joueur
     // ayant lu « envoyé ».
     if (!ORDINARY_OUTCOMES.has(code)) ISSUE_WARNING.warn(code);
   }
+}
+
+/**
+ * Vrai quand l'échec vient d'une connexion au bot refusée ou coupée en route
+ * (bot arrêté ou redémarré) — jamais d'un délai dépassé, qui ne frappe que
+ * certains tags.
+ */
+function lostBotConnection(error: unknown, code: string): boolean {
+  if (error instanceof BotDeliveryUnknownError) return !error.timedOut;
+  return code === "BOT_INTERNAL_UNREACHABLE";
 }
 
 /**
