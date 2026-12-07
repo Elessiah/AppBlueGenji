@@ -45,7 +45,7 @@
  */
 
 import { PLANNING_RETENTION_DAYS } from "@/lib/shared/planning";
-import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_RESENDS_PER_REQUEST, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
 import { DM_TEST_HOURLY_LIMIT } from "@/lib/shared/discord-dm-test";
 import { PLAYER_VIEW_MAX_HOURS } from "@/lib/shared/player-view";
@@ -2470,7 +2470,7 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     publishedAt: "2026-12-09",
     title: "Code de connexion Discord : nombre de demandes par réseau",
     links: [{ href: "/rgpd/registre#t02", label: "Lire la fiche T02 du registre" }],
-    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de demandes de code qu'un même réseau peut faire partir en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures (le renvoi d'un code par qui l'a demandé ne compte pas).`,
+    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de demandes de code qu'un même réseau peut faire partir en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures (le renvoi d'un code par qui l'a demandé, ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} fois au plus par demande, ne compte pas).`,
     details: [
       `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout. Les plafonds de débit de cette demande se comptent désormais aussi par réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) ; l'adresse IP qu'ils tiennent reste gardée seize minutes au plus, comme jusqu'ici. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
     ],

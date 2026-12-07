@@ -1,9 +1,13 @@
 import { describe, expect, it } from "@jest/globals";
-import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
-import { LOGIN_CODE_TARGET_WINDOW_MS } from "@/lib/server/users/login-code-network-targets";
+import {
+  LOGIN_CODE_TARGET_WINDOW_HOURS,
+  MAX_LOGIN_CODE_RESENDS_PER_REQUEST,
+  MAX_LOGIN_CODE_TARGETS_PER_NETWORK,
+} from "@/lib/shared/discord-code";
+import { LOGIN_CODE_TARGET_WINDOW_MS, MAX_RESENDS_PER_PLACE } from "@/lib/server/users/login-code-network-targets";
 import { PRIVACY_CHANGES } from "@/lib/shared/privacy-changes";
 import { PRIVACY_CHANGES_EN } from "@/lib/shared/privacy-changes-en";
-import { REGISTER_UPDATED_AT } from "@/lib/shared/processing-register";
+import { PROCESSING_ACTIVITIES, PROCESSING_ACTIVITIES_EN, REGISTER_UPDATED_AT } from "@/lib/shared/processing-register";
 import { MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY } from "@/lib/server/users/discord-challenges";
 
 /**
@@ -42,6 +46,23 @@ describe("part de demandes de code par réseau — textes légaux", () => {
     expect(entryEn?.details.join(" ")).toContain("/56 prefix in IPv6");
     expect(entryEn?.details.join(" ")).toContain("HMAC-SHA-256");
     expect(entryEn?.details.join(" ")).toContain("challenge token returned");
+  });
+
+  it("resendConstant_matchesServerMaxResendsPerPlace", () => {
+    expect(MAX_RESENDS_PER_PLACE).toBe(MAX_LOGIN_CODE_RESENDS_PER_REQUEST);
+  });
+
+  it("privacyChange_networkShare_citesResendLimitFrEn", () => {
+    expect(entryFr?.summary).toContain(`${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} fois au plus par demande, ne compte pas`);
+    expect(PRIVACY_CHANGES_EN[ENTRY_ID]?.summary).toContain(`at most ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, does not count`);
+  });
+
+  it("register_T02_citesResendLimitFrEn", () => {
+    const fr = JSON.stringify(PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T02"));
+    const en = JSON.stringify(PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T02"));
+
+    expect(fr).toContain(`${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} fois au plus par demande`);
+    expect(en).toContain(`at most ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request`);
   });
 
   it("networkShare_dailyWindowsTimesCap_belowSiteCap", () => {

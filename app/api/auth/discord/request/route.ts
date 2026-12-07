@@ -14,7 +14,7 @@ import {
   resolveDiscordUser,
   sendDiscordLoginCode,
 } from "@/lib/server/bot-integration";
-import { createBoundedTaskQueue } from "@/lib/server/bounded-task-queue";
+import { createBoundedTaskQueue, createConcurrencyGate } from "@/lib/server/bounded-task-queue";
 import { DISCORD_CODE_ISSUE_WARNING as ISSUE_WARNING } from "@/lib/server/throttled-warning";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import { failureReason, isErrorCode, serviceErrorCode } from "@/lib/server/failure-reason";
@@ -33,8 +33,8 @@ import {
 import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
 import {
+  DISCORD_CODE_ISSUE_DB_CONCURRENCY,
   DISCORD_CODE_ISSUE_SLOT_FLOOR_MS,
-  DISCORD_CODE_MAX_DETACHED_ISSUES,
   DISCORD_CODE_REPLY_FLOOR_MS,
   DISCORD_CODE_REPLY_JITTER_MS,
   holdReplyUntil,
@@ -94,10 +94,14 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
  * ({@link BotDeliveryUnknownError}) : le bot a pu écrire le message privé et
  * répondre trop tard, le défi reste — effacé, il ferait refuser le code reçu.
  *
+ * Le travail en base passe par {@link ISSUE_DB_GATE} : sans place avant
+ * `deadlineAt` (fin de l'emplacement de file), l'émission renonce sans rien
+ * écrire (`ISSUE_DB_STALLED`).
+ *
  * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
  * qui désignent une personne.
  */
-async function issueCodeAfterReply(handle: string, challengeToken: string): Promise<void> {
+async function issueCodeAfterReply(handle: string, challengeToken: string, deadlineAt: number): Promise<void> {
   // Tenu hors du `try` : le `catch` doit savoir si une ligne a été écrite.
   const issued: { challenge?: DiscordChallenge } = {};
   try {
@@ -107,20 +111,31 @@ async function issueCodeAfterReply(handle: string, challengeToken: string): Prom
     // un message privé à quelqu'un et remet en jeu un code neuf.
     if (enforceRateLimit(DISCORD_CODE_REQUEST_RULE, discordId)) return;
 
-    // Le tag part avec le défi : c'est lui qui sera enregistré (non certifié)
-    // si le code revient juste (`consumeDiscordLoginChallenge`). Un identifiant
-    // numérique n'en est pas un, `normalizeDiscordHandle` le laisse tomber.
-    try {
-      issued.challenge = await createDiscordLoginChallenge(discordId, handle, "login", undefined, challengeToken);
-    } catch (error) {
-      if ((error as Error).message === "DISCORD_LOGIN_CODES_PAUSED") alertLoginCodeVolume(0, true);
-      throw error;
+    const releaseDb = await ISSUE_DB_GATE.acquire(deadlineAt);
+    if (!releaseDb) {
+      ISSUE_WARNING.warn("ISSUE_DB_STALLED");
+      return;
     }
-    alertLoginCodeVolume(issued.challenge.siteLoginAccountsToday, false);
+    let locale: Awaited<ReturnType<typeof accountLocaleForDiscordId>>;
+    try {
+      // Le tag part avec le défi : c'est lui qui sera enregistré (non certifié)
+      // si le code revient juste (`consumeDiscordLoginChallenge`). Un identifiant
+      // numérique n'en est pas un, `normalizeDiscordHandle` le laisse tomber.
+      try {
+        issued.challenge = await createDiscordLoginChallenge(discordId, handle, "login", undefined, challengeToken);
+      } catch (error) {
+        if ((error as Error).message === "DISCORD_LOGIN_CODES_PAUSED") alertLoginCodeVolume(0, true);
+        throw error;
+      }
+      alertLoginCodeVolume(issued.challenge.siteLoginAccountsToday, false);
 
-    // Langue du compte déjà rattaché à ce Discord, sinon message bilingue
-    // (`BOT_DM_LANGUAGE.md`).
-    await sendDiscordLoginCode(discordId, issued.challenge.code, await accountLocaleForDiscordId(discordId), "login");
+      // Langue du compte déjà rattaché à ce Discord, sinon message bilingue
+      // (`BOT_DM_LANGUAGE.md`).
+      locale = await accountLocaleForDiscordId(discordId);
+    } finally {
+      releaseDb();
+    }
+    await sendDiscordLoginCode(discordId, issued.challenge.code, locale, "login");
   } catch (error) {
     const deliveryUnknown = error instanceof BotDeliveryUnknownError;
     if (issued.challenge && !deliveryUnknown) {
@@ -170,8 +185,8 @@ const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
  */
 const ISSUE_QUEUE = createBoundedTaskQueue(16, 32);
 
-/** Émissions sorties de la file à l'échéance de leur place et encore en cours (`DISCORD_CODE_MAX_DETACHED_ISSUES`). */
-let detachedIssues = 0;
+/** Émissions qui travaillent en base à la fois (`DISCORD_CODE_ISSUE_DB_CONCURRENCY`). */
+const ISSUE_DB_GATE = createConcurrencyGate(DISCORD_CODE_ISSUE_DB_CONCURRENCY);
 
 /** Clé commune des demandes sans adresse lisible (hors production) : une seule part pour toutes. */
 const UNATTRIBUTED_NETWORK_KEY = "?";
@@ -203,35 +218,27 @@ function callerNetwork(req: Request): string | null {
  * file commune se libère ne doit pas le dire à qui la sonde
  * (`DISCORD_LOGIN_BUSY`). La place se rend à l'échéance même si la tâche dure
  * plus (base lente) : elle se poursuit hors de la file, ses appels au bot
- * restant bornés par leurs délais.
+ * restant bornés par leurs délais et son travail en base par
+ * {@link ISSUE_DB_GATE}. La tâche reçoit l'échéance de sa place.
  */
-function withSlotFloor(task: () => Promise<void>): () => Promise<void> {
+function withSlotFloor(task: (deadlineAt: number) => Promise<void>): () => Promise<void> {
   return async () => {
     const startedAt = Date.now();
-    let done = false;
-    let detached = false;
+    const deadlineAt = startedAt + DISCORD_CODE_ISSUE_SLOT_FLOOR_MS;
     // Rattrapée ici : la file ne la suit plus une fois la place rendue.
     void Promise.resolve()
-      .then(task)
-      .catch((error: unknown) => ISSUE_WARNING.warn(issueFailureCode(error)))
-      .finally(() => {
-        done = true;
-        if (detached) detachedIssues -= 1;
-      });
+      .then(() => task(deadlineAt))
+      .catch((error: unknown) => ISSUE_WARNING.warn(issueFailureCode(error)));
     await holdReplyUntil(startedAt, DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
-    // Toujours en cours à l'échéance : comptée hors file jusqu'à sa fin.
-    if (!done) {
-      detached = true;
-      detachedIssues += 1;
-    }
   };
 }
 
 /**
- * Refus de la part de cibles du réseau appelant
+ * Refus de la part de demandes du réseau appelant
  * (`login-code-network-targets.ts`) : 429 `DISCORD_LOGIN_NETWORK_LIMIT`, qui
- * ne dépend que de l'appelant (la part est comptée sur la saisie, avant toute
- * résolution), avec le délai avant sa réouverture.
+ * ne dépend que de l'appelant — chaque demande y prend une place, quel que
+ * soit le tag, avant toute résolution ; seul le renvoi, jeton précédent à
+ * l'appui, reprend la sienne —, avec le délai avant sa réouverture.
  */
 function networkTargetsExceeded(retryAfterMs: number): NextResponse {
   return NextResponse.json(
@@ -318,13 +325,6 @@ export async function POST(req: Request) {
     }
     await assertBotReadyForLoginCode();
 
-    // Émissions restées hors file au-delà de leur place (base lente) : ne
-    // dépend d'aucun tag, se dit comme une file pleine.
-    if (detachedIssues >= DISCORD_CODE_MAX_DETACHED_ISSUES) {
-      ISSUE_WARNING.warn("ISSUE_TASKS_STALLED");
-      throw new Error("DISCORD_LOGIN_BUSY");
-    }
-
     // Part du réseau appelant dans la file commune, comptée dans le temps :
     // ne dépend que de lui, elle peut se dire (429).
     const share = reserveRateLimit(DISCORD_CODE_ISSUE_NETWORK_RULE, network);
@@ -342,7 +342,7 @@ export async function POST(req: Request) {
     }
 
     const ticket = newLoginChallengeTicket();
-    const accepted = ISSUE_QUEUE.schedule(withSlotFloor(() => issueCodeAfterReply(handle, ticket.challengeToken)));
+    const accepted = ISSUE_QUEUE.schedule(withSlotFloor((deadlineAt) => issueCodeAfterReply(handle, ticket.challengeToken, deadlineAt)));
     // File pleine : rien ne partira, pour quelque tag que ce soit — le dire
     // (503), plutôt qu'un « envoyé » sans message. Les parts n'ont rien coûté.
     if (!accepted) {

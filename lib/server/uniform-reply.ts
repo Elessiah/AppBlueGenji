@@ -51,14 +51,18 @@ export const DISCORD_CODE_REPLY_JITTER_MS = 250;
 export const DISCORD_CODE_ISSUE_SLOT_FLOOR_MS = 7500;
 
 /**
- * Émissions qui ont dépassé leur place ({@link DISCORD_CODE_ISSUE_SLOT_FLOOR_MS})
- * et tournent encore hors de la file, au plus. Une base lente (sauvegarde,
- * verrous) les ferait s'empiler à seize toutes les 7,5 s et prendre toutes les
- * connexions du site ; au-delà, toute demande est refusée
- * (`503 DISCORD_LOGIN_BUSY`), quel que soit le tag. En temps normal aucune
- * tâche ne dépasse sa place (deux appels au bot bornés à 3 s) : jamais atteint.
+ * Émissions de fond qui travaillent **en base** à la fois, au plus (défi sous
+ * verrou, langue du compte). Une base lente (sauvegarde, verrous) ne les
+ * empile pas jusqu'à prendre les 25 connexions du site : une émission qui
+ * n'obtient pas sa place avant l'échéance de son emplacement de file
+ * ({@link DISCORD_CODE_ISSUE_SLOT_FLOOR_MS}) renonce, sans rien écrire.
+ *
+ * La borne vit **après** la réponse et ne refuse aucune demande : un compteur
+ * d'émissions attardées qui refusait les demandes (`503`) se remplissait des
+ * seules tâches de membres (les seules à toucher la base), et son refus disait
+ * si le tag essayé juste avant était membre (D117).
  */
-export const DISCORD_CODE_MAX_DETACHED_ISSUES = 32;
+export const DISCORD_CODE_ISSUE_DB_CONCURRENCY = 8;
 
 /**
  * Plancher du **refus** de `/api/auth/discord/verify` : un jeton de défi existe

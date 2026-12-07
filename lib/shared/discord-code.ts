@@ -42,6 +42,12 @@ export const DISCORD_HANDLE_MAX_LENGTH = 64;
  * registre (T02, T17) en cite la valeur et la durée.
  */
 export const MAX_LOGIN_CODE_TARGETS_PER_NETWORK = 40;
+/**
+ * Renvois d'un code (même tag, jeton de défi précédent présenté) qu'une demande
+ * admet sans prendre de place neuve dans la part du réseau. Ici pour la même
+ * raison : `/rgpd`, le registre et l'historique en citent la valeur.
+ */
+export const MAX_LOGIN_CODE_RESENDS_PER_REQUEST = 3;
 /** Fenêtre de cette part, en heures : aussi la durée de garde déclarée. */
 export const LOGIN_CODE_TARGET_WINDOW_HOURS = 4;
 

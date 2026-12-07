@@ -606,6 +606,22 @@ describe("jeton de défi", () => {
     expect(params).not.toContain(a.challengeToken);
   });
 
+  it("newLoginChallengeTicket_token_is43Base64urlChars", () => {
+    expect(newLoginChallengeTicket().challengeToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("isDiscordChallengeToken_legacy32Chars_accepted", () => {
+    expect(isDiscordChallengeToken("a".repeat(32))).toBe(true);
+  });
+
+  it.each<[number]>([[31], [33], [42], [44]])("isDiscordChallengeToken_length%i_rejected", (length) => {
+    expect(isDiscordChallengeToken("a".repeat(length))).toBe(false);
+  });
+
+  it("isDiscordChallengeToken_43WithBadChar_rejected", () => {
+    expect(isDiscordChallengeToken(`${"a".repeat(42)}=`)).toBe(false);
+  });
+
   it.each<[string, unknown]>([
     ["un nombre", 7],
     ["une chaîne courte", "abc"],

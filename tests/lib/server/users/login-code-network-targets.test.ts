@@ -180,10 +180,44 @@ describe("admitLoginCodeTarget", () => {
     for (let i = 1; i < MAX_TRACKED_NETWORKS; i += 1) admitLoginCodeTarget(`network-${i}`, "someone", T0 + 1);
 
     const newcomer = admitLoginCodeTarget("newcomer", "someone", T0 + 10);
+    if (newcomer.admitted) newcomer.bind(ticket(1));
 
     expect(newcomer.admitted).toBe(true);
     expect(trackedLoginCodeNetworks()).toBe(MAX_TRACKED_NETWORKS);
-    expect(admitLoginCodeTarget("network-1", "one-more", T0 + 10).admitted).toBe(true);
+    expect(admitLoginCodeTarget("first-network", "one-more", T0 + 10).admitted).toBe(true);
+  });
+
+  it("admitLoginCodeTarget_trackerFullNewcomerReleased_evictsNobody", () => {
+    // Une demande refusée ensuite (file pleine) n'efface la part de personne.
+    fillShare("first-network", T0);
+    for (let i = 1; i < MAX_TRACKED_NETWORKS; i += 1) admitLoginCodeTarget(`network-${i}`, "someone", T0 + 1);
+
+    const newcomer = admitLoginCodeTarget("newcomer", "someone", T0 + 10);
+    if (newcomer.admitted) newcomer.release();
+
+    expect(trackedLoginCodeNetworks()).toBe(MAX_TRACKED_NETWORKS);
+    expect(admitLoginCodeTarget("first-network", "one-more", T0 + 10).admitted).toBe(false);
+  });
+
+  it("admitLoginCodeTarget_trackerFullNewcomerBound_evictsOldestOnly", () => {
+    fillShare("first-network", T0);
+    fillShare("second-network", T0 + 1);
+    for (let i = 2; i < MAX_TRACKED_NETWORKS; i += 1) admitLoginCodeTarget(`network-${i}`, "someone", T0 + 2);
+
+    const newcomer = admitLoginCodeTarget("newcomer", "someone", T0 + 10);
+    if (newcomer.admitted) newcomer.bind(ticket(2));
+
+    expect(trackedLoginCodeNetworks()).toBe(MAX_TRACKED_NETWORKS);
+    expect(admitLoginCodeTarget("second-network", "one-more", T0 + 10).admitted).toBe(false);
+    expect(admitLoginCodeTarget("first-network", "one-more", T0 + 10).admitted).toBe(true);
+  });
+
+  it("admitLoginCodeTarget_trackerFullAdmittedNotYetBound_onePastMax", () => {
+    for (let i = 0; i < MAX_TRACKED_NETWORKS; i += 1) admitLoginCodeTarget(`network-${i}`, "someone", T0);
+
+    admitLoginCodeTarget("newcomer", "someone", T0 + 10);
+
+    expect(trackedLoginCodeNetworks()).toBe(MAX_TRACKED_NETWORKS + 1);
   });
 
   it("admitLoginCodeTarget_trackerFullKnownNetwork_stillServed", () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { POST } from "@/app/api/auth/discord/request/route";
 import {
   BotDeliveryUnknownError,
@@ -31,8 +31,8 @@ import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/
 import { DISCORD_CODE_ISSUE_WARNING } from "@/lib/server/throttled-warning";
 import { DISCORD_HANDLE_MAX_LENGTH } from "@/lib/shared/discord-code";
 import {
+  DISCORD_CODE_ISSUE_DB_CONCURRENCY,
   DISCORD_CODE_ISSUE_SLOT_FLOOR_MS,
-  DISCORD_CODE_MAX_DETACHED_ISSUES,
   DISCORD_CODE_REPLY_FLOOR_MS,
   DISCORD_CODE_REPLY_JITTER_MS,
   holdReplyUntil,
@@ -787,30 +787,90 @@ describe("POST /api/auth/discord/request", () => {
     error.mockRestore();
   });
 
-  it("POST_detachedTasksAtCap_returns503BusyThenServedOnceFinished", async () => {
-    // Des émissions qui dépassent leur place (base lente) ne s'empilent pas
-    // sans fin hors de la file : au plafond, la demande est refusée pour tous.
-    let finish: (id: string) => void = (_id: string) => undefined;
-    const stuck = new Promise<string>((resolve) => {
-      finish = resolve;
-    });
-    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
-    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
-    for (let i = 0; i < DISCORD_CODE_MAX_DETACHED_ISSUES; i += 1) {
-      await POST(buildRequest({ handle: `lent_${i}` }, { "x-forwarded-for": `198.51.101.${i + 1}` }));
-      await flushBackground();
+  describe("travail en base des émissions (DISCORD_CODE_ISSUE_DB_CONCURRENCY)", () => {
+    /** Un identifiant Discord distinct par demande : le plafond par compte ne s'en mêle pas. */
+    function distinctAccounts(): void {
+      jest.mocked(resolveDiscordUser).mockImplementation(async (handle: string) => `9000000000000${handle.replace(/\D/g, "").padStart(5, "0")}`);
     }
 
-    const busy = await POST(buildRequest({ handle: "suivant" }, { "x-forwarded-for": "192.0.2.50" }));
-    finish(DISCORD_ID);
-    for (let i = 0; i < 10; i += 1) await flushBackground();
-    jest.mocked(resolveDiscordUser).mockResolvedValue(DISCORD_ID);
-    const after = await POST(buildRequest({ handle: "suivant" }, { "x-forwarded-for": "192.0.2.50" }));
+    /** Une demande par réseau distinct, tâche de fond comprise. */
+    async function requestFromNetwork(i: number): Promise<Response> {
+      const response = await POST(buildRequest({ handle: `lent_${i}` }, { "x-forwarded-for": `198.51.101.${i + 1}` }));
+      await flushBackground();
+      return response;
+    }
 
-    expect(busy.status).toBe(503);
-    expect(await busy.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
-    expect(after.status).toBe(200);
-    await flushBackground();
-    warn.mockRestore();
+    /** Travail bloqué jusqu'à la fin du test : la borne du module ne reste pas prise d'un test à l'autre. */
+    let unblock: () => void = () => undefined;
+    function blocked<T>(): Promise<T> {
+      return new Promise<T>((_resolve, reject) => {
+        const previous = unblock;
+        unblock = () => {
+          previous();
+          reject(new Error("TEST_UNBLOCKED"));
+        };
+      });
+    }
+
+    afterEach(async () => {
+      jest.useRealTimers();
+      unblock();
+      unblock = () => undefined;
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      for (let i = 0; i < 4; i += 1) await flushBackground();
+      warn.mockRestore();
+    });
+
+    it("POST_slowTasks_neverRefusedForTag", async () => {
+      // Des émissions bloquées en base ne font refuser aucune demande : le
+      // statut ne dépend pas de ce que les tâches précédentes ont touché.
+      distinctAccounts();
+      jest.mocked(createDiscordLoginChallenge).mockReturnValue(blocked<DiscordChallenge>());
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      for (let i = 0; i < 40; i += 1) await requestFromNetwork(i);
+
+      const next = await POST(buildRequest({ handle: "suivant" }, { "x-forwarded-for": "192.0.2.50" }));
+
+      expect(next.status).toBe(200);
+      expect(await next.json()).toEqual(COMMON_REPLY);
+      warn.mockRestore();
+    });
+
+    it("POST_dbGateFullPastDeadline_warnsStalledWritesNothing", async () => {
+      jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick"] });
+      distinctAccounts();
+      jest.mocked(createDiscordLoginChallenge).mockReturnValue(blocked<DiscordChallenge>());
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      for (let i = 0; i <= DISCORD_CODE_ISSUE_DB_CONCURRENCY; i += 1) await requestFromNetwork(i);
+
+      jest.advanceTimersByTime(DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
+      await flushBackground();
+
+      expect(createDiscordLoginChallenge).toHaveBeenCalledTimes(DISCORD_CODE_ISSUE_DB_CONCURRENCY);
+      expect(sendDiscordLoginCode).not.toHaveBeenCalled();
+      expect(warn.mock.calls.flat().join(" ")).toContain("ISSUE_DB_STALLED");
+      warn.mockRestore();
+    });
+
+    it("POST_challengeCreationThrows_gateReleased", async () => {
+      distinctAccounts();
+      jest.mocked(createDiscordLoginChallenge).mockRejectedValue(new Error("ER_LOCK_WAIT_TIMEOUT"));
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      for (let i = 0; i <= DISCORD_CODE_ISSUE_DB_CONCURRENCY; i += 1) await requestFromNetwork(i);
+
+      expect(createDiscordLoginChallenge).toHaveBeenCalledTimes(DISCORD_CODE_ISSUE_DB_CONCURRENCY + 1);
+      warn.mockRestore();
+    });
+
+    it("POST_sendSlow_doesNotHoldDbGate", async () => {
+      distinctAccounts();
+      jest.mocked(sendDiscordLoginCode).mockReturnValue(blocked<void>());
+
+      for (let i = 0; i <= DISCORD_CODE_ISSUE_DB_CONCURRENCY; i += 1) await requestFromNetwork(i);
+
+      expect(createDiscordLoginChallenge).toHaveBeenCalledTimes(DISCORD_CODE_ISSUE_DB_CONCURRENCY + 1);
+      expect(sendDiscordLoginCode).toHaveBeenCalledTimes(DISCORD_CODE_ISSUE_DB_CONCURRENCY + 1);
+    });
   });
 });

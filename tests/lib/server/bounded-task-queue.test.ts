@@ -1,5 +1,5 @@
-import { describe, expect, it, jest } from "@jest/globals";
-import { createBoundedTaskQueue } from "@/lib/server/bounded-task-queue";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { createBoundedTaskQueue, createConcurrencyGate } from "@/lib/server/bounded-task-queue";
 
 /** Une tâche qu'on termine à la main. */
 function deferredTask() {
@@ -73,5 +73,84 @@ describe("createBoundedTaskQueue", () => {
     expect(error).toHaveBeenCalledWith("[tâche de fond] échec imprévu : ER_LOCK_WAIT_TIMEOUT");
     expect(next.task).toHaveBeenCalledTimes(1);
     error.mockRestore();
+  });
+});
+
+describe("createConcurrencyGate", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("acquire_underMax_grantsImmediately", async () => {
+    const gate = createConcurrencyGate(2);
+
+    const first = await gate.acquire(Date.now() + 1000);
+    const second = await gate.acquire(Date.now() + 1000);
+
+    expect(first).toEqual(expect.any(Function));
+    expect(second).toEqual(expect.any(Function));
+    expect(gate.size()).toEqual({ held: 2, waiting: 0 });
+  });
+
+  it("acquire_atMax_waitsThenGrantedOnRelease", async () => {
+    const gate = createConcurrencyGate(1);
+    const release = await gate.acquire(Date.now() + 1000);
+    const pending = gate.acquire(Date.now() + 1000);
+    expect(gate.size()).toEqual({ held: 1, waiting: 1 });
+
+    release?.();
+
+    expect(await pending).toEqual(expect.any(Function));
+    expect(gate.size()).toEqual({ held: 1, waiting: 0 });
+  });
+
+  it("acquire_twoWaiters_servedInArrivalOrder", async () => {
+    const gate = createConcurrencyGate(1);
+    const release = await gate.acquire(Date.now() + 1000);
+    const order: string[] = [];
+    void gate.acquire(Date.now() + 1000).then(() => order.push("A"));
+    void gate.acquire(Date.now() + 1000).then(() => order.push("B"));
+
+    release?.();
+    await flush();
+
+    expect(order).toEqual(["A"]);
+    expect(gate.size()).toEqual({ held: 1, waiting: 1 });
+  });
+
+  it("acquire_deadlinePassesWhileWaiting_resolvesNullAndLeavesQueue", async () => {
+    jest.useFakeTimers();
+    const gate = createConcurrencyGate(1);
+    const release = await gate.acquire(Date.now() + 1000);
+    const pending = gate.acquire(Date.now() + 100);
+
+    jest.advanceTimersByTime(100);
+
+    expect(await pending).toBeNull();
+    expect(gate.size()).toEqual({ held: 1, waiting: 0 });
+    release?.();
+    expect(gate.size()).toEqual({ held: 0, waiting: 0 });
+  });
+
+  it("acquire_deadlineAlreadyPast_returnsNullImmediately", async () => {
+    const gate = createConcurrencyGate(1);
+    await gate.acquire(Date.now() + 1000);
+
+    const result = await gate.acquire(Date.now() - 1);
+
+    expect(result).toBeNull();
+    expect(gate.size()).toEqual({ held: 1, waiting: 0 });
+  });
+
+  it("release_calledTwice_freesOnlyOnce", async () => {
+    const gate = createConcurrencyGate(1);
+    const release = await gate.acquire(Date.now() + 1000);
+    const pending = gate.acquire(Date.now() + 1000);
+
+    release?.();
+    release?.();
+    await pending;
+
+    expect(gate.size()).toEqual({ held: 1, waiting: 0 });
   });
 });

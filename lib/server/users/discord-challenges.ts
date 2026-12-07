@@ -89,11 +89,12 @@ function timingSafeEquals(left: string, right: string): boolean {
 }
 
 /**
- * Jeton d'un défi : 24 octets aléatoires, soit 32 caractères base64url. Forme
- * vérifiée par {@link isDiscordChallengeToken} avant toute lecture en base.
+ * Jeton d'un défi : 32 octets aléatoires (256 bits, marge post-quantique),
+ * soit 43 caractères base64url. Forme vérifiée par
+ * {@link isDiscordChallengeToken} avant toute lecture en base.
  */
 function randomChallengeToken(): string {
-  return crypto.randomBytes(24).toString("base64url");
+  return crypto.randomBytes(32).toString("base64url");
 }
 
 /**
@@ -115,9 +116,13 @@ export function newLoginChallengeTicket(now: number = Date.now()): Pick<DiscordC
   };
 }
 
-/** `true` si `value` a la forme d'un jeton de défi. */
+/**
+ * `true` si `value` a la forme d'un jeton de défi : 43 caractères (32 octets),
+ * ou 32 pour un jeton de 24 octets tiré avant le passage à 256 bits — admis le
+ * temps que les défis en vol expirent (dix minutes), puis à retirer.
+ */
 export function isDiscordChallengeToken(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{32}$/.test(value);
+  return typeof value === "string" && /^(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{32})$/.test(value);
 }
 
 /**

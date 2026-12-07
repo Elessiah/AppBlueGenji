@@ -63,3 +63,65 @@ export function createBoundedTaskQueue(maxConcurrent: number, maxQueued: number)
     },
   };
 }
+
+/**
+ * Places de travail à prendre **avant une échéance**, au plus `max` tenues à
+ * la fois : `acquire` rend de quoi libérer la place, ou `null` si aucune ne
+ * s'est libérée à temps (l'appelant renonce). Les attentes sont servies dans
+ * l'ordre d'arrivée ; une attente échue est retirée sans prendre de place.
+ *
+ * Premier usage : borner les émissions de code qui travaillent en base
+ * (`DISCORD_CODE_ISSUE_DB_CONCURRENCY`), une base lente ne devant pas les
+ * laisser prendre toutes les connexions du site.
+ */
+export type ConcurrencyGate = {
+  acquire(deadlineAt: number): Promise<(() => void) | null>;
+  /** Places tenues et attentes, pour les tests et le diagnostic. */
+  size(): { held: number; waiting: number };
+};
+
+export function createConcurrencyGate(max: number): ConcurrencyGate {
+  let held = 0;
+  const waiters: Array<{ grant: () => void }> = [];
+
+  const releaser = (): (() => void) => {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      held -= 1;
+      const next = waiters.shift();
+      if (next) next.grant();
+    };
+  };
+
+  return {
+    acquire(deadlineAt) {
+      if (held < max) {
+        held += 1;
+        return Promise.resolve(releaser());
+      }
+      const remaining = deadlineAt - Date.now();
+      if (remaining <= 0) return Promise.resolve(null);
+      return new Promise((resolve) => {
+        const waiter = {
+          grant: () => {
+            clearTimeout(timer);
+            held += 1;
+            resolve(releaser());
+          },
+        };
+        const timer = setTimeout(() => {
+          const index = waiters.indexOf(waiter);
+          if (index >= 0) waiters.splice(index, 1);
+          resolve(null);
+        }, remaining);
+        timer.unref?.();
+        waiters.push(waiter);
+      });
+    },
+    size() {
+      return { held, waiting: waiters.length };
+    },
+  };
+}

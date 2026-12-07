@@ -35,7 +35,7 @@
  * Réseau = `loginCodeNetworkKey` (une adresse IPv4, un préfixe IPv6 `/56`).
  * En mémoire du processus, comme les autres plafonds de cette route ; le
  * nombre de réseaux suivis est borné — plein, la plus ancienne fenêtre est
- * **oubliée** pour faire place : refuser les réseaux nouveaux laissait qui
+ * **oubliée** pour faire place, une fois la demande du réseau nouveau partie : refuser les réseaux nouveaux laissait qui
  * tient dix mille adresses fermer la connexion par code à tous ; oublier ne
  * rend une part qu'à qui en tient déjà dix mille. Chaque réseau est oublié
  * à la fin de sa fenêtre (minuterie), qu'une autre demande arrive ou non :
@@ -45,7 +45,11 @@
  */
 
 import { createHmac, randomBytes } from "node:crypto";
-import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
+import {
+  LOGIN_CODE_TARGET_WINDOW_HOURS,
+  MAX_LOGIN_CODE_RESENDS_PER_REQUEST,
+  MAX_LOGIN_CODE_TARGETS_PER_NETWORK,
+} from "@/lib/shared/discord-code";
 
 /**
  * Quarante demandes par réseau et par fenêtre : une salle de tournoi de
@@ -60,13 +64,16 @@ export { MAX_LOGIN_CODE_TARGETS_PER_NETWORK };
  */
 export const LOGIN_CODE_TARGET_WINDOW_MS = LOGIN_CODE_TARGET_WINDOW_HOURS * 60 * 60_000;
 
-/** Renvois d'un code (même tag, jeton précédent présenté) qu'une place admet. */
-export const MAX_RESENDS_PER_PLACE = 3;
+/** Renvois d'un code (même tag, jeton précédent présenté) qu'une place admet (cité par `/rgpd` et le registre). */
+export const MAX_RESENDS_PER_PLACE = MAX_LOGIN_CODE_RESENDS_PER_REQUEST;
 
 /**
  * Réseaux suivis au plus. Plein, les fenêtres expirées sont purgées ; s'il
- * l'est encore, la plus ancienne est oubliée : la mémoire reste bornée face à
- * une rafale d'adresses, sans fermer la porte aux réseaux nouveaux.
+ * l'est encore, la plus ancienne est oubliée — **seulement quand la demande du
+ * réseau nouveau part** (`bind`) : une demande refusée ensuite (file pleine)
+ * n'efface la part de personne. La mémoire reste bornée face à une rafale
+ * d'adresses (au plus une part de plus, le temps d'une demande synchrone),
+ * sans fermer la porte aux réseaux nouveaux.
  */
 export const MAX_TRACKED_NETWORKS = 10_000;
 
@@ -113,19 +120,27 @@ function forget(network: string): void {
 }
 
 /**
- * Fait une place à un réseau nouveau. L'ordre d'insertion de la `Map` est
- * celui des débuts de fenêtre (une part n'y est jamais déplacée) : les
- * fenêtres closes sont en tête et toutes purgées ; la purge s'arrête à la
- * première encore ouverte, oubliée elle aussi (la plus ancienne) si la table
- * est encore pleine.
+ * Purge les fenêtres closes. L'ordre d'insertion de la `Map` est celui des
+ * débuts de fenêtre (une part n'y est jamais déplacée) : elles sont en tête,
+ * la purge s'arrête à la première encore ouverte. Ne touche à aucune part
+ * vivante.
  */
-function makeRoom(now: number): void {
+function purgeExpired(now: number): void {
   for (const [network, share] of shares) {
-    if (now - share.startedAt < LOGIN_CODE_TARGET_WINDOW_MS) {
-      if (shares.size >= MAX_TRACKED_NETWORKS) forget(network);
-      return;
-    }
+    if (now - share.startedAt < LOGIN_CODE_TARGET_WINDOW_MS) return;
     forget(network);
+  }
+}
+
+/**
+ * Ramène la table à {@link MAX_TRACKED_NETWORKS} en oubliant les plus
+ * anciennes parts vivantes, jamais celle de `keep` (le réseau dont la demande
+ * part). Appelée au seul `bind` d'une part neuve.
+ */
+function evictOldest(keep: string): void {
+  for (const network of shares.keys()) {
+    if (shares.size <= MAX_TRACKED_NETWORKS) return;
+    if (network !== keep) forget(network);
   }
 }
 
@@ -151,7 +166,9 @@ export function admitLoginCodeTarget(
   }
   const created = !share;
   if (!share) {
-    if (shares.size >= MAX_TRACKED_NETWORKS) makeRoom(now);
+    // Table pleine : les fenêtres closes seulement. Une part vivante n'est
+    // oubliée qu'au `bind`, une fois la demande partie.
+    if (shares.size >= MAX_TRACKED_NETWORKS) purgeExpired(now);
     // Oublié à la fin de la fenêtre même sans nouvelle demande ; la minuterie
     // ne retient pas le processus.
     const expiry = setTimeout(() => forget(network), LOGIN_CODE_TARGET_WINDOW_MS);
@@ -189,6 +206,7 @@ export function admitLoginCodeTarget(
       if (settled) return;
       settled = true;
       owner.tickets.set(digest("ticket", ticket), { target, resends: 0 });
+      if (created && shares.get(network) === owner) evictOldest(network);
     },
     release: () => {
       if (settled) return;

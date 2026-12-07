@@ -41,7 +41,7 @@ import {
 import { DATA_CONTACT_ROLE_EN, REPORT_FORM_NAME_EN, WEB_ACCESS_LOG_FIELDS_EN, monthsEn } from "@/lib/shared/legal-text-en";
 import type { Locale } from "@/lib/shared/locales";
 import { LOGO_QUARANTINE_MONTHS } from "@/lib/shared/logo-quarantine";
-import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_RESENDS_PER_REQUEST, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { PRIVACY_CHANGES, type PrivacyChange } from "@/lib/shared/privacy-changes";
 import { PUSH_SUBSCRIPTION_RETENTION_DAYS } from "@/lib/shared/push-notifications";
 import { SITE_VISITOR_RETENTION_MONTHS, SITE_VISIT_DETAIL_RETENTION_DAYS } from "@/lib/shared/site-visits";
@@ -1301,7 +1301,7 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
   "2026-12-code-discord-part-par-reseau": {
     linkLabels: ["Read record T02 of the register"],
     title: "Discord login code: number of requests per network",
-    summary: `So that a single caller cannot close code login for the whole site, the site limits to ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of code requests a single network can send in ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours (a code resent to whoever requested it does not count).`,
+    summary: `So that a single caller cannot close code login for the whole site, the site limits to ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of code requests a single network can send in ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours (a code resent to whoever requested it, at most ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, does not count).`,
     details: [
       `To do so, it keeps in memory only, never in the database or in a log, the network of whoever requests a code (the IPv4 address, or the /56 prefix in IPv6) and, for each request sent, a digest of the Discord tag or ID requested and of the challenge token returned (HMAC-SHA-256 under a key drawn when the site starts, which never leaves its memory), ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request; a restart of the site erases everything. The rate limits of this request are now also counted per network (the IPv4 address, or the /56 prefix in IPv6); the IP address they hold is still kept sixteen minutes at most, as before. Legal basis: the association's legitimate interest in the security and availability of the service.`,
     ],
