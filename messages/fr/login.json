@@ -67,7 +67,8 @@
     "ACCOUNT_DELETED": "Ce compte a été supprimé : son délai de réactivation est écoulé, il ne peut plus être rouvert.",
     "DISCORD_LOGIN_CODES_PAUSED": "La connexion par code est fermée pour le moment (trop de demandes sur le site). Passe par un des boutons de connexion ci-dessus.",
     "DISCORD_LOGIN_UNAVAILABLE": "La connexion par code est indisponible pour le moment. Passe par un des boutons de connexion ci-dessus.",
-    "DISCORD_LOGIN_BUSY": "Trop de demandes de code en ce moment. Réessaie dans une minute, ou passe par un des boutons de connexion ci-dessus."
+    "DISCORD_LOGIN_BUSY": "Trop de demandes de code en ce moment. Réessaie dans une minute, ou passe par un des boutons de connexion ci-dessus.",
+    "DISCORD_LOGIN_NETWORK_LIMIT": "Trop de comptes demandés depuis ce réseau ces dernières heures. Passe par un des boutons de connexion ci-dessus, ou réessaie plus tard."
   },
   "oauthErrors": {
     "providerFallback": "OAuth",

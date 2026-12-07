@@ -569,8 +569,8 @@ const ACTIVITIES = registerActivities({
         "Login code (kept only as a hash, HMAC-SHA-256 under a server secret), number of attempts"),
       frEn("Langue du compte déjà rattaché à ce compte Discord (T01), lue pour que le bot rédige le code dans cette langue",
         "Language of the account already linked to that Discord account (T01), read so that the bot writes the code in that language"),
-      frEn("Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur ; pour la demande de code, son réseau (l'adresse IPv4, ou le préfixe /64 en IPv6) et les identifiants Discord des comptes visés depuis lui, en mémoire, pour limiter le nombre de comptes qu'un même réseau peut viser",
-        "IP address, in memory to limit attempts; that of a successful login is written to the connection data log (T14), for the host's legal obligation only; for the code request, its network (the IPv4 address, or the /64 prefix in IPv6) and the Discord IDs of the accounts targeted from it, in memory, to limit how many accounts a single network can target"),
+      frEn("Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur ; pour la demande de code, son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et une empreinte de chaque tag ou identifiant Discord demandé depuis lui (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), en mémoire, pour limiter le nombre de comptes qu'un même réseau peut viser",
+        "IP address, in memory to limit attempts; that of a successful login is written to the connection data log (T14), for the host's legal obligation only; for the code request, its network (the IPv4 address, or the /56 prefix in IPv6) and a digest of each Discord tag or ID requested from it (HMAC-SHA-256 under a key drawn when the site starts, which never leaves its memory), in memory, to limit how many accounts a single network can target"),
     ],
     sensitiveData: frEn("Aucune", "None"),
     retention: [
@@ -580,8 +580,8 @@ const ACTIVITIES = registerActivities({
         `Login codes: valid ${DISCORD_CODE_VALIDITY_MINUTES} minutes, purged one day after expiry, erased when the account is deleted`),
       frEn("Adresse IP des plafonds d'essais : en mémoire seulement, seize minutes au plus après sa dernière requête (T17)",
         "IP address of the attempt caps: in memory only, sixteen minutes at most after its last request (T17)"),
-      frEn(`Réseau d'une demande de code et identifiants Discord des comptes visés depuis lui : en mémoire seulement, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après le premier compte visé ; un redémarrage du site efface tout`,
-        `Network of a code request and Discord IDs of the accounts targeted from it: in memory only, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first account targeted; a restart of the site erases everything`),
+      frEn(`Réseau d'une demande de code et empreintes des tags ou identifiants Discord demandés depuis lui : en mémoire seulement, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout`,
+        `Network of a code request and digests of the Discord tags or IDs requested from it: in memory only, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request; a restart of the site erases everything`),
     ],
     recipients: [
       frEn("Google, Discord et Blizzard, qui authentifient le joueur (responsables de leur propre traitement)",
@@ -597,8 +597,8 @@ const ACTIVITIES = registerActivities({
       ...COMMON_SECURITY,
       frEn("Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth, comparé en temps constant ; PKCE (S256) avec Google et Discord",
         "Anti-CSRF token and state sealed on the way out for each OAuth login, compared in constant time; PKCE (S256) with Google and Discord"),
-      frEn(`Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP, ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} comptes visés au plus par réseau et par ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non`,
-        `Five attempts per code, five codes per quarter of an hour and per account, a site-wide daily cap on the number of accounts sent a code (alert to the technical team, which only receives a count), rate limits per IP address, at most ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} accounts targeted per network every ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours; the code request answers the same way, and in the same time, whether or not the account is on the server`),
+      frEn(`Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP (par réseau pour la demande de code : l'adresse IPv4, ou le préfixe /56 en IPv6), ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} tags ou identifiants distincts au plus par réseau et par ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non`,
+        `Five attempts per code, five codes per quarter of an hour and per account, a site-wide daily cap on the number of accounts sent a code (alert to the technical team, which only receives a count), rate limits per IP address (per network for the code request: the IPv4 address, or the /56 prefix in IPv6), at most ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} distinct tags or IDs per network every ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours; the code request answers the same way, and in the same time, whether or not the account is on the server`),
       frEn("Seules les autorisations minimales sont demandées aux fournisseurs (ni adresse e-mail, ni liste de serveurs)",
         "Only the minimum permissions are requested from providers (neither email address nor server list)"),
     ],
@@ -1667,8 +1667,8 @@ const ACTIVITIES = registerActivities({
     retention: [
       frEn(`${WEB_ACCESS_LOG_RETENTION_DAYS} jours au plus, par rotation automatique, puis suppression`,
         `${WEB_ACCESS_LOG_RETENTION_DAYS} days at most, by automatic rotation, then deletion`),
-      frEn(`Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord (et, pour la part de comptes visés de chaque réseau, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après le premier compte visé) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout`,
-        `IP address of the in-memory caps (and, for T19, IPv6 networks and browser digest): two minutes at most after its last request; thirty-one minutes for a report without an account, sixteen for a Discord login code (and, for each network's share of targeted accounts, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first account targeted); for the bot page's live feed, also as long as the stream stays open; a restart of the site erases everything`),
+      frEn(`Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord (et, pour la part de tags ou identifiants demandés de chaque réseau, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout`,
+        `IP address of the in-memory caps (and, for T19, IPv6 networks and browser digest): two minutes at most after its last request; thirty-one minutes for a report without an account, sixteen for a Discord login code (and, for each network's share of requested tags or IDs, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request); for the bot page's live feed, also as long as the stream stays open; a restart of the site erases everything`),
     ],
     recipients: [
       frEn("Responsable technique de l'association, qui est aussi l'hébergeur du site",

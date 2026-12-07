@@ -24,15 +24,20 @@ describe("part de comptes visés par réseau — textes légaux", () => {
   });
 
   it("privacyChange_networkShare_frenchStatesWhatAndHowLong", () => {
-    expect(entryFr?.summary).toContain(`${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de comptes Discord`);
-    expect(entryFr?.details.join(" ")).toContain(`${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après le premier compte visé`);
+    expect(entryFr?.summary).toContain(`${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de tags ou identifiants Discord distincts`);
+    expect(entryFr?.details.join(" ")).toContain(`${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande`);
     expect(entryFr?.details.join(" ")).toContain("en mémoire seulement");
+    expect(entryFr?.details.join(" ")).toContain("préfixe /56 en IPv6");
+    expect(entryFr?.details.join(" ")).toContain("HMAC-SHA-256");
+    expect(entryFr?.details.join(" ")).not.toContain("qui ne changent pas");
   });
 
   it("privacyChange_networkShare_englishStatesWhatAndHowLong", () => {
     const entryEn = PRIVACY_CHANGES_EN[ENTRY_ID];
 
-    expect(entryEn?.summary).toContain(`${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of Discord accounts`);
-    expect(entryEn?.details.join(" ")).toContain(`${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first account targeted`);
+    expect(entryEn?.summary).toContain(`${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of distinct Discord tags or IDs`);
+    expect(entryEn?.details.join(" ")).toContain(`${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request`);
+    expect(entryEn?.details.join(" ")).toContain("/56 prefix in IPv6");
+    expect(entryEn?.details.join(" ")).toContain("HMAC-SHA-256");
   });
 });

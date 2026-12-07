@@ -4,21 +4,23 @@ import {
   MAX_LOGIN_CODE_TARGETS_PER_NETWORK,
   MAX_TRACKED_NETWORKS,
   admitLoginCodeTarget,
+  normalizeLoginCodeTarget,
   resetLoginCodeTargets,
   trackedLoginCodeNetworks,
 } from "@/lib/server/users/login-code-network-targets";
 
 /**
- * Part d'un réseau appelant en comptes Discord distincts, par journée
- * glissante : un seul appelant ne remplit pas le plafond du site.
+ * Part d'un réseau appelant en cibles distinctes (saisies), sur une fenêtre de
+ * quatre heures : comptée avant toute résolution, son refus ne dépend que de
+ * l'appelant, et un seul appelant ne remplit pas le plafond du site.
  */
 
 const NETWORK = "203.0.113.7";
 const T0 = 1_000_000;
 
-/** Remplit la part de `network` avec des comptes `account-0`… à l'instant `now`. */
+/** Remplit la part de `network` avec des cibles `target-0`… à l'instant `now`. */
 function fillShare(network: string, now: number, count = MAX_LOGIN_CODE_TARGETS_PER_NETWORK): void {
-  for (let i = 0; i < count; i += 1) admitLoginCodeTarget(network, `account-${i}`, now);
+  for (let i = 0; i < count; i += 1) admitLoginCodeTarget(network, `target-${i}`, now);
 }
 
 describe("admitLoginCodeTarget", () => {
@@ -27,67 +29,105 @@ describe("admitLoginCodeTarget", () => {
   });
 
   it("admitLoginCodeTarget_newNetwork_admitsAndTracks", () => {
-    const admitted = admitLoginCodeTarget(NETWORK, "account-a", T0);
+    const verdict = admitLoginCodeTarget(NETWORK, "target-a", T0);
 
-    expect(admitted).toBe(true);
+    expect(verdict.admitted).toBe(true);
     expect(trackedLoginCodeNetworks()).toBe(1);
   });
 
-  it("admitLoginCodeTarget_thirtiethDistinctAccount_admitted", () => {
+  it("admitLoginCodeTarget_lastPlace_admitted", () => {
     fillShare(NETWORK, T0, MAX_LOGIN_CODE_TARGETS_PER_NETWORK - 1);
 
-    expect(admitLoginCodeTarget(NETWORK, "last-account", T0)).toBe(true);
+    expect(admitLoginCodeTarget(NETWORK, "last-target", T0).admitted).toBe(true);
   });
 
-  it("admitLoginCodeTarget_thirtyFirstDistinctAccount_refused", () => {
+  it("admitLoginCodeTarget_onePastLimit_refusedWithRetryAfter", () => {
     fillShare(NETWORK, T0);
 
-    expect(admitLoginCodeTarget(NETWORK, "one-too-many", T0)).toBe(false);
+    const verdict = admitLoginCodeTarget(NETWORK, "one-too-many", T0 + 1_000);
+
+    expect(verdict).toEqual({ admitted: false, retryAfterMs: LOGIN_CODE_TARGET_WINDOW_MS - 1_000 });
   });
 
-  it("admitLoginCodeTarget_alreadyAdmittedAccountWhenFull_stillAdmitted", () => {
+  it("admitLoginCodeTarget_alreadyAdmittedTargetWhenFull_stillAdmitted", () => {
     fillShare(NETWORK, T0);
 
-    expect(admitLoginCodeTarget(NETWORK, "account-0", T0 + 1)).toBe(true);
+    expect(admitLoginCodeTarget(NETWORK, "target-0", T0 + 1).admitted).toBe(true);
+  });
+
+  it("admitLoginCodeTarget_sameHandleDifferentCaseOrAt_countedOnce", () => {
+    fillShare(NETWORK, T0, MAX_LOGIN_CODE_TARGETS_PER_NETWORK - 1);
+    admitLoginCodeTarget(NETWORK, "Keryan", T0);
+
+    expect(admitLoginCodeTarget(NETWORK, " @keryan ", T0).admitted).toBe(true);
+    expect(admitLoginCodeTarget(NETWORK, "KERYAN", T0).admitted).toBe(true);
+  });
+
+  it("admitLoginCodeTarget_release_freesNewTarget", () => {
+    fillShare(NETWORK, T0, MAX_LOGIN_CODE_TARGETS_PER_NETWORK - 1);
+    const last = admitLoginCodeTarget(NETWORK, "dropped", T0);
+    if (!last.admitted) throw new Error("expected admitted");
+
+    last.release();
+
+    expect(admitLoginCodeTarget(NETWORK, "replacement", T0).admitted).toBe(true);
+  });
+
+  it("admitLoginCodeTarget_releaseOfKnownTarget_keepsIt", () => {
+    fillShare(NETWORK, T0);
+    const again = admitLoginCodeTarget(NETWORK, "target-0", T0);
+    if (!again.admitted) throw new Error("expected admitted");
+
+    again.release();
+
+    expect(admitLoginCodeTarget(NETWORK, "one-too-many", T0).admitted).toBe(false);
   });
 
   it("admitLoginCodeTarget_otherNetwork_hasOwnShare", () => {
     fillShare(NETWORK, T0);
 
-    expect(admitLoginCodeTarget("2001:db8:1:2::/64", "one-too-many", T0)).toBe(true);
+    expect(admitLoginCodeTarget("2001:db8:1::/56", "one-too-many", T0).admitted).toBe(true);
   });
 
   it("admitLoginCodeTarget_windowElapsed_shareReopens", () => {
     fillShare(NETWORK, T0);
 
-    expect(admitLoginCodeTarget(NETWORK, "next-day", T0 + LOGIN_CODE_TARGET_WINDOW_MS)).toBe(true);
+    expect(admitLoginCodeTarget(NETWORK, "next-window", T0 + LOGIN_CODE_TARGET_WINDOW_MS).admitted).toBe(true);
   });
 
   it("admitLoginCodeTarget_justBeforeWindowEnd_stillRefused", () => {
     fillShare(NETWORK, T0);
 
-    expect(admitLoginCodeTarget(NETWORK, "too-early", T0 + LOGIN_CODE_TARGET_WINDOW_MS - 1)).toBe(false);
+    expect(admitLoginCodeTarget(NETWORK, "too-early", T0 + LOGIN_CODE_TARGET_WINDOW_MS - 1).admitted).toBe(false);
   });
 
-  it("admitLoginCodeTarget_trackedNetworksAtMax_evictsOldestKeepsBound", () => {
+  it("admitLoginCodeTarget_trackerFullOfLiveWindows_refusesNewNetwork", () => {
     fillShare("first-network", T0);
     for (let i = 1; i < MAX_TRACKED_NETWORKS; i += 1) admitLoginCodeTarget(`network-${i}`, "someone", T0);
 
-    admitLoginCodeTarget("newcomer", "someone", T0);
+    const newcomer = admitLoginCodeTarget("newcomer", "someone", T0 + 10);
 
+    expect(newcomer).toEqual({ admitted: false, retryAfterMs: LOGIN_CODE_TARGET_WINDOW_MS - 10 });
     expect(trackedLoginCodeNetworks()).toBe(MAX_TRACKED_NETWORKS);
-    // La part pleine du plus ancien réseau a été oubliée : elle se rouvre.
-    expect(admitLoginCodeTarget("first-network", "one-too-many", T0)).toBe(true);
+    // Aucune part n'a été oubliée : celle du premier réseau reste pleine.
+    expect(admitLoginCodeTarget("first-network", "one-too-many", T0 + 10).admitted).toBe(false);
   });
 
-  it("admitLoginCodeTarget_trackedNetworksAtMaxWithExpired_purgesExpiredFirst", () => {
+  it("admitLoginCodeTarget_trackerFullKnownNetwork_stillServed", () => {
+    for (let i = 0; i < MAX_TRACKED_NETWORKS; i += 1) admitLoginCodeTarget(`network-${i}`, "someone", T0);
+
+    expect(admitLoginCodeTarget("network-0", "someone-else", T0).admitted).toBe(true);
+  });
+
+  it("admitLoginCodeTarget_trackerFullWithExpired_purgesExpiredFirst", () => {
     const half = MAX_TRACKED_NETWORKS / 2;
     for (let i = 0; i < half; i += 1) admitLoginCodeTarget(`old-${i}`, "someone", T0);
     const later = T0 + LOGIN_CODE_TARGET_WINDOW_MS;
     for (let i = 0; i < half; i += 1) admitLoginCodeTarget(`recent-${i}`, "someone", later);
 
-    admitLoginCodeTarget("newcomer", "someone", later);
+    const newcomer = admitLoginCodeTarget("newcomer", "someone", later);
 
+    expect(newcomer.admitted).toBe(true);
     expect(trackedLoginCodeNetworks()).toBe(half + 1);
   });
 
@@ -101,7 +141,7 @@ describe("admitLoginCodeTarget", () => {
       // Durée déclarée au registre (T02, T17) : le réseau est oublié à la fin
       // de sa fenêtre même si plus aucune demande n'arrive.
       jest.useFakeTimers();
-      admitLoginCodeTarget(NETWORK, "account-a");
+      admitLoginCodeTarget(NETWORK, "target-a");
 
       jest.advanceTimersByTime(LOGIN_CODE_TARGET_WINDOW_MS);
 
@@ -110,11 +150,21 @@ describe("admitLoginCodeTarget", () => {
 
     it("admitLoginCodeTarget_beforeWindowEnd_networkKept", () => {
       jest.useFakeTimers();
-      admitLoginCodeTarget(NETWORK, "account-a");
+      admitLoginCodeTarget(NETWORK, "target-a");
 
       jest.advanceTimersByTime(LOGIN_CODE_TARGET_WINDOW_MS - 1);
 
       expect(trackedLoginCodeNetworks()).toBe(1);
     });
+  });
+});
+
+describe("normalizeLoginCodeTarget", () => {
+  it("normalizeLoginCodeTarget_mixedCaseWithAtAndSpaces_lowercasedBare", () => {
+    expect(normalizeLoginCodeTarget("  @@Keryan ")).toBe("keryan");
+  });
+
+  it("normalizeLoginCodeTarget_numericId_unchanged", () => {
+    expect(normalizeLoginCodeTarget("123456789012345678")).toBe("123456789012345678");
   });
 });

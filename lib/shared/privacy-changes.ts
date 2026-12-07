@@ -2470,9 +2470,9 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     publishedAt: "2026-12-09",
     title: "Code de connexion Discord : nombre de comptes visés par réseau",
     links: [{ href: "/rgpd/registre#t02", label: "Lire la fiche T02 du registre" }],
-    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de comptes Discord qu'un même réseau peut viser en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures.`,
+    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de tags ou identifiants Discord distincts qu'un même réseau peut demander en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures.`,
     details: [
-      `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /64 en IPv6) et les identifiants Discord des comptes visés depuis lui, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après le premier compte visé ; un redémarrage du site efface tout. Jusqu'ici, l'adresse IP de cette demande n'était gardée que seize minutes, pour ses plafonds de débit, qui ne changent pas. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
+      `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /56 en IPv6) et une empreinte de chaque tag ou identifiant Discord demandé depuis lui (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout. Les plafonds de débit de cette demande se comptent désormais aussi par réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) ; l'adresse IP qu'ils tiennent reste gardée seize minutes au plus, comme jusqu'ici. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
     ],
   },
 ];

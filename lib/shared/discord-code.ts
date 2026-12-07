@@ -34,13 +34,13 @@ export const DISCORD_CODE_LENGTH = 8;
 export const DISCORD_HANDLE_MAX_LENGTH = 64;
 
 /**
- * Comptes Discord distincts qu'un même réseau appelant peut viser par code de
+ * Cibles distinctes (tags ou identifiants Discord) qu'un même réseau appelant peut viser par code de
  * connexion, par fenêtre (`lib/server/users/login-code-network-targets.ts`).
  * Ici, et non côté serveur, parce que le registre (T02, T17) en cite la durée.
  */
-export const MAX_LOGIN_CODE_TARGETS_PER_NETWORK = 30;
+export const MAX_LOGIN_CODE_TARGETS_PER_NETWORK = 45;
 /** Fenêtre de cette part, en heures : aussi la durée de garde déclarée. */
-export const LOGIN_CODE_TARGET_WINDOW_HOURS = 3;
+export const LOGIN_CODE_TARGET_WINDOW_HOURS = 4;
 
 /**
  * Longueur maximale de la saisie : le code, plus de quoi tolérer un tiret ou

@@ -19,7 +19,7 @@ const DEFAULT_BOT_INTERNAL_HOST = "127.0.0.1";
 const DEFAULT_BOT_INTERNAL_PORT = "4400";
 
 const BOT_FETCH_TIMEOUT_MS = 1500; // degradation gracieuse : 1.5 s max
-const BOT_LOGIN_FETCH_TIMEOUT_MS = 3000; // login = action utilisateur, on tolère un peu moins
+export const BOT_LOGIN_FETCH_TIMEOUT_MS = 3000; // login = action utilisateur, on tolère un peu moins
 // Une distribution de messages privés enchaîne un appel Discord par
 // destinataire : la fenêtre des lectures (1,5 s) la couperait en plein envoi.
 const BOT_NOTIFY_FETCH_TIMEOUT_MS = 15_000;

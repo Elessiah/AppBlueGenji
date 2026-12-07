@@ -36,13 +36,19 @@ export const DISCORD_CODE_REPLY_FLOOR_MS = 500;
 export const DISCORD_CODE_REPLY_JITTER_MS = 250;
 
 /**
- * Durée minimale pendant laquelle une émission de fond tient son emplacement
- * dans la file commune de `/api/auth/discord/request`. Au-dessus du délai de
- * la recherche d'un tag (`BOT_LOGIN_FETCH_TIMEOUT_MS`, 3 s) : un tag inconnu
- * (balayage complet) et un membre (réponse rapide) libèrent leur place au même
- * instant, et l'occupation de la file ne dit pas lequel était visé.
+ * Durée **exacte** pendant laquelle une émission de fond tient son emplacement
+ * dans la file commune de `/api/auth/discord/request` : la place se rend à
+ * cette échéance, ni avant ni après, que la tâche ait fini ou non (elle se
+ * poursuit alors hors de la file).
+ *
+ * Au-dessus du plus long chemin d'un membre : recherche du tag puis envoi du
+ * message privé, deux appels au bot bornés chacun à
+ * `BOT_LOGIN_FETCH_TIMEOUT_MS` (3 s), plus la base (défi sous verrou, langue du
+ * compte). Un tag inconnu (balayage complet) et un membre (recherche, défi,
+ * envoi) libèrent leur place au même instant : l'occupation de la file ne dit
+ * pas lequel était visé (D117). Un test tient l'inégalité.
  */
-export const DISCORD_CODE_ISSUE_SLOT_FLOOR_MS = 3500;
+export const DISCORD_CODE_ISSUE_SLOT_FLOOR_MS = 7500;
 
 /**
  * Plancher du **refus** de `/api/auth/discord/verify` : un jeton de défi existe

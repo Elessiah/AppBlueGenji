@@ -391,6 +391,22 @@ export function clientNetworkKey(ip: string | null): string | null {
 }
 
 /**
+ * Identité de débit d'un réseau pour la **connexion par code Discord** : comme
+ * {@link clientNetworkKey}, mais un préfixe IPv6 `/56` au lieu de `/64`. Un
+ * abonné à domicile reçoit d'ordinaire un `/56` (256 `/64`) : regroupé par
+ * `/64`, un seul abonné tenait des centaines de parts de la route qui écrit à
+ * des joueurs, assez pour remplir seul le plafond du site. Une adresse IPv4
+ * reste telle quelle ; une valeur illisible est rendue telle quelle.
+ */
+export function loginCodeNetworkKey(ip: string | null): string | null {
+  const network = clientNetworkKey(ip);
+  if (network === null || !network.endsWith("::/64")) return network;
+  const groups = network.slice(0, -"::/64".length).split(":");
+  const fourth = Number.parseInt(groups[3], 16) & 0xff00;
+  return `${[...groups.slice(0, 3), fourth.toString(16)].join(":")}::/56`;
+}
+
+/**
  * Lectures de l'annuaire et des fiches, par utilisateur : `/api/players`,
  * `/api/teams` et la fiche de chacun.
  *
@@ -1120,11 +1136,14 @@ export const DISCORD_CODE_REQUEST_IP_RULE: RateLimitRule = {
   name: "discord-code-request-ip",
   limit: 120,
   windowMs: 15 * 60_000,
+  // Réseaux fabriqués en masse : saturer le seau ne rend ses plafonds à personne.
+  overflow: "refuse",
 };
 
 /**
  * Émissions de fond d'un code de connexion Discord **admises par réseau
- * appelant** (`clientNetworkKey`), sur une minute.
+ * appelant** (`loginCodeNetworkKey` : une adresse IPv4, un préfixe IPv6 `/56`),
+ * sur une minute.
  *
  * La file d'émission est commune (`app/api/auth/discord/request/route.ts`) :
  * sans part par appelant, une poignée d'adresses la remplissait et fermait la
@@ -1139,6 +1158,7 @@ export const DISCORD_CODE_ISSUE_NETWORK_RULE: RateLimitRule = {
   name: "discord-code-issue-network",
   limit: 12,
   windowMs: 60_000,
+  overflow: "refuse",
 };
 
 /**

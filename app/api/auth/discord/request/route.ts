@@ -3,8 +3,8 @@ import {
   DISCORD_CODE_ISSUE_NETWORK_RULE,
   DISCORD_CODE_REQUEST_IP_RULE,
   DISCORD_CODE_REQUEST_RULE,
-  clientNetworkKey,
   enforceRateLimit,
+  loginCodeNetworkKey,
   requestClientIp,
   reserveRateLimit,
 } from "@/lib/server/api-guard";
@@ -82,9 +82,9 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
 }
 
 /**
- * Ce qui **dépend du tag**, après la réponse : résolution par le bot, part du
- * réseau appelant en comptes distincts, plafonds du compte et du site, émission du défi sous le jeton déjà rendu, envoi du
- * message privé. Rien n'en revient au demandeur — ni statut, ni durée.
+ * Ce qui **dépend du tag**, après la réponse : résolution par le bot,
+ * plafonds du compte et du site, émission du défi sous le jeton déjà rendu,
+ * envoi du message privé. Rien n'en revient au demandeur — ni statut, ni durée.
  *
  * Un envoi raté supprime le défi : `consumeDiscordLoginChallenge` ne lit que le
  * dernier émis du même usage, et la ligne mort-née ferait refuser le code que
@@ -95,16 +95,11 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
  * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
  * qui désignent une personne.
  */
-async function issueCodeAfterReply(handle: string, challengeToken: string, network: string): Promise<void> {
+async function issueCodeAfterReply(handle: string, challengeToken: string): Promise<void> {
   // Tenu hors du `try` : le `catch` doit savoir si une ligne a été écrite.
   const issued: { challenge?: DiscordChallenge } = {};
   try {
     const discordId = await resolveDiscordUser(handle);
-
-    // Part du réseau appelant en comptes distincts, **avant** le plafond du
-    // site : un seul appelant ne peut pas remplir celui-ci pour tous
-    // (`login-code-network-targets.ts`).
-    if (!admitLoginCodeTarget(network, discordId)) throw new Error("NETWORK_TARGETS_EXCEEDED");
 
     // Plafonné sur le compte visé, et non sur l'appelant : chaque appel envoie
     // un message privé à quelqu'un et remet en jeu un code neuf.
@@ -165,35 +160,68 @@ const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
  * Émissions de fond en cours et en attente, **bornées** : la réponse n'attend
  * plus la résolution, et une rafale de tags inventés ne doit pas empiler autant
  * de recherches sur le bot (chacune balaie ses serveurs) — celles des vrais
- * joueurs expireraient derrière. Huit à la fois, soixante-quatre en attente,
- * au-delà la demande est abandonnée (journalisée, sans tag).
+ * joueurs expireraient derrière. Seize places tenues chacune
+ * {@link DISCORD_CODE_ISSUE_SLOT_FLOOR_MS} (7,5 s), soit 128 émissions par
+ * minute au plus, sous le quota de recherches du bot ; trente-deux en attente,
+ * soit 15 s d'attente au plus avant de commencer. Au-delà la demande est
+ * refusée (`503 DISCORD_LOGIN_BUSY`, journalisée sans tag).
  */
-const ISSUE_QUEUE = createBoundedTaskQueue(8, 64);
+const ISSUE_QUEUE = createBoundedTaskQueue(16, 32);
 
 /** Clé commune des demandes sans adresse lisible : une seule part pour toutes. */
 const UNATTRIBUTED_NETWORK_KEY = "?";
 
-/** Réseau appelant (`clientNetworkKey`), ou la clé commune s'il est illisible. */
+/**
+ * Réseau appelant (`loginCodeNetworkKey`), ou la clé commune s'il est
+ * illisible. Illisible en production, c'est un relais mal réglé
+ * (`X-Forwarded-For` absent, `TRUSTED_PROXY_HOPS`) : toutes les demandes
+ * partagent alors une seule part — une ligne plafonnée le signale.
+ */
 function callerNetwork(req: Request): string {
-  return clientNetworkKey(requestClientIp(req)) ?? UNATTRIBUTED_NETWORK_KEY;
+  const network = loginCodeNetworkKey(requestClientIp(req));
+  if (network !== null) return network;
+  if (process.env.NODE_ENV === "production") ISSUE_WARNING.warn("UNATTRIBUTED_NETWORK");
+  return UNATTRIBUTED_NETWORK_KEY;
 }
 
 /**
- * Tient l'emplacement de file d'une émission au moins
+ * Tient l'emplacement de file d'une émission **exactement**
  * {@link DISCORD_CODE_ISSUE_SLOT_FLOOR_MS} : la durée d'une tâche dépend du
- * tag (balayage complet pour un inconnu, réponse rapide pour un membre ou un
- * compte déjà plafonné), et l'instant où la file commune se libère ne doit pas
- * le dire à qui la sonde (`DISCORD_LOGIN_BUSY`).
+ * tag (balayage complet pour un inconnu ; recherche, défi et envoi pour un
+ * membre ; réponse rapide pour un compte déjà plafonné), et l'instant où la
+ * file commune se libère ne doit pas le dire à qui la sonde
+ * (`DISCORD_LOGIN_BUSY`). La place se rend à l'échéance même si la tâche dure
+ * plus (base lente) : elle se poursuit hors de la file, ses appels au bot
+ * restant bornés par leurs délais.
  */
 function withSlotFloor(task: () => Promise<void>): () => Promise<void> {
   return async () => {
     const startedAt = Date.now();
-    try {
-      await task();
-    } finally {
-      await holdReplyUntil(startedAt, DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
-    }
+    // Rattrapée ici : la file ne la suit plus une fois la place rendue.
+    void Promise.resolve()
+      .then(task)
+      .catch((error: unknown) => ISSUE_WARNING.warn(issueFailureCode(error)));
+    await holdReplyUntil(startedAt, DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
   };
+}
+
+/**
+ * Refus de la part de cibles du réseau appelant
+ * (`login-code-network-targets.ts`) : 429 `DISCORD_LOGIN_NETWORK_LIMIT`, qui
+ * ne dépend que de l'appelant (la part est comptée sur la saisie, avant toute
+ * résolution), avec le délai avant sa réouverture.
+ */
+function networkTargetsExceeded(retryAfterMs: number): NextResponse {
+  return NextResponse.json(
+    { error: "DISCORD_LOGIN_NETWORK_LIMIT" },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
+        "Cache-Control": "no-store",
+      },
+    },
+  );
 }
 
 /**
@@ -234,8 +262,8 @@ export async function POST(req: Request) {
 
   // **Avant tout le reste**, y compris la lecture du corps : la suite interroge
   // le bot. Ce plafond ne dépend que de l'appelant, il peut se dire.
-  // Par réseau (une adresse IPv4, un préfixe IPv6 `/64`) : un hôte IPv6 tire
-  // une adresse neuve à chaque requête dans son préfixe.
+  // Par réseau (une adresse IPv4, un préfixe IPv6 `/56`) : un abonné IPv6 tire
+  // une adresse, et même un `/64`, neufs à chaque requête dans son préfixe.
   const network = callerNetwork(req);
   const ipThrottled = enforceRateLimit(DISCORD_CODE_REQUEST_IP_RULE, network === UNATTRIBUTED_NETWORK_KEY ? null : network);
   if (ipThrottled) return ipThrottled;
@@ -264,14 +292,23 @@ export async function POST(req: Request) {
     const share = reserveRateLimit(DISCORD_CODE_ISSUE_NETWORK_RULE, network);
     if (share.refused) return networkBusy(share.refused);
 
+    // Part du réseau en cibles distinctes, **sur la saisie et avant toute
+    // résolution** : un tag inconnu y coûte autant qu'un membre, son refus ne
+    // dépend que de l'appelant et se dit (429) — un seul appelant ne remplit
+    // pas le plafond du site (`login-code-network-targets.ts`).
+    const target = admitLoginCodeTarget(network, handle);
+    if (!target.admitted) {
+      share.refund();
+      return networkTargetsExceeded(target.retryAfterMs);
+    }
+
     const ticket = newLoginChallengeTicket();
-    const accepted = ISSUE_QUEUE.schedule(
-      withSlotFloor(() => issueCodeAfterReply(handle, ticket.challengeToken, network)),
-    );
+    const accepted = ISSUE_QUEUE.schedule(withSlotFloor(() => issueCodeAfterReply(handle, ticket.challengeToken)));
     // File pleine : rien ne partira, pour quelque tag que ce soit — le dire
-    // (503), plutôt qu'un « envoyé » sans message. La part n'a rien coûté.
+    // (503), plutôt qu'un « envoyé » sans message. Les parts n'ont rien coûté.
     if (!accepted) {
       share.refund();
+      target.release();
       ISSUE_WARNING.warn("ISSUE_QUEUE_FULL");
       throw new Error("DISCORD_LOGIN_BUSY");
     }
