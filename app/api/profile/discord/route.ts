@@ -22,6 +22,7 @@ import {
   enforceRateLimit,
 } from "@/lib/server/api-guard";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 import { fail, ok } from "@/lib/server/http";
 import {
   confirmDiscordVerification,
@@ -30,6 +31,15 @@ import {
 } from "@/lib/server/discord-verification";
 import { readJsonBody } from "@/lib/server/request-body";
 import { isDiscordChallengeToken } from "@/lib/server/users/discord-challenges";
+
+/**
+ * Production sans `LOGIN_CODE_PEPPER` : aucun code ne se hache ni ne se
+ * vérifie. Rendu comme une indisponibilité (503), avec sa phrase, et non comme
+ * le nom brut d'une variable d'environnement en 500.
+ */
+function publicCodeError(code: string): string {
+  return code === LOGIN_CODE_PEPPER_NOT_CONFIGURED ? "DISCORD_CODES_UNAVAILABLE" : code;
+}
 
 /**
  * Codes de refus et leur statut.
@@ -67,6 +77,7 @@ function statusFor(message: string): number {
     case "DISCORD_DM_FAILED":
       return 502;
     case "BOT_INTERNAL_UNREACHABLE":
+    case "DISCORD_CODES_UNAVAILABLE":
       return 503;
     case "BOT_RESOLVE_TIMEOUT":
       return 504;
@@ -125,7 +136,7 @@ export async function POST(req: Request) {
 
     return ok(result);
   } catch (error) {
-    const message = serviceErrorCode(error, "DISCORD_VERIFICATION_FAILED");
+    const message = publicCodeError(serviceErrorCode(error, "DISCORD_VERIFICATION_FAILED"));
     return fail(message, statusFor(message));
   }
 }
@@ -152,7 +163,7 @@ export async function PUT(req: Request) {
 
     return ok({ status: "VERIFIED", ...result });
   } catch (error) {
-    const message = serviceErrorCode(error, "DISCORD_VERIFICATION_FAILED");
+    const message = publicCodeError(serviceErrorCode(error, "DISCORD_VERIFICATION_FAILED"));
     return fail(message, statusFor(message));
   }
 }

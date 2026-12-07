@@ -2439,9 +2439,11 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     // (blueGenjiBot, `commandsHandlers/ban/banlist.ts`), /unban réservée au
     // même staff (`commandsHandlers/ban/unban.ts`) : registre T08, politique
     // du bot et conditions du bot (article « Modération du relais »). /rgpd ne
-    // décrit pas les lecteurs de la liste. Datée comme `REGISTER_UPDATED_AT`,
-    // `PRIVACY_LAST_UPDATED_*` et `LAST_UPDATED_*` (bot-legal-content.ts) —
-    // tout avancer ensemble si la mise en ligne glisse.
+    // décrit pas les lecteurs de la liste. Datée comme `PRIVACY_LAST_UPDATED_*`
+    // et `LAST_UPDATED_*` (bot-legal-content.ts) — les avancer ensemble si la
+    // mise en ligne glisse. `REGISTER_UPDATED_AT` a suivi depuis une
+    // modification plus récente du registre (PQ-1) : il porte la date de la
+    // dernière, plus celle-ci.
     id: "2026-12-liste-des-exclusions-du-bot-restreinte",
     publishedAt: "2026-12-08",
     title: "Bot Discord : liste et levée des exclusions, rappels d'adhésion réservés au staff",

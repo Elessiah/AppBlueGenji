@@ -14,6 +14,7 @@ import { isLocale } from "@/lib/shared/locales";
 import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-body";
 import { normalizeDiscordCode } from "@/lib/shared/discord-code";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 
 export async function POST(req: Request) {
   // Avant tout : un formulaire d'un autre site posant le code **de
@@ -116,6 +117,9 @@ function signInFailure(error: unknown) {
   // nouvelle version des conditions (`termsVersion` absent ou ancien) : le
   // refus (`TERMS_REQUIRED`) dit de recharger la page, qui les présente.
   if ((error as Error).message === TERMS_REQUIRED) return fail(TERMS_REQUIRED, 400);
+  // Production sans `LOGIN_CODE_PEPPER` : aucun code ne se vérifie. Le même
+  // refus que la demande, qui le dit déjà avant d'envoyer quoi que ce soit.
+  if ((error as Error).message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) return fail("DISCORD_LOGIN_UNAVAILABLE", 503);
   // Compte suspendu : l'exposé de la décision part dans le corps, que la page
   // de connexion affiche — c'est le seul canal qui joigne un compte sans
   // Discord rattaché, et le lecteur vient de prouver en être le titulaire.

@@ -192,15 +192,26 @@ export const DISCORD_CODE_DAY_HOURS = 24;
  * Ce plafond borne le nombre de **comptes visés** — l'usage réel est de
  * quelques dizaines par jour. Compter les comptes et non les codes : trente
  * tags publics à dix codes chacun ne ferment pas la connexion de tout le site.
- * Un compte déjà servi dans la journée passe encore une fois le plafond
- * atteint (ses propres bornes le tiennent) ; un compte neuf est refusé, et la
- * demande se ferme à tous jusqu'à ce que la journée glissante se vide (les
- * boutons OAuth restent ouverts). Le staff est prévenu (`discord-code-alert.ts`).
+ * Plafond atteint, la demande de code se ferme **à tous**, comptes déjà servis
+ * compris : le refus se dit avant la réponse ({@link siteLoginCodesPaused}),
+ * quand aucun compte n'est encore connu. Il dure jusqu'à ce que la journée
+ * glissante se vide (les boutons OAuth restent ouverts). Le staff est prévenu
+ * (`discord-code-alert.ts`). Une demande passée juste avant la fermeture reste
+ * servie si son compte l'était déjà (il n'ajoute rien au décompte).
  *
- * Lu sans verrou commun (le verrou est par compte) : des demandes simultanées
- * pour des comptes différents peuvent le dépasser d'autant, ce qui est sans
- * conséquence pour un plafond de ce rôle — un verrou global ferait attendre
- * toutes les connexions derrière une seule.
+ * **Jamais dépassé**, sans verrou commun (le verrou est par compte : un verrou
+ * global ferait attendre toutes les connexions derrière une seule) : un compte
+ * neuf insère sa ligne, **puis** recompte, et retire la sienne si le total
+ * dépasse le plafond ({@link createDiscordLoginChallenge}). Des demandes
+ * simultanées peuvent alors se refuser toutes deux près du bord, jamais
+ * s'admettre toutes deux au-delà.
+ *
+ * **Limite connue** : le décompte ne grandit que pour un tag résolu. Au bord
+ * (299 comptes servis), une demande qui fait passer à 300 ferme la suivante :
+ * un bit sur l'appartenance au serveur, au prix de 299 vrais membres déjà
+ * visés (alerte au staff dès 100) et de la fermeture du site pour la journée.
+ * Compter les demandes plutôt que les comptes ôterait ce bit mais laisserait
+ * n'importe qui fermer la connexion avec des tags inventés (`AUTH_SYSTEM.md`).
  */
 export const MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY = 300;
 
@@ -312,7 +323,8 @@ function lookupHash(challengeToken: string, binding: string | undefined): string
  * sérialise les demandes d'un même compte, et ne gêne aucun autre.
  *
  * Connexion : le plafond du site {@link MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY}
- * est relu sous le verrou du compte.
+ * est relu sous le verrou du compte, puis — pour un compte neuf — recompté
+ * après l'insertion, qui se retire si elle fait déborder.
  *
  * `challengeToken` : le jeton déjà rendu au demandeur
  * ({@link newLoginChallengeTicket}) ; sans lui, un jeton neuf.
@@ -412,6 +424,23 @@ export async function createDiscordLoginChallenge(
            VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ${DISCORD_CODE_VALIDITY_MINUTES} MINUTE))`,
           [discordId, lookupHash(challengeToken, binding), codeHash, storedHandle, PURPOSE_COLUMN[purpose]],
         );
+
+        // Compte neuf : recompter **après** l'insertion. Le verrou est par
+        // compte, deux comptes neufs lisent le même total avant d'insérer ;
+        // relu après, le dernier venu voit toutes les lignes admises avant lui
+        // et se retire s'il fait déborder — le plafond n'est jamais dépassé.
+        if (purpose === "login" && accountDayCount === 0) {
+          const [after] = await connection.execute<(RowDataPacket & { siteAccounts: SqlCount })[]>(
+            SITE_LOGIN_ACCOUNTS_SQL,
+            [DISCORD_CODE_DAY_HOURS],
+          );
+          const siteAfter = Number(after[0]?.siteAccounts ?? 0);
+          if (siteAfter > MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY) {
+            await connection.execute(`DELETE FROM bg_discord_login_challenges WHERE id = ?`, [insert.insertId]);
+            throw new Error("DISCORD_LOGIN_CODES_PAUSED");
+          }
+          siteLoginAccountsToday = Math.max(siteLoginAccountsToday, siteAfter);
+        }
 
         const [rows] = await connection.execute<(RowDataPacket & { expires_at: Date | string })[]>(
           `SELECT expires_at FROM bg_discord_login_challenges WHERE id = ? LIMIT 1`,

@@ -73,6 +73,7 @@ function fakeDb(
   dayCodes = recentCodes,
   newerChallengeExists = false,
   siteCodes = 0,
+  siteCodesAfterInsert = siteCodes,
 ) {
   const state = challenge;
   const trace: { origin: "pool" | "tx"; sql: string }[] = [];
@@ -93,6 +94,9 @@ function fakeDb(
   const accountRead = (purpose: unknown): Challenge[] =>
     state !== null && state.purpose === purpose ? [{ ...state }] : [];
 
+  const siteCount = (): number =>
+    trace.some((entry) => entry.sql.startsWith("INSERT")) ? siteCodesAfterInsert : siteCodes;
+
   const runner = (origin: "pool" | "tx") =>
     jest.fn(async (sql: string, params: unknown[] = []) => {
       const q = String(sql).replace(/\s+/g, " ").trim();
@@ -110,8 +114,9 @@ function fakeDb(
       }
 
       // Comptes distincts servis en codes de connexion sur la journée.
+      // Le recompte d'après l'insertion voit `siteCodesAfterInsert`.
       if (q.startsWith("SELECT COUNT(DISTINCT discord_id) AS siteAccounts")) {
-        return [[{ siteAccounts: siteCodes }], []];
+        return [[{ siteAccounts: siteCount() }], []];
       }
 
       // Comptage des codes délivrés, sur la fenêtre et sur la journée.
@@ -845,6 +850,31 @@ describe("createDiscordLoginChallenge — plafond du site", () => {
     expect(challenge.challengeToken).toBe(preset);
     expect(trace.some(({ sql }) => sql.startsWith("INSERT"))).toBe(true);
     expect(connection.execute).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO"), expect.arrayContaining([hash(preset)]));
+  });
+
+  it("createDiscordLoginChallenge_newAccountOverflowAfterInsert_deletesOwnRowAndThrowsPaused", async () => {
+    // Deux comptes neufs ont lu 299 de front : celui qui recompte 301 se retire.
+    const { trace } = fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY - 1, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY + 1);
+
+    await expect(createDiscordLoginChallenge("123", null, "login")).rejects.toThrow("DISCORD_LOGIN_CODES_PAUSED");
+    expect(trace).toContainEqual({ origin: "tx", sql: "DELETE FROM bg_discord_login_challenges WHERE id = ?" });
+  });
+
+  it("createDiscordLoginChallenge_newAccountAtCapAfterInsert_issues", async () => {
+    fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY - 1, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY);
+
+    const challenge = await createDiscordLoginChallenge("123", null, "login");
+
+    expect(challenge.siteLoginAccountsToday).toBe(MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY);
+  });
+
+  it("createDiscordLoginChallenge_servedAccount_noRecount", async () => {
+    // Un compte déjà servi n'ajoute rien au décompte : rien à recompter.
+    const { trace } = fakeDb(null, 1, true, 1, false, 10);
+
+    await createDiscordLoginChallenge("123", null, "login");
+
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
   });
 
   it("createDiscordLoginChallenge_handlePurpose_skipsSiteCount", async () => {

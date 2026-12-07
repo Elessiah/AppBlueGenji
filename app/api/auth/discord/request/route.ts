@@ -4,7 +4,13 @@ import {
   enforceRateLimit,
   requestClientIp,
 } from "@/lib/server/api-guard";
-import { assertBotReadyForLoginCode, resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
+import {
+  BotDeliveryUnknownError,
+  assertBotReadyForLoginCode,
+  resolveDiscordUser,
+  sendDiscordLoginCode,
+} from "@/lib/server/bot-integration";
+import { createBoundedTaskQueue } from "@/lib/server/bounded-task-queue";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
@@ -67,7 +73,9 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
  *
  * Un envoi raté supprime le défi : `consumeDiscordLoginChallenge` ne lit que le
  * dernier émis du même usage, et la ligne mort-née ferait refuser le code que
- * le joueur tient d'une demande précédente.
+ * le joueur tient d'une demande précédente. **Sauf** un envoi expiré
+ * ({@link BotDeliveryUnknownError}) : le bot a pu écrire le message privé et
+ * répondre trop tard, le défi reste — effacé, il ferait refuser le code reçu.
  *
  * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
  * qui désignent une personne.
@@ -97,10 +105,15 @@ async function issueCodeAfterReply(handle: string, challengeToken: string): Prom
     // (`BOT_DM_LANGUAGE.md`).
     await sendDiscordLoginCode(discordId, issued.challenge.code, await accountLocaleForDiscordId(discordId), "login");
   } catch (error) {
-    if (issued.challenge) await discardDiscordChallenge(issued.challenge.challengeId).catch(() => undefined);
-    const code = serviceErrorCode(error, "FAILED_TO_SEND_CODE");
+    const deliveryUnknown = error instanceof BotDeliveryUnknownError;
+    if (issued.challenge && !deliveryUnknown) {
+      await discardDiscordChallenge(issued.challenge.challengeId).catch(() => undefined);
+    }
+    const code = deliveryUnknown ? "BOT_SEND_TIMEOUT" : serviceErrorCode(error, "FAILED_TO_SEND_CODE");
     // Les issues ordinaires d'un tag absent ou d'un compte plafonné ne sont pas
-    // des pannes : seules les autres laissent une trace.
+    // des pannes : seules les autres laissent une trace. Une recherche expirée
+    // en laisse une : un bot lent ne se voit nulle part ailleurs, le joueur
+    // ayant lu « envoyé ».
     if (!ORDINARY_OUTCOMES.has(code)) console.warn(`[discord-code] code de connexion non émis : ${code}`);
   }
 }
@@ -108,12 +121,20 @@ async function issueCodeAfterReply(handle: string, challengeToken: string): Prom
 /** Issues attendues d'une demande, qui ne méritent pas une ligne de journal. */
 const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
   "DISCORD_USER_NOT_FOUND",
-  "BOT_RESOLVE_TIMEOUT",
   "DISCORD_DM_FAILED",
   "TOO_MANY_CODE_REQUESTS",
   "TOO_MANY_CODE_REQUESTS_TODAY",
   "DISCORD_LOGIN_CODES_PAUSED",
 ]);
+
+/**
+ * Émissions de fond en cours et en attente, **bornées** : la réponse n'attend
+ * plus la résolution, et une rafale de tags inventés ne doit pas empiler autant
+ * de recherches sur le bot (chacune balaie ses serveurs) — celles des vrais
+ * joueurs expireraient derrière. Huit à la fois, soixante-quatre en attente,
+ * au-delà la demande est abandonnée (journalisée, sans tag).
+ */
+const ISSUE_QUEUE = createBoundedTaskQueue(8, 64);
 
 /**
  * Demande de code de connexion Discord. **La même réponse pour tout tag**
@@ -156,7 +177,9 @@ export async function POST(req: Request) {
     await assertBotReadyForLoginCode();
 
     const ticket = newLoginChallengeTicket();
-    void issueCodeAfterReply(handle, ticket.challengeToken);
+    if (!ISSUE_QUEUE.schedule(() => issueCodeAfterReply(handle, ticket.challengeToken))) {
+      console.warn("[discord-code] code de connexion non émis : ISSUE_QUEUE_FULL");
+    }
     await holdReplyUntil(startedAt, DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS);
     return challengeReply(ticket);
   } catch (error) {

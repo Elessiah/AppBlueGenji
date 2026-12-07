@@ -254,6 +254,24 @@ describe("traduction des refus", () => {
     expect(await response.json()).toEqual({ error: code });
   });
 
+  it("POST_pepperMissing_returns503CodesUnavailable", async () => {
+    startMock.mockRejectedValue(new Error("LOGIN_CODE_PEPPER_NOT_CONFIGURED"));
+
+    const response = await post({ handle: "keryan" });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "DISCORD_CODES_UNAVAILABLE" });
+  });
+
+  it("PUT_pepperMissing_returns503CodesUnavailable", async () => {
+    confirmMock.mockRejectedValue(new Error("LOGIN_CODE_PEPPER_NOT_CONFIGURED"));
+
+    const response = await put({ challenge: CHALLENGE, code: "7K3QX9MD" });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "DISCORD_CODES_UNAVAILABLE" });
+  });
+
   it.each(cases)("rend %s en %i sur PUT, le même statut qu'en POST", async (code, status) => {
     confirmMock.mockRejectedValue(new Error(code));
 

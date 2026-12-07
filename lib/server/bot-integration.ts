@@ -291,7 +291,8 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
  * compte — son échec se dit tel quel, il ne renseigne sur personne.
  *
  * Seul `checks.discord` compte : la latence ou la base du bot, que la route
- * juge aussi, n'empêchent pas un message privé de partir.
+ * juge aussi, n'empêchent pas un message privé de partir (`?scope=discord`
+ * épargne au bot la lecture de sa base à chaque demande).
  *
  * @throws BOT_INTERNAL_UNREACHABLE quand le bot ne répond pas dans le délai des
  *   lectures, ou que son client Discord n'est pas prêt.
@@ -300,7 +301,10 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
 export async function assertBotReadyForLoginCode(): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`${resolveBotInternalUrl()}/internal/health`, {
+    // `scope=discord` : le client seul, sans la sonde SQLite du bot — une base
+    // occupée (sauvegarde) ne ferme pas la connexion par code. Un bot plus
+    // ancien ignore le paramètre et rend la santé complète : même lecture.
+    response = await fetch(`${resolveBotInternalUrl()}/internal/health?scope=discord`, {
       headers: getInternalHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(BOT_FETCH_TIMEOUT_MS),
@@ -311,6 +315,20 @@ export async function assertBotReadyForLoginCode(): Promise<void> {
   if (response.status === 401) throw new Error("BOT_INTERNAL_UNAUTHORIZED");
   const payload = (await response.json().catch(() => null)) as { checks?: { discord?: unknown } } | null;
   if (payload?.checks?.discord !== "ok") throw new Error("BOT_INTERNAL_UNREACHABLE");
+}
+
+/**
+ * L'envoi d'un code a **expiré** côté site : le bot a pu écrire le message
+ * privé et répondre trop tard. Le code d'erreur reste
+ * `BOT_INTERNAL_UNREACHABLE` (les routes le traduisent comme avant) ; la classe
+ * dit seulement à l'appelant de **ne pas** effacer le défi — le joueur tient
+ * peut-être un code juste.
+ */
+export class BotDeliveryUnknownError extends Error {
+  constructor() {
+    super("BOT_INTERNAL_UNREACHABLE");
+    this.name = "BotDeliveryUnknownError";
+  }
 }
 
 /**
@@ -342,7 +360,10 @@ export async function sendDiscordLoginCode(
       cache: "no-store",
       signal: AbortSignal.timeout(BOT_LOGIN_FETCH_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    // Délai dépassé : la requête est partie, le message privé peut-être aussi.
+    // Refus de connexion : rien n'est parti.
+    if ((error as { name?: unknown } | null)?.name === "TimeoutError") throw new BotDeliveryUnknownError();
     throw new Error("BOT_INTERNAL_UNREACHABLE");
   }
 

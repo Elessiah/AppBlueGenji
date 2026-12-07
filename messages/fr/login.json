@@ -14,7 +14,7 @@
     "inviteAfterRefusal": "Si tu n'es pas encore sur le serveur : <join>rejoins le serveur BlueGenji</join>, puis redemande ton code.",
     "sending": "Envoi...",
     "requestCode": "Recevoir un code →",
-    "codeSent": "Si ce compte est sur le serveur, un code lui a été envoyé. Expiration : {time}.",
+    "codeSent": "Si ce compte est sur le serveur, un code lui a été envoyé. Expiration : {time}. Rien reçu ? Réessaie avec ton ID Discord, ou passe par le bouton Discord.",
     "accountLabel": "Compte Discord",
     "tagNotice": "Ce code <strong>enregistre ce tag</strong>, sans le certifier : personne ne le voit.",
     "codeLabel": "Code reçu en DM (8 caractères)",

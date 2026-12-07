@@ -124,6 +124,17 @@ describe("POST /api/profile/discord/handle", () => {
   });
 });
 
+describe("/api/profile/discord/handle — poivre absent", () => {
+  it("POST_pepperMissing_returns503CodesUnavailable", async () => {
+    jest.mocked(startDiscordHandleUpdate).mockRejectedValue(new Error("LOGIN_CODE_PEPPER_NOT_CONFIGURED"));
+
+    const response = await post({ handle: "keryan" });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "DISCORD_CODES_UNAVAILABLE" });
+  });
+});
+
 describe("PUT /api/profile/discord/handle", () => {
   it("confirme et rend le pseudo retenu sur le défi", async () => {
     jest

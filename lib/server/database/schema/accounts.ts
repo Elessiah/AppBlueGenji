@@ -120,6 +120,7 @@ export async function createAccountTables(db: Pool): Promise<void> {
       attempts INT NOT NULL DEFAULT 0,
       INDEX idx_bg_challenges_discord_id (discord_id),
       INDEX idx_bg_challenges_expires_at (expires_at),
+      INDEX idx_bg_challenges_purpose_created (purpose, created_at, discord_id),
       UNIQUE INDEX uniq_bg_challenges_lookup (lookup_hash)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);

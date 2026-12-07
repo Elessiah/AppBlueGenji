@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
+  BotDeliveryUnknownError,
   assertBotReadyForLoginCode,
   fetchBotServers,
   fetchBotStats,
@@ -83,6 +84,24 @@ describe("bot-integration", () => {
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("ECONNREFUSED"));
 
     await expect(sendDiscordLoginCode("123456789", "123456", null, "login")).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+  });
+
+  it("sendDiscordLoginCode_fetchTimesOut_throwsDeliveryUnknown", async () => {
+    jest.spyOn(global, "fetch").mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+
+    const error = await sendDiscordLoginCode("123456789", "123456", null, "login").catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(BotDeliveryUnknownError);
+    expect((error as Error).message).toBe("BOT_INTERNAL_UNREACHABLE");
+  });
+
+  it("sendDiscordLoginCode_connectionRefused_throwsPlainUnreachable", async () => {
+    jest.spyOn(global, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+
+    const error = await sendDiscordLoginCode("123456789", "123456", null, "login").catch((caught: unknown) => caught);
+
+    expect(error).not.toBeInstanceOf(BotDeliveryUnknownError);
+    expect((error as Error).message).toBe("BOT_INTERNAL_UNREACHABLE");
   });
 
   it("throws BOT_INTERNAL_UNAUTHORIZED on 401", async () => {
@@ -634,7 +653,7 @@ describe("assertBotReadyForLoginCode", () => {
     const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue(health(200, "ok"));
 
     await expect(assertBotReadyForLoginCode()).resolves.toBeUndefined();
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/internal\/health$/);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/internal\/health\?scope=discord$/);
   });
 
   it("assertBotReadyForLoginCode_unhealthyButDiscordOk_resolves", async () => {

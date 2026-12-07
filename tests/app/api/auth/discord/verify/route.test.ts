@@ -319,6 +319,15 @@ describe("POST /api/auth/discord/verify — erreur interne", () => {
     expect(await res.json()).toEqual({ error: "CONCURRENT_UPDATE_RETRY" });
   });
 
+  it("POST_pepperMissing_returns503LoginUnavailable", async () => {
+    verifyMock.mockRejectedValueOnce(new Error("LOGIN_CODE_PEPPER_NOT_CONFIGURED"));
+
+    const res = await attempt(VICTIM_CHALLENGE, "4K4K4K4K");
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "DISCORD_LOGIN_UNAVAILABLE" });
+  });
+
   it("POST_codeLikeError_passesCodeThrough500", async () => {
     createSessionMock.mockRejectedValueOnce(new Error("SOME_STORE_FAILURE"));
 

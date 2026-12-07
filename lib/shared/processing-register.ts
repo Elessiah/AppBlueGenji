@@ -98,7 +98,13 @@ import { STAFF_MESSAGE_SENDS_PER_WINDOW, STAFF_MESSAGE_WINDOW_MINUTES } from "@/
 import { PLANNING_HISTORY_WEEKS, PLANNING_RETENTION_DAYS } from "@/lib/shared/planning";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
 
-/** Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification. */
+/**
+ * Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification.
+ *
+ * PQ-1 (fiche T02) : jour de sa **mise en ligne** (déploiement de nuit, avant
+ * l'ouverture : le jour même) — à corriger au déploiement s'il tombe une autre
+ * nuit que celle du 9 décembre, pour que la page ne date ni d'avant ni d'après.
+ */
 export const REGISTER_UPDATED_AT = "2026-12-09";
 
 /**

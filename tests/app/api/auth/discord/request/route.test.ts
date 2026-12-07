@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { POST } from "@/app/api/auth/discord/request/route";
-import { assertBotReadyForLoginCode, resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
+import {
+  BotDeliveryUnknownError,
+  assertBotReadyForLoginCode,
+  resolveDiscordUser,
+  sendDiscordLoginCode,
+} from "@/lib/server/bot-integration";
 import {
   createDiscordLoginChallenge,
   discardDiscordChallenge,
@@ -16,6 +21,8 @@ import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/
 import { DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 
 jest.mock("@/lib/server/bot-integration", () => ({
+  BotDeliveryUnknownError: jest.requireActual<typeof import("@/lib/server/bot-integration")>("@/lib/server/bot-integration")
+    .BotDeliveryUnknownError,
   assertBotReadyForLoginCode: jest.fn(),
   resolveDiscordUser: jest.fn(),
   sendDiscordLoginCode: jest.fn(),
@@ -374,5 +381,57 @@ describe("POST /api/auth/discord/request", () => {
 
     expect(response.status).toBe(415);
     expect(resolveDiscordUser).not.toHaveBeenCalled();
+  });
+  it("POST_sendTimesOut_keepsChallengeAndLogsSendTimeout", async () => {
+    // Le bot a pu écrire puis répondre trop tard : effacer le défi ferait
+    // refuser le code que le joueur a peut-être reçu.
+    jest.mocked(createDiscordLoginChallenge).mockResolvedValue(challenge({ challengeId: 42 }));
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new BotDeliveryUnknownError());
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const response = await POST(buildRequest({ discordId: DISCORD_ID }));
+    await flushBackground();
+
+    expect(response.status).toBe(200);
+    expect(discardDiscordChallenge).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : BOT_SEND_TIMEOUT");
+    warn.mockRestore();
+  });
+
+  it("POST_resolveTimeout_loggedWithoutHandle", async () => {
+    jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("BOT_RESOLVE_TIMEOUT"));
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await POST(buildRequest({ handle: "slow_tag" }));
+    await flushBackground();
+
+    expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : BOT_RESOLVE_TIMEOUT");
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("slow_tag");
+    warn.mockRestore();
+  });
+
+  it("POST_issueQueueFull_sameReplyAndLogged", async () => {
+    // Huit émissions en cours, soixante-quatre en attente : la suivante n'est
+    // pas lancée, la réponse ne change pas.
+    let release: () => void = () => undefined;
+    const stuck = new Promise<string>((resolve) => {
+      release = () => resolve(DISCORD_ID);
+    });
+    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (let i = 0; i < 8 + 64; i += 1) {
+      await POST(buildRequest({ handle: `joueur_${i}` }));
+    }
+    await flushBackground();
+
+    const overflow = await POST(buildRequest({ handle: "de_trop" }));
+
+    expect(overflow.status).toBe(200);
+    expect(await overflow.json()).toEqual(COMMON_REPLY);
+    expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : ISSUE_QUEUE_FULL");
+    expect(resolveDiscordUser).not.toHaveBeenCalledWith("de_trop");
+    release();
+    for (let i = 0; i < 20; i += 1) await flushBackground();
+    warn.mockRestore();
   });
 });
