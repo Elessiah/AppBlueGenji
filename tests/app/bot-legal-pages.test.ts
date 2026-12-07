@@ -970,3 +970,25 @@ describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
     expect(changeEn.details.join(" ")).not.toContain("Nothing else changes");
   });
 });
+
+// PQ-BOT-1, revue 3 : /adhesion-perimee compte toujours ; ce que /ban-list affiche, au registre.
+describe("PQ-BOT-1 — review 3 legal wording", () => {
+  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
+  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
+  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
+
+  it("counts /adhesion-perimee in the quota even with its default text, FR and EN", () => {
+    expect(JSON.stringify(PRIVACY_POLICY.fr)).toContain("(**/adhesion-perimee**, même avec son texte par défaut,");
+    expect(JSON.stringify(PRIVACY_POLICY.en)).toContain("(**/adhesion-perimee**, even with its default text,");
+    expect(JSON.stringify(change)).toContain("(/adhesion-perimee, même avec son texte par défaut,");
+    expect(JSON.stringify(changeEn)).toContain("(/adhesion-perimee, even with its default text,");
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("(/adhesion-perimee, même avec son texte par défaut,");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("(/adhesion-perimee, even with its default text,");
+  });
+
+  it("lists the excluded user's Discord ID among what /ban-list shows, in the register", () => {
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("date et identifiant Discord de l'exclu affichés par /ban-list");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("date and the excluded user's Discord ID displayed by /ban-list");
+  });
+});
