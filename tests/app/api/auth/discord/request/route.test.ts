@@ -423,12 +423,12 @@ describe("POST /api/auth/discord/request", () => {
     jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     for (let i = 0; i < 8 + 64; i += 1) {
-      await POST(buildRequest({ handle: `joueur_${i}` }));
+      await POST(buildRequest({ handle: `joueur_${i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
     }
     await flushBackground();
 
-    const overflow = await POST(buildRequest({ handle: "de_trop" }));
-    const overflowUnknown = await POST(buildRequest({ handle: "inconnu_total" }));
+    const overflow = await POST(buildRequest({ handle: "de_trop" }, { "x-forwarded-for": "198.51.100.200" }));
+    const overflowUnknown = await POST(buildRequest({ handle: "inconnu_total" }, { "x-forwarded-for": "198.51.100.201" }));
 
     expect(overflow.status).toBe(503);
     expect(await overflow.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
@@ -442,9 +442,9 @@ describe("POST /api/auth/discord/request", () => {
     warn.mockRestore();
   });
 
-  it("POST_oneIpHoldsFourPendingIssues_fifthRefused429OthersServed", async () => {
-    // Une adresse n'occupe que quatre emplacements de la file commune : la
-    // cinquième demande est refusée (429, ne dépend que de l'appelant), une
+  it("POST_oneIpHoldsTwelvePendingIssues_thirteenthRefused429OthersServed", async () => {
+    // Une adresse n'occupe que douze emplacements de la file commune : la
+    // treizième demande est refusée (429, ne dépend que de l'appelant), une
     // autre adresse reste servie, et la part se libère quand les tâches finissent.
     let release: () => void = () => undefined;
     const stuck = new Promise<string>((resolve) => {
@@ -452,7 +452,7 @@ describe("POST /api/auth/discord/request", () => {
     });
     jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
     const fromIp = (handle: string, ip: string) => POST(buildRequest({ handle }, { "x-forwarded-for": ip }));
-    for (let i = 0; i < 4; i += 1) expect((await fromIp(`tag_${i}`, "203.0.113.50")).status).toBe(200);
+    for (let i = 0; i < 12; i += 1) expect((await fromIp(`tag_${i}`, "203.0.113.50")).status).toBe(200);
 
     const refused = await fromIp("tag_5", "203.0.113.50");
     const otherIp = await fromIp("tag_6", "203.0.113.51");
@@ -465,5 +465,42 @@ describe("POST /api/auth/discord/request", () => {
     jest.mocked(resolveDiscordUser).mockResolvedValue(DISCORD_ID);
     expect((await fromIp("tag_7", "203.0.113.50")).status).toBe(200);
     await flushBackground();
+  });
+
+  it("POST_noReadableIp_sharesOnePart_thirteenthRefused429", async () => {
+    // Sans adresse lisible, toutes les demandes partagent une seule part : un
+    // appelant seul ne remplit pas la file commune.
+    let release: () => void = () => undefined;
+    const stuck = new Promise<string>((resolve) => {
+      release = () => resolve(DISCORD_ID);
+    });
+    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
+    for (let i = 0; i < 12; i += 1) expect((await POST(buildRequest({ handle: `anon_${i}` }))).status).toBe(200);
+
+    const refused = await POST(buildRequest({ handle: "anon_12" }));
+
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
+    release();
+    for (let i = 0; i < 20; i += 1) await flushBackground();
+  });
+
+  it("POST_unexpectedIssueFailure_writesOnlyTheThrottledLine", async () => {
+    // Un échec imprévu de l'émission ne laisse **pas** une ligne par demande :
+    // seule celle, plafonnée, d'ISSUE_WARNING, avec le code technique.
+    jest.mocked(resolveDiscordUser).mockRejectedValue(Object.assign(new Error("connect failed"), { code: "ECONNREFUSED" }));
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+    for (let i = 0; i < 3; i += 1) {
+      await POST(buildRequest({ handle: `panne_${i}` }));
+      await flushBackground();
+    }
+
+    expect(error).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([line]) => String(line).includes("FAILED_TO_SEND_CODE (ECONNREFUSED)"))).toHaveLength(1);
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("panne_");
+    warn.mockRestore();
+    error.mockRestore();
   });
 });

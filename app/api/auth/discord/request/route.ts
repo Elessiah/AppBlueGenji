@@ -13,7 +13,9 @@ import {
 import { createBoundedTaskQueue } from "@/lib/server/bounded-task-queue";
 import { DISCORD_CODE_ISSUE_WARNING as ISSUE_WARNING } from "@/lib/server/throttled-warning";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
-import { serviceErrorCode } from "@/lib/server/failure-reason";
+import { failureReason, isErrorCode, serviceErrorCode } from "@/lib/server/failure-reason";
+import { isContentionError } from "@/lib/server/mysql-errors";
+import { CONCURRENT_UPDATE_RETRY } from "@/lib/shared/api-error-code";
 import { fail, ok } from "@/lib/server/http";
 import { rejectCrossSiteRequest } from "@/lib/server/request-origin";
 import {
@@ -113,13 +115,27 @@ async function issueCodeAfterReply(handle: string, challengeToken: string): Prom
     if (issued.challenge && !deliveryUnknown) {
       await discardDiscordChallenge(issued.challenge.challengeId).catch(() => undefined);
     }
-    const code = deliveryUnknown ? "BOT_SEND_TIMEOUT" : serviceErrorCode(error, "FAILED_TO_SEND_CODE");
+    const code = deliveryUnknown ? "BOT_SEND_TIMEOUT" : issueFailureCode(error);
     // Les issues ordinaires d'un tag absent ou d'un compte plafonné ne sont pas
     // des pannes : seules les autres laissent une trace. Une recherche expirée
     // en laisse une : un bot lent ne se voit nulle part ailleurs, le joueur
     // ayant lu « envoyé ».
     if (!ORDINARY_OUTCOMES.has(code)) ISSUE_WARNING.warn(code);
   }
+}
+
+/**
+ * Code d'un échec de l'émission de fond, **sans** écrire de ligne : la seule
+ * ligne de cette route est celle, plafonnée, d'`ISSUE_WARNING` (`serviceErrorCode`
+ * en écrivait une de plus, non plafonnée, à chaque demande qu'un anonyme peut
+ * provoquer). Un code du site tel quel, une contention en `CONCURRENT_UPDATE_RETRY`,
+ * le reste en `FAILED_TO_SEND_CODE` suivi de son code technique (`ER_…`, nom).
+ */
+function issueFailureCode(error: unknown): string {
+  if (isContentionError(error)) return CONCURRENT_UPDATE_RETRY;
+  const message = error instanceof Error ? error.message : "";
+  if (isErrorCode(message)) return message;
+  return `FAILED_TO_SEND_CODE (${failureReason(error)})`;
 }
 
 /** Issues attendues d'une demande, qui ne méritent pas une ligne de journal. */
@@ -144,16 +160,21 @@ const ISSUE_QUEUE = createBoundedTaskQueue(8, 64);
  * Émissions de fond **d'une même adresse** en cours ou en attente. La file est
  * commune : sans part par appelant, une poignée d'adresses (tags inventés, qui
  * tiennent un emplacement le temps de la recherche) la saturent et ferment la
- * connexion par code à tous (`DISCORD_LOGIN_BUSY`). Quatre laissent un usage
- * normal intact (un joueur n'en a qu'une à la fois). Sans adresse lisible
- * (proxy qui ne pose pas l'en-tête), pas de part : la règle de la maison.
+ * connexion par code à tous (`DISCORD_LOGIN_BUSY`). Douze laissent un usage
+ * normal intact, y compris derrière une adresse partagée (salle de tournoi,
+ * école, NAT d'opérateur : plusieurs joueurs à la fois). Sans adresse lisible
+ * (proxy qui ne pose pas l'en-tête), toutes les demandes partagent **une**
+ * part : un seul appelant ne peut pas remplir la file de tous.
  */
-const MAX_PENDING_ISSUES_PER_IP = 4;
+const MAX_PENDING_ISSUES_PER_IP = 12;
+
+/** Clé commune des demandes sans adresse lisible : une seule part pour toutes. */
+const UNATTRIBUTED_IP_KEY = "?";
 const pendingIssuesByIp = new Map<string, number>();
 
 /** Met l'émission en file au nom de `ip` ; `"ip-busy"` : sa part est prise, `"full"` : la file l'est. */
-function scheduleIssue(ip: string | null, task: () => Promise<void>): "ok" | "ip-busy" | "full" {
-  if (ip === null) return ISSUE_QUEUE.schedule(task) ? "ok" : "full";
+function scheduleIssue(clientIp: string | null, task: () => Promise<void>): "ok" | "ip-busy" | "full" {
+  const ip = clientIp ?? UNATTRIBUTED_IP_KEY;
   const pending = pendingIssuesByIp.get(ip) ?? 0;
   if (pending >= MAX_PENDING_ISSUES_PER_IP) return "ip-busy";
   const accepted = ISSUE_QUEUE.schedule(async () => {

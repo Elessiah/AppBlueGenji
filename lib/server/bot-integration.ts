@@ -298,7 +298,34 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
  *   lectures, ou que son client Discord n'est pas prêt.
  * @throws BOT_INTERNAL_UNAUTHORIZED quand le bot refuse le jeton interne.
  */
-export async function assertBotReadyForLoginCode(): Promise<void> {
+export async function assertBotReadyForLoginCode(now: number = Date.now()): Promise<void> {
+  // Un bot vu prêt l'est pour les quelques secondes qui suivent : une rafale de
+  // demandes ne fait pas autant de sondes (le bot de la Raspberry répond en
+  // dizaines de ms, sa file ne doit pas grossir de nos contrôles). Les appels
+  // simultanés partagent la même sonde ; un échec n'est **jamais** gardé.
+  if (readyUntil > now) return;
+  inflightHealthCheck ??= probeBotReadyForLoginCode().then(
+    () => {
+      readyUntil = Date.now() + BOT_READY_CACHE_MS;
+    },
+  ).finally(() => {
+    inflightHealthCheck = null;
+  });
+  await inflightHealthCheck;
+}
+
+/** Durée pendant laquelle un bot vu prêt n'est pas resondé. */
+const BOT_READY_CACHE_MS = 5000;
+let readyUntil = 0;
+let inflightHealthCheck: Promise<void> | null = null;
+
+/** Oublie le dernier contrôle réussi (tests). */
+export function resetBotReadyCache(): void {
+  readyUntil = 0;
+  inflightHealthCheck = null;
+}
+
+async function probeBotReadyForLoginCode(): Promise<void> {
   let response: Response;
   try {
     // `scope=discord` : le client seul, sans la sonde SQLite du bot — une base

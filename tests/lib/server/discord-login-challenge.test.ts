@@ -10,6 +10,7 @@ import {
   randomDiscordCode,
   MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY,
   newLoginChallengeTicket,
+  resetSiteLoginCodesPausedCache,
   siteLoginCodesPaused,
   isDiscordChallengeToken,
   discardDiscordChallenge,
@@ -825,6 +826,33 @@ describe("newLoginChallengeTicket", () => {
 describe("siteLoginCodesPaused", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetSiteLoginCodesPausedCache();
+  });
+
+  it("siteLoginCodesPaused_twoCallsWithinCacheWindow_oneQuery", async () => {
+    const { trace } = fakeDb(null, 0, true, 0, false, 5);
+
+    await siteLoginCodesPaused(1_000);
+    await siteLoginCodesPaused(2_000);
+
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
+  });
+
+  it("siteLoginCodesPaused_afterCacheWindow_queriesAgain", async () => {
+    const { trace } = fakeDb(null, 0, true, 0, false, 5);
+
+    await siteLoginCodesPaused(Date.now());
+    await siteLoginCodesPaused(Date.now() + 60_000);
+
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(2);
+  });
+
+  it("siteLoginCodesPaused_concurrentCalls_shareOneQuery", async () => {
+    const { trace } = fakeDb(null, 0, true, 0, false, 5);
+
+    await Promise.all([siteLoginCodesPaused(), siteLoginCodesPaused(), siteLoginCodesPaused()]);
+
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
   });
 
   it("siteLoginCodesPaused_belowCap_false", async () => {
@@ -845,11 +873,13 @@ describe("createDiscordLoginChallenge — plafond du site", () => {
     jest.clearAllMocks();
   });
 
-  it("createDiscordLoginChallenge_newAccountAtCap_throwsPausedWithoutInsert", async () => {
-    const { trace } = fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY);
+  it("createDiscordLoginChallenge_newAccountAtCap_insertsThenDeletesOwnRow", async () => {
+    // Le recompte unique se fait après l'insertion : il compte déjà le compte neuf.
+    const { trace } = fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY + 1);
 
     await expect(createDiscordLoginChallenge("123", null, "login")).rejects.toThrow("DISCORD_LOGIN_CODES_PAUSED");
-    expect(trace.some(({ sql }) => sql.startsWith("INSERT"))).toBe(false);
+    expect(trace).toContainEqual({ origin: "tx", sql: "DELETE FROM bg_discord_login_challenges WHERE id = ?" });
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
   });
 
   it("createDiscordLoginChallenge_servedAccountAtCap_issues", async () => {
@@ -862,11 +892,12 @@ describe("createDiscordLoginChallenge — plafond du site", () => {
   });
 
   it("createDiscordLoginChallenge_newAccountBelowCap_countsItself", async () => {
-    fakeDb(null, 0, true, 0, false, 41);
+    const { trace } = fakeDb(null, 0, true, 0, false, 41, 42);
 
     const challenge = await createDiscordLoginChallenge("123", null, "login");
 
     expect(challenge.siteLoginAccountsToday).toBe(42);
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
   });
 
   it("createDiscordLoginChallenge_login_locksOnlyTheAccount", async () => {

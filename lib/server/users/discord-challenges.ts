@@ -225,7 +225,35 @@ const SITE_LOGIN_ACCOUNTS_SQL = `SELECT COUNT(DISTINCT discord_id) AS siteAccoun
  * est atteint. Lu par la demande de code **avant** de répondre : le fait ne
  * dépend d'aucun compte, il se dit tel quel (`DISCORD_LOGIN_CODES_PAUSED`).
  */
-export async function siteLoginCodesPaused(): Promise<boolean> {
+export async function siteLoginCodesPaused(now: number = Date.now()): Promise<boolean> {
+  // Lu par **chaque** demande anonyme : un `COUNT(DISTINCT)` sur la journée
+  // entière à chaque appel ferait de la route une charge pour la base. Le
+  // résultat se garde quelques secondes, appels simultanés partagés ; la borne
+  // reste tenue **sans** ce cache par le recomptage sous verrou de
+  // {@link createDiscordLoginChallenge}, qui ne dépasse jamais le plafond.
+  if (pausedCache && pausedCache.until > now) return pausedCache.paused;
+  inflightPausedRead ??= readSitePaused()
+    .then((paused) => {
+      pausedCache = { paused, until: Date.now() + SITE_PAUSED_CACHE_MS };
+      return paused;
+    })
+    .finally(() => {
+      inflightPausedRead = null;
+    });
+  return inflightPausedRead;
+}
+
+const SITE_PAUSED_CACHE_MS = 3000;
+let pausedCache: { paused: boolean; until: number } | null = null;
+let inflightPausedRead: Promise<boolean> | null = null;
+
+/** Oublie le dernier décompte gardé (tests). */
+export function resetSiteLoginCodesPausedCache(): void {
+  pausedCache = null;
+  inflightPausedRead = null;
+}
+
+async function readSitePaused(): Promise<boolean> {
   const db = await getDatabase();
   const [rows] = await db.execute<(RowDataPacket & { siteAccounts: SqlCount })[]>(
     SITE_LOGIN_ACCOUNTS_SQL,
@@ -401,16 +429,16 @@ export async function createDiscordLoginChallenge(
         // Plafond du site : en comptes distincts. Un compte déjà servi dans la
         // journée n'en ajoute pas ; seul un compte neuf est refusé.
         let siteLoginAccountsToday = 0;
-        if (purpose === "login") {
+        const alreadyServed = accountDayCount > 0;
+        // Un compte **déjà servi** n'ajoute rien au décompte : une lecture. Un
+        // compte neuf est compté **après** son insertion (plus bas) : une seule
+        // lecture sous le verrou, au lieu de deux.
+        if (purpose === "login" && alreadyServed) {
           const [site] = await connection.execute<(RowDataPacket & { siteAccounts: SqlCount })[]>(
             SITE_LOGIN_ACCOUNTS_SQL,
             [DISCORD_CODE_DAY_HOURS],
           );
-          const alreadyServed = accountDayCount > 0;
-          siteLoginAccountsToday = Number(site[0]?.siteAccounts ?? 0) + (alreadyServed ? 0 : 1);
-          if (!alreadyServed && siteLoginAccountsToday > MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY) {
-            throw new Error("DISCORD_LOGIN_CODES_PAUSED");
-          }
+          siteLoginAccountsToday = Number(site[0]?.siteAccounts ?? 0);
         }
         if (accountDayCount >= MAX_DISCORD_CODES_PER_DAY) {
           throw new Error("TOO_MANY_CODE_REQUESTS_TODAY");
@@ -439,7 +467,7 @@ export async function createDiscordLoginChallenge(
             await connection.execute(`DELETE FROM bg_discord_login_challenges WHERE id = ?`, [insert.insertId]);
             throw new Error("DISCORD_LOGIN_CODES_PAUSED");
           }
-          siteLoginAccountsToday = Math.max(siteLoginAccountsToday, siteAfter);
+          siteLoginAccountsToday = siteAfter;
         }
 
         const [rows] = await connection.execute<(RowDataPacket & { expires_at: Date | string })[]>(

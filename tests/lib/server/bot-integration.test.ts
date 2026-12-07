@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import {
   BotDeliveryUnknownError,
   assertBotReadyForLoginCode,
+  resetBotReadyCache,
   fetchBotServers,
   fetchBotStats,
   pushDiscordDirectMessages,
@@ -645,8 +646,45 @@ describe("assertBotReadyForLoginCode", () => {
   const health = (status: number, discord: string) =>
     new Response(JSON.stringify({ status: status === 200 ? "healthy" : "unhealthy", checks: { discord } }), { status });
 
+  beforeEach(() => {
+    resetBotReadyCache();
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("assertBotReadyForLoginCode_successWithinWindow_probesOnce", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementation(async () => health(200, "ok"));
+
+    await assertBotReadyForLoginCode(1_000);
+    await assertBotReadyForLoginCode(1_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("assertBotReadyForLoginCode_concurrentCalls_shareOneProbe", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementation(async () => health(200, "ok"));
+
+    await Promise.all([assertBotReadyForLoginCode(), assertBotReadyForLoginCode(), assertBotReadyForLoginCode()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("assertBotReadyForLoginCode_afterWindow_probesAgainAndSeesBotDown", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementationOnce(async () => health(200, "ok"));
+    await assertBotReadyForLoginCode();
+    fetchMock.mockImplementationOnce(async () => health(503, "down"));
+
+    await expect(assertBotReadyForLoginCode(Date.now() + 60_000)).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+  });
+
+  it("assertBotReadyForLoginCode_failure_isNeverCached", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementationOnce(async () => health(503, "down"));
+    await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+    fetchMock.mockImplementationOnce(async () => health(200, "ok"));
+
+    await expect(assertBotReadyForLoginCode()).resolves.toBeUndefined();
   });
 
   it("assertBotReadyForLoginCode_discordOk_resolves", async () => {
