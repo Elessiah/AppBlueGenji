@@ -61,6 +61,9 @@ const LOGIN_ERRORS: Readonly<Record<LoginErrorCode, true>> = {
   // Plafond **du site** sur les codes de connexion (devinette de masse) : la
   // porte par code est fermée pour tous, les boutons OAuth restent ouverts.
   DISCORD_LOGIN_CODES_PAUSED: true,
+  // Connexion par code indisponible côté serveur (poivre des codes absent en
+  // production) : rien que le joueur puisse corriger, les boutons OAuth restent.
+  DISCORD_LOGIN_UNAVAILABLE: true,
   // Défi absent ou illisible : l'onglet est antérieur à la demande de code, ou
   // la page a été rechargée entre les deux étapes.
   INVALID_CHALLENGE: true,

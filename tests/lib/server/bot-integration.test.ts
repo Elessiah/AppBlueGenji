@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
+  assertBotReadyForLoginCode,
   fetchBotServers,
   fetchBotStats,
   pushDiscordDirectMessages,
@@ -618,5 +619,52 @@ describe("pushDiscordDirectMessages — issue incertaine et coupe-circuit", () =
 
     expect(actual).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("assertBotReadyForLoginCode", () => {
+  const health = (status: number, discord: string) =>
+    new Response(JSON.stringify({ status: status === 200 ? "healthy" : "unhealthy", checks: { discord } }), { status });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("assertBotReadyForLoginCode_discordOk_resolves", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue(health(200, "ok"));
+
+    await expect(assertBotReadyForLoginCode()).resolves.toBeUndefined();
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/internal\/health$/);
+  });
+
+  it("assertBotReadyForLoginCode_unhealthyButDiscordOk_resolves", async () => {
+    // Latence ou base du bot jugées mauvaises : un message privé part quand même.
+    jest.spyOn(global, "fetch").mockResolvedValue(health(503, "ok"));
+
+    await expect(assertBotReadyForLoginCode()).resolves.toBeUndefined();
+  });
+
+  it("assertBotReadyForLoginCode_discordDown_throwsUnreachable", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(health(503, "down"));
+
+    await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+  });
+
+  it("assertBotReadyForLoginCode_fetchRejects_throwsUnreachable", async () => {
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("ECONNREFUSED"));
+
+    await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+  });
+
+  it("assertBotReadyForLoginCode_tokenRefused_throwsUnauthorized", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "UNAUTHORIZED" }), { status: 401 }));
+
+    await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNAUTHORIZED");
+  });
+
+  it("assertBotReadyForLoginCode_unreadableBody_throwsUnreachable", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(new Response("<html>proxy</html>", { status: 502 }));
+
+    await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
   });
 });

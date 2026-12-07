@@ -281,6 +281,39 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
 }
 
 /**
+ * Vérifie, **avant** de répondre à une demande de code de connexion, que le bot
+ * peut envoyer un message privé : joignable (`GET /internal/health`), et
+ * connecté à Discord.
+ *
+ * La demande de code répond pareil pour tout tag (D117) et ne résout le tag
+ * qu'après la réponse : sans ce contrôle, un bot arrêté laisserait dire « code
+ * envoyé » à un joueur qui ne recevra rien. Le contrôle ne dépend d'aucun
+ * compte — son échec se dit tel quel, il ne renseigne sur personne.
+ *
+ * Seul `checks.discord` compte : la latence ou la base du bot, que la route
+ * juge aussi, n'empêchent pas un message privé de partir.
+ *
+ * @throws BOT_INTERNAL_UNREACHABLE quand le bot ne répond pas dans le délai des
+ *   lectures, ou que son client Discord n'est pas prêt.
+ * @throws BOT_INTERNAL_UNAUTHORIZED quand le bot refuse le jeton interne.
+ */
+export async function assertBotReadyForLoginCode(): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${resolveBotInternalUrl()}/internal/health`, {
+      headers: getInternalHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(BOT_FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    throw new Error("BOT_INTERNAL_UNREACHABLE");
+  }
+  if (response.status === 401) throw new Error("BOT_INTERNAL_UNAUTHORIZED");
+  const payload = (await response.json().catch(() => null)) as { checks?: { discord?: unknown } } | null;
+  if (payload?.checks?.discord !== "ok") throw new Error("BOT_INTERNAL_UNREACHABLE");
+}
+
+/**
  * Envoie un code Discord en message privé. Le bot le rédige lui-même :
  * dans la langue du compte (`locale`) quand le compte existe, sinon (`null`)
  * en un message bilingue, français puis anglais (`BOT_DM_LANGUAGE.md`).

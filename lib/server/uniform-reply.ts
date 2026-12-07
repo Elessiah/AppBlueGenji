@@ -25,11 +25,12 @@ export async function holdReplyUntil(startedAt: number, floorMs: number, jitterM
  * Durée plancher de la réponse de `/api/auth/discord/request`, une fois le
  * corps lu ({@link holdReplyUntil}).
  *
- * La résolution du tag par le bot prend quelques centaines de millisecondes ;
- * l'écriture du défi, quelques-unes ; le message privé part **après** la
- * réponse. Deux secondes, plus une gigue d'un quart de seconde, couvrent ces
- * chemins : la durée ne dit plus si le tag désigne un membre du serveur.
+ * La route ne résout plus le tag avant de répondre : rien de ce qui précède la
+ * réponse ne dépend du compte visé (poivre, plafond du site, santé du bot). Le
+ * plancher, court, et sa gigue lissent seulement les écarts de la base et du
+ * bot — une seconde ligne, la première étant de ne rien attendre qui dépende
+ * du tag.
  */
-export const DISCORD_CODE_REPLY_FLOOR_MS = 2000;
+export const DISCORD_CODE_REPLY_FLOOR_MS = 500;
 /** Gigue ajoutée au plancher, tirée à chaque réponse. */
 export const DISCORD_CODE_REPLY_JITTER_MS = 250;

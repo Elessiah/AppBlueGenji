@@ -24,7 +24,7 @@ const create = jest.mocked(createDiscordLoginChallenge);
 const consume = jest.mocked(consumeDiscordLoginChallenge);
 
 function challenge(n: number): DiscordChallenge {
-  return { challengeId: n, challengeToken: `token-${n}`, code: `00000${n}`, expiresAt: new Date("2026-11-16T12:00:00Z"), siteLoginCodesToday: n };
+  return { challengeId: n, challengeToken: `token-${n}`, code: `00000${n}`, expiresAt: new Date("2026-11-16T12:00:00Z"), siteLoginAccountsToday: n };
 }
 
 const PROOF: DiscordLoginProof = { handle: null, discordId: SEED_CHECK_DISCORD_ID };

@@ -25,12 +25,12 @@ export type DiscordChallenge = {
   code: string;
   expiresAt: Date;
   /**
-   * Codes de **connexion** émis sur tout le site dans les dernières
-   * {@link DISCORD_CODE_DAY_HOURS} heures, celui-ci compris (`0` pour un code
-   * de tag, qui n'est pas compté). Lu par l'alerte au staff
-   * (`discord-code-alert.ts`).
+   * Comptes Discord distincts ayant reçu un code de **connexion** sur tout le
+   * site dans les dernières {@link DISCORD_CODE_DAY_HOURS} heures, celui-ci
+   * compris (`0` pour un code de tag, qui n'est pas compté). Lu par l'alerte au
+   * staff (`discord-code-alert.ts`).
    */
-  siteLoginCodesToday: number;
+  siteLoginAccountsToday: number;
 };
 
 /**
@@ -97,15 +97,21 @@ function randomChallengeToken(): string {
 }
 
 /**
- * Un défi **leurre** : jeton de même forme, expiration de même durée, mais
- * aucune ligne en base — la vérification le refuse comme un code faux. La
- * demande de code le rend quand aucun code ne part (tag inconnu, plafond du
- * compte) : la réponse est ainsi la même pour tout tag (D117).
+ * Le **ticket** d'une demande de code de connexion : jeton de défi et
+ * expiration, tirés **avant** de savoir à qui le code ira.
+ *
+ * La demande répond avec ce ticket, puis résout le tag et émet le défi sous ce
+ * même jeton (`createDiscordLoginChallenge(…, challengeToken)`) — ou n'émet
+ * rien (tag inconnu, message privé fermé, plafond du compte) : le jeton ne
+ * désigne alors aucune ligne, et la vérification le refuse comme un code faux.
+ * La réponse est donc **la même pour tout tag** (D117), jusque dans sa forme :
+ * l'expiration est arrondie à la seconde, comme celle que rendait la base.
  */
-export function decoyDiscordChallenge(now: number = Date.now()): Pick<DiscordChallenge, "challengeToken" | "expiresAt"> {
+export function newLoginChallengeTicket(now: number = Date.now()): Pick<DiscordChallenge, "challengeToken" | "expiresAt"> {
+  const expiresAt = now + DISCORD_CODE_VALIDITY_MINUTES * 60 * 1000;
   return {
     challengeToken: randomChallengeToken(),
-    expiresAt: new Date(now + DISCORD_CODE_VALIDITY_MINUTES * 60 * 1000),
+    expiresAt: new Date(expiresAt - (expiresAt % 1000)),
   };
 }
 
@@ -178,24 +184,44 @@ export const MAX_DISCORD_CODES_PER_DAY = 10;
 export const DISCORD_CODE_DAY_HOURS = 24;
 
 /**
- * Codes de **connexion** délivrables sur **tout le site** en
- * {@link DISCORD_CODE_DAY_HOURS} heures.
+ * Comptes Discord **distincts** à qui le site peut envoyer un code de
+ * **connexion** en {@link DISCORD_CODE_DAY_HOURS} heures.
  *
  * Les bornes par compte tiennent une victime, pas la devinette de masse : un
  * script qui demande un code pour chaque tag d'un serveur reste sous chacune.
- * Ce plafond borne le total, tous comptes confondus — l'usage réel est de
- * quelques dizaines par jour. Atteint, la connexion par code se ferme jusqu'à
- * ce que la journée glissante se vide (les boutons OAuth restent ouverts), et
- * le staff est prévenu (`discord-code-alert.ts`).
+ * Ce plafond borne le nombre de **comptes visés** — l'usage réel est de
+ * quelques dizaines par jour. Compter les comptes et non les codes : trente
+ * tags publics à dix codes chacun ne ferment pas la connexion de tout le site.
+ * Un compte déjà servi dans la journée passe encore une fois le plafond
+ * atteint (ses propres bornes le tiennent) ; un compte neuf est refusé, et la
+ * demande se ferme à tous jusqu'à ce que la journée glissante se vide (les
+ * boutons OAuth restent ouverts). Le staff est prévenu (`discord-code-alert.ts`).
+ *
+ * Lu sans verrou commun (le verrou est par compte) : des demandes simultanées
+ * pour des comptes différents peuvent le dépasser d'autant, ce qui est sans
+ * conséquence pour un plafond de ce rôle — un verrou global ferait attendre
+ * toutes les connexions derrière une seule.
  */
-export const MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY = 300;
+export const MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY = 300;
+
+/** Requête : comptes distincts servis en codes de connexion sur la journée. */
+const SITE_LOGIN_ACCOUNTS_SQL = `SELECT COUNT(DISTINCT discord_id) AS siteAccounts
+   FROM bg_discord_login_challenges
+   WHERE purpose = 'LOGIN' AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)`;
 
 /**
- * Verrou nommé **unique** des codes de connexion : le plafond du site se lit
- * puis s'écrit sous lui, comme celui de chaque compte. La section protégée
- * tient en trois instructions courtes ; la connexion par code est rare.
+ * `true` quand le plafond du site ({@link MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY})
+ * est atteint. Lu par la demande de code **avant** de répondre : le fait ne
+ * dépend d'aucun compte, il se dit tel quel (`DISCORD_LOGIN_CODES_PAUSED`).
  */
-const DISCORD_LOGIN_CODE_LOCK = "bg_discord_code:login";
+export async function siteLoginCodesPaused(): Promise<boolean> {
+  const db = await getDatabase();
+  const [rows] = await db.execute<(RowDataPacket & { siteAccounts: SqlCount })[]>(
+    SITE_LOGIN_ACCOUNTS_SQL,
+    [DISCORD_CODE_DAY_HOURS],
+  );
+  return Number(rows[0]?.siteAccounts ?? 0) >= MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY;
+}
 
 /** Un décompte SQL : mysql2 rend `SUM` en DECIMAL (chaîne), `COUNT` en nombre. */
 type SqlCount = number | string | null;
@@ -285,12 +311,15 @@ function lookupHash(challengeToken: string, binding: string | undefined): string
  * (`lib/server/named-lock.ts`) n'a ni intervalle ni ordre de prise : il
  * sérialise les demandes d'un même compte, et ne gêne aucun autre.
  *
- * **Connexion : un verrou pour tout le site** ({@link DISCORD_LOGIN_CODE_LOCK}),
- * qui tient aussi le plafond global {@link MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY}.
- * Les codes de tag gardent un verrou par compte.
+ * Connexion : le plafond du site {@link MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY}
+ * est relu sous le verrou du compte.
  *
- * @throws DISCORD_LOGIN_CODES_PAUSED quand le site a déjà émis
- *   {@link MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY} codes de connexion dans la journée.
+ * `challengeToken` : le jeton déjà rendu au demandeur
+ * ({@link newLoginChallengeTicket}) ; sans lui, un jeton neuf.
+ *
+ * @throws DISCORD_LOGIN_CODES_PAUSED quand le site a déjà servi
+ *   {@link MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY} comptes dans la journée et
+ *   que celui-ci n'en est pas.
  * @throws TOO_MANY_CODE_REQUESTS_TODAY quand le compte a déjà reçu
  *   {@link MAX_DISCORD_CODES_PER_DAY} codes dans la journée.
  * @throws TOO_MANY_CODE_REQUESTS quand le compte a déjà reçu
@@ -303,12 +332,13 @@ export async function createDiscordLoginChallenge(
   handle: string | null | undefined,
   purpose: DiscordCodePurpose,
   binding?: string,
+  presetChallengeToken?: string,
 ): Promise<DiscordChallenge> {
   const db = await getDatabase();
   const code = randomDiscordCode();
   // Poivre lu **avant** tout travail : en production sans lui, rien n'est écrit.
   const codeHash = hashCode(code);
-  const challengeToken = randomChallengeToken();
+  const challengeToken = presetChallengeToken ?? randomChallengeToken();
   // Le tag n'est retenu que s'il en est un : une demande faite par identifiant
   // numérique n'a pas de tag à certifier, et écrire l'identifiant dans cette
   // colonne ferait passer un nombre pour un pseudo.
@@ -327,7 +357,7 @@ export async function createDiscordLoginChallenge(
   try {
     return await withNamedLock(
       db,
-      purpose === "login" ? DISCORD_LOGIN_CODE_LOCK : `${DISCORD_CODE_LOCK_PREFIX}${discordId}`,
+      `${DISCORD_CODE_LOCK_PREFIX}${discordId}`,
       DISCORD_CODE_LOCK_TIMEOUT_SECONDS,
       async (connection) => {
         // La borne qui tient réellement la force brute (voir
@@ -355,22 +385,22 @@ export async function createDiscordLoginChallenge(
              AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)`,
           [DISCORD_CODE_WINDOW_MINUTES, discordId, PURPOSE_COLUMN[purpose], DISCORD_CODE_DAY_HOURS],
         );
-        // Plafond du site d'abord : il ne dépend pas du compte visé, et le dire
-        // ne renseigne donc sur personne.
-        let siteLoginCodesToday = 0;
+        const accountDayCount = Number(recent[0]?.dayCount ?? 0);
+        // Plafond du site : en comptes distincts. Un compte déjà servi dans la
+        // journée n'en ajoute pas ; seul un compte neuf est refusé.
+        let siteLoginAccountsToday = 0;
         if (purpose === "login") {
-          const [site] = await connection.execute<(RowDataPacket & { siteCount: SqlCount })[]>(
-            `SELECT COUNT(*) AS siteCount
-             FROM bg_discord_login_challenges
-             WHERE purpose = 'LOGIN' AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)`,
+          const [site] = await connection.execute<(RowDataPacket & { siteAccounts: SqlCount })[]>(
+            SITE_LOGIN_ACCOUNTS_SQL,
             [DISCORD_CODE_DAY_HOURS],
           );
-          siteLoginCodesToday = Number(site[0]?.siteCount ?? 0);
-          if (siteLoginCodesToday >= MAX_SITE_DISCORD_LOGIN_CODES_PER_DAY) {
+          const alreadyServed = accountDayCount > 0;
+          siteLoginAccountsToday = Number(site[0]?.siteAccounts ?? 0) + (alreadyServed ? 0 : 1);
+          if (!alreadyServed && siteLoginAccountsToday > MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY) {
             throw new Error("DISCORD_LOGIN_CODES_PAUSED");
           }
         }
-        if (Number(recent[0]?.dayCount ?? 0) >= MAX_DISCORD_CODES_PER_DAY) {
+        if (accountDayCount >= MAX_DISCORD_CODES_PER_DAY) {
           throw new Error("TOO_MANY_CODE_REQUESTS_TODAY");
         }
         if (Number(recent[0]?.windowCount ?? 0) >= MAX_DISCORD_CODES_PER_WINDOW) {
@@ -395,12 +425,12 @@ export async function createDiscordLoginChallenge(
           code,
           // mysql2 peut renvoyer expires_at en string selon la config du pool : on normalise en Date.
           expiresAt: rawExpiresAt ? new Date(rawExpiresAt) : new Date(Date.now() + DISCORD_CODE_VALIDITY_MINUTES * 60 * 1000),
-          siteLoginCodesToday: purpose === "login" ? siteLoginCodesToday + 1 : 0,
+          siteLoginAccountsToday,
         };
       },
     );
   } catch (error) {
-    // Le verrou qui ne se libère pas en cinq secondes, sur un compte dont deux
+    // Le verrou qui ne se libère pas en une seconde, sur un compte dont trois
     // instructions font tout le travail, **est** une avalanche de demandes pour
     // ce compte : on la refuse comme telle, plutôt que de rendre une panne
     // interne à un joueur qui n'y peut rien. Refuser est aussi le sens sûr — le

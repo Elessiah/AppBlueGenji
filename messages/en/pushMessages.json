@@ -295,8 +295,8 @@
   },
   "loginCodeAlert": {
     "titleThreshold": "Surge of login codes",
-    "bodyThreshold": "{count} Discord login codes requested in 24 h: possible mass-guessing attempt.",
+    "bodyThreshold": "{count} accounts received a Discord login code in 24 h: possible mass-guessing attempt.",
     "titlePaused": "Login by code closed",
-    "bodyPaused": "Cap of {count} codes in 24 h reached: Discord login by code is closed until the rolling day clears. The other login buttons stay open."
+    "bodyPaused": "Cap of {count} accounts in 24 h reached: Discord login by code is closed until the rolling day clears. The other login buttons stay open."
   }
 }

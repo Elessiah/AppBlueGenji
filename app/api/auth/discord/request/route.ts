@@ -4,44 +4,33 @@ import {
   enforceRateLimit,
   requestClientIp,
 } from "@/lib/server/api-guard";
-import { resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
+import { assertBotReadyForLoginCode, resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
 import { rejectCrossSiteRequest } from "@/lib/server/request-origin";
 import {
   createDiscordLoginChallenge,
-  decoyDiscordChallenge,
   discardDiscordChallenge,
+  newLoginChallengeTicket,
+  siteLoginCodesPaused,
   type DiscordChallenge,
 } from "@/lib/server/users/discord-challenges";
 import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
 import { DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-body";
 
-
 /**
- * Refus qui **dépendent du compte visé** : les rendre tels quels dirait si le
- * tag est sur le serveur (introuvable, message privé refusé) ou y a déjà reçu
- * des codes (plafonds par compte). Ils reçoivent la réponse commune, sans
- * qu'aucun code ne parte (D117).
+ * Refus **qui ne dépendent d'aucun compte**, dits tels quels avant la réponse
+ * commune : le bot ne peut pas écrire, le site a fermé la connexion par code,
+ * ou son poivre manque. Tout le reste — tag introuvable, recherche expirée,
+ * message privé refusé, plafonds du compte — se passe **après** la réponse et
+ * ne se voit pas (D117).
  */
-const MASKED_REFUSALS: ReadonlySet<string> = new Set([
-  "DISCORD_USER_NOT_FOUND",
-  "DISCORD_DM_FAILED",
-  "TOO_MANY_CODE_REQUESTS",
-  "TOO_MANY_CODE_REQUESTS_TODAY",
-]);
-
 function mapRequestError(message: string): { code: string; status: number } {
   if (message === "BOT_INTERNAL_UNREACHABLE") {
     return { code: "BOT_INTERNAL_UNREACHABLE", status: 503 };
-  }
-
-  // Le bot a reçu la demande de résolution mais n'a pas répondu à temps : un
-  // serveur lent, ou un bot surchargé. Une panne, pas un « introuvable ».
-  if (message === "BOT_RESOLVE_TIMEOUT") {
-    return { code: "BOT_RESOLVE_TIMEOUT", status: 504 };
   }
 
   if (message === "BOT_INTERNAL_UNAUTHORIZED") {
@@ -54,49 +43,98 @@ function mapRequestError(message: string): { code: string; status: number } {
     return { code: message, status: 503 };
   }
 
+  // Production sans `LOGIN_CODE_PEPPER` : aucun code ne peut être haché.
+  if (message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) {
+    return { code: "DISCORD_LOGIN_UNAVAILABLE", status: 503 };
+  }
+
   return { code: message || "FAILED_TO_SEND_CODE", status: 500 };
 }
 
 /** La réponse commune : un jeton de défi et son expiration, rien d'autre. */
-function challengeReply(challenge: Pick<DiscordChallenge, "challengeToken" | "expiresAt">) {
+function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expiresAt">) {
   return ok({
     success: true,
-    challenge: challenge.challengeToken,
-    expiresAt: challenge.expiresAt.toISOString(),
+    challenge: ticket.challengeToken,
+    expiresAt: ticket.expiresAt.toISOString(),
   });
 }
 
 /**
- * Envoie le message privé **après** la réponse : sa durée (un aller-retour
- * Discord) ne doit pas se lire dans celle de la route. Un envoi raté supprime
- * le défi, comme avant — le code déjà reçu d'une demande précédente reste le
- * dernier émis.
+ * Ce qui **dépend du tag**, après la réponse : résolution par le bot, plafonds
+ * du compte et du site, émission du défi sous le jeton déjà rendu, envoi du
+ * message privé. Rien n'en revient au demandeur — ni statut, ni durée.
+ *
+ * Un envoi raté supprime le défi : `consumeDiscordLoginChallenge` ne lit que le
+ * dernier émis du même usage, et la ligne mort-née ferait refuser le code que
+ * le joueur tient d'une demande précédente.
+ *
+ * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
+ * qui désignent une personne.
  */
-function sendCodeInBackground(discordId: string, challenge: DiscordChallenge): void {
-  void (async () => {
+async function issueCodeAfterReply(handle: string, challengeToken: string): Promise<void> {
+  // Tenu hors du `try` : le `catch` doit savoir si une ligne a été écrite.
+  const issued: { challenge?: DiscordChallenge } = {};
+  try {
+    const discordId = await resolveDiscordUser(handle);
+
+    // Plafonné sur le compte visé, et non sur l'appelant : chaque appel envoie
+    // un message privé à quelqu'un et remet en jeu un code neuf.
+    if (enforceRateLimit(DISCORD_CODE_REQUEST_RULE, discordId)) return;
+
+    // Le tag part avec le défi : c'est lui qui sera enregistré (non certifié)
+    // si le code revient juste (`consumeDiscordLoginChallenge`). Un identifiant
+    // numérique n'en est pas un, `normalizeDiscordHandle` le laisse tomber.
     try {
-      // Langue du compte déjà rattaché à ce Discord, sinon message bilingue
-      // (`BOT_DM_LANGUAGE.md`).
-      await sendDiscordLoginCode(discordId, challenge.code, await accountLocaleForDiscordId(discordId), "login");
-    } catch {
-      // **Un envoi raté n'a produit aucun code**, et la base doit le dire :
-      // `consumeDiscordLoginChallenge` ne lit que le dernier émis du même
-      // usage ; laissée là, la ligne mort-née ferait refuser le code que le
-      // joueur tient d'une demande précédente.
-      await discardDiscordChallenge(challenge.challengeId).catch(() => undefined);
+      issued.challenge = await createDiscordLoginChallenge(discordId, handle, "login", undefined, challengeToken);
+    } catch (error) {
+      if ((error as Error).message === "DISCORD_LOGIN_CODES_PAUSED") alertLoginCodeVolume(0, true);
+      throw error;
     }
-  })();
+    alertLoginCodeVolume(issued.challenge.siteLoginAccountsToday, false);
+
+    // Langue du compte déjà rattaché à ce Discord, sinon message bilingue
+    // (`BOT_DM_LANGUAGE.md`).
+    await sendDiscordLoginCode(discordId, issued.challenge.code, await accountLocaleForDiscordId(discordId), "login");
+  } catch (error) {
+    if (issued.challenge) await discardDiscordChallenge(issued.challenge.challengeId).catch(() => undefined);
+    const code = serviceErrorCode(error, "FAILED_TO_SEND_CODE");
+    // Les issues ordinaires d'un tag absent ou d'un compte plafonné ne sont pas
+    // des pannes : seules les autres laissent une trace.
+    if (!ORDINARY_OUTCOMES.has(code)) console.warn(`[discord-code] code de connexion non émis : ${code}`);
+  }
 }
 
+/** Issues attendues d'une demande, qui ne méritent pas une ligne de journal. */
+const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
+  "DISCORD_USER_NOT_FOUND",
+  "BOT_RESOLVE_TIMEOUT",
+  "DISCORD_DM_FAILED",
+  "TOO_MANY_CODE_REQUESTS",
+  "TOO_MANY_CODE_REQUESTS_TODAY",
+  "DISCORD_LOGIN_CODES_PAUSED",
+]);
+
+/**
+ * Demande de code de connexion Discord. **La même réponse pour tout tag**
+ * (D117) : membre du serveur ou non, plafonné ou non, le corps est un jeton de
+ * défi et une expiration, et la durée ne dépend que de contrôles communs à
+ * tous — le tag n'est résolu qu'**après** la réponse
+ * ({@link issueCodeAfterReply}).
+ *
+ * Avant de répondre, seuls des faits qui ne disent rien d'un compte : le
+ * poivre des codes existe, le site n'a pas fermé la connexion par code, le bot
+ * peut écrire. Chacun, en échec, se dit tel quel — un « code envoyé » qui ne
+ * partira pour personne n'est jamais affiché.
+ */
 export async function POST(req: Request) {
   // Chaque appel fait écrire le bot à quelqu'un : un formulaire d'un autre site
   // ne doit pas pouvoir le déclencher depuis le navigateur d'un visiteur.
   const crossSite = rejectCrossSiteRequest(req, { requireJson: true });
   if (crossSite) return crossSite;
 
-  // **Avant tout le reste**, y compris la lecture du corps : la suite ouvre une
-  // requête vers le bot (qui interroge Discord) pour résoudre le pseudo. Ce
-  // plafond ne dépend que de l'appelant, il peut se dire.
+  // **Avant tout le reste**, y compris la lecture du corps : la suite interroge
+  // le bot. Ce plafond ne dépend que de l'appelant, il peut se dire.
   const ipThrottled = enforceRateLimit(DISCORD_CODE_REQUEST_IP_RULE, requestClientIp(req));
   if (ipThrottled) return ipThrottled;
 
@@ -110,51 +148,19 @@ export async function POST(req: Request) {
       return fail("INVALID_DISCORD_HANDLE", 400);
     }
 
-    const reply = await issueCode(handle);
+    loginCodePepper();
+    if (await siteLoginCodesPaused()) {
+      alertLoginCodeVolume(0, true);
+      throw new Error("DISCORD_LOGIN_CODES_PAUSED");
+    }
+    await assertBotReadyForLoginCode();
+
+    const ticket = newLoginChallengeTicket();
+    void issueCodeAfterReply(handle, ticket.challengeToken);
     await holdReplyUntil(startedAt, DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS);
-    return reply;
+    return challengeReply(ticket);
   } catch (error) {
-    const code = serviceErrorCode(error, "FAILED_TO_SEND_CODE");
-    await holdReplyUntil(startedAt, DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS);
-    if (MASKED_REFUSALS.has(code)) return challengeReply(decoyDiscordChallenge());
-    const mapped = mapRequestError(code);
+    const mapped = mapRequestError(serviceErrorCode(error, "FAILED_TO_SEND_CODE"));
     return fail(mapped.code, mapped.status);
   }
-}
-
-/**
- * Résout le tag, émet le défi et lance l'envoi. **La même réponse pour tout
- * tag** (D117) : membre du serveur ou non, plafonné ou non, le corps est un
- * jeton de défi et une expiration. Pour un tag qui ne reçoit rien, le jeton est
- * un leurre ({@link decoyDiscordChallenge}) qu'aucune ligne ne désigne : la
- * vérification le refuse comme un code faux.
- */
-async function issueCode(handle: string) {
-  const discordId = await resolveDiscordUser(handle);
-
-  // Plafonné sur le compte visé, et non sur l'appelant : chaque appel envoie
-  // un message privé à quelqu'un et remet en jeu un code neuf. Dépassé, il
-  // n'envoie rien mais **répond pareil** : un 429 dirait que le tag existe.
-  if (enforceRateLimit(DISCORD_CODE_REQUEST_RULE, discordId)) {
-    return challengeReply(decoyDiscordChallenge());
-  }
-
-  // Le tag part avec le défi : c'est lui qui sera enregistré (non certifié)
-  // si le code revient juste (`consumeDiscordLoginChallenge`). Un identifiant
-  // numérique n'en est pas un, `normalizeDiscordHandle` le laisse tomber.
-  let challenge: DiscordChallenge;
-  try {
-    challenge = await createDiscordLoginChallenge(discordId, handle, "login");
-  } catch (error) {
-    if ((error as Error).message === "DISCORD_LOGIN_CODES_PAUSED") alertLoginCodeVolume(0, true);
-    throw error;
-  }
-  alertLoginCodeVolume(challenge.siteLoginCodesToday, false);
-  sendCodeInBackground(discordId, challenge);
-
-  // **Ni l'identifiant Discord, ni l'existence d'un compte du site.** Le jeton
-  // du défi ne désigne personne — et, imprévisible, il ne se devine pas pour
-  // brûler le code d'autrui —, l'identifiant n'étant relu qu'une fois le code
-  // juste (`consumeDiscordLoginChallenge`).
-  return challengeReply(challenge);
 }

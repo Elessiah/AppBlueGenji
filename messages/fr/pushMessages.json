@@ -295,8 +295,8 @@
   },
   "loginCodeAlert": {
     "titleThreshold": "Afflux de codes de connexion",
-    "bodyThreshold": "{count} codes de connexion Discord demandés en 24 h : possible tentative de devinette en masse.",
+    "bodyThreshold": "{count} comptes ont reçu un code de connexion Discord en 24 h : possible tentative de devinette en masse.",
     "titlePaused": "Connexion par code fermée",
-    "bodyPaused": "Plafond de {count} codes en 24 h atteint : la connexion par code Discord est fermée jusqu'à ce que la journée glissante se vide. Les boutons de connexion restent ouverts."
+    "bodyPaused": "Plafond de {count} comptes en 24 h atteint : la connexion par code Discord est fermée jusqu'à ce que la journée glissante se vide. Les boutons de connexion restent ouverts."
   }
 }

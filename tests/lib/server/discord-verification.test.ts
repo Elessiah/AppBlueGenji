@@ -148,7 +148,7 @@ beforeEach(() => {
   createChallengeMock.mockResolvedValue({
     challengeId: 77,
     challengeToken: "t".repeat(32),
-    siteLoginCodesToday: 0,
+    siteLoginAccountsToday: 0,
     code: "123456",
     expiresAt: new Date("2026-09-20T12:10:00Z"),
   });
@@ -508,7 +508,7 @@ describe("startDiscordVerification — le garde d'avant-envoi", () => {
     const order: string[] = [];
     createChallengeMock.mockImplementation(async () => {
       order.push("défi");
-      return { challengeId: 77, challengeToken: "t".repeat(32), code: "123456", expiresAt: new Date(), siteLoginCodesToday: 0 };
+      return { challengeId: 77, challengeToken: "t".repeat(32), code: "123456", expiresAt: new Date(), siteLoginAccountsToday: 0 };
     });
     sendMock.mockImplementation(async () => {
       order.push("envoi");
