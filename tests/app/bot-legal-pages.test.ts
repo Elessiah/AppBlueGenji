@@ -50,6 +50,13 @@ const DOCS: [string, BilingualDoc][] = [
   ["Privacy Policy", PRIVACY_POLICY],
 ];
 
+// Entrées lues par plusieurs blocs ci-dessous (registre T08, avis de changement PQ-BOT-1 FR et EN).
+const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
+const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
+const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
+const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
+
 describe("bot legal content is fully bilingual", () => {
   it.each(DOCS)("%s exposes both fr and en variants", (_name, doc) => {
     expect(doc.fr).toBeDefined();
@@ -249,7 +256,6 @@ describe("route pages wire the right documents", () => {
 
 describe("bot legal content matches the bot's code and the association", () => {
   const LANGS = ["fr", "en"] as const;
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
   it.each(DOCS)("%s names the association as controller, with its seat, in both languages", (_name, doc) => {
     for (const lang of LANGS) {
@@ -702,7 +708,6 @@ describe("politique du bot — avis « Match retiré », AutoMod et bases (LEGAL
 });
 
 describe("politique du bot — sauvegardes deux fois par semaine (BACKUP-SCHEDULE)", () => {
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
   it("dit dimanche et mardi soir, en français comme en anglais", () => {
     expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la base du Bot est sauvegardée deux fois par semaine (dimanche et mardi soir), chiffrée,");
@@ -920,11 +925,6 @@ describe("politique du bot — salons vocaux d'équipe (EF-43, registre T18)", (
 
 // PQ-BOT-1, revue 2 : lecteurs des rappels, quotas et journaux déclarés en français et en anglais.
 describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
-  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
-  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
-  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
-  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
   it("declares who reads the membership reminders, in the policy", () => {
     expect(flatOf(PRIVACY_POLICY, "fr")).toContain("que par le staff du serveur où ils ont été enregistrés, et par le titulaire du Bot et la présidence de l'association pour tous les serveurs");
@@ -973,11 +973,6 @@ describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
 
 // PQ-BOT-1, revue 3 : /adhesion-perimee compte toujours ; ce que /ban-list affiche, au registre.
 describe("PQ-BOT-1 — review 3 legal wording", () => {
-  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
-  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
-  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
-  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
 
   it("counts /adhesion-perimee in the quota even with its default text, FR and EN", () => {
     expect(JSON.stringify(PRIVACY_POLICY.fr)).toContain("à un membre : **/adhesion-perimee**, même avec son texte par défaut,");
@@ -1023,11 +1018,6 @@ describe("PQ-BOT-1 — review 3 legal wording", () => {
 
 // PQ-BOT-1, revue de sécurité 1 : quota étendu, plafond tous serveurs, mémoire des refus, finalité anti-abus.
 describe("PQ-BOT-1 — security review 1 legal wording", () => {
-  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
-  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
-  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
-  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
 
   it("policy_quotaCommands_listsContactAdminServerBroadcastAndAttachment", () => {
     expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**/contact-admin-server**");
@@ -1066,11 +1056,6 @@ describe("PQ-BOT-1 — security review 1 legal wording", () => {
 
 // PQ-BOT-1, décision D118 (2026-12-07) : /unban réservée au staff BlueGenji.
 describe("bot /unban reserved for the association's staff", () => {
-  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
-  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
-  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
-  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
 
   it("says in the terms, FR and EN, that only the association's staff lifts an exclusion", () => {
     expect(JSON.stringify(TERMS_OF_SERVICE.fr)).toContain("Seul le staff de l'association lève une exclusion, par la commande **/unban** : le titulaire du Bot et la présidence de l'association, depuis tout serveur où le Bot est installé");
@@ -1123,11 +1108,6 @@ describe("bot /unban reserved for the association's staff", () => {
 // PQ-BOT-1, revue juridique 1 : l'auteur d'un rappel n'est jamais affiché,
 // commandes de serveur seulement, durées en mémoire listées en section 03.
 describe("bot PQ-BOT-1 legal review 1", () => {
-  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
-  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
-  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
-  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
-  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
 
   it("reminderChange_frAndEn_doNotClaimAuthorShown", () => {
     const fr = (change?.details ?? []).join(" ");
