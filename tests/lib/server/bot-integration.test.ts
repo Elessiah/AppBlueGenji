@@ -93,6 +93,7 @@ describe("bot-integration", () => {
     const error = await sendDiscordLoginCode("123456789", "123456", null, "login").catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(BotDeliveryUnknownError);
+    expect((error as BotDeliveryUnknownError).timedOut).toBe(true);
     expect((error as Error).message).toBe("BOT_INTERNAL_UNREACHABLE");
   });
 
@@ -120,6 +121,7 @@ describe("bot-integration", () => {
     const error = await sendDiscordLoginCode("123456789", "7K3QX9MD", null, "login").catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(BotDeliveryUnknownError);
+    expect((error as BotDeliveryUnknownError).timedOut).toBe(false);
   });
 
   it("sendDiscordLoginCode_connectionRefusedCause_throwsPlainUnreachable", async () => {
@@ -731,7 +733,7 @@ describe("assertBotReadyForLoginCode", () => {
     const stale = assertBotReadyForLoginCode();
     resetBotReadyCache();
     probe.answer?.(health(200, "ok"));
-    await stale;
+    await expect(stale).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
     fetchMock.mockImplementationOnce(async () => health(200, "ok"));
 
     await assertBotReadyForLoginCode();
@@ -748,7 +750,7 @@ describe("assertBotReadyForLoginCode", () => {
     resetBotReadyCache();
     const fresh = assertBotReadyForLoginCode();
     probes.stale?.(health(200, "ok"));
-    await stale;
+    await expect(stale).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
 
     const joined = assertBotReadyForLoginCode();
     probes.fresh?.(health(200, "ok"));
@@ -766,6 +768,35 @@ describe("assertBotReadyForLoginCode", () => {
 
     await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("assertBotReadyForLoginCode_resetDuringProbe_joinedCallerRejects", async () => {
+    // Un envoi trouve le bot injoignable pendant la sonde : qui l'attendait
+    // ne lit pas « prêt » d'une sonde devenue caduque.
+    const probe: { answer?: (response: Response) => void } = {};
+    jest.spyOn(global, "fetch").mockImplementationOnce(
+      () => new Promise<Response>((resolve) => { probe.answer = resolve; }),
+    );
+    const first = assertBotReadyForLoginCode();
+    const joined = assertBotReadyForLoginCode();
+    resetBotReadyCache();
+    probe.answer?.(health(200, "ok"));
+
+    await expect(joined).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+    await expect(first).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+  });
+
+  it("resolveDiscordUser_siteTimeout_keepsReadyCache", async () => {
+    // Le site cesse d'attendre un bot lent — surtout sur un tag absent :
+    // le contrôle « prêt » n'en est pas oublié, la demande suivante ne trahit rien.
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementationOnce(async () => health(200, "ok"));
+    await assertBotReadyForLoginCode();
+    fetchMock.mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"));
+    await expect(resolveDiscordUser("keryan")).rejects.toThrow("BOT_RESOLVE_TIMEOUT");
+
+    await assertBotReadyForLoginCode();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("resolveDiscordUser_bot504_keepsReadyCache", async () => {

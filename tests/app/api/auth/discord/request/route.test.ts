@@ -271,9 +271,9 @@ describe("POST /api/auth/discord/request", () => {
     warn.mockRestore();
   });
 
-  it("POST_sendDeliveryUnknown_forgetsBotReadyCache", async () => {
+  it("POST_sendDeliveryUnknownConnectionCut_forgetsBotReadyCache", async () => {
     jest.mocked(resetBotReadyCache).mockClear();
-    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new BotDeliveryUnknownError());
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new BotDeliveryUnknownError(false));
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
 
     await POST(buildRequest({ discordId: DISCORD_ID }));
@@ -283,7 +283,20 @@ describe("POST /api/auth/discord/request", () => {
     warn.mockRestore();
   });
 
-  it("POST_resolveTimeout504_keepsBotReadyCache", async () => {
+  it("POST_sendDeliveryUnknownTimedOut_keepsBotReadyCache", async () => {
+    // Un envoi lent ne frappe qu'un membre : l'oubli trahirait son tag.
+    jest.mocked(resetBotReadyCache).mockClear();
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new BotDeliveryUnknownError(true));
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await POST(buildRequest({ discordId: DISCORD_ID }));
+    await flushBackground();
+
+    expect(resetBotReadyCache).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("POST_resolveTimeoutCode_keepsBotReadyCache", async () => {
     jest.mocked(resetBotReadyCache).mockClear();
     jest.mocked(resolveDiscordUser).mockRejectedValue(new Error("BOT_RESOLVE_TIMEOUT"));
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);

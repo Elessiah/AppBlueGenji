@@ -253,10 +253,14 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
       signal: AbortSignal.timeout(BOT_LOGIN_FETCH_TIMEOUT_MS),
     });
   } catch (error) {
-    // Aucune réponse du tout (pas même le `504` que le bot rend lui-même à
-    // son échéance) : bot arrêté ou figé, le contrôle « prêt » gardé est oublié.
-    resetBotReadyCache();
-    throw new Error(resolveFailureCode(error));
+    // Connexion refusée ou coupée : bot arrêté, le contrôle « prêt » gardé est
+    // oublié — pour tout tag, la panne étant la même pour tous. Un délai dépassé
+    // côté site, lui, ne l'oublie pas : un bot lent tarde surtout sur un tag
+    // absent (balayage complet), et l'oubli trahirait ce tag par la durée (ou
+    // le refus) de la demande suivante.
+    const code = resolveFailureCode(error);
+    if (code === "BOT_INTERNAL_UNREACHABLE") resetBotReadyCache();
+    throw new Error(code);
   }
 
   if (response.ok) {
@@ -312,6 +316,9 @@ export async function assertBotReadyForLoginCode(now: number = Date.now()): Prom
   // dizaines de ms, sa file ne doit pas grossir de nos contrôles). Les appels
   // simultanés partagent la même sonde ; un échec n'est **jamais** gardé.
   if (readyUntil > now) return;
+  // Génération à l'entrée : un oubli survenu pendant la sonde (un envoi a
+  // trouvé le bot injoignable) rend caduc son succès, pour qui l'attendait aussi.
+  const joinedGeneration = readyGeneration;
   if (!inflightHealthCheck) {
     // Une sonde partie avant un `resetBotReadyCache` ne remet pas le bot
     // « prêt » et n'efface pas la sonde qui l'a remplacée.
@@ -326,6 +333,7 @@ export async function assertBotReadyForLoginCode(now: number = Date.now()): Prom
     inflightHealthCheck = probe;
   }
   await inflightHealthCheck;
+  if (joinedGeneration !== readyGeneration) throw new Error("BOT_INTERNAL_UNREACHABLE");
 }
 
 /** Durée pendant laquelle un bot vu prêt n'est pas resondé. */
@@ -374,7 +382,11 @@ async function probeBotReadyForLoginCode(): Promise<void> {
  * peut-être un code juste.
  */
 export class BotDeliveryUnknownError extends Error {
-  constructor() {
+  /**
+   * @param timedOut `true` quand le site a cessé d'attendre (bot vivant mais
+   *   lent) ; `false` pour une connexion coupée en route (bot tombé).
+   */
+  constructor(readonly timedOut = false) {
     super("BOT_INTERNAL_UNREACHABLE");
     this.name = "BotDeliveryUnknownError";
   }
@@ -414,7 +426,8 @@ export async function sendDiscordLoginCode(
     // l'envoi : `ECONNRESET`, socket fermée) : la requête est partie, le
     // message privé peut-être aussi. Refus de connexion, hôte inconnu : rien
     // n'est parti (`failedBeforeSending`).
-    if (isTimeoutError(error) || !failedBeforeSending(error)) throw new BotDeliveryUnknownError();
+    if (isTimeoutError(error)) throw new BotDeliveryUnknownError(true);
+    if (!failedBeforeSending(error)) throw new BotDeliveryUnknownError(false);
     throw new Error("BOT_INTERNAL_UNREACHABLE");
   }
 

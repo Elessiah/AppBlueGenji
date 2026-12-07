@@ -103,10 +103,11 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
  * répond vite ; le travail en base qui suit la place n'a pas de délai, et une
  * base lente peut repousser l'envoi au-delà, hors de la file.
  *
- * Un bot injoignable pendant l'émission, ou un envoi coupé en route, oublie le
- * contrôle « prêt » gardé quelques secondes (`resetBotReadyCache`) : la
- * demande suivante le resonde, et se voit refuser (`BOT_INTERNAL_UNREACHABLE`)
- * plutôt que dire « envoyé ».
+ * Un bot injoignable pendant l'émission (connexion refusée, ou coupée en
+ * route) oublie le contrôle « prêt » gardé quelques secondes
+ * (`resetBotReadyCache`) : la demande suivante le resonde, et se voit refuser
+ * (`BOT_INTERNAL_UNREACHABLE`) plutôt que dire « envoyé ». Un délai dépassé
+ * (bot vivant mais lent) ne l'oublie pas : il ne frappe que certains tags.
  *
  * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
  * qui désignent une personne.
@@ -152,12 +153,14 @@ async function issueCodeAfterReply(handle: string, challengeToken: string, deadl
       await discardDiscordChallenge(issued.challenge.challengeId).catch(() => undefined);
     }
     const code = deliveryUnknown ? "BOT_SEND_TIMEOUT" : issueFailureCode(error);
-    // Bot injoignable, ou envoi coupé en route (bot redémarré, délai dépassé) :
-    // la demande suivante le resonde. Une recherche sans réponse du tout l'a
-    // déjà fait (`resolveDiscordUser`) ; un `504` du bot, lui, vient d'un bot
-    // vivant dont des serveurs tardent — et plus souvent pour un tag absent :
-    // il ne change rien au contrôle, qui ne trahit ainsi aucun tag.
-    if (deliveryUnknown || code === "BOT_INTERNAL_UNREACHABLE") resetBotReadyCache();
+    // Bot injoignable, ou envoi coupé en route (bot redémarré) : la demande
+    // suivante le resonde — une panne la même pour tout tag. Une recherche
+    // refusée à la connexion l'a déjà fait (`resolveDiscordUser`). Un délai
+    // dépassé (recherche ou envoi) ou un `504` du bot viennent d'un bot vivant
+    // mais lent, plus souvent pour un tag absent (recherche) ou pour un seul
+    // membre (envoi) : ils ne changent rien au contrôle, qui ne trahit aucun tag.
+    const connectionLost = deliveryUnknown ? !(error as BotDeliveryUnknownError).timedOut : code === "BOT_INTERNAL_UNREACHABLE";
+    if (connectionLost) resetBotReadyCache();
     // Les issues ordinaires d'un tag absent ou d'un compte plafonné ne sont pas
     // des pannes : seules les autres laissent une trace. Une recherche expirée
     // en laisse une : un bot lent ne se voit nulle part ailleurs, le joueur
