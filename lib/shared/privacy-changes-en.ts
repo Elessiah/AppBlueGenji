@@ -1286,6 +1286,14 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
       "Along the way, the bot's privacy policy, its terms of service and record T08 of the register also mention direct messages the site already had the bot deliver (scheduling deadlines, new match, prod notices, cast and referee schedule notices, messages from a tournament's staff, logo restored notices). For these messages already delivered, only one thing changes in what is sent: scheduling deadline messages now go only to accounts with a certified Discord tag, like the other match messages and as the “Match Discord direct messages” paragraph already said. Record T21 of the register also mentions the comparison of posts with alerts, and lists the holders of an alert among its recipients; record T12 (push notifications) counts the “Recruitment post alerts” topic among its purposes.",
     ],
   },
+  "2026-12-liste-des-exclusions-du-bot-restreinte": {
+    linkLabels: ["Read record T08 of the register"],
+    title: "Discord bot: exclusion list reserved for staff",
+    summary: "The list of exclusions from the Discord bot's network (/ban-list: usernames, moderator, reason, date) can no longer be read by the administrators of any server where the bot is installed, only by the association's staff.",
+    details: [
+      "Who reads it now: the bot's owner and the association's presidency, and the administrators (or holders of the bot administration role) of the association's servers, from those servers. The administrators of other servers still issue and lift exclusions, without reading the list. Nothing else changes: neither what is kept nor for how long.",
+    ],
+  },
 };
 
 /**

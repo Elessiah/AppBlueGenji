@@ -99,7 +99,7 @@ import { PLANNING_HISTORY_WEEKS, PLANNING_RETENTION_DAYS } from "@/lib/shared/pl
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
 
 /** Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification. */
-export const REGISTER_UPDATED_AT = "2026-11-29";
+export const REGISTER_UPDATED_AT = "2026-12-08";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et
@@ -1113,8 +1113,8 @@ const ACTIVITIES = registerActivities({
         "Members of the association's Discord server, who read the announcement of streamed matches in the #live channel (processing activity T16)"),
       frEn("Modérateurs du serveur Discord de l'association, si une règle AutoMod de Discord bloque ou signale une annonce #live (traitement T16)",
         "Moderators of the association's Discord server, if a Discord AutoMod rule blocks or flags a #live announcement (processing activity T16)"),
-      frEn("Administrateurs de tout serveur où le bot est installé (y compris un serveur créé pour l'y inviter) et titulaires du rôle d'administration du bot (/set-bot-admin), pour la liste des exclusions du réseau (/ban-list, réponse visible du seul demandeur) — l'exclusion vaut pour tout le réseau, chaque serveur doit savoir qui ne peut plus y publier",
-        "Administrators of any server where the bot is installed (including a server created to invite it there) and holders of the bot administration role (/set-bot-admin), for the network's list of exclusions (/ban-list, reply visible only to the requester) — the exclusion applies to the whole network, each server must know who can no longer post there"),
+      frEn("Titulaire du bot et présidence de l'association, administrateurs des serveurs de l'association et titulaires du rôle d'administration du bot (/set-bot-admin) de ces serveurs, depuis ces serveurs, pour la liste des exclusions du réseau (/ban-list, réponse visible du seul demandeur) — les administrateurs des autres serveurs prononcent et lèvent les exclusions sans lire la liste",
+        "The bot's owner and the association's presidency, administrators of the association's servers and holders of the bot administration role (/set-bot-admin) on those servers, from those servers, for the network's list of exclusions (/ban-list, reply visible only to the requester) — the administrators of other servers issue and lift exclusions without reading the list"),
       frEn("Discord (plateforme d'exécution)", "Discord (execution platform)"),
     ],
     transfers: [

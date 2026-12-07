@@ -2434,6 +2434,23 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
       "Au passage, la politique de confidentialité du bot, ses conditions d'utilisation et la fiche T08 du registre citent aussi des messages privés que le site faisait déjà remettre par le bot (dates butoirs de planification, nouveau match, avis de prod, avis du planning des casts et arbitres, messages du staff d'un tournoi, avis de logo rétabli). Pour ces messages déjà remis, une seule chose change dans ce qui est envoyé : les messages de date butoir de planification ne partent plus qu'aux comptes dont le tag Discord est certifié, comme les autres messages de match et comme le disait déjà le paragraphe « Messages privés Discord de match ». La fiche T21 du registre cite aussi la comparaison des annonces aux alertes, et les titulaires d'une alerte parmi ses destinataires ; la fiche T12 (notifications push) compte le sujet « Alertes d'annonces de recrutement » parmi ses finalités.",
     ],
   },
+  {
+    // PQ-BOT-1 — `/ban-list` du bot réservée au staff de l'association
+    // (blueGenjiBot, `commandsHandlers/ban/banlist.ts`) : registre T08,
+    // politique du bot. /rgpd ne décrit pas les lecteurs de la liste. Datée
+    // comme `REGISTER_UPDATED_AT` — tout avancer ensemble si la mise en ligne
+    // glisse.
+    id: "2026-12-liste-des-exclusions-du-bot-restreinte",
+    publishedAt: "2026-12-08",
+    title: "Bot Discord : liste des exclusions réservée au staff",
+    links: [
+      { href: "/rgpd/registre#t08", label: "Lire la fiche T08 du registre" },
+    ],
+    summary: "La liste des exclusions du réseau du bot Discord (/ban-list : pseudos, modérateur, motif, date) n'est plus lisible par les administrateurs de tout serveur où le bot est installé, mais seulement par le staff de l'association.",
+    details: [
+      "Qui la lit désormais : le titulaire du bot et la présidence de l'association, et les administrateurs (ou titulaires du rôle d'administration du bot) des serveurs de l'association, depuis ces serveurs. Les administrateurs des autres serveurs prononcent et lèvent toujours les exclusions, sans lire la liste. Rien d'autre ne change : ni ce qui est gardé, ni sa durée.",
+    ],
+  },
 ];
 
 /** Fuseau des dates de publication : celui de l'association. */
