@@ -268,8 +268,8 @@ describe("entrée PRIVACY_CHANGES de la version 11", () => {
 });
 
 describe("documents du bot — D47 et reprise d'équipe", () => {
-  it("botDocs_bothDocuments_bothDated28November2026FrAndEn", () => {
-    expect([TERMS_OF_SERVICE.fr.lastUpdated, TERMS_OF_SERVICE.en.lastUpdated]).toEqual(["29 novembre 2026", "29 November 2026"]);
+  it("botDocs_bothDocuments_bothDated8December2026FrAndEn", () => {
+    expect([TERMS_OF_SERVICE.fr.lastUpdated, TERMS_OF_SERVICE.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
     expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
   });
 
