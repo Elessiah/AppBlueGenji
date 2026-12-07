@@ -952,21 +952,21 @@ describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
     expect((t08En?.subPurposes ?? []).join(" ")).toContain("the full list of exclusions is read by the association's staff only");
     expect((t08En?.dataCategories ?? []).join(" ")).toContain("a staff-only membership command, /ban-list or /load-adhesion-files without the right to (server logs only");
     expect((t08En?.dataCategories ?? []).join(" ")).toContain("Staff direct-message quota");
-    expect((t08En?.retention ?? []).join(" ")).toContain("Staff direct-message quota: in memory only, one hour at most");
+    expect((t08En?.retention ?? []).join(" ")).toContain("Staff direct-message quota: in memory only, until one hour after the author's last send");
     expect((t08En?.recipients ?? []).join(" ")).toContain("who read and delete these reminders");
   });
 
   it("states the T08 reminder readers and quota in French", () => {
     expect((t08Fr?.recipients ?? []).join(" ")).toContain("qui lisent et suppriment ces rappels");
-    expect((t08Fr?.retention ?? []).join(" ")).toContain("Quota des messages privés du staff : en mémoire seulement, une heure au plus");
+    expect((t08Fr?.retention ?? []).join(" ")).toContain("Quota des messages privés du staff : en mémoire seulement, jusqu'à une heure après le dernier envoi de l'auteur");
   });
 
   it("announces the reminder readers and the quotas in the change notice, French and English", () => {
     expect((change?.details ?? []).join(" ")).toContain("Rappels d'adhésion programmés");
-    expect((change?.details ?? []).join(" ")).toContain("10 messages remis et 20 essais par heure");
+    expect((change?.details ?? []).join(" ")).toContain("10 envois remis et 20 essais par heure ; un envoi à un rôle, 50 membres au plus, compte pour un");
     expect((change?.details ?? []).join(" ")).not.toContain("Le reste ne change pas");
     expect(changeEn.details.join(" ")).toContain("Scheduled membership reminders");
-    expect(changeEn.details.join(" ")).toContain("10 delivered messages and 20 attempts per hour");
+    expect(changeEn.details.join(" ")).toContain("10 delivered sends and 20 attempts per hour; a send to a role, 50 members at most, counts as one");
     expect(changeEn.details.join(" ")).not.toContain("Nothing else changes");
   });
 });
@@ -976,6 +976,7 @@ describe("PQ-BOT-1 — review 3 legal wording", () => {
   const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
   const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
   const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
+  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
   const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
 
   it("counts /adhesion-perimee in the quota even with its default text, FR and EN", () => {
@@ -990,5 +991,32 @@ describe("PQ-BOT-1 — review 3 legal wording", () => {
   it("lists the excluded user's Discord ID among what /ban-list shows, in the register", () => {
     expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("date et identifiant Discord de l'exclu affichés par /ban-list");
     expect((t08En?.dataCategories ?? []).join(" ")).toContain("date and the excluded user's Discord ID displayed by /ban-list");
+  });
+  it("change notice gives the quota retention from the last send, French and English", () => {
+    expect((change?.details ?? []).join(" ")).toContain("jusqu'à une heure après son dernier envoi");
+    expect((change?.details ?? []).join(" ")).not.toContain("une heure au plus");
+    expect(changeEn.details.join(" ")).toContain("until one hour after their last send");
+    expect(changeEn.details.join(" ")).not.toContain("one hour at most");
+  });
+
+  it("discloses the cap of 5 recurring reminders in the notice, register and policy", () => {
+    expect((change?.details ?? []).join(" ")).toContain("5 rappels récurrents à texte personnalisé en message privé par serveur");
+    expect(changeEn.details.join(" ")).toContain("5 recurring custom-text direct-message reminders per server");
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("5 rappels récurrents à texte personnalisé en message privé par serveur");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("a send to a role counts as one");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("limiter chaque auteur à 5 rappels récurrents à texte personnalisé en message privé par serveur");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("limit each author to 5 recurring custom-text direct-message reminders per server");
+  });
+
+  it("states in the policy that a role send counts once and the custom expiry text is outside the quota", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("un envoi à un rôle (50 membres au plus) compte pour un");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Il oublie l'auteur une heure après son dernier envoi");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("a send to a role (50 members at most) counts as one");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("goes out later with the reminder, outside the quota");
+  });
+
+  it("change summary names only the excluded user's ID, French and English", () => {
+    expect(change?.summary).toContain("identifiant de l'exclu, modérateur");
+    expect(changeEn.summary).toContain("excluded user's ID, moderator");
   });
 });
