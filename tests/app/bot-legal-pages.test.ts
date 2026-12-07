@@ -952,13 +952,13 @@ describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
     expect((t08En?.subPurposes ?? []).join(" ")).toContain("only the association's staff reads the full list of exclusions");
     expect((t08En?.dataCategories ?? []).join(" ")).toContain("a staff-only membership command, /ban-list, /unban or /load-adhesion-files without the right to (server logs only");
     expect((t08En?.dataCategories ?? []).join(" ")).toContain("Staff sending quota");
-    expect((t08En?.retention ?? []).join(" ")).toContain("Staff sending quota: in memory only, until one hour after the author's last send");
+    expect((t08En?.retention ?? []).join(" ")).toContain("Staff sending quota: in memory only, until one hour after the author's last send or send attempt");
     expect((t08En?.recipients ?? []).join(" ")).toContain("who read and delete these reminders");
   });
 
   it("states the T08 reminder readers and quota in French", () => {
     expect((t08Fr?.recipients ?? []).join(" ")).toContain("qui lisent et suppriment ces rappels");
-    expect((t08Fr?.retention ?? []).join(" ")).toContain("Quota des envois du staff : en mémoire seulement, jusqu'à une heure après le dernier envoi de l'auteur");
+    expect((t08Fr?.retention ?? []).join(" ")).toContain("Quota des envois du staff : en mémoire seulement, jusqu'à une heure après le dernier envoi ou essai d'envoi de l'auteur");
   });
 
   it("announces the reminder readers and the quotas in the change notice, French and English", () => {
@@ -1157,10 +1157,40 @@ describe("bot PQ-BOT-1 legal review 1", () => {
   });
 
   it("retention_staffQuotaAndRefusedId_listedInSection03", () => {
-    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Quota des envois du staff** (identifiant Discord de l'auteur et heure de ses envois) : en mémoire seulement, jusqu'à une heure après son dernier envoi");
-    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Staff sending quota** (the author's Discord ID and the time of their sends): in memory only, until one hour after their last send");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Quota des envois du staff** (identifiant Discord de l'auteur et heure de ses envois et essais d'envoi) : en mémoire seulement, jusqu'à une heure après son dernier envoi ou essai d'envoi,");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Staff sending quota** (the author's Discord ID and the time of their sends and send attempts): in memory only, until one hour after their last send or send attempt,");
     expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Compte refusé par une commande réservée au staff** : son identifiant Discord est tenu en mémoire une minute");
     expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Account refused by a staff-only command**: its Discord ID is held in memory for one minute");
+  });
+
+  it("staffQuota_attemptsKeepTheAuthor_frAndEnEverywhere", () => {
+    const changeFr = (change?.details ?? []).join(" ");
+    expect(changeFr).toContain("l'heure de ses envois et essais d'envoi, jusqu'à une heure après son dernier envoi ou essai d'envoi");
+    expect(changeEn.details.join(" ")).toContain("the time of their sends and send attempts, until one hour after their last send or send attempt");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("Il oublie l'auteur une heure après son dernier envoi ou essai d'envoi ;");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("It forgets the author one hour after their last send or send attempt;");
+    expect((t08Fr?.dataCategories ?? []).join(" ")).toContain("heure de ses envois et essais d'envoi, en mémoire seulement");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("the time of their sends and send attempts, in memory only");
+    for (const lang of ["fr", "en"] as const) {
+      expect(flatOf(PRIVACY_POLICY, lang)).not.toMatch(/après son dernier envoi(?! ou essai)|after their last send(?! or send attempt)/);
+    }
+  });
+
+  it("refusedAccount_logLimit_perAccountAndCommand", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("qu'une ligne au plus par compte et par commande chaque minute");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("at most one line per account and command each minute");
+    expect(flatOf(PRIVACY_POLICY, "fr")).not.toContain("qu'une ligne par minute");
+    expect(flatOf(PRIVACY_POLICY, "en")).not.toContain("one line a minute");
+  });
+
+  it("reminderReaders_policySection02_authorNotShown", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("réponse visible du seul demandeur ; l'auteur n'y est pas affiché) que par le staff");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("reply visible only to the person who asked; the author is not shown) only by the staff");
+  });
+
+  it("banListChange_ownerPresidencyScope_frAndEn", () => {
+    expect((change?.details ?? [])[0]).toContain("la présidence de l'association, depuis tout serveur où le bot est installé, et les administrateurs");
+    expect(changeEn.details[0]).toContain("the association's presidency, from any server where the bot is installed, and the administrators");
   });
 
   it("recipients_reminderReaders_listed", () => {
