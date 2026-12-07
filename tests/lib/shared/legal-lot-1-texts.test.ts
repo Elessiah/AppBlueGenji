@@ -31,7 +31,7 @@ describe("rectificatif hébergement, courriel et push (LEGAL-LOT-1)", () => {
     // les statistiques de fréquentation détaillées (STATS-PAGE, 2026-11-18), l'empreinte
     // perceptuelle des avatars bloqués (EF-72, 2026-11-19), « Tester mes MP » et
     // les rôles de plateforme (DEVDOC-PAGE, 2026-11-20).
-    expect(PRIVACY_CHANGES.at(-27)?.id).toBe(ID);
+    expect(PRIVACY_CHANGES.at(-28)?.id).toBe(ID);
   });
 
   it("rectificatifHebergement_hosting_saysNoProviderNoContractHetznerProcessorFrAndEn", () => {
@@ -110,7 +110,7 @@ describe("politique du bot (LEGAL-LOT-1)", () => {
   });
 
   it("botPrivacyPolicy_lastUpdated_datedWithLatestChange", () => {
-    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["29 novembre 2026", "29 November 2026"]);
+    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
   });
 });
 
