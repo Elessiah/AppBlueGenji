@@ -45,6 +45,7 @@
  */
 
 import { PLANNING_RETENTION_DAYS } from "@/lib/shared/planning";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
 import { DM_TEST_HOURLY_LIMIT } from "@/lib/shared/discord-dm-test";
 import { PLAYER_VIEW_MAX_HOURS } from "@/lib/shared/player-view";
@@ -2458,6 +2459,20 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
       "Rappels d'adhésion programmés (qui est visé, texte, cadence, prochain envoi ; l'auteur n'y est pas affiché) : jusqu'ici lisibles par tout membre d'un serveur de l'association (/show-rappel-adhesion), ils ne sont plus lus et supprimés que par le staff du serveur où ils ont été enregistrés, et par le titulaire du bot et la présidence de l'association pour tous les serveurs.",
       "Quand le staff fait écrire le bot à d'autres (en message privé : /adhesion-perimee, même avec son texte par défaut, tout envoi de /get-adhesion à un membre ou à un rôle, /adhesion-valide avec un texte personnalisé ou une pièce jointe ; aux administrateurs d'un serveur : /contact-admin-server ; dans tous les salons partenaires : /broadcast), le bot garde en mémoire l'identifiant Discord de l'auteur et l'heure de ses envois et essais d'envoi, jusqu'à une heure après son dernier envoi ou essai d'envoi, pour les limiter (10 envois remis et 20 essais par heure ; un envoi à un rôle, 50 membres au plus, aux administrateurs d'un serveur ou à tous les salons partenaires compte pour un ; le texte de péremption personnalisé de /adhesion-valide part plus tard avec le rappel, hors quota) ; rien n'est enregistré. Les recherches /scrim et /recrute déjà enregistrées (auteur, date) servent aussi à limiter chaque auteur à une recherche toutes les dix minutes par commande, et les rappels d'adhésion déjà enregistrés (auteur, cadence) à limiter chaque auteur à 5 rappels récurrents (quels que soient leur texte et leur cible), tous serveurs confondus. Ces limites reposent sur l'intérêt légitime de l'association (sécurité du service, prévention des envois abusifs au nom du bot).",
       "Par ailleurs, quand un compte lance sans en avoir le droit une commande d'adhésion réservée au staff, /ban-list, /unban ou /load-adhesion-files, son identifiant Discord est écrit dans les seuls journaux du serveur (gardés selon leur rotation automatique), au plus une ligne par compte et par commande chaque minute (le bot tient pour cela cet identifiant en mémoire une minute) : le salon de journal privé du staff n'en reçoit, au plus, qu'une mention sans identifiant, une par commande toutes les dix minutes. L'identifiant du membre du staff qui change un lien de tournoi (/set-tournoi-lien), jusqu'ici écrit dans ce salon, ne va plus que dans les journaux du serveur. Les messages du salon antérieurs à ce changement peuvent encore citer ces identifiants, jusqu'à leur suppression avec le reste du salon (un an). Rien d'autre n'est enregistré, et aucune durée de conservation ne change.",
+    ],
+  },
+  {
+    // PQ-1 (revue de sécurité) : part de comptes visés par réseau pour la
+    // demande de code Discord (`login-code-network-targets.ts`), registre T02
+    // et T17, /rgpd § journaux. Datée comme `REGISTER_UPDATED_AT` (mise en
+    // ligne) : les avancer ensemble si le déploiement glisse.
+    id: "2026-12-code-discord-part-par-reseau",
+    publishedAt: "2026-12-09",
+    title: "Code de connexion Discord : nombre de comptes visés par réseau",
+    links: [{ href: "/rgpd/registre#t02", label: "Lire la fiche T02 du registre" }],
+    summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de comptes Discord qu'un même réseau peut viser en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures.`,
+    details: [
+      `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /64 en IPv6) et les identifiants Discord des comptes visés depuis lui, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après le premier compte visé ; un redémarrage du site efface tout. Jusqu'ici, l'adresse IP de cette demande n'était gardée que seize minutes, pour ses plafonds de débit, qui ne changent pas. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
     ],
   },
 ];

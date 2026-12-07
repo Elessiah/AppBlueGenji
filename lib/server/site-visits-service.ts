@@ -211,7 +211,7 @@ export async function recordSiteVisit(input: {
     if (!missingSaltReported) {
       missingSaltReported = true;
       console.error(
-        "[site-visits] Ni VISIT_HASH_SALT ni BOT_INTERNAL_TOKEN : les visites ne sont pas comptées " +
+        "[site-visits] VISIT_HASH_SALT absent : les visites ne sont pas comptées " +
           "(une empreinte au sel connu se renverserait par énumération).",
       );
     }

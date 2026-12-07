@@ -26,6 +26,23 @@ export const DISCORD_CODE_ALPHABET = "01234" + "56789" + "ABCDEFGHJKMNPQRSTVWXYZ
 export const DISCORD_CODE_LENGTH = 8;
 
 /**
+ * Longueur maximale d'un tag ou identifiant Discord saisi pour un code de
+ * connexion : un nom d'utilisateur compte 32 caractères au plus, et le bot
+ * refuse au-delà de 64 (une requête de membres trop longue couperait sa
+ * session avec la passerelle).
+ */
+export const DISCORD_HANDLE_MAX_LENGTH = 64;
+
+/**
+ * Comptes Discord distincts qu'un même réseau appelant peut viser par code de
+ * connexion, par fenêtre (`lib/server/users/login-code-network-targets.ts`).
+ * Ici, et non côté serveur, parce que le registre (T02, T17) en cite la durée.
+ */
+export const MAX_LOGIN_CODE_TARGETS_PER_NETWORK = 30;
+/** Fenêtre de cette part, en heures : aussi la durée de garde déclarée. */
+export const LOGIN_CODE_TARGET_WINDOW_HOURS = 3;
+
+/**
  * Longueur maximale de la saisie : le code, plus de quoi tolérer un tiret ou
  * des espaces de regroupement (« 7K3Q-X9MD », « 7K3Q X9MD »).
  */

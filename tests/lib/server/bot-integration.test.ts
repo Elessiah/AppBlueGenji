@@ -105,6 +105,32 @@ describe("bot-integration", () => {
     expect((error as Error).message).toBe("BOT_INTERNAL_UNREACHABLE");
   });
 
+  it("resolveDiscordUser_botQuotaBusy_throwsResolveTimeout", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ error: "BOT_RESOLVE_BUSY" }), { status: 503, headers: { "content-type": "application/json" } }),
+    );
+
+    await expect(resolveDiscordUser("joueur")).rejects.toThrow("BOT_RESOLVE_TIMEOUT");
+  });
+
+  it("sendDiscordLoginCode_socketResetAfterSend_throwsDeliveryUnknown", async () => {
+    // Bot redémarré pendant l'envoi : le message privé a pu partir.
+    jest.spyOn(global, "fetch").mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }));
+
+    const error = await sendDiscordLoginCode("123456789", "7K3QX9MD", null, "login").catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(BotDeliveryUnknownError);
+  });
+
+  it("sendDiscordLoginCode_connectionRefusedCause_throwsPlainUnreachable", async () => {
+    jest.spyOn(global, "fetch").mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
+
+    const error = await sendDiscordLoginCode("123456789", "7K3QX9MD", null, "login").catch((caught: unknown) => caught);
+
+    expect(error).not.toBeInstanceOf(BotDeliveryUnknownError);
+    expect((error as Error).message).toBe("BOT_INTERNAL_UNREACHABLE");
+  });
+
   it("throws BOT_INTERNAL_UNAUTHORIZED on 401", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ error: "UNAUTHORIZED" }), {
@@ -685,6 +711,16 @@ describe("assertBotReadyForLoginCode", () => {
     fetchMock.mockImplementationOnce(async () => health(200, "ok"));
 
     await expect(assertBotReadyForLoginCode()).resolves.toBeUndefined();
+  });
+
+  it("assertBotReadyForLoginCode_concurrentCallsFailingProbe_allRejectNextProbesAgain", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementation(async () => health(503, "down"));
+
+    const results = await Promise.allSettled([assertBotReadyForLoginCode(), assertBotReadyForLoginCode()]);
+    await expect(assertBotReadyForLoginCode()).rejects.toThrow("BOT_INTERNAL_UNREACHABLE");
+
+    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("assertBotReadyForLoginCode_discordOk_resolves", async () => {

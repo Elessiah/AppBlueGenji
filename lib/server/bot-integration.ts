@@ -277,7 +277,12 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
     throw new Error("BOT_RESOLVE_TIMEOUT");
   }
 
-  throw new Error(await safeReadError(response));
+  const upstream = await safeReadError(response);
+  // Quota de recherches du bot atteint (`BOT_RESOLVE_BUSY`, 503) : pour le
+  // joueur, la même issue qu'une recherche expirée — le bot est surchargé,
+  // le tag n'est pas dit introuvable.
+  if (upstream === "BOT_RESOLVE_BUSY") throw new Error("BOT_RESOLVE_TIMEOUT");
+  throw new Error(upstream);
 }
 
 /**
@@ -345,8 +350,9 @@ async function probeBotReadyForLoginCode(): Promise<void> {
 }
 
 /**
- * L'envoi d'un code a **expiré** côté site : le bot a pu écrire le message
- * privé et répondre trop tard. Le code d'erreur reste
+ * L'envoi d'un code a **expiré** côté site, ou sa connexion a été coupée en
+ * route : le bot a pu écrire le message privé et répondre trop tard (ou
+ * tomber avant de répondre). Le code d'erreur reste
  * `BOT_INTERNAL_UNREACHABLE` (les routes le traduisent comme avant) ; la classe
  * dit seulement à l'appelant de **ne pas** effacer le défi — le joueur tient
  * peut-être un code juste.
@@ -388,9 +394,11 @@ export async function sendDiscordLoginCode(
       signal: AbortSignal.timeout(BOT_LOGIN_FETCH_TIMEOUT_MS),
     });
   } catch (error) {
-    // Délai dépassé : la requête est partie, le message privé peut-être aussi.
-    // Refus de connexion : rien n'est parti.
-    if ((error as { name?: unknown } | null)?.name === "TimeoutError") throw new BotDeliveryUnknownError();
+    // Délai dépassé, ou connexion coupée en route (bot redémarré pendant
+    // l'envoi : `ECONNRESET`, socket fermée) : la requête est partie, le
+    // message privé peut-être aussi. Refus de connexion, hôte inconnu : rien
+    // n'est parti (`failedBeforeSending`).
+    if (isTimeoutError(error) || !failedBeforeSending(error)) throw new BotDeliveryUnknownError();
     throw new Error("BOT_INTERNAL_UNREACHABLE");
   }
 

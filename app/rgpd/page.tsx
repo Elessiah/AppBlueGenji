@@ -110,6 +110,7 @@ import {
   GETI_ALERT_MAX_PER_USER,
 } from "@/lib/shared/geti/alerts";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { ExtraScopes } from "./ExtraScopes";
 import styles from "./page.module.css";
 
@@ -484,7 +485,8 @@ function RgpdFr({
           compte, code de connexion Discord, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
           IPv6 /64 et /48 et un condensé court du navigateur), pour en plafonner les requêtes : deux minutes au plus
           après sa dernière requête, trente et une minutes pour un signalement sans compte, seize pour
-          un code Discord, et en outre tant que le direct de la page du bot reste ouvert (même
+          un code Discord (et, pour qu&apos;un même réseau ne vise que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} comptes au plus, ce réseau et les
+          identifiants Discord des comptes visés depuis lui, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après le premier), et en outre tant que le direct de la page du bot reste ouvert (même
           registre, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, fontSize: 13, color: "var(--ink-dim)", fontFamily: "var(--font-mono)", letterSpacing: "0.03em" }}>

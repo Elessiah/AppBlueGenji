@@ -855,6 +855,16 @@ describe("siteLoginCodesPaused", () => {
     expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
   });
 
+  it("siteLoginCodesPaused_queryFails_errorNotCached", async () => {
+    // Une lecture ratée n'est pas gardée : la suivante relit la base.
+    const { trace } = fakeDb(null, 0, true, 0, false, 5);
+    jest.mocked(getDatabase).mockRejectedValueOnce(new Error("ER_CON_COUNT_ERROR"));
+
+    await expect(siteLoginCodesPaused(1_000)).rejects.toThrow("ER_CON_COUNT_ERROR");
+    await expect(siteLoginCodesPaused(1_500)).resolves.toBe(false);
+    expect(trace.filter(({ sql }) => sql.startsWith("SELECT COUNT(DISTINCT"))).toHaveLength(1);
+  });
+
   it("siteLoginCodesPaused_belowCap_false", async () => {
     fakeDb(null, 0, true, 0, false, MAX_SITE_DISCORD_LOGIN_ACCOUNTS_PER_DAY - 1);
 

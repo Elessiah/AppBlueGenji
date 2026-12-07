@@ -41,6 +41,7 @@ import {
 import { DATA_CONTACT_ROLE_EN, REPORT_FORM_NAME_EN, WEB_ACCESS_LOG_FIELDS_EN, monthsEn } from "@/lib/shared/legal-text-en";
 import type { Locale } from "@/lib/shared/locales";
 import { LOGO_QUARANTINE_MONTHS } from "@/lib/shared/logo-quarantine";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { PRIVACY_CHANGES, type PrivacyChange } from "@/lib/shared/privacy-changes";
 import { PUSH_SUBSCRIPTION_RETENTION_DAYS } from "@/lib/shared/push-notifications";
 import { SITE_VISITOR_RETENTION_MONTHS, SITE_VISIT_DETAIL_RETENTION_DAYS } from "@/lib/shared/site-visits";
@@ -1295,6 +1296,14 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
       "Scheduled membership reminders (who is targeted, text, frequency, next sending; the author is not shown): so far readable by any member of an association server (/show-rappel-adhesion), they are now read and deleted only by the staff of the server where they were recorded, and by the bot's owner and the association's presidency for every server.",
       "When the staff has the bot write to others (by direct message: /adhesion-perimee, even with its default text, any /get-adhesion send to a member or role, /adhesion-valide with a custom text or an attached file; to a server's administrators: /contact-admin-server; in every partner channel: /broadcast), the bot keeps in memory the author's Discord ID and the time of their sends and send attempts, until one hour after their last send or send attempt, to limit them (10 delivered sends and 20 attempts per hour; a send to a role, 50 members at most, to a server's administrators or to every partner channel counts as one; the custom expiry text of /adhesion-valide goes out later with the reminder, outside the quota); nothing is recorded. The /scrim and /recrute searches already recorded (author, date) are also used to limit each author to one search every ten minutes per command, and the membership reminders already recorded (author, interval) to limit each author to 5 recurring reminders (whatever their text and target), across all servers. These limits rest on the association's legitimate interest (security of the service, preventing abusive sends in the bot's name).",
       "Also, when an account runs a staff-only membership command, /ban-list, /unban or /load-adhesion-files without the right to, its Discord ID is written only in the server logs (kept according to their automatic rotation), at most one line per account and command each minute (for this the bot holds that ID in memory for one minute): the staff's private log channel gets, at most, a mention without the ID, one per command every ten minutes. The ID of the staff member who changes a tournament link (/set-tournoi-lien), so far written in that channel, now goes only to the server logs. Channel messages older than this change may still quote these IDs, until they are deleted with the rest of the channel (one year). Nothing else is recorded, and no retention period changes.",
+    ],
+  },
+  "2026-12-code-discord-part-par-reseau": {
+    linkLabels: ["Read record T02 of the register"],
+    title: "Discord login code: number of accounts targeted per network",
+    summary: `So that a single caller cannot close code login for the whole site, the site limits to ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of Discord accounts a single network can target in ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours.`,
+    details: [
+      `To do so, it keeps in memory only, never in the database or in a log, the network of whoever requests a code (the IPv4 address, or the /64 prefix in IPv6) and the Discord IDs of the accounts targeted from it, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first account targeted; a restart of the site erases everything. Until now, the IP address of this request was only kept for sixteen minutes, for its rate limits, which do not change. Legal basis: the association's legitimate interest in the security and availability of the service.`,
     ],
   },
 };

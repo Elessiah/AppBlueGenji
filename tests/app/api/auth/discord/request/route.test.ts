@@ -14,12 +14,27 @@ import {
   type DiscordChallenge,
 } from "@/lib/server/users/discord-challenges";
 import { resetRateLimit } from "@/lib/server/rate-limit";
-import { DISCORD_CODE_REQUEST_IP_RULE, DISCORD_CODE_REQUEST_RULE } from "@/lib/server/api-guard";
+import {
+  DISCORD_CODE_ISSUE_NETWORK_RULE,
+  DISCORD_CODE_REQUEST_IP_RULE,
+  DISCORD_CODE_REQUEST_RULE,
+} from "@/lib/server/api-guard";
+import {
+  MAX_LOGIN_CODE_TARGETS_PER_NETWORK,
+  admitLoginCodeTarget,
+  resetLoginCodeTargets,
+} from "@/lib/server/users/login-code-network-targets";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
 import { DISCORD_CODE_ISSUE_WARNING } from "@/lib/server/throttled-warning";
-import { DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
+import { DISCORD_HANDLE_MAX_LENGTH } from "@/lib/shared/discord-code";
+import {
+  DISCORD_CODE_ISSUE_SLOT_FLOOR_MS,
+  DISCORD_CODE_REPLY_FLOOR_MS,
+  DISCORD_CODE_REPLY_JITTER_MS,
+  holdReplyUntil,
+} from "@/lib/server/uniform-reply";
 
 jest.mock("@/lib/server/bot-integration", () => ({
   BotDeliveryUnknownError: jest.requireActual<typeof import("@/lib/server/bot-integration")>("@/lib/server/bot-integration")
@@ -108,6 +123,8 @@ describe("POST /api/auth/discord/request", () => {
     jest.mocked(accountLocaleForDiscordId).mockClear();
     resetRateLimit(DISCORD_CODE_REQUEST_RULE.name);
     resetRateLimit(DISCORD_CODE_REQUEST_IP_RULE.name);
+    resetRateLimit(DISCORD_CODE_ISSUE_NETWORK_RULE.name);
+    resetLoginCodeTargets();
     DISCORD_CODE_ISSUE_WARNING.reset();
   });
 
@@ -118,6 +135,20 @@ describe("POST /api/auth/discord/request", () => {
     expect(await response.json()).toEqual({ error: "INVALID_DISCORD_HANDLE" });
     expect(assertBotReadyForLoginCode).not.toHaveBeenCalled();
     expect(resolveDiscordUser).not.toHaveBeenCalled();
+  });
+
+  it("POST_handleAtMaxLength_accepted", async () => {
+    const response = await POST(buildRequest({ handle: "a".repeat(DISCORD_HANDLE_MAX_LENGTH) }));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("POST_handleOverMaxLength_returns400NotSentToBot", async () => {
+    const response = await POST(buildRequest({ handle: "a".repeat(DISCORD_HANDLE_MAX_LENGTH + 1) }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "INVALID_DISCORD_HANDLE" });
+    expect(assertBotReadyForLoginCode).not.toHaveBeenCalled();
   });
 
   it("POST_anyHandle_repliesTicketBeforeResolving", async () => {
@@ -442,47 +473,146 @@ describe("POST /api/auth/discord/request", () => {
     warn.mockRestore();
   });
 
-  it("POST_oneIpHoldsTwelvePendingIssues_thirteenthRefused429OthersServed", async () => {
-    // Une adresse n'occupe que douze emplacements de la file commune : la
-    // treizième demande est refusée (429, ne dépend que de l'appelant), une
-    // autre adresse reste servie, et la part se libère quand les tâches finissent.
-    let release: () => void = () => undefined;
-    const stuck = new Promise<string>((resolve) => {
-      release = () => resolve(DISCORD_ID);
-    });
-    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
+  it("POST_networkShareExhausted_returns429BusyWithRetryAfter", async () => {
+    // Douze émissions admises par réseau et par minute : la treizième est
+    // refusée (429, ne dépend que de l'appelant), une autre adresse reste servie.
     const fromIp = (handle: string, ip: string) => POST(buildRequest({ handle }, { "x-forwarded-for": ip }));
-    for (let i = 0; i < 12; i += 1) expect((await fromIp(`tag_${i}`, "203.0.113.50")).status).toBe(200);
+    for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
+      expect((await fromIp(`tag_${i}`, "203.0.113.50")).status).toBe(200);
+    }
 
-    const refused = await fromIp("tag_5", "203.0.113.50");
-    const otherIp = await fromIp("tag_6", "203.0.113.51");
+    const refused = await fromIp("tag_12", "203.0.113.50");
+    const otherIp = await fromIp("tag_13", "203.0.113.51");
 
     expect(refused.status).toBe(429);
-    expect(await refused.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
+    expect(await refused.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+    expect(refused.headers.get("Cache-Control")).toBe("no-store");
     expect(otherIp.status).toBe(200);
-    release();
-    for (let i = 0; i < 20; i += 1) await flushBackground();
-    jest.mocked(resolveDiscordUser).mockResolvedValue(DISCORD_ID);
-    expect((await fromIp("tag_7", "203.0.113.50")).status).toBe(200);
     await flushBackground();
   });
 
-  it("POST_noReadableIp_sharesOnePart_thirteenthRefused429", async () => {
+  it("POST_networkShare_notFreedWhenTasksFinish", async () => {
+    // Comptée dans le temps, la part ne se libère pas à la fin des tâches :
+    // l'instant de la libération dirait si le tag visé était membre (D117).
+    for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
+      await POST(buildRequest({ handle: `tag_${i}` }, { "x-forwarded-for": "203.0.113.60" }));
+    }
+    for (let i = 0; i < 20; i += 1) await flushBackground();
+
+    const afterTasks = await POST(buildRequest({ handle: "tag_12" }, { "x-forwarded-for": "203.0.113.60" }));
+
+    expect(afterTasks.status).toBe(429);
+    expect(await afterTasks.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+  });
+
+  it("POST_networkShare_rotatingIpv6Addresses_countedTogether", async () => {
+    // Un hôte IPv6 tire une adresse neuve à chaque requête dans son /64 :
+    // toutes comptent pour la même part.
+    for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
+      expect((await POST(buildRequest({ handle: `v6_${i}` }, { "x-forwarded-for": `2001:db8:5:6::${i + 1}` }))).status).toBe(200);
+    }
+
+    const rotated = await POST(buildRequest({ handle: "v6_12" }, { "x-forwarded-for": "2001:db8:5:6::ffff" }));
+
+    expect(rotated.status).toBe(429);
+    expect(await rotated.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+    await flushBackground();
+  });
+
+  it("POST_ipv6SameSlash64_sharesIpRule429", async () => {
+    // Le plafond par IP lui aussi porte sur le /64 : changer d'adresse dans
+    // son préfixe ne rouvre rien.
+    for (let i = 0; i < DISCORD_CODE_REQUEST_IP_RULE.limit; i += 1) {
+      await POST(buildRequest({ handle: `v6ip_${i}` }, { "x-forwarded-for": `2001:db8:9:9::${(i + 1).toString(16)}` }));
+    }
+    await flushBackground();
+    jest.mocked(assertBotReadyForLoginCode).mockClear();
+
+    const rotated = await POST(buildRequest({ handle: "v6ip_last" }, { "x-forwarded-for": "2001:db8:9:9:abcd::1" }));
+
+    expect(rotated.status).toBe(429);
+    expect(await rotated.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
+    expect(assertBotReadyForLoginCode).not.toHaveBeenCalled();
+  });
+
+  it("POST_noReadableIp_sharesOneNetworkShare", async () => {
     // Sans adresse lisible, toutes les demandes partagent une seule part : un
     // appelant seul ne remplit pas la file commune.
-    let release: () => void = () => undefined;
-    const stuck = new Promise<string>((resolve) => {
-      release = () => resolve(DISCORD_ID);
-    });
-    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
-    for (let i = 0; i < 12; i += 1) expect((await POST(buildRequest({ handle: `anon_${i}` }))).status).toBe(200);
+    for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
+      expect((await POST(buildRequest({ handle: `anon_${i}` }))).status).toBe(200);
+    }
 
     const refused = await POST(buildRequest({ handle: "anon_12" }));
 
     expect(refused.status).toBe(429);
-    expect(await refused.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
+    expect(await refused.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+    await flushBackground();
+  });
+
+  it("POST_queueFull_refundsNetworkShare", async () => {
+    // Une demande refusée faute de place dans la file commune ne coûte rien
+    // à la part de son réseau.
+    let release: () => void = () => undefined;
+    const stuck = new Promise<string>((resolve) => {
+      release = () => resolve(DISCORD_ID);
+    });
+    jest.mocked(resolveDiscordUser).mockReturnValue(stuck);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (let i = 0; i < 8 + 64; i += 1) {
+      await POST(buildRequest({ handle: `plein_${i}` }, { "x-forwarded-for": `198.51.100.${i + 1}` }));
+    }
+    await flushBackground();
+    const busy = await POST(buildRequest({ handle: "refuse" }, { "x-forwarded-for": "192.0.2.9" }));
     release();
-    for (let i = 0; i < 20; i += 1) await flushBackground();
+    for (let i = 0; i < 40; i += 1) await flushBackground();
+    jest.mocked(resolveDiscordUser).mockResolvedValue(DISCORD_ID);
+
+    const statuses: number[] = [];
+    for (let i = 0; i < DISCORD_CODE_ISSUE_NETWORK_RULE.limit; i += 1) {
+      statuses.push((await POST(buildRequest({ handle: `ensuite_${i}` }, { "x-forwarded-for": "192.0.2.9" }))).status);
+    }
+
+    expect(busy.status).toBe(503);
+    expect(statuses).toEqual(Array.from({ length: DISCORD_CODE_ISSUE_NETWORK_RULE.limit }, () => 200));
+    await flushBackground();
+    warn.mockRestore();
+  });
+
+  it("POST_backgroundTask_holdsSlotToFloor", async () => {
+    await POST(buildRequest({ handle: "keryan" }));
+    await flushBackground();
+
+    expect(holdReplyUntil).toHaveBeenCalledWith(expect.any(Number), DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
+  });
+
+  it("POST_networkTargetsExceeded_noChallengeAndLoggedThrottled", async () => {
+    // Trente comptes distincts déjà visés depuis ce réseau : le trente et
+    // unième n'est pas servi — même réponse, ligne de journal sans tag.
+    for (let i = 0; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.70", `${i}`);
+    jest.mocked(resolveDiscordUser).mockResolvedValue("999999999999999999");
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const response = await POST(buildRequest({ handle: "victime_31" }, { "x-forwarded-for": "203.0.113.70" }));
+    await flushBackground();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(COMMON_REPLY);
+    expect(createDiscordLoginChallenge).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : NETWORK_TARGETS_EXCEEDED");
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("victime_31");
+    warn.mockRestore();
+  });
+
+  it("POST_networkTargetsSameAccountAgain_issued", async () => {
+    // Un compte déjà visé depuis ce réseau passe toujours, part pleine ou non.
+    admitLoginCodeTarget("203.0.113.71", DISCORD_ID);
+    for (let i = 1; i < MAX_LOGIN_CODE_TARGETS_PER_NETWORK; i += 1) admitLoginCodeTarget("203.0.113.71", `${i}`);
+
+    await POST(buildRequest({ handle: "keryan" }, { "x-forwarded-for": "203.0.113.71" }));
+    await flushBackground();
+
+    expect(createDiscordLoginChallenge).toHaveBeenCalledWith(DISCORD_ID, "keryan", "login", undefined, TICKET.challengeToken);
   });
 
   it("POST_unexpectedIssueFailure_writesOnlyTheThrottledLine", async () => {

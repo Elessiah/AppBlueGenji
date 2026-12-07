@@ -94,6 +94,7 @@ import {
   GETI_ALERT_MAX_PER_USER,
 } from "@/lib/shared/geti/alerts";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { ExtraScopes } from "./ExtraScopes";
 import styles from "./page.module.css";
 
@@ -373,7 +374,8 @@ export function RgpdEn({
           page and its live feed, the browser&apos;s security reports, report without an account, Discord
           login code, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
           /48 networks and a short digest of the browser), to cap their requests: two minutes at most after its last request, thirty-one
-          minutes for a report without an account, sixteen for a Discord code, and also as long as the
+          minutes for a report without an account, sixteen for a Discord code (and, so that a single network targets at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} accounts,
+          that network and the Discord IDs of the accounts targeted from it, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first), and also as long as the
           bot page&apos;s live feed stays open (same register, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, ...NOTE_STYLE }}>

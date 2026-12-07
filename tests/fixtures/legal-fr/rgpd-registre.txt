@@ -87,13 +87,14 @@ Identifiant Discord et pseudo Discord (connexion par code ou par bouton), enregi
 Porte de rattachement du compte Discord (bouton OAuth ou code en message privé)
 Code de connexion (conservé uniquement sous forme d'empreinte, HMAC-SHA-256 sous un secret du serveur), nombre d'essais
 Langue du compte déjà rattaché à ce compte Discord (T01), lue pour que le bot rédige le code dans cette langue
-Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur
+Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur ; pour la demande de code, son réseau (l'adresse IPv4, ou le préfixe /64 en IPv6) et les identifiants Discord des comptes visés depuis lui, en mémoire, pour limiter le nombre de comptes qu'un même réseau peut viser
 Données sensibles
 Aucune
 Conservation
 Identifiants de connexion : durée du compte, ou jusqu'au détachement du fournisseur ; effacés à la suppression du compte (seul le journal des données de connexion, T14, lui survit, hors les copies de sauvegarde chiffrées, T09, 30 jours au plus)
 Codes de connexion : valables 10 minutes, purgés un jour après expiration, effacés à la suppression du compte
 Adresse IP des plafonds d'essais : en mémoire seulement, seize minutes au plus après sa dernière requête (T17)
+Réseau d'une demande de code et identifiants Discord des comptes visés depuis lui : en mémoire seulement, 3 heures au plus après le premier compte visé ; un redémarrage du site efface tout
 Destinataires
 Google, Discord et Blizzard, qui authentifient le joueur (responsables de leur propre traitement)
 Discord, qui achemine le message privé contenant le code
@@ -104,7 +105,7 @@ Accès au serveur réservé au responsable technique (authentification par clé 
 Chiffrement des échanges (HTTPS)
 Droits d'administration par rôle, limités à ce que chaque mission exige
 Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth, comparé en temps constant ; PKCE (S256) avec Google et Discord
-Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non
+Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP, 30 comptes visés au plus par réseau et par 3 heures ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non
 Seules les autorisations minimales sont demandées aux fournisseurs (ni adresse e-mail, ni liste de serveurs)
 T03 Tournois, équipes et palmarès
 Finalité principale
@@ -741,7 +742,7 @@ Données sensibles
 Aucune
 Conservation
 14 jours au plus, par rotation automatique, puis suppression
-Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout
+Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord (et, pour la part de comptes visés de chaque réseau, 3 heures au plus après le premier compte visé) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout
 Destinataires
 Responsable technique de l'association, qui est aussi l'hébergeur du site
 Transferts hors UE

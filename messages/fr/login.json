@@ -24,7 +24,7 @@
     "verifying": "Vérification...",
     "submit": "Se connecter",
     "changeAccount": "← CHANGER DE COMPTE",
-    "codeHelp": "Rien reçu ? Rejoins d'abord <join>le serveur BlueGenji</join>, messages privés ouverts, vérifie ton tag, puis redemande un code (3 par quart d'heure, 10 par jour au plus).",
+    "codeHelp": "Rien reçu ? Rejoins d'abord <join>le serveur BlueGenji</join>, messages privés ouverts, vérifie ton tag, puis redemande un code (3 par quart d'heure, 10 par jour au plus, un quota que d'autres peuvent épuiser en visant ton compte : le bouton Discord marche toujours).",
     "codePlaceholder": "7K3QX9MD"
   },
   "oauth": {

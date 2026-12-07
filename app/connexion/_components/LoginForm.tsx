@@ -26,14 +26,12 @@ import { TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { ACCOUNT_PENDING_DELETION_CODE, REACTIVATION_PATH } from "@/lib/shared/account-deletion";
 import { isCertifiableDiscordHandle } from "@/lib/shared/discord-identity";
 import { CodedError, LOGIN_FIELD_ERRORS, errorCode } from "@/lib/shared/field-errors";
-import { DISCORD_CODE_INPUT_MAX_LENGTH } from "@/lib/shared/discord-code";
+import { DISCORD_CODE_INPUT_MAX_LENGTH, DISCORD_HANDLE_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
 import { FieldErrorText } from "@/components/ui/field-error-text";
 import { LOGIN_HELP_TEXT_STYLE } from "../_lib/login-styles";
 import { AudienceList, InfoHint, InfoHintRow } from "@/components/ui/info-hint";
 import { discordAudienceLines } from "@/lib/shared/identity-audience";
-
-/** Le paragraphe d'invitation au serveur, cité par le champ après un refus qui se lève en le rejoignant. */
 
 /**
  * Information d'entrée **lue** dans ce navigateur, à sa version. Ce n'est plus un
@@ -438,6 +436,7 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
                   }}
                   placeholder={t("page.handlePlaceholder")}
                   required
+                  maxLength={DISCORD_HANDLE_MAX_LENGTH}
                   {...fieldErrors.aria("handle", "login-discord-handle-help")}
                 />
                 <FieldErrorText fieldId={LOGIN_FIELD_IDS.handle} message={fieldErrors.message("handle")} />

@@ -1123,6 +1123,25 @@ export const DISCORD_CODE_REQUEST_IP_RULE: RateLimitRule = {
 };
 
 /**
+ * Émissions de fond d'un code de connexion Discord **admises par réseau
+ * appelant** (`clientNetworkKey`), sur une minute.
+ *
+ * La file d'émission est commune (`app/api/auth/discord/request/route.ts`) :
+ * sans part par appelant, une poignée d'adresses la remplissait et fermait la
+ * connexion par code à tous. La part se compte **dans le temps**, pas en
+ * tâches en vol : la durée d'une tâche dépend du tag (balayage complet pour un
+ * inconnu, réponse rapide pour un membre), et une part libérée à la fin des
+ * tâches disait, par l'instant où le refus cessait, si un tag était membre
+ * (D117). Douze par minute laissent servie une adresse partagée (salle de
+ * tournoi, école, NAT d'opérateur).
+ */
+export const DISCORD_CODE_ISSUE_NETWORK_RULE: RateLimitRule = {
+  name: "discord-code-issue-network",
+  limit: 12,
+  windowMs: 60_000,
+};
+
+/**
  * Vérifications d'un code de connexion Discord, **par couple (défi visé, IP
  * appelante)**.
  *

@@ -1,8 +1,12 @@
+import { NextResponse } from "next/server";
 import {
+  DISCORD_CODE_ISSUE_NETWORK_RULE,
   DISCORD_CODE_REQUEST_IP_RULE,
   DISCORD_CODE_REQUEST_RULE,
+  clientNetworkKey,
   enforceRateLimit,
   requestClientIp,
+  reserveRateLimit,
 } from "@/lib/server/api-guard";
 import {
   BotDeliveryUnknownError,
@@ -27,7 +31,14 @@ import {
 } from "@/lib/server/users/discord-challenges";
 import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
-import { DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
+import {
+  DISCORD_CODE_ISSUE_SLOT_FLOOR_MS,
+  DISCORD_CODE_REPLY_FLOOR_MS,
+  DISCORD_CODE_REPLY_JITTER_MS,
+  holdReplyUntil,
+} from "@/lib/server/uniform-reply";
+import { admitLoginCodeTarget } from "@/lib/server/users/login-code-network-targets";
+import { DISCORD_HANDLE_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-body";
 
 /**
@@ -53,8 +64,6 @@ function mapRequestError(message: string): { code: string; status: number } {
     return { code: message, status: 503 };
   }
 
-  if (message === "TOO_MANY_REQUESTS") return { code: message, status: 429 };
-
   // Production sans `LOGIN_CODE_PEPPER` : aucun code ne peut être haché.
   if (message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) {
     return { code: "DISCORD_LOGIN_UNAVAILABLE", status: 503 };
@@ -73,8 +82,8 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
 }
 
 /**
- * Ce qui **dépend du tag**, après la réponse : résolution par le bot, plafonds
- * du compte et du site, émission du défi sous le jeton déjà rendu, envoi du
+ * Ce qui **dépend du tag**, après la réponse : résolution par le bot, part du
+ * réseau appelant en comptes distincts, plafonds du compte et du site, émission du défi sous le jeton déjà rendu, envoi du
  * message privé. Rien n'en revient au demandeur — ni statut, ni durée.
  *
  * Un envoi raté supprime le défi : `consumeDiscordLoginChallenge` ne lit que le
@@ -86,11 +95,16 @@ function challengeReply(ticket: Pick<DiscordChallenge, "challengeToken" | "expir
  * Un échec n'est journalisé que par son code — jamais le tag ni l'identifiant,
  * qui désignent une personne.
  */
-async function issueCodeAfterReply(handle: string, challengeToken: string): Promise<void> {
+async function issueCodeAfterReply(handle: string, challengeToken: string, network: string): Promise<void> {
   // Tenu hors du `try` : le `catch` doit savoir si une ligne a été écrite.
   const issued: { challenge?: DiscordChallenge } = {};
   try {
     const discordId = await resolveDiscordUser(handle);
+
+    // Part du réseau appelant en comptes distincts, **avant** le plafond du
+    // site : un seul appelant ne peut pas remplir celui-ci pour tous
+    // (`login-code-network-targets.ts`).
+    if (!admitLoginCodeTarget(network, discordId)) throw new Error("NETWORK_TARGETS_EXCEEDED");
 
     // Plafonné sur le compte visé, et non sur l'appelant : chaque appel envoie
     // un message privé à quelqu'un et remet en jeu un code neuf.
@@ -156,39 +170,48 @@ const ORDINARY_OUTCOMES: ReadonlySet<string> = new Set([
  */
 const ISSUE_QUEUE = createBoundedTaskQueue(8, 64);
 
-/**
- * Émissions de fond **d'une même adresse** en cours ou en attente. La file est
- * commune : sans part par appelant, une poignée d'adresses (tags inventés, qui
- * tiennent un emplacement le temps de la recherche) la saturent et ferment la
- * connexion par code à tous (`DISCORD_LOGIN_BUSY`). Douze laissent un usage
- * normal intact, y compris derrière une adresse partagée (salle de tournoi,
- * école, NAT d'opérateur : plusieurs joueurs à la fois). Sans adresse lisible
- * (proxy qui ne pose pas l'en-tête), toutes les demandes partagent **une**
- * part : un seul appelant ne peut pas remplir la file de tous.
- */
-const MAX_PENDING_ISSUES_PER_IP = 12;
-
 /** Clé commune des demandes sans adresse lisible : une seule part pour toutes. */
-const UNATTRIBUTED_IP_KEY = "?";
-const pendingIssuesByIp = new Map<string, number>();
+const UNATTRIBUTED_NETWORK_KEY = "?";
 
-/** Met l'émission en file au nom de `ip` ; `"ip-busy"` : sa part est prise, `"full"` : la file l'est. */
-function scheduleIssue(clientIp: string | null, task: () => Promise<void>): "ok" | "ip-busy" | "full" {
-  const ip = clientIp ?? UNATTRIBUTED_IP_KEY;
-  const pending = pendingIssuesByIp.get(ip) ?? 0;
-  if (pending >= MAX_PENDING_ISSUES_PER_IP) return "ip-busy";
-  const accepted = ISSUE_QUEUE.schedule(async () => {
+/** Réseau appelant (`clientNetworkKey`), ou la clé commune s'il est illisible. */
+function callerNetwork(req: Request): string {
+  return clientNetworkKey(requestClientIp(req)) ?? UNATTRIBUTED_NETWORK_KEY;
+}
+
+/**
+ * Tient l'emplacement de file d'une émission au moins
+ * {@link DISCORD_CODE_ISSUE_SLOT_FLOOR_MS} : la durée d'une tâche dépend du
+ * tag (balayage complet pour un inconnu, réponse rapide pour un membre ou un
+ * compte déjà plafonné), et l'instant où la file commune se libère ne doit pas
+ * le dire à qui la sonde (`DISCORD_LOGIN_BUSY`).
+ */
+function withSlotFloor(task: () => Promise<void>): () => Promise<void> {
+  return async () => {
+    const startedAt = Date.now();
     try {
       await task();
     } finally {
-      const left = (pendingIssuesByIp.get(ip) ?? 1) - 1;
-      if (left <= 0) pendingIssuesByIp.delete(ip);
-      else pendingIssuesByIp.set(ip, left);
+      await holdReplyUntil(startedAt, DISCORD_CODE_ISSUE_SLOT_FLOOR_MS);
     }
-  });
-  if (!accepted) return "full";
-  pendingIssuesByIp.set(ip, pending + 1);
-  return "ok";
+  };
+}
+
+/**
+ * Refus de la part du réseau appelant (`DISCORD_CODE_ISSUE_NETWORK_RULE`) :
+ * 429 `DISCORD_LOGIN_BUSY` (« réessaie dans une minute », juste pour une
+ * fenêtre d'une minute), avec le `Retry-After` du refus commun et sans cache.
+ */
+function networkBusy(refused: NextResponse): NextResponse {
+  return NextResponse.json(
+    { error: "DISCORD_LOGIN_BUSY" },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": refused.headers.get("Retry-After") ?? "60",
+        "Cache-Control": "no-store",
+      },
+    },
+  );
 }
 
 /**
@@ -211,7 +234,10 @@ export async function POST(req: Request) {
 
   // **Avant tout le reste**, y compris la lecture du corps : la suite interroge
   // le bot. Ce plafond ne dépend que de l'appelant, il peut se dire.
-  const ipThrottled = enforceRateLimit(DISCORD_CODE_REQUEST_IP_RULE, requestClientIp(req));
+  // Par réseau (une adresse IPv4, un préfixe IPv6 `/64`) : un hôte IPv6 tire
+  // une adresse neuve à chaque requête dans son préfixe.
+  const network = callerNetwork(req);
+  const ipThrottled = enforceRateLimit(DISCORD_CODE_REQUEST_IP_RULE, network === UNATTRIBUTED_NETWORK_KEY ? null : network);
   if (ipThrottled) return ipThrottled;
 
   const startedAt = Date.now();
@@ -220,7 +246,9 @@ export async function POST(req: Request) {
     // `handle` = tag Discord ou ID ; `discordId` conservé pour rétrocompat.
     const handle = (body.handle ?? body.discordId ?? "").trim();
 
-    if (!handle) {
+    // Forme seule, la même pour tout tag : un tag démesuré n'est envoyé ni au
+    // bot ni en file.
+    if (!handle || handle.length > DISCORD_HANDLE_MAX_LENGTH) {
       return fail("INVALID_DISCORD_HANDLE", 400);
     }
 
@@ -231,13 +259,19 @@ export async function POST(req: Request) {
     }
     await assertBotReadyForLoginCode();
 
+    // Part du réseau appelant dans la file commune, comptée dans le temps :
+    // ne dépend que de lui, elle peut se dire (429).
+    const share = reserveRateLimit(DISCORD_CODE_ISSUE_NETWORK_RULE, network);
+    if (share.refused) return networkBusy(share.refused);
+
     const ticket = newLoginChallengeTicket();
+    const accepted = ISSUE_QUEUE.schedule(
+      withSlotFloor(() => issueCodeAfterReply(handle, ticket.challengeToken, network)),
+    );
     // File pleine : rien ne partira, pour quelque tag que ce soit — le dire
-    // (503), plutôt qu'un « envoyé » sans message.
-    const scheduled = scheduleIssue(requestClientIp(req), () => issueCodeAfterReply(handle, ticket.challengeToken));
-    // Part de l'appelant prise : ne dépend que de lui, il peut se dire (429).
-    if (scheduled === "ip-busy") throw new Error("TOO_MANY_REQUESTS");
-    if (scheduled === "full") {
+    // (503), plutôt qu'un « envoyé » sans message. La part n'a rien coûté.
+    if (!accepted) {
+      share.refund();
       ISSUE_WARNING.warn("ISSUE_QUEUE_FULL");
       throw new Error("DISCORD_LOGIN_BUSY");
     }

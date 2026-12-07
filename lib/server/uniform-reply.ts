@@ -36,6 +36,15 @@ export const DISCORD_CODE_REPLY_FLOOR_MS = 500;
 export const DISCORD_CODE_REPLY_JITTER_MS = 250;
 
 /**
+ * Durée minimale pendant laquelle une émission de fond tient son emplacement
+ * dans la file commune de `/api/auth/discord/request`. Au-dessus du délai de
+ * la recherche d'un tag (`BOT_LOGIN_FETCH_TIMEOUT_MS`, 3 s) : un tag inconnu
+ * (balayage complet) et un membre (réponse rapide) libèrent leur place au même
+ * instant, et l'occupation de la file ne dit pas lequel était visé.
+ */
+export const DISCORD_CODE_ISSUE_SLOT_FLOOR_MS = 3500;
+
+/**
  * Plancher du **refus** de `/api/auth/discord/verify` : un jeton de défi existe
  * pour tout tag (D117), mais sa ligne seulement pour un membre à qui l'on a
  * écrit. Sans plancher, le refus d'un mauvais code durerait quelques

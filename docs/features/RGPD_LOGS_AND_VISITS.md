@@ -16,7 +16,7 @@ visiteurs **uniques**, pas des personnes.
   `a:<ip>|<navigateur>` sinon) : même empreinte pour le même visiteur, d'où
   l'unicité. **C'est le sel qui la rend irréversible**, pas le hachage : un
   identifiant de compte se devine en quelques milliers d'essais, une IPv4 en
-  quatre milliards. Le sel (`VISIT_HASH_SALT`, à défaut `BOT_INTERNAL_TOKEN`) est
+  quatre milliards. Le sel (`VISIT_HASH_SALT`, sans repli : absent, rien n'est compté) est
   un secret du serveur, absent de la base **et de ses sauvegardes** : une table
   lue ailleurs ne se rapproche d'aucune personne.
 - **Sans secret en production, on ne compte pas** (`visitHashSalt` rend `null`,
