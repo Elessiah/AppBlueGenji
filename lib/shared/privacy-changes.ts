@@ -2442,14 +2442,16 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     // glisse.
     id: "2026-12-liste-des-exclusions-du-bot-restreinte",
     publishedAt: "2026-12-08",
-    title: "Bot Discord : liste des exclusions réservée au staff",
+    title: "Bot Discord : liste des exclusions et rappels d'adhésion réservés au staff",
     links: [
       { href: "/rgpd/registre#t08", label: "Lire la fiche T08 du registre" },
     ],
     summary: "La liste des exclusions du réseau du bot Discord (/ban-list : pseudos, identifiants, modérateur, motif, date) n'est plus lisible par les administrateurs de tout serveur où le bot est installé, mais seulement par le staff de l'association.",
     details: [
       "Qui la lit désormais : le titulaire du bot et la présidence de l'association, et les administrateurs (ou titulaires du rôle d'administration du bot) des serveurs de l'association, depuis ces serveurs. Les administrateurs (et titulaires du rôle d'administration du bot) des autres serveurs d'au moins 50 membres prononcent et lèvent toujours les exclusions, sans lire la liste.",
-      "Par ailleurs, quand un compte lance sans en avoir le droit une commande réservée au staff du bot, son identifiant Discord est écrit dans les seuls journaux du serveur (gardés selon leur rotation automatique) : le salon de journal privé du staff n'en reçoit, au plus, qu'une mention sans identifiant. Le reste ne change pas : ni ce qui est gardé, ni sa durée.",
+      "Rappels d'adhésion programmés (qui est visé, auteur, texte, prochain envoi) : jusqu'ici lisibles par tout membre d'un serveur de l'association (/show-rappel-adhesion), ils ne sont plus lus et supprimés que par le staff du serveur où ils ont été enregistrés, et par le titulaire du bot et la présidence de l'association pour tous les serveurs.",
+      "Quand le staff fait écrire au bot, en message privé à un membre, un texte de son choix (/adhesion-perimee, ou texte personnalisé de /adhesion-valide ou /get-adhesion), le bot garde en mémoire, une heure au plus, l'identifiant Discord de l'auteur et l'heure de ses envois, pour les limiter (10 messages remis et 20 essais par heure) ; rien n'est enregistré. Les recherches /scrim et /recrute déjà enregistrées (auteur, date) servent aussi à limiter chaque auteur à une recherche toutes les dix minutes par commande.",
+      "Par ailleurs, quand un compte lance sans en avoir le droit une commande d'adhésion réservée au staff, /ban-list ou /load-adhesion-files, son identifiant Discord est écrit dans les seuls journaux du serveur (gardés selon leur rotation automatique) : le salon de journal privé du staff n'en reçoit, au plus, qu'une mention sans identifiant. L'identifiant du membre du staff qui change un lien de tournoi (/set-tournoi-lien), jusqu'ici écrit dans ce salon, ne va plus que dans les journaux du serveur. Rien d'autre n'est enregistré, et aucune durée de conservation ne change.",
     ],
   },
 ];

@@ -17,7 +17,10 @@ import {
   DPF_ADEQUACY_DECISION,
   DPF_ADEQUACY_DECISION_EN,
   PROCESSING_ACTIVITIES,
+  PROCESSING_ACTIVITIES_EN,
 } from "@/lib/shared/processing-register";
+import { PRIVACY_CHANGES } from "@/lib/shared/privacy-changes";
+import { PRIVACY_CHANGES_EN } from "@/lib/shared/privacy-changes-en";
 import { SITE_HOST } from "@/lib/shared/site-host";
 import {
   VOICE_BOT_ABANDONED_MAX_HOURS,
@@ -454,7 +457,7 @@ describe("bot legal content matches the bot's code and the association", () => {
     expect(flatOf(PRIVACY_POLICY, "fr")).toContain("son identifiant Discord n'est écrit que dans les journaux du serveur");
     expect(flatOf(PRIVACY_POLICY, "en")).toContain("its Discord ID is written only in the server logs");
     const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
-    expect((t08?.dataCategories ?? []).join(" ")).toContain("commande réservée au staff (journaux du serveur seulement");
+    expect((t08?.dataCategories ?? []).join(" ")).toContain("commande d'adhésion réservée au staff, /ban-list ou /load-adhesion-files (journaux du serveur seulement");
   });
 
   // PQ-BOT-1, revue : le titulaire et la présidence lisent la liste d'où qu'ils lancent la commande.
@@ -912,5 +915,58 @@ describe("politique du bot — salons vocaux d'équipe (EF-43, registre T18)", (
         ],
       ),
     ).toEqual([]);
+  });
+});
+
+// PQ-BOT-1, revue 2 : lecteurs des rappels, quotas et journaux déclarés en français et en anglais.
+describe("PQ-BOT-1 — bot staff commands in the legal texts", () => {
+  const t08Fr = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+  const t08En = PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T08");
+  const change = PRIVACY_CHANGES.find((entry) => entry.id === "2026-12-liste-des-exclusions-du-bot-restreinte");
+  const changeEn = PRIVACY_CHANGES_EN["2026-12-liste-des-exclusions-du-bot-restreinte"];
+  const flatOf = (doc: BilingualDoc, lang: "fr" | "en") => JSON.stringify(doc[lang]);
+
+  it("declares who reads the membership reminders, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("que par le staff du serveur où ils ont été enregistrés, et par le titulaire du Bot et la présidence de l'association pour tous les serveurs");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("only by the staff of the server where they were recorded, and by the Bot's owner and the association's presidency for every server");
+  });
+
+  it("declares the /scrim and /recrute cooldown, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("limiter chaque auteur à une recherche toutes les dix minutes par commande");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("limit each author to one search every ten minutes per command");
+  });
+
+  it("declares the in-memory staff direct-message quota, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("**Quota des messages privés du staff**");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("**Staff direct-message quota**");
+  });
+
+  it("names only the commands whose refusal is logged, and /set-tournoi-lien in the server logs, in the policy", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("une commande d'adhésion réservée au staff, **/ban-list** ou **/load-adhesion-files**");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("a staff-only membership command, **/ban-list** or **/load-adhesion-files**");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("(**/set-tournoi-lien**) ne va que dans les journaux du serveur");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("(**/set-tournoi-lien**) goes only to the server logs");
+  });
+
+  it("states the T08 changes in English too", () => {
+    expect((t08En?.subPurposes ?? []).join(" ")).toContain("the full list of exclusions is read by the association's staff only");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("a staff-only membership command, /ban-list or /load-adhesion-files without the right to (server logs only");
+    expect((t08En?.dataCategories ?? []).join(" ")).toContain("Staff direct-message quota");
+    expect((t08En?.retention ?? []).join(" ")).toContain("Staff direct-message quota: in memory only, one hour at most");
+    expect((t08En?.recipients ?? []).join(" ")).toContain("who read and delete these reminders");
+  });
+
+  it("states the T08 reminder readers and quota in French", () => {
+    expect((t08Fr?.recipients ?? []).join(" ")).toContain("qui lisent et suppriment ces rappels");
+    expect((t08Fr?.retention ?? []).join(" ")).toContain("Quota des messages privés du staff : en mémoire seulement, une heure au plus");
+  });
+
+  it("announces the reminder readers and the quotas in the change notice, French and English", () => {
+    expect((change?.details ?? []).join(" ")).toContain("Rappels d'adhésion programmés");
+    expect((change?.details ?? []).join(" ")).toContain("10 messages remis et 20 essais par heure");
+    expect((change?.details ?? []).join(" ")).not.toContain("Le reste ne change pas");
+    expect(changeEn.details.join(" ")).toContain("Scheduled membership reminders");
+    expect(changeEn.details.join(" ")).toContain("10 delivered messages and 20 attempts per hour");
+    expect(changeEn.details.join(" ")).not.toContain("Nothing else changes");
   });
 });

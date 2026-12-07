@@ -1288,11 +1288,13 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
   },
   "2026-12-liste-des-exclusions-du-bot-restreinte": {
     linkLabels: ["Read record T08 of the register"],
-    title: "Discord bot: exclusion list reserved for staff",
+    title: "Discord bot: exclusion list and membership reminders reserved for staff",
     summary: "The list of exclusions from the Discord bot's network (/ban-list: usernames, IDs, moderator, reason, date) can no longer be read by the administrators of any server where the bot is installed, only by the association's staff.",
     details: [
       "Who reads it now: the bot's owner and the association's presidency, and the administrators (or holders of the bot administration role) of the association's servers, from those servers. The administrators (and holders of the bot administration role) of other servers with at least 50 members still issue and lift exclusions, without reading the list.",
-      "Also, when an account runs a staff-only command of the bot without the right to, its Discord ID is written only in the server logs (kept according to their automatic rotation): the staff's private log channel gets, at most, a mention without the ID. Nothing else changes: neither what is kept nor for how long.",
+      "Scheduled membership reminders (who is targeted, author, text, next sending): so far readable by any member of an association server (/show-rappel-adhesion), they are now read and deleted only by the staff of the server where they were recorded, and by the bot's owner and the association's presidency for every server.",
+      "When the staff has the bot write a text of their choice to a member by direct message (/adhesion-perimee, or a custom text of /adhesion-valide or /get-adhesion), the bot keeps in memory, for one hour at most, the author's Discord ID and the time of their sends, to limit them (10 delivered messages and 20 attempts per hour); nothing is recorded. The /scrim and /recrute searches already recorded (author, date) are also used to limit each author to one search every ten minutes per command.",
+      "Also, when an account runs a staff-only membership command, /ban-list or /load-adhesion-files without the right to, its Discord ID is written only in the server logs (kept according to their automatic rotation): the staff's private log channel gets, at most, a mention without the ID. The ID of the staff member who changes a tournament link (/set-tournoi-lien), so far written in that channel, now goes only to the server logs. Nothing else is recorded, and no retention period changes.",
     ],
   },
 };
