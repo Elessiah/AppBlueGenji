@@ -64,6 +64,9 @@ const LOGIN_ERRORS: Readonly<Record<LoginErrorCode, true>> = {
   // Connexion par code indisponible côté serveur (poivre des codes absent en
   // production) : rien que le joueur puisse corriger, les boutons OAuth restent.
   DISCORD_LOGIN_UNAVAILABLE: true,
+  // File d'émission des codes pleine (rafale sur la route) : rien ne partirait,
+  // pour personne. Réessayer plus tard ou passer par OAuth.
+  DISCORD_LOGIN_BUSY: true,
   // Défi absent ou illisible : l'onglet est antérieur à la demande de code, ou
   // la page a été rechargée entre les deux étapes.
   INVALID_CHALLENGE: true,

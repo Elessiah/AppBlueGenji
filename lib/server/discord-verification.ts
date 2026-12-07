@@ -35,7 +35,7 @@
  */
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "@/lib/server/database";
-import { resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
+import { BotDeliveryUnknownError, resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
 import { accountLocaleForDiscordId, accountLocaleFromRow, readWithLocaleColumn } from "@/lib/server/users/account-locale";
 import type { Locale } from "@/lib/shared/locales";
 import { isDuplicateEntryError } from "@/lib/server/mysql-errors";
@@ -82,7 +82,17 @@ export type VerificationStart =
  * coordonnée : le rendre ici faisait de la demande un oracle (« ce pseudo est
  * ce compte Discord »), celui que la connexion par code a cessé d'être.
  */
-export type CodeSent = { status: "CODE_SENT"; challenge: string; expiresAt: string };
+export type CodeSent = {
+  status: "CODE_SENT";
+  challenge: string;
+  expiresAt: string;
+  /**
+   * L'envoi a expiré côté site ({@link BotDeliveryUnknownError}) : le bot a pu
+   * écrire le message privé et répondre trop tard. Le défi est gardé et rendu,
+   * l'écran dit « peut-être envoyé » au lieu d'« envoyé ».
+   */
+  deliveryUncertain?: true;
+};
 
 type UserDiscordRow = RowDataPacket & {
   discord_id: string | null;
@@ -375,7 +385,8 @@ export async function confirmDiscordVerification(
  * table, mêmes deux bornes en base (`createDiscordLoginChallenge`), et un envoi
  * raté **supprime** sa ligne — un code qui n'est pas parti ne doit pas survivre
  * à son échec, sinon il masque comme « dernier émis » de son usage celui que le joueur
- * détient vraiment.
+ * détient vraiment. Sauf un envoi **expiré** ({@link BotDeliveryUnknownError}) :
+ * le défi reste et part avec `deliveryUncertain`.
  */
 async function sendHandleChallenge(
   discordId: string,
@@ -393,19 +404,23 @@ async function sendHandleChallenge(
   // « handle » : le message dit que ce code rattache un tag, qu'il ne connecte
   // pas — et le défi le retient, la connexion le refuse.
   const challenge = await createDiscordLoginChallenge(discordId, tag, "handle", binding);
-  try {
-    const locale = recipientLocale ?? (await accountLocaleForDiscordId(discordId));
-    await sendDiscordLoginCode(discordId, challenge.code, locale, "handle");
-  } catch (error) {
-    await discardDiscordChallenge(challenge.challengeId).catch(() => {});
-    throw error;
-  }
-
-  return {
+  const sent: CodeSent = {
     status: "CODE_SENT",
     challenge: challenge.challengeToken,
     expiresAt: challenge.expiresAt.toISOString(),
   };
+  try {
+    const locale = recipientLocale ?? (await accountLocaleForDiscordId(discordId));
+    await sendDiscordLoginCode(discordId, challenge.code, locale, "handle");
+  } catch (error) {
+    // Envoi expiré : le message privé a pu partir. Effacer le défi ferait
+    // refuser le code reçu ; il reste, et son jeton est rendu.
+    if (error instanceof BotDeliveryUnknownError) return { ...sent, deliveryUncertain: true };
+    await discardDiscordChallenge(challenge.challengeId).catch(() => {});
+    throw error;
+  }
+
+  return sent;
 }
 
 /**

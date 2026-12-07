@@ -18,6 +18,7 @@ import { DISCORD_CODE_REQUEST_IP_RULE, DISCORD_CODE_REQUEST_RULE } from "@/lib/s
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import { alertLoginCodeVolume } from "@/lib/server/users/discord-code-alert";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
+import { DISCORD_CODE_ISSUE_WARNING } from "@/lib/server/throttled-warning";
 import { DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 
 jest.mock("@/lib/server/bot-integration", () => ({
@@ -107,6 +108,7 @@ describe("POST /api/auth/discord/request", () => {
     jest.mocked(accountLocaleForDiscordId).mockClear();
     resetRateLimit(DISCORD_CODE_REQUEST_RULE.name);
     resetRateLimit(DISCORD_CODE_REQUEST_IP_RULE.name);
+    DISCORD_CODE_ISSUE_WARNING.reset();
   });
 
   it("POST_emptyHandle_returns400", async () => {
@@ -410,9 +412,10 @@ describe("POST /api/auth/discord/request", () => {
     warn.mockRestore();
   });
 
-  it("POST_issueQueueFull_sameReplyAndLogged", async () => {
+  it("POST_issueQueueFull_returns503BusyAndLogsOnce", async () => {
     // Huit émissions en cours, soixante-quatre en attente : la suivante n'est
-    // pas lancée, la réponse ne change pas.
+    // pas lancée, et le dire (503, même code pour tout tag) plutôt
+    // qu'« envoyé » ; la ligne de journal n'est écrite qu'une fois par minute.
     let release: () => void = () => undefined;
     const stuck = new Promise<string>((resolve) => {
       release = () => resolve(DISCORD_ID);
@@ -425,10 +428,14 @@ describe("POST /api/auth/discord/request", () => {
     await flushBackground();
 
     const overflow = await POST(buildRequest({ handle: "de_trop" }));
+    const overflowUnknown = await POST(buildRequest({ handle: "inconnu_total" }));
 
-    expect(overflow.status).toBe(200);
-    expect(await overflow.json()).toEqual(COMMON_REPLY);
+    expect(overflow.status).toBe(503);
+    expect(await overflow.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
+    expect(overflowUnknown.status).toBe(503);
+    expect(await overflowUnknown.json()).toEqual({ error: "DISCORD_LOGIN_BUSY" });
     expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : ISSUE_QUEUE_FULL");
+    expect(warn.mock.calls.filter(([line]) => String(line).includes("ISSUE_QUEUE_FULL"))).toHaveLength(1);
     expect(resolveDiscordUser).not.toHaveBeenCalledWith("de_trop");
     release();
     for (let i = 0; i < 20; i += 1) await flushBackground();

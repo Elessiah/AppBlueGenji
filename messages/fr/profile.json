@@ -493,6 +493,7 @@
     "certifyMine": "Certifier mon tag",
     "certified": "Tag Discord certifié.",
     "codeSent": "Code envoyé en message privé Discord (expiration : {time}).",
+    "codeMaybeSent": "Le bot a répondu en retard : le code est peut-être parti en message privé Discord (expiration : {time}). Rien reçu ? Demande un nouveau code.",
     "bodyLabel": "Certification du tag Discord"
   },
   "botHandle": {
@@ -519,6 +520,7 @@
     "certifyForDms": "Certifie ton tag (section Discord) : sans certification, aucun message privé de match ne te parvient.",
     "updated": "Pseudo Discord mis à jour.",
     "codeSent": "Code envoyé en message privé Discord (expiration : {time}).",
+    "codeMaybeSent": "Le bot a répondu en retard : le code est peut-être parti en message privé Discord (expiration : {time}). Rien reçu ? Demande un nouveau code.",
     "bodyLabel": "Pseudo Discord du bot"
   },
   "audience": {

@@ -69,7 +69,7 @@ export function DiscordVerificationDialog({
   onClose,
   onVerified,
 }: Readonly<DiscordVerificationDialogProps>) {
-  const { showError, showSuccess } = useToast();
+  const { showError, showInfo, showSuccess } = useToast();
   const text = useProfileText();
   const { t } = text;
   // Monté après l'hydratation : le portail vise `document.body`, qui n'existe
@@ -120,6 +120,7 @@ export function DiscordVerificationDialog({
         tag?: string;
         challenge?: string;
         expiresAt?: string;
+        deliveryUncertain?: boolean;
       };
       if (!response.ok) throw new Error(payload.error ?? "");
 
@@ -130,11 +131,12 @@ export function DiscordVerificationDialog({
       }
 
       setChallenge(payload.challenge ?? "");
-      showSuccess(
-        t("verify.codeSent", {
-          time: formatExpiryTime(payload.expiresAt, text.locale),
-        }),
-      );
+      // Envoi expiré côté site : le code a pu partir, le champ reste ouvert.
+      const sentText = t(payload.deliveryUncertain ? "verify.codeMaybeSent" : "verify.codeSent", {
+        time: formatExpiryTime(payload.expiresAt, text.locale),
+      });
+      if (payload.deliveryUncertain) showInfo(sentText);
+      else showSuccess(sentText);
     } catch (e) {
       refuse(e);
     } finally {

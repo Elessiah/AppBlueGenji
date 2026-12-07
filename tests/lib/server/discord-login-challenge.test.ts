@@ -20,7 +20,7 @@ import {
   MAX_DISCORD_CODES_PER_WINDOW,
 } from "@/lib/server/users/discord-challenges";
 import { getDatabase } from "@/lib/server/database";
-import { loginCodePepper } from "@/lib/server/secrets";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
 import { DISCORD_CODE_VALIDITY_MINUTES } from "@/lib/shared/processing-register";
 import { fakePool } from "../../helpers/sql-double";
 
@@ -475,6 +475,45 @@ describe("discardDiscordChallenge", () => {
 describe("consumeDiscordLoginChallenge — le défi désigné par son jeton", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  /**
+   * Production sans poivre : le refus tombe **avant** toute lecture, pareil
+   * pour tout jeton — sinon le 503 ne viendrait que pour un défi existant
+   * (oracle d'appartenance) et brûlerait un essai du vrai joueur.
+   */
+  describe("poivre absent en production", () => {
+    const savedEnv = { ...process.env };
+
+    /** Après `fakeDb` : la ligne de défi factice est hachée avec le poivre de test. */
+    function dropPepperInProduction(): void {
+      Object.assign(process.env, { NODE_ENV: "production" });
+      delete process.env.LOGIN_CODE_PEPPER;
+    }
+
+    afterEach(() => {
+      Object.assign(process.env, savedEnv);
+    });
+
+    it("consumeDiscordLoginChallenge_pepperMissingInProduction_throwsBeforeDbRead", async () => {
+      const { state } = fakeDb(pendingChallenge({ id: 9 }));
+      dropPepperInProduction();
+
+      await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).rejects.toThrow(
+        LOGIN_CODE_PEPPER_NOT_CONFIGURED,
+      );
+      expect(getDatabase).not.toHaveBeenCalled();
+      expect(state!.attempts).toBe(0);
+    });
+
+    it("consumeDiscordLoginChallenge_pepperMissingMalformedToken_throwsSame", async () => {
+      fakeDb(pendingChallenge({ id: 9 }));
+      dropPepperInProduction();
+
+      await expect(consumeDiscordLoginChallenge("court", "7K3QX9MD", "login")).rejects.toThrow(
+        LOGIN_CODE_PEPPER_NOT_CONFIGURED,
+      );
+    });
   });
 
   it("rend l'identifiant Discord du défi une fois le code juste", async () => {

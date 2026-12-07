@@ -493,6 +493,7 @@
     "certifyMine": "Verify my tag",
     "certified": "Discord tag verified.",
     "codeSent": "Code sent by Discord direct message (expires at {time}).",
+    "codeMaybeSent": "The bot answered late: the code may have been sent by Discord direct message (expires at {time}). Nothing received? Request a new code.",
     "bodyLabel": "Discord tag verification"
   },
   "botHandle": {
@@ -519,6 +520,7 @@
     "certifyForDms": "Verify your tag (Discord section): without verification, no match direct message reaches you.",
     "updated": "Discord username updated.",
     "codeSent": "Code sent by Discord direct message (expires at {time}).",
+    "codeMaybeSent": "The bot answered late: the code may have been sent by Discord direct message (expires at {time}). Nothing received? Request a new code.",
     "bodyLabel": "Discord username for the bot"
   },
   "audience": {

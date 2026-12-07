@@ -514,6 +514,9 @@ export async function discardDiscordChallenge(challengeId: number): Promise<void
  *
  * `binding` doit être celui donné à l'émission ({@link lookupHash}) : un défi de
  * certification n'est trouvé que par le compte et le parcours qui l'ont demandé.
+ *
+ * @throws LOGIN_CODE_PEPPER_NOT_CONFIGURED Production sans poivre, avant toute
+ *   lecture : le même refus pour tout jeton.
  */
 export async function consumeDiscordLoginChallenge(
   challengeToken: string,
@@ -521,6 +524,9 @@ export async function consumeDiscordLoginChallenge(
   purpose: DiscordCodePurpose,
   binding?: string,
 ): Promise<DiscordLoginProof | null> {
+  // Poivre lu **avant** toute lecture : sans lui, le refus (503) doit tomber
+  // pareil pour tout jeton, sans dire si une ligne existe ni brûler d'essai.
+  loginCodePepper();
   if (!isDiscordChallengeToken(challengeToken)) return null;
   // Forme canonique (casse, espaces, tirets) : c'est elle qui a été hachée.
   const canonical = normalizeDiscordCode(code);

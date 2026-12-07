@@ -11,6 +11,7 @@ import {
   sendDiscordLoginCode,
 } from "@/lib/server/bot-integration";
 import { createBoundedTaskQueue } from "@/lib/server/bounded-task-queue";
+import { DISCORD_CODE_ISSUE_WARNING as ISSUE_WARNING } from "@/lib/server/throttled-warning";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
@@ -43,9 +44,10 @@ function mapRequestError(message: string): { code: string; status: number } {
     return { code: "BOT_INTERNAL_UNAUTHORIZED", status: 500 };
   }
 
-  // Plafond **du site** atteint : il ne dépend d'aucun compte, le dire ne
-  // renseigne sur personne. Les boutons OAuth restent ouverts.
-  if (message === "DISCORD_LOGIN_CODES_PAUSED") {
+  // Plafond **du site** atteint, ou file d'émission pleine : ni l'un ni
+  // l'autre ne dépend d'un compte, le dire ne renseigne sur personne — et un
+  // « envoyé » serait faux pour tous. Les boutons OAuth restent ouverts.
+  if (message === "DISCORD_LOGIN_CODES_PAUSED" || message === "DISCORD_LOGIN_BUSY") {
     return { code: message, status: 503 };
   }
 
@@ -114,7 +116,7 @@ async function issueCodeAfterReply(handle: string, challengeToken: string): Prom
     // des pannes : seules les autres laissent une trace. Une recherche expirée
     // en laisse une : un bot lent ne se voit nulle part ailleurs, le joueur
     // ayant lu « envoyé ».
-    if (!ORDINARY_OUTCOMES.has(code)) console.warn(`[discord-code] code de connexion non émis : ${code}`);
+    if (!ORDINARY_OUTCOMES.has(code)) ISSUE_WARNING.warn(code);
   }
 }
 
@@ -145,8 +147,8 @@ const ISSUE_QUEUE = createBoundedTaskQueue(8, 64);
  *
  * Avant de répondre, seuls des faits qui ne disent rien d'un compte : le
  * poivre des codes existe, le site n'a pas fermé la connexion par code, le bot
- * peut écrire. Chacun, en échec, se dit tel quel — un « code envoyé » qui ne
- * partira pour personne n'est jamais affiché.
+ * peut écrire, la file d'émission a de la place. Chacun, en échec, se dit tel
+ * quel — un « code envoyé » qui ne partira pour personne n'est jamais affiché.
  */
 export async function POST(req: Request) {
   // Chaque appel fait écrire le bot à quelqu'un : un formulaire d'un autre site
@@ -177,8 +179,11 @@ export async function POST(req: Request) {
     await assertBotReadyForLoginCode();
 
     const ticket = newLoginChallengeTicket();
+    // File pleine : rien ne partira, pour quelque tag que ce soit — le dire
+    // (503), plutôt qu'un « envoyé » sans message.
     if (!ISSUE_QUEUE.schedule(() => issueCodeAfterReply(handle, ticket.challengeToken))) {
-      console.warn("[discord-code] code de connexion non émis : ISSUE_QUEUE_FULL");
+      ISSUE_WARNING.warn("ISSUE_QUEUE_FULL");
+      throw new Error("DISCORD_LOGIN_BUSY");
     }
     await holdReplyUntil(startedAt, DISCORD_CODE_REPLY_FLOOR_MS, DISCORD_CODE_REPLY_JITTER_MS);
     return challengeReply(ticket);

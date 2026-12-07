@@ -45,7 +45,7 @@ export function DiscordBotHandleDialog({
   onClose: () => void;
   onUpdated: (tag: string) => void;
 }>) {
-  const { showError, showSuccess } = useToast();
+  const { showError, showInfo, showSuccess } = useToast();
   const text = useProfileText();
   const { t } = text;
   const [mounted, setMounted] = useState(false);
@@ -87,14 +87,16 @@ export function DiscordBotHandleDialog({
         error?: string;
         challenge?: string;
         expiresAt?: string;
+        deliveryUncertain?: boolean;
       };
       if (!response.ok) throw new Error(payload.error ?? "");
       setChallenge(payload.challenge ?? "");
-      showSuccess(
-        t("botHandle.codeSent", {
-          time: formatExpiryTime(payload.expiresAt, text.locale),
-        }),
-      );
+      // Envoi expiré côté site : le code a pu partir, le champ reste ouvert.
+      const sentText = t(payload.deliveryUncertain ? "botHandle.codeMaybeSent" : "botHandle.codeSent", {
+        time: formatExpiryTime(payload.expiresAt, text.locale),
+      });
+      if (payload.deliveryUncertain) showInfo(sentText);
+      else showSuccess(sentText);
     } catch (e) {
       refuse(e);
     } finally {

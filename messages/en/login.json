@@ -67,7 +67,8 @@
     "TERMS_REQUIRED": "To create your account, accept the terms of use. Reload the page to see them.",
     "ACCOUNT_DELETED": "This account has been deleted: its reactivation period is over, so it can no longer be reopened.",
     "DISCORD_LOGIN_CODES_PAUSED": "Login by code is closed for now (too many requests on the site). Log in with one of the buttons above.",
-    "DISCORD_LOGIN_UNAVAILABLE": "Login by code is unavailable for now. Log in with one of the buttons above."
+    "DISCORD_LOGIN_UNAVAILABLE": "Login by code is unavailable for now. Log in with one of the buttons above.",
+    "DISCORD_LOGIN_BUSY": "Too many code requests right now. Try again in a minute, or log in with one of the buttons above."
   },
   "oauthErrors": {
     "providerFallback": "OAuth",
