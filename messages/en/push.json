@@ -110,7 +110,7 @@
     },
     "LOGIN_CODE_ALERT": {
       "label": "Login code alerts",
-      "description": "The number of Discord login codes requested on the site in 24 h becomes abnormal, or reaches the cap that closes login by code."
+      "description": "The number of accounts sent a Discord login code in 24 h becomes abnormal, or reaches the cap that closes login by code."
     }
   },
   "panel": {

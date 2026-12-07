@@ -77,3 +77,10 @@ export function normalizeDiscordCode(raw: unknown): string | null {
   const compact = spaced.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
   return CANONICAL_CODE.test(compact) ? compact : null;
 }
+
+/**
+ * Codes que le bot envoie à un même compte Discord par quart d'heure
+ * (`SEND_CODE_PER_ACCOUNT`, `blueGenjiBot/src/internalApi/authQuotas.ts`) :
+ * les deux valeurs bougent ensemble.
+ */
+export const BOT_LOGIN_CODES_PER_RECIPIENT = 10;

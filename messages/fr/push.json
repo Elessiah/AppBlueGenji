@@ -110,7 +110,7 @@
     },
     "LOGIN_CODE_ALERT": {
       "label": "Alertes de connexion par code",
-      "description": "Le nombre de codes de connexion Discord demandés sur le site en 24 h devient anormal, ou atteint le plafond qui ferme la connexion par code."
+      "description": "Le nombre de comptes à qui un code de connexion Discord a été envoyé en 24 h devient anormal, ou atteint le plafond qui ferme la connexion par code."
     }
   },
   "panel": {

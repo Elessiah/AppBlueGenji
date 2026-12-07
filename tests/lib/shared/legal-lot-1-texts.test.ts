@@ -110,7 +110,7 @@ describe("politique du bot (LEGAL-LOT-1)", () => {
   });
 
   it("botPrivacyPolicy_lastUpdated_datedWithLatestChange", () => {
-    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
+    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["9 décembre 2026", "9 December 2026"]);
   });
 });
 

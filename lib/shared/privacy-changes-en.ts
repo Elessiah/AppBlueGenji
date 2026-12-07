@@ -1299,11 +1299,12 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
     ],
   },
   "2026-12-code-discord-part-par-reseau": {
-    linkLabels: ["Read record T02 of the register"],
-    title: "Discord login code: number of requests per network",
+    linkLabels: ["Read record T02 of the register", "Read the bot's privacy policy"],
+    title: "Discord login code: requests per network and a stronger code",
     summary: `So that a single caller cannot close code login for the whole site, the site limits to ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} the number of code requests a single network can send in ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours (a code resent to whoever requested it, at most ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, does not count).`,
     details: [
       `To do so, it keeps in memory only, never in the database or in a log, the network of whoever requests a code (the IPv4 address, or the /56 prefix in IPv6) and, for each request sent, a digest of the Discord tag or ID requested and of the challenge token returned (HMAC-SHA-256 under a key drawn when the site starts, which never leaves its memory), ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request; a restart of the site erases everything. The rate limits of this request are now also counted per network (the IPv4 address, or the /56 prefix in IPv6); the IP address they hold is still kept sixteen minutes at most, as before. Legal basis: the association's legitimate interest in the security and availability of the service.`,
+      "The same update strengthens the code itself: it now has eight characters (digits and letters) instead of six digits, and the site keeps only an HMAC-SHA-256 digest of it under a server secret, instead of a plain digest; login through Google and Discord adds a PKCE proof (S256). A site-wide daily cap on the number of accounts sent a code closes login by code once reached; the technical team is told by a notification that carries only a number of accounts, no name. The bot, for its part, sends no more than ten codes per quarter of an hour to a single Discord account: for this it holds in memory the recipient's Discord ID and the time of each send, until fifteen minutes after the last one (the bot's privacy policy). No other data is collected, and no other retention period changes.",
     ],
   },
 };

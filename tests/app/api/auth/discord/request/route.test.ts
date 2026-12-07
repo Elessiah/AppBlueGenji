@@ -3,6 +3,7 @@ import { POST } from "@/app/api/auth/discord/request/route";
 import {
   BotDeliveryUnknownError,
   assertBotReadyForLoginCode,
+  resetBotReadyCache,
   resolveDiscordUser,
   sendDiscordLoginCode,
 } from "@/lib/server/bot-integration";
@@ -41,7 +42,9 @@ import {
 jest.mock("@/lib/server/bot-integration", () => ({
   BotDeliveryUnknownError: jest.requireActual<typeof import("@/lib/server/bot-integration")>("@/lib/server/bot-integration")
     .BotDeliveryUnknownError,
+  BOT_LOGIN_FETCH_TIMEOUT_MS: 3000,
   assertBotReadyForLoginCode: jest.fn(),
+  resetBotReadyCache: jest.fn(),
   resolveDiscordUser: jest.fn(),
   sendDiscordLoginCode: jest.fn(),
 }));
@@ -254,6 +257,28 @@ describe("POST /api/auth/discord/request", () => {
     expect(response.status).toBe(200);
     expect(warn).toHaveBeenCalledWith("[discord-code] code de connexion non émis : BOT_INTERNAL_UNREACHABLE");
     warn.mockRestore();
+  });
+
+  it("POST_sendBotUnreachable_forgetsBotReadyCache", async () => {
+    jest.mocked(resetBotReadyCache).mockClear();
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new Error("BOT_INTERNAL_UNREACHABLE"));
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await POST(buildRequest({ discordId: DISCORD_ID }));
+    await flushBackground();
+
+    expect(resetBotReadyCache).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("POST_dmFailed_keepsBotReadyCache", async () => {
+    jest.mocked(resetBotReadyCache).mockClear();
+    jest.mocked(sendDiscordLoginCode).mockRejectedValue(new Error("DISCORD_DM_FAILED"));
+
+    await POST(buildRequest({ discordId: DISCORD_ID }));
+    await flushBackground();
+
+    expect(resetBotReadyCache).not.toHaveBeenCalled();
   });
 
   it("POST_dmSent_keepsChallenge", async () => {
@@ -848,6 +873,22 @@ describe("POST /api/auth/discord/request", () => {
 
       expect(createDiscordLoginChallenge).toHaveBeenCalledTimes(DISCORD_CODE_ISSUE_DB_CONCURRENCY);
       expect(sendDiscordLoginCode).not.toHaveBeenCalled();
+      expect(warn.mock.calls.flat().join(" ")).toContain("ISSUE_DB_STALLED");
+      warn.mockRestore();
+    });
+
+    it("POST_dbGateFullUntilSendWouldOverrunSlot_warnsStalled", async () => {
+      // La place en base doit laisser le temps d'un envoi dans l'emplacement :
+      // l'échéance de la borne tombe 3 s (BOT_LOGIN_FETCH_TIMEOUT_MS) avant lui.
+      jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick"] });
+      distinctAccounts();
+      jest.mocked(createDiscordLoginChallenge).mockReturnValue(blocked<DiscordChallenge>());
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      for (let i = 0; i <= DISCORD_CODE_ISSUE_DB_CONCURRENCY; i += 1) await requestFromNetwork(i);
+
+      jest.advanceTimersByTime(DISCORD_CODE_ISSUE_SLOT_FLOOR_MS - 3000);
+      await flushBackground();
+
       expect(warn.mock.calls.flat().join(" ")).toContain("ISSUE_DB_STALLED");
       warn.mockRestore();
     });

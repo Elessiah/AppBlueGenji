@@ -2468,11 +2468,15 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     // ligne) : les avancer ensemble si le déploiement glisse.
     id: "2026-12-code-discord-part-par-reseau",
     publishedAt: "2026-12-09",
-    title: "Code de connexion Discord : nombre de demandes par réseau",
-    links: [{ href: "/rgpd/registre#t02", label: "Lire la fiche T02 du registre" }],
+    title: "Code de connexion Discord : demandes par réseau et code renforcé",
+    links: [
+      { href: "/rgpd/registre#t02", label: "Lire la fiche T02 du registre" },
+      { href: "/privacy-policy-bot", label: "Lire la politique de confidentialité du bot" },
+    ],
     summary: `Pour qu'un seul appelant ne puisse pas fermer la connexion par code à tout le site, le site limite à ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} le nombre de demandes de code qu'un même réseau peut faire partir en ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures (le renvoi d'un code par qui l'a demandé, ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} fois au plus par demande, ne compte pas).`,
     details: [
       `Pour cela, il garde en mémoire seulement, jamais en base ni dans un journal, le réseau de qui demande un code (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout. Les plafonds de débit de cette demande se comptent désormais aussi par réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) ; l'adresse IP qu'ils tiennent reste gardée seize minutes au plus, comme jusqu'ici. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.`,
+      "La même mise à jour renforce le code lui-même : il compte désormais huit caractères (chiffres et lettres) au lieu de six chiffres, et le site n'en garde qu'une empreinte HMAC-SHA-256 sous un secret du serveur, au lieu d'une empreinte simple ; la connexion par Google et par Discord ajoute une preuve PKCE (S256). Un plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé ferme la connexion par code une fois atteint ; l'équipe technique est prévenue par une notification qui ne porte qu'un nombre de comptes, aucun nom. Le bot, pour sa part, ne fait pas partir plus de dix codes par quart d'heure vers un même compte Discord : il tient pour cela en mémoire l'identifiant Discord du destinataire et l'heure de chaque envoi, jusqu'à quinze minutes après le dernier (politique de confidentialité du bot). Aucune autre donnée n'est collectée, et aucune autre durée de conservation ne change.",
     ],
   },
 ];
