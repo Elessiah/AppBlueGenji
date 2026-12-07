@@ -441,6 +441,30 @@ describe("bot legal content matches the bot's code and the association", () => {
     expect(recipients).not.toContain("y compris un serveur créé pour l'y inviter");
   });
 
+  // PQ-BOT-1, revue : la finalité de T08 ne dit plus la liste ouverte à tout serveur.
+  it("no longer says in T08's purposes that the ban list is open to every server's admins", () => {
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    const subPurposes = (t08?.subPurposes ?? []).join(" ");
+    expect(subPurposes).not.toContain("ouverte aux administrateurs de chaque serveur");
+    expect(subPurposes).toContain("n'est lue que par le staff de l'association");
+  });
+
+  // PQ-BOT-1, revue : l'identifiant d'un compte refusé par une commande du staff va dans les seuls journaux.
+  it("declares the refused account's Discord ID written only in the server logs", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("son identifiant Discord n'est écrit que dans les journaux du serveur");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("its Discord ID is written only in the server logs");
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    expect((t08?.dataCategories ?? []).join(" ")).toContain("commande réservée au staff (journaux du serveur seulement");
+  });
+
+  // PQ-BOT-1, revue : le titulaire et la présidence lisent la liste d'où qu'ils lancent la commande.
+  it("lets the owner and presidency read the ban list from anywhere, in the policy and in T08", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la présidence de l'association, d'où qu'ils lancent la commande");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the association's presidency, wherever they run the command");
+    const t08 = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T08");
+    expect((t08?.recipients ?? []).join(" ")).toContain("(d'où qu'ils lancent la commande)");
+  });
+
   // blueGenjiBot#33 : `/link` est retirée, et sa table avec.
   it("no longer mentions the removed /link command", () => {
     for (const doc of [PRIVACY_POLICY, TERMS_OF_SERVICE]) {

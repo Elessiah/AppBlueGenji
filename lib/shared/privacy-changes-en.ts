@@ -1289,9 +1289,10 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
   "2026-12-liste-des-exclusions-du-bot-restreinte": {
     linkLabels: ["Read record T08 of the register"],
     title: "Discord bot: exclusion list reserved for staff",
-    summary: "The list of exclusions from the Discord bot's network (/ban-list: usernames, moderator, reason, date) can no longer be read by the administrators of any server where the bot is installed, only by the association's staff.",
+    summary: "The list of exclusions from the Discord bot's network (/ban-list: usernames, IDs, moderator, reason, date) can no longer be read by the administrators of any server where the bot is installed, only by the association's staff.",
     details: [
-      "Who reads it now: the bot's owner and the association's presidency, and the administrators (or holders of the bot administration role) of the association's servers, from those servers. The administrators of other servers still issue and lift exclusions, without reading the list. Nothing else changes: neither what is kept nor for how long.",
+      "Who reads it now: the bot's owner and the association's presidency, and the administrators (or holders of the bot administration role) of the association's servers, from those servers. The administrators (and holders of the bot administration role) of other servers with at least 50 members still issue and lift exclusions, without reading the list.",
+      "Also, when an account runs a staff-only command of the bot without the right to, its Discord ID is written only in the server logs (kept according to their automatic rotation): the staff's private log channel gets, at most, a mention without the ID. Nothing else changes: neither what is kept nor for how long.",
     ],
   },
 };

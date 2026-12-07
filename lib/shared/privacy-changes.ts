@@ -2446,9 +2446,10 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     links: [
       { href: "/rgpd/registre#t08", label: "Lire la fiche T08 du registre" },
     ],
-    summary: "La liste des exclusions du réseau du bot Discord (/ban-list : pseudos, modérateur, motif, date) n'est plus lisible par les administrateurs de tout serveur où le bot est installé, mais seulement par le staff de l'association.",
+    summary: "La liste des exclusions du réseau du bot Discord (/ban-list : pseudos, identifiants, modérateur, motif, date) n'est plus lisible par les administrateurs de tout serveur où le bot est installé, mais seulement par le staff de l'association.",
     details: [
-      "Qui la lit désormais : le titulaire du bot et la présidence de l'association, et les administrateurs (ou titulaires du rôle d'administration du bot) des serveurs de l'association, depuis ces serveurs. Les administrateurs des autres serveurs prononcent et lèvent toujours les exclusions, sans lire la liste. Rien d'autre ne change : ni ce qui est gardé, ni sa durée.",
+      "Qui la lit désormais : le titulaire du bot et la présidence de l'association, et les administrateurs (ou titulaires du rôle d'administration du bot) des serveurs de l'association, depuis ces serveurs. Les administrateurs (et titulaires du rôle d'administration du bot) des autres serveurs d'au moins 50 membres prononcent et lèvent toujours les exclusions, sans lire la liste.",
+      "Par ailleurs, quand un compte lance sans en avoir le droit une commande réservée au staff du bot, son identifiant Discord est écrit dans les seuls journaux du serveur (gardés selon leur rotation automatique) : le salon de journal privé du staff n'en reçoit, au plus, qu'une mention sans identifiant. Le reste ne change pas : ni ce qui est gardé, ni sa durée.",
     ],
   },
 ];
