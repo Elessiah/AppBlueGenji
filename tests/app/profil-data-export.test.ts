@@ -48,10 +48,12 @@ const append = jest.fn();
 const fetchMock = jest.fn<typeof fetch>();
 const onError = jest.fn<(message: string) => void>();
 
-function useExportHarness() {
+const onSuccess = jest.fn<(message: string) => void>();
+
+function useExportHarness(withSuccess = false) {
   cursor = 0;
   refCursor = 0;
-  return useDataExport(onError, FR_PROFILE);
+  return useDataExport(onError, FR_PROFILE, withSuccess ? onSuccess : undefined);
 }
 
 beforeEach(() => {
@@ -93,7 +95,7 @@ describe("dataExportErrorMessage", () => {
 
   it("dataExportErrorMessage_tooManyRequestsInEnglish_saysHourlyLimitInEnglish", () => {
     expect(dataExportErrorMessage("TOO_MANY_REQUESTS", EN_PROFILE)).toBe(
-      "Three exports per hour at most. Try again in a while.",
+      "Too many exports requested. Try again in an hour at most.",
     );
   });
 
@@ -135,6 +137,39 @@ describe("useDataExport", () => {
     await useExportHarness().start();
 
     expect(onError).toHaveBeenCalledWith(FR_PROFILE.t("account.exportFailed"));
+  });
+
+  it("start_exportServed_announcesTheDownload", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+
+    await useExportHarness(true).start();
+
+    expect(onSuccess).toHaveBeenCalledWith(FR_PROFILE.t("account.exportDone"));
+  });
+
+  it("start_exportServedWithoutCallback_stillDownloads", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+
+    await useExportHarness().start();
+
+    expect(link.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("start_refusedOrNetworkFailure_neverAnnouncesSuccess", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: "TOO_MANY_REQUESTS" }, { status: 429 }));
+    await useExportHarness(true).start();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await useExportHarness(true).start();
+
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("messages_exportAndSecurityRefusals_namePracticalDelays", () => {
+    expect(FR_PROFILE.t("account.exportTooMany")).toContain("une heure");
+    expect(EN_PROFILE.t("account.exportDone")).toBe("Export downloaded.");
+    expect(FR_PROFILE.t("deletion.errors.TOO_MANY_REQUESTS")).toContain("quinzaine de minutes");
+    expect(FR_PROFILE.t("connections.errors.TOO_MANY_REQUESTS")).toContain("quinzaine de minutes");
+    expect(EN_PROFILE.t("connections.errors.TOO_MANY_REQUESTS")).toContain("fifteen minutes");
   });
 
   it("start_afterCompletion_clearsTheBusyState", async () => {

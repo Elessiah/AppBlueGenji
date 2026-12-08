@@ -1319,19 +1319,20 @@ export const RECRUITMENT_HIGHLIGHT_RULE: RateLimitRule = {
 
 /**
  * Fichiers téléversés (`GET /api/uploads/…` : avatars, logos, photos), par
- * réseau : un **seau à jetons**, six cents d'avance puis vingt par seconde.
+ * réseau : un **seau à jetons**, quinze cents d'avance puis quarante par seconde.
  *
  * Une page de tournoi affiche jusqu'à 64 logos et leurs joueurs ; l'optimiseur
  * d'images (`/_next/image`) garde son résultat sur disque et ne relit le
  * fichier qu'une fois par taille, et la réponse est en cache navigateur un an
  * (`immutable`). Une salle de LAN qui ouvre ensemble l'annuaire et un plateau
- * (quelques centaines d'images) tient dans la réserve ; vingt par seconde
- * ensuite. Ne borne qu'un parcours en boucle du disque.
+ * (quelques centaines d'images) tient dans la réserve ; quarante par seconde
+ * ensuite. Un refus porte `Retry-After` et `no-store` (jamais gardé par le
+ * navigateur) ; les images ont leur repli (initiale, logo par défaut). Ne borne qu'un parcours en boucle du disque.
  */
 export const UPLOAD_READ_RULE: TokenBucketRule = {
   name: "upload-read",
-  capacity: 600,
-  refillMs: 50,
+  capacity: 1500,
+  refillMs: 25,
 };
 
 /**

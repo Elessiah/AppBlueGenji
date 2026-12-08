@@ -33,7 +33,7 @@ lue puis écrite après un `await`. Une clé épuisée se balaie en 30 s au plus
 | `ACCOUNT_REACTIVATE_RULE` | réseau | 20 / 15 min | Écran vu une fois après une connexion ; laisse une salle réessayer après une panne. Le ticket tient par ses 256 bits. |
 | `RECRUITMENT_HIGHLIGHT_RULE` | réseau | 60 / min | Réponse en cache public une minute, plus appelée par aucune page : ne borne qu'une boucle. |
 | `LANDING_READ_RULE` (étendue) | réseau | 180 / min | Pages de l'association, des bénévoles, du recrutement, textes du site : même plafond que l'accueil. |
-| `UPLOAD_READ_RULE` | réseau | seau de 600 jetons, 20 / s | Un plateau de 64 engagés et l'annuaire ouverts par une salle tiennent dans la réserve ; l'optimiseur d'images et le cache `immutable` d'un an relisent rarement. |
+| `UPLOAD_READ_RULE` | réseau | seau de 1 500 jetons, 40 / s | Un plateau de 64 engagés et l'annuaire ouverts par une salle tiennent dans la réserve ; l'optimiseur d'images et le cache `immutable` d'un an relisent rarement. |
 | `ACCOUNT_READ_RULE` | compte | 120 / min | « Mon profil », la page la plus chargée, fait six lectures : vingt chargements complets par minute. |
 | `ACCOUNT_WRITE_RULE` | compte | 60 / 5 min | Une équipe se gère en quelques gestes, un match en demande un ou deux ; borne une boucle « rejoindre → quitter » (verrous, messages privés). |
 | `STAFF_WRITE_RULE` | compte | 600 / 5 min, un seul seau | Une double élimination à 64 compte 126 manches lancées, saisies et validées (≈ 400 gestes), plus fantômes et seeding : un plateau saisi d'une traite tient dessous. |

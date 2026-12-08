@@ -45,7 +45,11 @@ async function refusalCode(res: Response): Promise<string | null> {
  * refus devient une notification (`onError`), et seul un 200 produit un
  * fichier.
  */
-export function useDataExport(onError: (message: string) => void, text: ProfileText) {
+export function useDataExport(
+  onError: (message: string) => void,
+  text: ProfileText,
+  onSuccess?: (message: string) => void,
+) {
   const [exporting, setExporting] = useState(false);
   const busy = useRef(false);
 
@@ -69,13 +73,16 @@ export function useDataExport(onError: (message: string) => void, text: ProfileT
       link.remove();
       // Le clic a déjà pris le fichier : l'adresse peut se rendre au tour suivant.
       setTimeout(() => URL.revokeObjectURL(url), 0);
+      // Le téléchargement se fait dans le navigateur, hors de la page : la
+      // notification est ce que lit un lecteur d'écran.
+      onSuccess?.(text.t("account.exportDone"));
     } catch {
       onError(text.t("account.exportFailed"));
     } finally {
       busy.current = false;
       setExporting(false);
     }
-  }, [onError, text]);
+  }, [onError, onSuccess, text]);
 
   return { exporting, start };
 }

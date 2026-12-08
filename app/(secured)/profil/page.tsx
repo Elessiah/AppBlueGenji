@@ -243,9 +243,13 @@ function TagRemovalBody({ verified, dms }: Readonly<{ verified: boolean; dms: bo
  * « Exporter mes données » : téléchargement par `fetch` (`useDataExport`), un
  * refus (trois exports par heure au plus) s'annonce par toast.
  */
-function DataExportButton({ className, onError }: Readonly<{ className: string; onError: (message: string) => void }>) {
+function DataExportButton({
+  className,
+  onError,
+  onSuccess,
+}: Readonly<{ className: string; onError: (message: string) => void; onSuccess: (message: string) => void }>) {
   const text = useProfileText();
-  const { exporting, start } = useDataExport(onError, text);
+  const { exporting, start } = useDataExport(onError, text, onSuccess);
   return (
     <button
       type="button"
@@ -1343,7 +1347,7 @@ export default function ProfilePage() {
       <ProfileSection section={sectionById.compte} className={s.dangerSection}>
         <div className={s.accountActions}>
           <div className={s.accountActionsLeft}>
-            <DataExportButton className={`btn ghost ${s.accountButton}`} onError={showError} />
+            <DataExportButton className={`btn ghost ${s.accountButton}`} onError={showError} onSuccess={showSuccess} />
             <button
               type="button"
               className={`btn ghost ${s.accountButton} ${s.deleteButton}`}
