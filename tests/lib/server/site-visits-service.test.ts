@@ -362,6 +362,31 @@ describe("plafond de débit par IP", () => {
     });
   });
 
+  it("recordSiteVisit_ipv6RotationInsideSlash64_capped", async () => {
+    // Revue de sécurité PQ-2 : par adresse brute, un client IPv6 tirait une
+    // adresse neuve de son /64 à chaque visite et insérait sans borne.
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+
+    const results: boolean[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: `2001:db8:0:1::${(i + 1).toString(16)}`, userAgent: `UA-${i}` });
+      results.push(recorded);
+    }
+
+    expect(results.filter(Boolean)).toHaveLength(30);
+  });
+
+  it("recordSiteVisit_otherSlash64_ownQuota", async () => {
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+    for (let i = 0; i < 30; i += 1) {
+      await recordSiteVisit({ ip: "2001:db8:0:1::1", userAgent: `UA-${i}` });
+    }
+
+    await expect(recordSiteVisit({ ip: "2001:db8:0:2::1", userAgent: "UA" })).resolves.toEqual({ recorded: true });
+  });
+
   it("regroupe les requêtes sans IP sous une même clé plutôt que de les ignorer", async () => {
     const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
     await mockDb(execute);

@@ -81,10 +81,12 @@ visites. Le détail n'est plus gardé que 31 jours :
 
 Seule une empreinte **HMAC-SHA-256** est stockée (clé dérivée par HKDF du sel,
 libellé `bg-site-visits:visitor-key:v1`) : ni IP ni user-agent ne
-touchent la base. Le sel vient de `VISIT_HASH_SALT`, à défaut du secret interne
-déjà partagé avec le bot, à défaut d'une constante (dev local). **Renseigner
-`VISIT_HASH_SALT` en production** : sans sel secret, une empreinte serait
-théoriquement rejouable depuis une IP connue.
+touchent la base. Le sel vient de `VISIT_HASH_SALT` ; hors production seulement,
+à défaut, d'une constante (dev local). **En production, sans `VISIT_HASH_SALT`,
+aucune visite n'est comptée** (`visitHashSalt` rend `null`, signalé une fois au
+journal) : une empreinte sans sel secret serait rejouable depuis une IP connue.
+Le quota d'insertions (`VISIT_RATE_RULE`) est tenu par **réseau**
+(`clientNetworkKey` : IPv4, ou `/64` en IPv6), pas par adresse brute.
 
 L'IP transite en mémoire le temps de la requête — pour le hachage et le plafond
 de débit — et n'est écrite nulle part.

@@ -27,6 +27,7 @@ import {
   discardReactivationTicket,
   peekReactivationTicket,
   reactivateAccount,
+  reactivationThrottleKey,
   readPendingDeletion,
   replayAccountReactivation,
 } from "@/lib/server/users/account-reactivation";
@@ -606,5 +607,25 @@ describe("replayAccountReactivation", () => {
     expect(connection.rollback).toHaveBeenCalled();
     const sqls = connection.execute.mock.calls.map(([sql]) => String(sql));
     expect(sqls).not.toContain("DELETE FROM bg_user_sessions WHERE user_id = ?");
+  });
+});
+
+describe("reactivationThrottleKey (revue de sécurité PQ-2)", () => {
+  it("reactivationThrottleKey_wellFormedToken_returnsSha256Hex", () => {
+    const token = "c".repeat(64);
+
+    expect(reactivationThrottleKey(token)).toBe(crypto.createHash("sha256").update(token).digest("hex"));
+  });
+
+  it("reactivationThrottleKey_missingToken_returnsNull", () => {
+    expect(reactivationThrottleKey(undefined)).toBeNull();
+  });
+
+  it("reactivationThrottleKey_shortToken_returnsNull", () => {
+    expect(reactivationThrottleKey("c".repeat(63))).toBeNull();
+  });
+
+  it("reactivationThrottleKey_uppercaseToken_returnsNull", () => {
+    expect(reactivationThrottleKey("C".repeat(64))).toBeNull();
   });
 });

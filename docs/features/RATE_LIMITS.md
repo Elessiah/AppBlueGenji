@@ -28,27 +28,27 @@ lue puis écrite après un `await`. Une clé épuisée se balaie en 30 s au plus
 
 | Règle | Clé | Plafond | Pourquoi ce nombre |
 | --- | --- | --- | --- |
-| `OAUTH_START_RULE` | réseau | 600 / 15 min | Une salle de LAN (jusqu'à 300 joueurs × 2 essais) se connecte d'un coup derrière une adresse ; 120 aurait fermé la porte au 121e. Plus large que `DISCORD_CODE_REQUEST_IP_RULE` (120), qui borne un appel sortant vers le bot. |
-| `OAUTH_CALLBACK_RULE` | réseau | 600 / 15 min | Chaque retour suit un départ ; borne la boucle qui ferait appeler Google, Discord ou Blizzard sans fin. Compté **après** le contrôle de l'état : un retour sans cookie d'état ou à l'état discordant (lien périmé, onglet rouvert) ne coûte rien. Le cookie d'état n'étant pas signé, un client qui fabrique le sien compte comme un vrai retour. |
-| `ACCOUNT_REACTIVATE_RULE` | réseau | 20 / 15 min | Écran vu une fois après une connexion ; laisse une salle réessayer après une panne. Le ticket tient par ses 256 bits. |
+| `OAUTH_CALLBACK_RULE` | réseau de connexion (`throttleOAuthCallback` : IPv4, ou `/56` en IPv6 — `loginCodeNetworkKey`) | 600 / 15 min | Une salle de LAN (jusqu'à 300 joueurs × 2 essais) derrière une adresse ; borne la boucle de retours forgés qui ferait appeler Google, Discord ou Blizzard sans fin. Par `/56`, pas `/64` : un abonné tient 256 `/64`. Les **départs** ne sont pas plafonnés (un cookie et une redirection, aucun appel sortant) : un seau par réseau laissait un client d'une adresse partagée (CGNAT, école) fermer la connexion à tous. |
+| `OAUTH_CALLBACK_WIDE_RULE` | `/48` IPv6 | 2 400 / 15 min | Un client qui tient tout un `/48` (256 `/56`) : quatre `/56` pleins, puis plus rien. |
+| `ACCOUNT_REACTIVATE_RULE` | **ticket** (empreinte, `reactivationThrottleKey`) | 20 / 15 min | Écran vu une fois après une connexion. Par ticket et non par réseau : un voisin d'adresse partagée ne peut plus fermer l'écran à la victime jusqu'à l'expiration de son ticket. Un cookie mal formé est refusé sans lire la base ; un ticket deviné n'existe pas (256 bits). |
 | `RECRUITMENT_HIGHLIGHT_RULE` | réseau | 60 / min | Réponse en cache public une minute, plus appelée par aucune page : ne borne qu'une boucle. |
 | `LANDING_READ_RULE` (étendue) | réseau | 180 / min | Pages de l'association, des bénévoles, du recrutement, textes du site : même plafond que l'accueil. |
-| `UPLOAD_READ_RULE` | réseau | seau de 1 500 jetons, 40 / s | Un plateau de 64 engagés et l'annuaire ouverts par une salle tiennent dans la réserve ; l'optimiseur d'images et le cache `immutable` d'un an relisent rarement. La lecture interne de l'optimiseur (`/_next/image`) n'a pas d'adresse : elle n'est **pas** plafonnée par ce seau, seules les lectures directes de `/api/uploads/…` le sont. |
+| `UPLOAD_READ_RULE` | réseau | seau de 1 500 jetons, 40 / s | Un plateau de 64 engagés et l'annuaire ouverts par une salle tiennent dans la réserve ; l'optimiseur d'images et le cache `immutable` d'un an relisent rarement. La lecture interne de l'optimiseur (`/_next/image`) n'a pas d'adresse : n'importe quel client peut la provoquer et ce seau ne la borne **pas** (seules les lectures directes de `/api/uploads/…` le sont). Elle reste bornée autrement : un nom absent (128 bits, indevinable) ne coûte qu'une ouverture ratée, un nom présent un réencodage par largeur — une seule qualité admise (`images.qualities: [75]`, `next.config.ts`) —, puis le cache de l'optimiseur. |
 | `ACCOUNT_READ_RULE` | compte | 120 / min | « Mon profil », la page la plus chargée, fait six lectures : vingt chargements complets par minute. |
 | `ACCOUNT_WRITE_RULE` | compte | 60 / 5 min | Une équipe se gère en quelques gestes, un match en demande un ou deux ; borne une boucle « rejoindre → quitter » (verrous, messages privés). |
-| `STAFF_WRITE_RULE` | compte | 600 / 5 min, un seul seau (aussi les gestes de cast `caster` et de prod `prod` d'un match : un caster sur trente matchs dépasserait les 60 d'un joueur) | Une double élimination à 64 compte 126 manches lancées, saisies et validées (≈ 400 gestes), plus fantômes et seeding : un plateau saisi d'une traite tient dessous. |
-| `ACCOUNT_SECURITY_RULE` | compte **et session** (`throttleAccountSecurity`) | 20 / 15 min | Fermer ses autres sessions, retirer un moyen de connexion, demander la suppression : hors du seau commun, qu'une session volée épuisait pour empêcher la victime de la fermer. Chaque session a son seau. |
-| `ACCOUNT_SECURITY_ACCOUNT_RULE` | compte (toutes sessions) | 100 / 15 min | Plafond du compte sur ces mêmes gestes, pris après celui de la session : sans lui, vingt gestes par session ouverte. Une session volée seule (vingt au plus) ne l'épuise jamais. |
+| `STAFF_WRITE_RULE` | compte | 600 / 5 min, un seul seau (aussi les gestes de cast `caster` et de prod `prod` d'un match : un caster sur trente matchs dépasserait les 60 d'un joueur ; la proposition d'une équipe fantôme et le retrait d'une invitation par le staff `tournaments`) | Une double élimination à 64 compte 126 manches lancées, saisies et validées (≈ 400 gestes), plus fantômes et seeding : un plateau saisi d'une traite tient dessous. |
+| `ACCOUNT_SECURITY_RULE` | compte **et session** (`throttleAccountSecurity`) | 20 / 15 min | Fermer ses autres sessions, retirer un moyen de connexion, demander la suppression : hors du seau commun, qu'une session volée épuisait pour empêcher la victime de la fermer. Chaque session a son seau, **seul** plafond de la fermeture des sessions et du retrait d'un moyen de connexion. |
+| `ACCOUNT_SECURITY_ACCOUNT_RULE` | compte (toutes sessions) | 100 / 15 min | **Demande de suppression seule** (`throttleAccountDeletion`, transaction lourde), pris après le seau de la session. Jamais sur la fermeture des sessions ni le retrait d'un moyen de connexion : une session volée qui rattache le compte de l'attaquant ouvre autant de sessions qu'elle veut, et cinq suffisaient à refuser à la victime le geste qui les ferme. |
 | `DATA_EXPORT_RULE` | compte | 3 / heure, réservé | La lecture la plus lourde qu'un compte puisse commander ; seul un export servi compte (`reserveRateLimit`, une panne rend sa place). Réponse d'échec : le seul code `EXPORT_FAILED` (500), la cause va au journal serveur. |
 | `DATA_EXPORT_ATTEMPT_RULE` | compte | 10 / heure, jamais rendu | Tentatives d'export : une panne rend sa place au quota des trois exports, pas à celui-ci, qui borne un script relançant un export que la base surchargée fait échouer. |
 
 **Déconnexion jamais plafonnée** : elle n'efface que la session de l'appelant
 (une suppression indexée, le coût de la lecture de session de toute route
 connectée) ; un plafond par réseau laissait un seul client d'une salle garder
-ouvertes les sessions de tous. Les plafonds par réseau restants (départ OAuth,
-réactivation) peuvent être épuisés par un client de la même salle, comme le
-plafond réseau du code Discord : compromis assumé, la fenêtre est d'un quart
-d'heure. `LANDING_READ_RULE` se compte par réseau dans **toutes** ses routes
+ouvertes les sessions de tous. Le retour OAuth reste plafonné par réseau : un client d'une même adresse
+IPv4 partagée qui forge six cents retours en un quart d'heure peut l'épuiser,
+comme le plafond réseau du code Discord — compromis assumé (il protège le
+site d'un étranglement par le fournisseur), la fenêtre est d'un quart d'heure. `LANDING_READ_RULE` se compte par réseau dans **toutes** ses routes
 (`throttleNetwork`), accueil compris.
 
 Les règles plus étroites déjà posées (code Discord, signalement sans compte,

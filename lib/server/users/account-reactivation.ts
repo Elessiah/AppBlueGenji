@@ -65,6 +65,15 @@ function hashTicket(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+/**
+ * Clé de plafond d'un ticket de réactivation (`ACCOUNT_REACTIVATE_RULE`) : son
+ * empreinte, gardée en mémoire seulement. `null` pour un cookie absent ou mal
+ * formé, que la réactivation refuse sans lire la base.
+ */
+export function reactivationThrottleKey(token: string | undefined): string | null {
+  return token && /^[0-9a-f]{64}$/.test(token) ? hashTicket(token) : null;
+}
+
 /** L'état de suppression d'un compte : `null` s'il est vivant, inconnu ou déjà supprimé définitivement. */
 export async function readPendingDeletion(userId: number): Promise<{ requestedAt: string; windowOpen: boolean } | null> {
   const db = await getDatabase();

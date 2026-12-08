@@ -6,7 +6,7 @@ import { cancelInvitation, respondToInvitation } from "@/lib/server/teams/invita
 import { JOIN_CONFLICTS } from "@/lib/server/team-invite-roles";
 import { readJsonBody } from "@/lib/server/request-body";
 import { can } from "@/lib/shared/permissions";
-import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 const RESPOND_FAILED = "INVITATION_RESPOND_FAILED";
 const CANCEL_FAILED = "INVITATION_CANCEL_FAILED";
@@ -59,7 +59,10 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 export async function DELETE(_: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
-  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  // Le staff `tournaments` retire ici les reprises de fantôme qu'il a
+  // proposées : son seau (`STAFF_WRITE_RULE`), comme la proposition.
+  const managesGhostTeams = can(user, "tournaments");
+  const rateRefused = enforceRateLimit(managesGhostTeams ? STAFF_WRITE_RULE : ACCOUNT_WRITE_RULE, user.id);
   if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
@@ -67,7 +70,7 @@ export async function DELETE(_: Request, context: { params: Promise<{ id: string
   if (!Number.isInteger(invitationId) || invitationId <= 0) return fail("INVALID_INVITATION_ID", 400);
 
   try {
-    await cancelInvitation(user.id, invitationId, can(user, "tournaments"));
+    await cancelInvitation(user.id, invitationId, managesGhostTeams);
     return ok({ ok: true });
   } catch (error) {
     const message = serviceErrorCode(error, CANCEL_FAILED);

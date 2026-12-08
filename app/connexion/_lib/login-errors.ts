@@ -141,8 +141,8 @@ export function loginErrorMessage(code: string | null | undefined, text: LoginTe
  * - `deleted` : compte dont le délai de réactivation est écoulé ;
  * - `suspended` : compte suspendu, l'exposé n'ayant pas voyagé (cookie expiré,
  *   page rechargée plus tard) — la phrase générique, qui dit comment contester ;
- * - `rate_limited` : trop de départs ou de retours depuis ce réseau
- *   (`OAUTH_START_RULE`, `OAUTH_CALLBACK_RULE`) — attendre, ou une autre porte.
+ * - `rate_limited` : trop de retours de connexion depuis ce réseau
+ *   (`OAUTH_CALLBACK_RULE`) — attendre, ou une autre porte.
  */
 type OAuthErrorKind = Exclude<keyof LoginMessages["oauthErrors"], "providerFallback">;
 const OAUTH_ERRORS: ReadonlySet<string> = new Set<OAuthErrorKind | "suspended">([

@@ -30,6 +30,7 @@
 import { createHmac } from "node:crypto";
 import { deriveSubKey } from "@/lib/server/secrets";
 import { failureReason } from "@/lib/server/failure-reason";
+import { clientNetworkKey } from "@/lib/server/api-guard";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "./database";
 import { toIso } from "./serialization";
@@ -136,8 +137,14 @@ export function hashVisitorIdentity(salt: string, source: string): string {
 
 let missingSaltReported = false;
 
+/**
+ * Clé du quota d'insertions : le **réseau** du visiteur (`clientNetworkKey` :
+ * l'adresse IPv4, le préfixe IPv6 `/64`) — keyé par adresse brute, un client
+ * IPv6 tirait une adresse neuve de son `/64` à chaque visite et insérait sans
+ * borne. Sans adresse lisible, un seau commun.
+ */
 function rateLimitKey(ip: string | null | undefined): string {
-  return (ip ?? "").trim() || "unknown-ip";
+  return clientNetworkKey(ip ?? null) ?? "unknown-ip";
 }
 
 /**

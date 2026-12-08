@@ -83,7 +83,7 @@ describe("/rgpd § journaux", () => {
 
     expect(source).toContain("l&apos;empreinte de la session qui agit");
     expect(source).toContain("vingt-quatre heures et\n          une minute pour le plafond quotidien des signalements");
-    expect(source).toContain("la connexion par fournisseur et la réactivation (et,");
+    expect(source).toContain("un code Discord et le retour d&apos;une connexion par fournisseur (et,");
     expect(source).toContain("avant le 10 décembre 2026, quand il était encore en base");
   });
 
@@ -92,7 +92,80 @@ describe("/rgpd § journaux", () => {
 
     expect(source).toContain("the hash of the session acting");
     expect(source).toContain("twenty-four hours and\n          one minute for the daily cap on match issue reports");
-    expect(source).toContain("provider login and reactivation (and,");
+    expect(source).toContain("sixteen for a Discord code and the return from a provider login (and,");
     expect(source).toContain("before 10 December 2026, when it was still in the database");
+  });
+});
+
+/**
+ * Revue PQ-2, cycle de sécurité 1 : retour OAuth plafonné par /56 et /48,
+ * réactivation par ticket (plus par adresse IP), départ OAuth sans plafond,
+ * caveat des sauvegardes d'avant le 10 décembre pour l'empreinte d'audience.
+ */
+const t19 = (activities: typeof PROCESSING_ACTIVITIES) => {
+  const activity = activities.find((candidate) => candidate.ref === "T19");
+  return (activity?.dataCategories ?? []).join(" ");
+};
+
+describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)", () => {
+  it("registerT17_oauthReturnSlash56Slash48_FR", () => {
+    const text = t17(PROCESSING_ACTIVITIES);
+
+    expect(text).toContain("pour le retour d'une connexion par fournisseur, l'adresse IPv4, ou les réseaux /56 et /48 en IPv6");
+    expect(text).not.toContain("réactivation d'un compte, mise en avant");
+  });
+
+  it("registerT17_oauthReturnSlash56Slash48_EN", () => {
+    const text = t17(PROCESSING_ACTIVITIES_EN);
+
+    expect(text).toContain("for the return from a provider login, the IPv4 address, or the /56 and /48 networks in IPv6");
+    expect(text).not.toContain("account reactivation, highlighted");
+  });
+
+  it("registerT17_reactivationTicketHash_FR_EN", () => {
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("l'empreinte de son ticket de réactivation");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("the hash of its reactivation ticket");
+  });
+
+  it("privacyChange_pq2_oauthReturnAndTicket_FR", () => {
+    expect(frEntry()).toContain("les réseaux /56 et /48 en IPv6");
+    expect(frEntry()).toContain("l'empreinte de son ticket");
+  });
+
+  it("privacyChange_pq2_oauthReturnAndTicket_EN", () => {
+    expect(enEntry()).toContain("the /56 and /48 networks in IPv6");
+    expect(enEntry()).toContain("the hash of its ticket");
+  });
+
+  it("rgpd_FR_reactivationTicketAndOauthReturn", () => {
+    const source = readSource("app/rgpd/page.tsx");
+
+    expect(source).toContain("retour, ses réseaux IPv6 /56 et /48");
+    expect(source).toContain("l&apos;empreinte de son ticket, seize minutes au plus");
+  });
+
+  it("rgpd_EN_reactivationTicketAndOauthReturn", () => {
+    const source = readSource("app/rgpd/RgpdEn.tsx");
+
+    expect(source).toContain("for that return, its IPv6 /56 and /48 networks");
+    expect(source).toContain("of its ticket, sixteen minutes at most");
+  });
+});
+
+describe("empreinte d'audience et sauvegardes d'avant le 10 décembre (revue de sécurité PQ-2)", () => {
+  it("registerT19_hashCategory_backupCaveat_FR", () => {
+    expect(t19(PROCESSING_ACTIVITIES)).toContain("ne peut recalculer l'empreinte d'un visiteur, hors une copie de sauvegarde chiffrée faite avant le 10 décembre 2026");
+  });
+
+  it("registerT19_hashCategory_backupCaveat_EN", () => {
+    expect(t19(PROCESSING_ACTIVITIES_EN)).toContain("can recompute a visitor's hash, apart from an encrypted backup copy made before 10 December 2026");
+  });
+
+  it("rgpd_FR_audience_backupCaveat", () => {
+    expect(readSource("app/rgpd/page.tsx")).toContain("ne peut recalculer votre empreinte (hors une copie de sauvegarde chiffrée faite avant le 10 décembre");
+  });
+
+  it("rgpd_EN_audience_backupCaveat", () => {
+    expect(readSource("app/rgpd/RgpdEn.tsx")).toContain("can recompute your hash (apart from an encrypted backup copy made");
   });
 });

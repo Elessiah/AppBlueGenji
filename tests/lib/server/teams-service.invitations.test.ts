@@ -106,12 +106,16 @@ function run(sql: string, params: unknown[], inTransaction: boolean): unknown {
 function readInvitationWithActingRoles(text: string, params: unknown[], members: State["members"]): unknown {
   // Invitation lue avec les rôles de l'appelant dans son équipe, en une seule
   // requête (pas d'oracle de temps, audit PQ m13) : (appelant, invitation).
-  if (/AS acting_roles_json FROM bg_team_invitations i WHERE i\.id = \?/.test(text)) {
+  if (/AS acting_roles_json(?:, \(SELECT t\.is_ghost = 1 AND t\.deleted_at IS NULL FROM bg_teams t WHERE t\.id = i\.team_id LIMIT 1\) AS team_is_live_ghost)? FROM bg_team_invitations i WHERE i\.id = \?/.test(text)) {
     const [actingUserId, id] = params as number[];
     const inv = state.invitations.find((i) => i.id === id);
     if (!inv) return [[]];
     const member = members.find((m) => m.team_id === inv.team_id && m.user_id === actingUserId);
-    return [[{ ...inv, acting_roles_json: member ? JSON.stringify(member.roles) : null }]];
+    // État fantôme de l'équipe lu dans la même requête (`cancelInvitation`,
+    // revue de sécurité PQ-2) : pas de seconde requête qui trahirait l'existence.
+    const team = state.teams[inv.team_id];
+    const liveGhost = team ? Number(team.is_ghost === 1 && team.deleted_at === null) : null;
+    return [[{ ...inv, acting_roles_json: member ? JSON.stringify(member.roles) : null, team_is_live_ghost: liveGhost }]];
   }
   return undefined;
 }
@@ -846,6 +850,35 @@ describe("invitations d'un autre — aucun oracle sur l'identifiant (audit PQ m1
     await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
 
     expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_staffForeignInviteNonGhost_singleQueryThenNotFound", async () => {
+    // Revue de sécurité PQ-2 : la dérogation du staff ne relit plus l'équipe
+    // à part — une requête de plus distinguait une invitation existante.
+    const inv = invite();
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(cancelInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_staffUnknownId_singleQueryThenNotFound", async () => {
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(cancelInvitation(99, 12345, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_staffDeletedGhost_notFound", async () => {
+    state.teams[9] = { deleted_at: new Date("2026-09-22T10:00:00Z"), is_ghost: 1, solo_user_id: null };
+    const inv = invite({ team_id: 9 });
+
+    await expect(cancelInvitation(3, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+    expect(inv.status).toBe("PENDING");
   });
 });
 

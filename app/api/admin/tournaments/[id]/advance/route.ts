@@ -8,6 +8,17 @@ import { readOptionalJsonObject, SMALL_JSON_BODY_MAX_BYTES } from "@/lib/server/
 import { isAdvanceTarget } from "@/lib/shared/tournament-launch";
 import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
+/** `expectedTarget` du corps : absent ou `null` → `null`, sinon une étape valide, ou un refus. */
+async function readExpectedTarget(
+  req: Request,
+): Promise<{ refusal: string } | { target: Parameters<typeof advanceTournamentNow>[1] | null }> {
+  const read = await readOptionalJsonObject(req, "INVALID_ADVANCE_BODY", SMALL_JSON_BODY_MAX_BYTES);
+  if ("refusal" in read) return { refusal: read.refusal };
+  const rawExpected = read.body.expectedTarget;
+  if (rawExpected === undefined || rawExpected === null) return { target: null };
+  return isAdvanceTarget(rawExpected) ? { target: rawExpected } : { refusal: "INVALID_ADVANCE_BODY" };
+}
+
 /**
  * « Avancer le tournoi » : fait franchir au tournoi l'étape suivante de son
  * avant-course (inscriptions, clôture, puis coup d'envoi).
@@ -30,17 +41,6 @@ import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
  * deux arbitres confirmant ensemble « Ouvrir les inscriptions » ne les closent
  * plus au passage.
  */
-/** `expectedTarget` du corps : absent ou `null` → `null`, sinon une étape valide, ou un refus. */
-async function readExpectedTarget(
-  req: Request,
-): Promise<{ refusal: string } | { target: Parameters<typeof advanceTournamentNow>[1] | null }> {
-  const read = await readOptionalJsonObject(req, "INVALID_ADVANCE_BODY", SMALL_JSON_BODY_MAX_BYTES);
-  if ("refusal" in read) return { refusal: read.refusal };
-  const rawExpected = read.body.expectedTarget;
-  if (rawExpected === undefined || rawExpected === null) return { target: null };
-  return isAdvanceTarget(rawExpected) ? { target: rawExpected } : { refusal: "INVALID_ADVANCE_BODY" };
-}
-
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);

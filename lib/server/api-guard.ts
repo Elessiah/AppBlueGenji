@@ -1265,26 +1265,18 @@ export const DISCORD_VERIFY_CONFIRM_RULE: RateLimitRule = {
 };
 
 /**
- * Départs d'une connexion OAuth (`GET /api/auth/{google,discord,blizzard}/start`),
- * par réseau (`clientNetworkKey`). Chaque départ pose un cookie d'état et
- * renvoie vers le fournisseur ; six cents par quart d'heure : une salle de
- * tournoi en réseau local se connecte d'un coup derrière une seule adresse
- * (jusqu'à trois cents joueurs pour un grand LAN, chacun deux essais — les cent
- * vingt de {@link DISCORD_CODE_REQUEST_IP_RULE} sont un autre calcul : elle
- * borne un appel sortant vers le bot). Borne un script qui boucle, pas un humain.
- */
-export const OAUTH_START_RULE: RateLimitRule = {
-  name: "oauth-start",
-  limit: 600,
-  windowMs: 15 * 60_000,
-};
-
-/**
- * Retours d'une connexion OAuth (`GET /api/auth/{…}/callback`), par réseau.
- * Un retour valide échange un code auprès du fournisseur (requête sortante) :
- * sans plafond, une boucle « départ → retour » faisait appeler Google, Discord
- * ou Blizzard sans fin, jusqu'à faire étrangler le site par le fournisseur.
- * Même largeur que les départs (six cents), dont chaque retour est la suite.
+ * Retours d'une connexion OAuth (`GET /api/auth/{…}/callback`), par réseau de
+ * connexion ({@link loginCodeNetworkKey} : l'adresse IPv4, le préfixe IPv6
+ * `/56` d'un abonné — un `/64` laissait à un seul foyer 256 seaux). Un retour
+ * valide échange un code auprès du fournisseur (requête sortante) : sans
+ * plafond, une boucle de retours forgés (le cookie d'état n'est pas signé)
+ * faisait appeler Google, Discord ou Blizzard sans fin, jusqu'à faire
+ * étrangler le site par le fournisseur. Six cents par quart d'heure : une
+ * salle de LAN (jusqu'à trois cents joueurs, chacun deux essais) derrière une
+ * seule adresse. Les **départs** ne sont pas plafonnés : un départ ne pose
+ * qu'un cookie et ne fait aucun appel sortant, et un seau par réseau laissait
+ * un seul client d'une adresse partagée (CGNAT mobile, réseau d'école) fermer
+ * la connexion à tous les autres.
  */
 export const OAUTH_CALLBACK_RULE: RateLimitRule = {
   name: "oauth-callback",
@@ -1293,11 +1285,45 @@ export const OAUTH_CALLBACK_RULE: RateLimitRule = {
 };
 
 /**
+ * Retours OAuth par préfixe IPv6 `/48` (un client qui tient un `/48` entier,
+ * soit 256 `/56`), en plus de {@link OAUTH_CALLBACK_RULE} : quatre `/56`
+ * pleins.
+ */
+export const OAUTH_CALLBACK_WIDE_RULE: RateLimitRule = {
+  name: "oauth-callback-wide",
+  limit: 2400,
+  windowMs: 15 * 60_000,
+};
+
+/** `/48` d'une clé `/56` de {@link loginCodeNetworkKey}, `null` pour une adresse IPv4. */
+function wideOfLoginNetwork(network: string): string | null {
+  if (!network.endsWith("::/56")) return null;
+  return `${network.slice(0, -"::/56".length).split(":").slice(0, 3).join(":")}::/48`;
+}
+
+/**
+ * Plafond d'un retour OAuth : réseau de connexion (`/56`), puis son `/48` en
+ * IPv6 — contrôlés tous, puis décomptés tous. Rien sans adresse lisible
+ * (voir {@link enforceRateLimit}).
+ */
+export function throttleOAuthCallback(req: Request): NextResponse | null {
+  const network = loginCodeNetworkKey(requestClientIp(req));
+  if (network === null) return null;
+  const wide = wideOfLoginNetwork(network);
+  const limits: [RateLimitRule, string][] = [[OAUTH_CALLBACK_RULE, network]];
+  if (wide) limits.push([OAUTH_CALLBACK_WIDE_RULE, wide]);
+  const state = consumeAll(limits);
+  return state.allowed ? null : tooManyRequests(state.retryAfterMs);
+}
+
+/**
  * Réactivation d'un compte en cours de suppression et « ne pas réactiver »
- * (`POST`/`DELETE /api/auth/reactivate`), par réseau. Un joueur ne voit cet
- * écran qu'une fois, juste après une connexion ; vingt par quart d'heure
- * laissent une salle entière réessayer après une panne, et bornent la lecture
- * en base (ticket) d'un script — le ticket, lui, tient par ses 256 bits.
+ * (`POST`/`DELETE /api/auth/reactivate`), **par ticket** (son empreinte,
+ * `reactivationThrottleKey`) : un seau par réseau laissait un seul client
+ * d'une adresse partagée fermer l'écran aux autres le temps que leur ticket
+ * expire. Vingt par quart d'heure bornent un client qui rejoue le même ticket ;
+ * un ticket deviné, lui, n'existe pas (256 bits), et un cookie mal formé est
+ * refusé sans lire la base.
  */
 export const ACCOUNT_REACTIVATE_RULE: RateLimitRule = {
   name: "account-reactivate",
@@ -1323,8 +1349,11 @@ export const RECRUITMENT_HIGHLIGHT_RULE: RateLimitRule = {
  *
  * Une page de tournoi affiche jusqu'à 64 logos et leurs joueurs ; l'optimiseur
  * d'images (`/_next/image`) garde son résultat sur disque et ne relit le
- * fichier qu'une fois par taille — sa lecture interne, sans adresse, n'est
- * **pas** plafonnée ici (seules les lectures directes le sont) — et la réponse est en cache navigateur un an
+ * fichier qu'une fois par largeur (une seule qualité admise, `next.config.ts`)
+ * — sa lecture interne arrive sans adresse : n'importe quel client peut la
+ * provoquer, et ce seau ne la borne **pas** (seules les lectures directes le
+ * sont) ; un nom absent n'y coûte qu'une ouverture de fichier ratée, un nom
+ * présent un passage par largeur, puis le cache — et la réponse est en cache navigateur un an
  * (`immutable`). Une salle de LAN qui ouvre ensemble l'annuaire et un plateau
  * (quelques centaines d'images) tient dans la réserve ; quarante par seconde
  * ensuite. Un refus porte `Retry-After` et `no-store` (jamais gardé par le
@@ -1381,11 +1410,14 @@ export const ACCOUNT_SECURITY_RULE: RateLimitRule = {
 };
 
 /**
- * Plafond **du compte** sur les mêmes gestes de sécurité, toutes sessions
- * ensemble : le seau par session laisse sinon vingt gestes par session ouverte,
- * et une demande de suppression est une transaction lourde. Cent par quart
- * d'heure : il faut cinq sessions qui martèlent ensemble pour l'épuiser — une
- * session volée seule (vingt au plus) n'en prive jamais la victime.
+ * Plafond **du compte** sur la demande de suppression, toutes sessions
+ * ensemble : le seau par session laisse sinon vingt demandes par session
+ * ouverte, et une demande de suppression est une transaction lourde. Cent par
+ * quart d'heure. **Jamais** pris pour fermer ses autres sessions ni retirer un
+ * moyen de connexion ({@link throttleAccountSecurity}) : une session volée qui
+ * rattache le compte de l'attaquant ouvre autant de sessions qu'elle veut, et
+ * cinq d'entre elles épuisaient ce seau commun, refusant à la victime le geste
+ * qui les ferme (revue de sécurité PQ-2).
  */
 export const ACCOUNT_SECURITY_ACCOUNT_RULE: RateLimitRule = {
   name: "account-security-account",
@@ -1396,13 +1428,22 @@ export const ACCOUNT_SECURITY_ACCOUNT_RULE: RateLimitRule = {
 /**
  * Plafond d'un geste de sécurité ({@link ACCOUNT_SECURITY_RULE}) pour la
  * session `sessionTokenHash` de ce compte (`currentTokenHash()`, `""` sans
- * cookie — le contournement de développement). Une autre session du même
- * compte a son propre seau : elle ne peut pas épuiser celui-ci. Un geste
- * admis par session compte aussi au plafond du compte
- * ({@link ACCOUNT_SECURITY_ACCOUNT_RULE}).
+ * cookie — le contournement de développement) : fermer ses autres sessions,
+ * retirer un moyen de connexion. **Seau de la session seule** : aucune autre
+ * session, si nombreuse soit-elle, ne peut refuser ce geste à la victime.
  */
 export function throttleAccountSecurity(userId: number, sessionTokenHash: string): NextResponse | null {
-  const perSession = enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
+  return enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
+}
+
+/**
+ * Plafond de la demande de suppression du compte : le seau de la session
+ * ({@link throttleAccountSecurity}), puis celui du compte
+ * ({@link ACCOUNT_SECURITY_ACCOUNT_RULE}). Une session volée peut retarder
+ * cette demande-là, jamais la fermeture des sessions qui la précède.
+ */
+export function throttleAccountDeletion(userId: number, sessionTokenHash: string): NextResponse | null {
+  const perSession = throttleAccountSecurity(userId, sessionTokenHash);
   if (perSession) return perSession;
   return enforceRateLimit(ACCOUNT_SECURITY_ACCOUNT_RULE, userId);
 }

@@ -23,7 +23,7 @@ import { POST as transferPost } from "@/app/api/teams/[id]/transfer-ownership/ro
 import { PUT as myRolesPut } from "@/app/api/teams/[id]/my-roles/route";
 import { POST as leavePost } from "@/app/api/teams/[id]/leave/route";
 import { NextResponse } from "next/server";
-import { ACCOUNT_WRITE_RULE, TEAM_OWN_ROLES_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { ACCOUNT_WRITE_RULE, STAFF_WRITE_RULE, TEAM_OWN_ROLES_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 import { consumeRateLimit, resetRateLimit } from "@/lib/server/rate-limit";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getTeamDetail } from "@/lib/server/teams/detail";
@@ -189,6 +189,28 @@ describe("DELETE /api/invitations/[id]", () => {
 
     expect(res.status).toBe(429);
     expect(await errorOf(res)).toBe("TOO_MANY_REQUESTS");
+    expect(cancelInvitation).not.toHaveBeenCalled();
+  });
+
+  it("invitationDelete_tournamentsStaff_usesStaffBucket", async () => {
+    // Revue de sécurité PQ-2 : le staff retire ses reprises de fantôme sous
+    // son propre seau, comme il les propose.
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 3, isAdmin: false, roles: ["ARBITRE"] }));
+    jest.mocked(cancelInvitation).mockResolvedValue(undefined);
+    for (let i = 0; i < ACCOUNT_WRITE_RULE.limit; i += 1) consumeRateLimit(ACCOUNT_WRITE_RULE, "3");
+
+    const res = await invitationDelete(req("DELETE"), params("5"));
+
+    expect(res.status).toBe(200);
+  });
+
+  it("invitationDelete_tournamentsStaffOverStaffWriteRule_returns429", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 3, isAdmin: false, roles: ["ARBITRE"] }));
+    for (let i = 0; i < STAFF_WRITE_RULE.limit; i += 1) consumeRateLimit(STAFF_WRITE_RULE, "3");
+
+    const res = await invitationDelete(req("DELETE"), params("5"));
+
+    expect(res.status).toBe(429);
     expect(cancelInvitation).not.toHaveBeenCalled();
   });
 

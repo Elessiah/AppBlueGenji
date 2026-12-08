@@ -584,9 +584,12 @@ export async function cancelInvitation(
       kind: "INVITE" | "REQUEST";
       status: string;
       acting_roles_json: unknown;
+      team_is_live_ghost: number | string | null;
     })[]
   >(
-    `SELECT i.team_id, i.user_id, i.kind, i.status, ${ACTING_MEMBER_ROLES_SQL}
+    `SELECT i.team_id, i.user_id, i.kind, i.status, ${ACTING_MEMBER_ROLES_SQL},
+            (SELECT t.is_ghost = 1 AND t.deleted_at IS NULL FROM bg_teams t
+              WHERE t.id = i.team_id LIMIT 1) AS team_is_live_ghost
      FROM bg_team_invitations i WHERE i.id = ? LIMIT 1`,
     [actingUserId, invitationId],
   );
@@ -594,13 +597,13 @@ export async function cancelInvitation(
   const inv = rows[0];
 
   // Le droit d'abord (voir `respondToInvitation`) : une invitation d'un autre
-  // est introuvable, quel que soit son état.
+  // est introuvable, quel que soit son état. Les rôles de qui agit et l'état
+  // fantôme de l'équipe (`ghostAdminOverride`) sont lus **dans la même
+  // requête** : une requête de plus pour une invitation existante mais
+  // étrangère la distinguait, au chronomètre, d'un identifiant inexistant.
   if (inv.kind === "INVITE") {
-    const teamId = Number(inv.team_id);
-    if (
-      !actingMemberManages(inv.acting_roles_json) &&
-      !(await ghostAdminOverride(teamId, viewerManagesGhostTeams))
-    ) {
+    const liveGhost = viewerManagesGhostTeams && Number(inv.team_is_live_ghost) === 1;
+    if (!actingMemberManages(inv.acting_roles_json) && !liveGhost) {
       throw new Error("INVITATION_NOT_FOUND");
     }
   } else if (Number(inv.user_id) !== actingUserId) {

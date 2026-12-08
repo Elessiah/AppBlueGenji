@@ -5,7 +5,7 @@ import {
   ACCOUNT_WRITE_RULE,
   LANDING_READ_RULE,
   OAUTH_CALLBACK_RULE,
-  OAUTH_START_RULE,
+  OAUTH_CALLBACK_WIDE_RULE,
   MATCH_PROPOSALS_READ_RULE,
   STREAM_OPEN_RULE,
   TOURNAMENT_READ_RULE,
@@ -18,8 +18,10 @@ import {
   peekRateLimit,
   requestClientIp,
   reserveRateLimit,
+  throttleAccountDeletion,
   throttleAccountSecurity,
   throttleNetwork,
+  throttleOAuthCallback,
 } from "@/lib/server/api-guard";
 import { checkRateLimit, resetRateLimit, type RateLimitRule, type TokenBucketRule } from "@/lib/server/rate-limit";
 
@@ -385,29 +387,70 @@ describe("throttleNetwork (audit PQ m9)", () => {
   });
 });
 
-describe("connexion OAuth d'une grande salle de LAN (revue PQ-2, performance)", () => {
-  const lan = () => new Request("https://bluegenji.test/api/auth/google/start", { headers: { "x-forwarded-for": "203.0.113.50" } });
+describe("throttleOAuthCallback (revue PQ-2, sécurité)", () => {
+  const from = (ip?: string) =>
+    new Request("https://bluegenji.test/api/auth/google/callback", { headers: ip ? { "x-forwarded-for": ip } : {} });
+  const fill = (ip: string, count: number) => {
+    for (let i = 0; i < count; i += 1) throttleOAuthCallback(from(ip));
+  };
 
-  it("oauthStartAndCallback_threeHundredPlayersTwoTriesEach_neverRefused", () => {
-    // 300 joueurs derrière une adresse, deux essais chacun : 600 départs et
-    // 600 retours en un quart d'heure ; l'ancien plafond de 120 fermait la
-    // porte au 121e.
+  it("throttleOAuthCallback_threeHundredPlayersTwoTriesEach_neverRefused", () => {
     for (let attempt = 0; attempt < 600; attempt += 1) {
-      expect(throttleNetwork(OAUTH_START_RULE, lan())).toBeNull();
-      expect(throttleNetwork(OAUTH_CALLBACK_RULE, lan())).toBeNull();
+      expect(throttleOAuthCallback(from("203.0.113.50"))).toBeNull();
     }
   });
 
-  it("oauthStart_loopPastTheCap_isRefused", () => {
-    for (let attempt = 0; attempt < OAUTH_START_RULE.limit; attempt += 1) throttleNetwork(OAUTH_START_RULE, lan());
+  it("throttleOAuthCallback_ipv4AtLimit_returns429", () => {
+    fill("203.0.113.50", OAUTH_CALLBACK_RULE.limit);
 
-    expect(throttleNetwork(OAUTH_START_RULE, lan())?.status).toBe(429);
+    expect(throttleOAuthCallback(from("203.0.113.50"))?.status).toBe(429);
+  });
+
+  it("throttleOAuthCallback_noIp_returnsNull", () => {
+    for (let i = 0; i < OAUTH_CALLBACK_RULE.limit; i += 1) throttleOAuthCallback(from());
+
+    expect(throttleOAuthCallback(from())).toBeNull();
+  });
+
+  it("throttleOAuthCallback_otherSlash64SameSlash56_sharesBucket", () => {
+    fill("2001:db8:0:1::1", OAUTH_CALLBACK_RULE.limit);
+
+    expect(throttleOAuthCallback(from("2001:db8:0:2::1"))?.status).toBe(429);
+  });
+
+  it("throttleOAuthCallback_otherSlash56_ownBucket", () => {
+    fill("2001:db8:0:1::1", OAUTH_CALLBACK_RULE.limit);
+
+    expect(throttleOAuthCallback(from("2001:db8:0:100::1"))).toBeNull();
+  });
+
+  it("throttleOAuthCallback_wideSlash48Exhausted_returns429", () => {
+    fill("2001:db8:0:100::1", 600);
+    fill("2001:db8:0:200::1", 600);
+    fill("2001:db8:0:300::1", 600);
+    fill("2001:db8:0:400::1", 600);
+
+    expect(OAUTH_CALLBACK_WIDE_RULE.limit).toBe(2400);
+    expect(throttleOAuthCallback(from("2001:db8:0:500::1"))?.status).toBe(429);
+  });
+
+  it("throttleOAuthCallback_refusedByWide_doesNotChargeSlash56", () => {
+    fill("2001:db8:0:100::1", 600);
+    fill("2001:db8:0:200::1", 600);
+    fill("2001:db8:0:300::1", 600);
+    fill("2001:db8:0:400::1", 600);
+    throttleOAuthCallback(from("2001:db8:0:500::1"));
+
+    expect(checkRateLimit(OAUTH_CALLBACK_RULE, "2001:db8:0:500::/56").remaining).toBe(OAUTH_CALLBACK_RULE.limit);
   });
 });
 
 describe("throttleAccountSecurity (revue PQ-2)", () => {
   const exhaust = (sessionHash: string) => {
     for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit; i += 1) throttleAccountSecurity(7, sessionHash);
+  };
+  const exhaustDeletion = (sessionHash: string) => {
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit; i += 1) throttleAccountDeletion(7, sessionHash);
   };
 
   it("throttleAccountSecurity_underLimit_returnsNull", () => {
@@ -446,45 +489,65 @@ describe("throttleAccountSecurity (revue PQ-2)", () => {
 
   // Plafond du compte, toutes sessions ensemble (revue PQ-2, cycle 2) : cinq
   // sessions pleines l'épuisent, une session volée seule jamais.
-  it("throttleAccountSecurity_accountCeilingReachedAcrossSessions_returns429", () => {
-    exhaust("s1");
-    exhaust("s2");
-    exhaust("s3");
-    exhaust("s4");
-    exhaust("s5");
+  it("throttleAccountDeletion_accountCeilingReachedAcrossSessions_returns429", () => {
+    exhaustDeletion("s1");
+    exhaustDeletion("s2");
+    exhaustDeletion("s3");
+    exhaustDeletion("s4");
+    exhaustDeletion("s5");
 
     expect(ACCOUNT_SECURITY_ACCOUNT_RULE.limit).toBe(100);
-    expect(throttleAccountSecurity(7, "s6")?.status).toBe(429);
+    expect(throttleAccountDeletion(7, "s6")?.status).toBe(429);
   });
 
-  it("throttleAccountSecurity_oneLessThanCeiling_returnsNull", () => {
-    exhaust("s1");
-    exhaust("s2");
-    exhaust("s3");
-    exhaust("s4");
-    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountSecurity(7, "s5");
+  it("throttleAccountDeletion_oneLessThanCeiling_returnsNull", () => {
+    exhaustDeletion("s1");
+    exhaustDeletion("s2");
+    exhaustDeletion("s3");
+    exhaustDeletion("s4");
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountDeletion(7, "s5");
 
-    expect(throttleAccountSecurity(7, "s6")).toBeNull();
+    expect(throttleAccountDeletion(7, "s6")).toBeNull();
   });
 
-  it("throttleAccountSecurity_sessionRefused_doesNotConsumeAccountCeiling", () => {
-    exhaust("s1");
-    for (let i = 0; i < 30; i += 1) throttleAccountSecurity(7, "s1");
-    exhaust("s2");
-    exhaust("s3");
-    exhaust("s4");
-    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountSecurity(7, "s5");
+  it("throttleAccountDeletion_sessionRefused_doesNotConsumeAccountCeiling", () => {
+    exhaustDeletion("s1");
+    for (let i = 0; i < 30; i += 1) throttleAccountDeletion(7, "s1");
+    exhaustDeletion("s2");
+    exhaustDeletion("s3");
+    exhaustDeletion("s4");
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountDeletion(7, "s5");
 
-    expect(throttleAccountSecurity(7, "s5")).toBeNull();
+    expect(throttleAccountDeletion(7, "s5")).toBeNull();
   });
 
-  it("throttleAccountSecurity_otherAccountCeiling_independent", () => {
+  it("throttleAccountDeletion_otherAccountCeiling_independent", () => {
+    exhaustDeletion("s1");
+    exhaustDeletion("s2");
+    exhaustDeletion("s3");
+    exhaustDeletion("s4");
+    exhaustDeletion("s5");
+
+    expect(throttleAccountDeletion(8, "s1")).toBeNull();
+  });
+
+  it("throttleAccountSecurity_fiveOtherSessionsExhausted_victimSessionAllowed", () => {
     exhaust("s1");
     exhaust("s2");
     exhaust("s3");
     exhaust("s4");
     exhaust("s5");
 
-    expect(throttleAccountSecurity(8, "s1")).toBeNull();
+    expect(throttleAccountSecurity(7, "victim")).toBeNull();
+  });
+
+  it("throttleAccountDeletion_securityGesturesDoNotFillCeiling", () => {
+    exhaust("s1");
+    exhaust("s2");
+    exhaust("s3");
+    exhaust("s4");
+    exhaust("s5");
+
+    expect(throttleAccountDeletion(7, "s6")).toBeNull();
   });
 });

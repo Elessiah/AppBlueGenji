@@ -29,7 +29,7 @@ import { AccountDeletedError } from "@/lib/server/users/account-reactivation";
 import { SUSPENSION_NOTICE_COOKIE, parseSuspensionNotice } from "@/lib/shared/account-suspension";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { authUser } from "../../helpers/auth-user";
-import { OAUTH_CALLBACK_RULE, OAUTH_START_RULE } from "@/lib/server/api-guard";
+import { OAUTH_CALLBACK_RULE } from "@/lib/server/api-guard";
 import { consumeRateLimit, resetRateLimit, type RateLimitRule } from "@/lib/server/rate-limit";
 
 /**
@@ -885,25 +885,16 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
 
   afterEach(() => resetRateLimit());
 
-  it("startOAuth_networkQuotaExhausted_redirectsLoginRateLimited", async () => {
-    exhaust(OAUTH_START_RULE);
+  it("startOAuth_manyStartsSameNetwork_neverRateLimited", async () => {
+    // Aucun plafond au départ (revue de sécurité PQ-2) : un client d'une
+    // adresse partagée ne ferme plus la connexion à ses voisins.
+    for (let i = 0; i < 700; i += 1) {
+      await startOAuth(fromIp("http://localhost:3000/api/auth/x/start"), "GOOGLE");
+    }
 
     const response = await startOAuth(fromIp("http://localhost:3000/api/auth/x/start"), "GOOGLE");
 
-    expect(saveOAuthState).not.toHaveBeenCalled();
-    expect(response.headers.get("location")).toBe(
-      "http://localhost:3000/connexion?error=rate_limited&provider=google",
-    );
-  });
-
-  it("startOAuth_linkModeQuotaExhausted_redirectsProfileTooManyRequests", async () => {
-    exhaust(OAUTH_START_RULE);
-
-    const response = await startOAuth(fromIp("http://localhost:3000/api/auth/x/start?intent=link"), "DISCORD");
-
-    expect(saveOAuthState).not.toHaveBeenCalled();
-    expect(response.headers.get("location")).toContain("/profil");
-    expect(response.headers.get("location")).toContain("TOO_MANY_REQUESTS");
+    expect(response.headers.get("location")).toBe("https://accounts.google.test/auth");
   });
 
   it("startOAuth_underNetworkQuota_sendsToProvider", async () => {

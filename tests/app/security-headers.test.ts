@@ -64,3 +64,11 @@ describe("indicateur de développement de Next", () => {
     expect(nextConfig.devIndicators).toEqual({ position: "top-right" });
   });
 });
+
+describe("optimiseur d'images (revue de sécurité PQ-2)", () => {
+  it("nextConfig_images_onlyQuality75", () => {
+    // Une seule qualité admise : un client ne fait plus réencoder chaque image
+    // cent fois par largeur (lecture interne sans adresse, hors plafond).
+    expect(nextConfig.images?.qualities).toEqual([75]);
+  });
+});

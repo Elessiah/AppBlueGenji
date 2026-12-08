@@ -82,6 +82,16 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   /**
+   * L'optimiseur d'images (`/_next/image`) n'accepte que la qualité que le
+   * site demande (75, celle par défaut de `<Image>`, aucune page n'en pose
+   * d'autre). Sans cette liste, Next 15 acceptait toute qualité de 1 à 100 :
+   * un client faisait réencoder cent fois chaque image et chaque largeur, des
+   * passages de `sharp` qu'aucun plafond ne bornait (la lecture interne d'un
+   * fichier téléversé arrive sans adresse, hors `UPLOAD_READ_RULE`).
+   */
+  images: { qualities: [75] },
+
+  /**
    * Le bouton « N » des outils de développement de Next occupait le coin
    * bas-gauche, **sous** le bouton d'accessibilité, et interceptait ses clics.
    * Sans effet en production, où l'indicateur n'existe pas.

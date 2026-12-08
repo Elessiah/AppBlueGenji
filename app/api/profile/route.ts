@@ -10,7 +10,7 @@ import { DISCORD_TAG_LOCKED } from "@/lib/shared/discord-tag-lock";
 import { isProfileInputError } from "@/lib/shared/profile-input-errors";
 import { readJsonBody, readOptionalJsonObject } from "@/lib/server/request-body";
 import type { FullProfileResponse } from "@/lib/shared/types";
-import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit, throttleAccountSecurity } from "@/lib/server/api-guard";
+import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit, throttleAccountDeletion } from "@/lib/server/api-guard";
 
 /** Les refus de `requestAccountDeletion` qui sortent tels quels : ils ont un sens pour l'écran. */
 const ACCOUNT_DELETION_REFUSALS: ReadonlySet<string> = new Set([
@@ -102,8 +102,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
-  // Par session : une session volée ne peut pas bloquer la demande de la victime.
-  const rateRefused = throttleAccountSecurity(user.id, await currentTokenHash());
+  // Par session, puis par compte (transaction lourde) : une session volée peut
+  // retarder la demande, jamais la fermeture des sessions qui la précède.
+  const rateRefused = throttleAccountDeletion(user.id, await currentTokenHash());
   if (rateRefused) return rateRefused;
 
   // Le motif que la confirmation a annoncé (`confirmedReason`) : comparé à ce
