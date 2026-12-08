@@ -493,7 +493,7 @@ function RgpdFr({
           — et, pour fermer ses autres sessions, rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un ou demander la
           suppression du compte, l&apos;empreinte de la session qui agit, pour qu&apos;une session volée ne
           puisse pas empêcher ces gestes ; pour la réactivation d&apos;un compte en cours de suppression,
-          l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus (une minute et demie après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération), vingt-quatre heures et
+          l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus (une minute et demie au plus après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération), vingt-quatre heures et
           une minute pour le plafond quotidien des signalements d&apos;un problème de match (même
           registre, T17).
         </p>

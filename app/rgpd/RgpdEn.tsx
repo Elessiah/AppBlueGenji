@@ -382,7 +382,7 @@ export function RgpdEn({
           identifier kept in memory only — and, to sign out its other sessions, link a login method through the Google, Discord or Battle.net sign-in page, unlink one
           or request the account&apos;s deletion, the hash of the session acting, so that a stolen
           session cannot block these actions; for the reactivation of an account being deleted, the hash
-          of its ticket, sixteen minutes at most —, one hour and one minute at most (one and a half minutes after the last request for previews of quarantined logos, reserved to moderation), twenty-four hours and
+          of its ticket, sixteen minutes at most —, one hour and one minute at most (one and a half minutes at most after the last request for previews of quarantined logos, reserved for moderation), twenty-four hours and
           one minute for the daily cap on match issue reports (same register, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, ...NOTE_STYLE }}>

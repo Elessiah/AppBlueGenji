@@ -286,16 +286,32 @@ describe("revue juridique PQ-2 — cycle 1", () => {
 describe("revue juridique PQ-2 — cycle 2", () => {
   it("register_T17_quarantinePreviewRetention_FR_EN", () => {
     expect(t17(PROCESSING_ACTIVITIES)).toContain("pour les aperçus des logos en quarantaine, réservés à la modération, une minute et demie au plus après sa dernière requête");
-    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("for previews of quarantined logos, reserved to moderation, one and a half minutes at most after its last request");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("for previews of quarantined logos, reserved for moderation, one and a half minutes at most after its last request");
   });
 
   it("privacyChange_pq2_quarantinePreviewRetention_FR_EN", () => {
-    expect(frEntry()).toContain("une minute et demie après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération");
-    expect(enEntry()).toContain("one and a half minutes after the last request for previews of quarantined logos, reserved to moderation");
+    expect(frEntry()).toContain("une minute et demie au plus après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération");
+    expect(enEntry()).toContain("one and a half minutes at most after the last request for previews of quarantined logos, reserved for moderation");
   });
 
   it("rgpd_FR_EN_quarantinePreviewRetention", () => {
-    expect(readSource("app/rgpd/page.tsx")).toContain("une heure et une minute au plus (une minute et demie après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération)");
-    expect(readSource("app/rgpd/RgpdEn.tsx")).toContain("one hour and one minute at most (one and a half minutes after the last request for previews of quarantined logos, reserved to moderation)");
+    expect(readSource("app/rgpd/page.tsx")).toContain("une heure et une minute au plus (une minute et demie au plus après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération)");
+    expect(readSource("app/rgpd/RgpdEn.tsx")).toContain("one hour and one minute at most (one and a half minutes at most after the last request for previews of quarantined logos, reserved for moderation)");
+  });
+});
+
+/** Revue juridique PQ-2, cycle 3 : la durée des aperçus en quarantaine est un plafond, et l'anglais dit « reserved for ». */
+describe("revue juridique PQ-2 — cycle 3", () => {
+  it("legalTexts_EN_quarantinePreview_noReservedTo", () => {
+    expect(t17(PROCESSING_ACTIVITIES_EN)).not.toContain("reserved to moderation");
+    expect(enEntry()).not.toContain("reserved to moderation");
+    expect(readSource("app/rgpd/RgpdEn.tsx")).not.toContain("reserved to moderation");
+  });
+
+  it("legalTexts_FR_EN_quarantinePreview_isCeilingNotExact", () => {
+    expect(frEntry()).not.toContain("une minute et demie après");
+    expect(enEntry()).not.toContain("one and a half minutes after");
+    expect(readSource("app/rgpd/page.tsx")).not.toContain("une minute et demie après");
+    expect(readSource("app/rgpd/RgpdEn.tsx")).not.toContain("one and a half minutes after");
   });
 });
