@@ -4,11 +4,11 @@ import {
   ACCOUNT_SECURITY_RULE,
   ACCOUNT_WRITE_RULE,
   LANDING_READ_RULE,
-  ACCOUNT_REACTIVATE_MISS_RULE,
-  ACCOUNT_REACTIVATE_RULE,
+  OAUTH_CALLBACK_FAILED_NETWORK_RULE,
   OAUTH_CALLBACK_FAILED_RULE,
   OAUTH_CALLBACK_FAILED_WIDE_RULE,
   OAUTH_CALLBACK_RULE,
+  OAUTH_CALLBACK_SUBNET_RULE,
   MATCH_PROPOSALS_READ_RULE,
   STREAM_OPEN_RULE,
   TOURNAMENT_READ_RULE,
@@ -26,7 +26,6 @@ import {
   throttleNetwork,
   networkTiers,
   reserveOAuthCallback,
-  reserveReactivationLookup,
 } from "@/lib/server/api-guard";
 import { checkRateLimit, resetRateLimit, type RateLimitRule, type TokenBucketRule } from "@/lib/server/rate-limit";
 
@@ -471,6 +470,45 @@ describe("reserveOAuthCallback (revue PQ-2, sécurité 2)", () => {
     expect(reserveOAuthCallback(from("2001:db8:0:500::1")).refused?.status).toBe(429);
   });
 
+  // Revue de sécurité PQ-2, cycle 3 : un seul /64 qui forge des retours ne
+  // remplit qu'un dixième du seau d'échecs de son /56.
+  it("reserveOAuthCallback_oneSlash64Failures_429After60", () => {
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit; i += 1) reserveOAuthCallback(from("2001:db8:0:1::1"));
+
+    expect(reserveOAuthCallback(from("2001:db8:0:1::1")).refused?.status).toBe(429);
+  });
+
+  it("reserveOAuthCallback_neighbourSlash64AfterOneFull_admitted", () => {
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit + 40; i += 1) reserveOAuthCallback(from("2001:db8:0:1::1"));
+
+    expect(reserveOAuthCallback(from("2001:db8:0:2::1")).refused).toBeNull();
+    expect(checkRateLimit(OAUTH_CALLBACK_FAILED_RULE, "2001:db8:0:0::/56").remaining).toBe(
+      OAUTH_CALLBACK_FAILED_RULE.limit - OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit - 1,
+    );
+  });
+
+  it("reserveOAuthCallback_successesFromOneSlash64_neverFillFailureTier", () => {
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit + 1; i += 1) reserveOAuthCallback(from("2001:db8:0:1::1")).succeeded();
+
+    expect(reserveOAuthCallback(from("2001:db8:0:1::1")).refused).toBeNull();
+  });
+
+  // Un client qui enchaîne de vrais codes compte quand même au-delà de son /64.
+  it("reserveOAuthCallback_successesAcrossSlash56_429AtSubnetLimit", () => {
+    for (let i = 0; i < OAUTH_CALLBACK_SUBNET_RULE.limit; i += 1) {
+      reserveOAuthCallback(from(`2001:db8:0:${(i % 256).toString(16)}:${Math.floor(i / 256) + 1}::1`)).succeeded();
+    }
+
+    expect(OAUTH_CALLBACK_SUBNET_RULE.limit).toBe(3000);
+    expect(reserveOAuthCallback(from("2001:db8:0:ff:99::1")).refused?.status).toBe(429);
+  });
+
+  it("reserveOAuthCallback_ipv4Failures_noPerNetworkFailureTier", () => {
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit + 1; i += 1) reserveOAuthCallback(from("203.0.113.50"));
+
+    expect(reserveOAuthCallback(from("203.0.113.50")).refused).toBeNull();
+  });
+
   it("reserveOAuthCallback_succeededTwice_refundsOnce", () => {
     reserveOAuthCallback(from("2001:db8:0:1::1"));
     const reservation = reserveOAuthCallback(from("2001:db8:0:2::1"));
@@ -488,46 +526,6 @@ describe("reserveOAuthCallback (revue PQ-2, sécurité 2)", () => {
     reserveOAuthCallback(from("2001:db8:0:500::1"));
 
     expect(checkRateLimit(OAUTH_CALLBACK_RULE, "2001:db8:0:500::/64").remaining).toBe(OAUTH_CALLBACK_RULE.limit);
-  });
-});
-
-describe("reserveReactivationLookup (revue PQ-2, sécurité 2)", () => {
-  const from = (ip: string) =>
-    new Request("https://bluegenji.test/api/auth/reactivate", { method: "POST", headers: { "x-forwarded-for": ip } });
-  const ticket = (n: number) => `ticket-${n}`;
-
-  it("reserveReactivationLookup_nullKey_neverCountsNorRefuses", () => {
-    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit + 5; i += 1) {
-      expect(reserveReactivationLookup(from("203.0.113.9"), null).refused).toBeNull();
-    }
-
-    expect(checkRateLimit(ACCOUNT_REACTIVATE_MISS_RULE, "203.0.113.9").remaining).toBe(ACCOUNT_REACTIVATE_MISS_RULE.limit);
-  });
-
-  it("reserveReactivationLookup_inventedTicketsSameNetwork_429AfterMissLimit", () => {
-    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) reserveReactivationLookup(from("203.0.113.9"), ticket(i));
-
-    expect(reserveReactivationLookup(from("203.0.113.9"), ticket(999)).refused?.status).toBe(429);
-  });
-
-  it("reserveReactivationLookup_foundTickets_neverFillMissBucket", () => {
-    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit + 5; i += 1) {
-      const lookup = reserveReactivationLookup(from("203.0.113.9"), ticket(i));
-      expect(lookup.refused).toBeNull();
-      lookup.found();
-    }
-  });
-
-  it("reserveReactivationLookup_missesOtherNetwork_notRefused", () => {
-    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) reserveReactivationLookup(from("203.0.113.9"), ticket(i));
-
-    expect(reserveReactivationLookup(from("198.51.100.4"), ticket(999)).refused).toBeNull();
-  });
-
-  it("reserveReactivationLookup_sameTicketOver20_429", () => {
-    for (let i = 0; i < ACCOUNT_REACTIVATE_RULE.limit; i += 1) reserveReactivationLookup(from("203.0.113.9"), ticket(1)).found();
-
-    expect(reserveReactivationLookup(from("203.0.113.9"), ticket(1)).refused?.status).toBe(429);
   });
 });
 

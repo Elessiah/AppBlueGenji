@@ -256,8 +256,9 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
   // `OAUTH_CALLBACK_RULE`) — il ne lit pas la base et ne fait aucun appel
   // sortant, un cookie et une redirection comme une page, et un seau par
   // réseau laissait un client d'une adresse partagée fermer la connexion à tous
-  // les autres. Un rattachement lit la session : plafonné par session
-  // (`OAUTH_LINK_START_RULE`), qu'aucune autre session ne peut épuiser.
+  // les autres. Un rattachement est plafonné par session, une fois la session
+  // lue (`OAUTH_LINK_START_RULE`, qu'aucune autre session ne peut épuiser) : le
+  // plafond borne les rattachements lancés, pas cette lecture.
   if (intent === "LINK") {
     const user = await getCurrentUser();
     if (!user) return loginFailure(base, provider, "session", locale);
@@ -341,10 +342,11 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   }
   // Plafond réservé juste avant l'échange du code chez le fournisseur, seule
   // requête sortante de la route (`reserveOAuthCallback`) : le réseau
-  // (`OAUTH_CALLBACK_RULE`, IPv4 ou `/64`), et en IPv6 les **échecs** de son
-  // `/56` et de son `/48`, rendus quand le fournisseur accepte le code — un
-  // `/56` partagé par des voisins (un `/64` par téléphone) ne se partage que
-  // ses échecs. **Après** l'état : un retour sans cookie d'état, ou dont l'état
+  // (`OAUTH_CALLBACK_RULE`, IPv4 ou `/64`), et en IPv6 son `/56` et son `/48`
+  // sous un plafond large, puis les **échecs** du `/64`, du `/56` et du `/48`,
+  // rendus quand le fournisseur accepte le code — un `/56` partagé par des
+  // voisins (un `/64` par téléphone) ne se partage que ses échecs, et un seul
+  // `/64` n'en remplit qu'un dixième. **Après** l'état : un retour sans cookie d'état, ou dont l'état
   // ne correspond pas, ne coûte rien (lien périmé, onglet rouvert). Le cookie
   // d'état n'est pas signé : un client qui fabrique le sien passe ce contrôle
   // et compte, comme un vrai retour — le plafond borne alors ses appels au

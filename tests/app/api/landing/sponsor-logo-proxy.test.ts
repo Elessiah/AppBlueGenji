@@ -26,15 +26,18 @@ import { logoVersion } from "@/lib/shared/sponsor-logo";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-function req(id = "7") {
+/** Le logo de la plupart des cas : la requête porte son `?v=`, que la route exige. */
+const DEFAULT_LOGO = "https://cdn.example.com/logo.png";
+
+function req(id = "7", logoUrl = DEFAULT_LOGO) {
   return {
-    request: new Request(`http://localhost/api/landing/sponsors/${id}/logo`),
+    request: new Request(`http://localhost/api/landing/sponsors/${id}/logo?v=${logoVersion(logoUrl)}`),
     context: { params: Promise.resolve({ id }) },
   };
 }
 
-function call(id = "7") {
-  const { request, context } = req(id);
+function call(id = "7", logoUrl = DEFAULT_LOGO) {
+  const { request, context } = req(id, logoUrl);
   return GET(request, context);
 }
 
@@ -98,7 +101,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
   ])("returns 404 without fetching for %s", async (_case, logoUrl) => {
     jest.mocked(getSponsorLogoUrl).mockResolvedValue(logoUrl);
     const fetchMock = mockFetch();
-    expect((await call()).status).toBe(404);
+    expect((await call("7", logoUrl)).status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -123,7 +126,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
   it("refuses an svg — it would run script on our origin", async () => {
     jest.mocked(getSponsorLogoUrl).mockResolvedValue("https://cdn.example.com/logo.svg");
     mockFetch(upstream(PNG, { headers: { "content-type": "image/svg+xml" } }));
-    expect((await call()).status).toBe(404);
+    expect((await call("7", "https://cdn.example.com/logo.svg")).status).toBe(404);
   });
 
   it("refuses an upstream error", async () => {
@@ -208,11 +211,12 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
   });
 });
 
-describe("GET /api/landing/sponsors/[id]/logo — ?v= vérifié (revue de sécurité PQ-2, cycle 2)", () => {
+describe("GET /api/landing/sponsors/[id]/logo — ?v= exigé (revue de sécurité PQ-2, cycles 2 et 3)", () => {
   const realFetch = global.fetch;
   const LOGO = "https://cdn.example.com/logo.png";
-  const withVersion = (v: string) =>
-    GET(new Request(`http://localhost/api/landing/sponsors/7/logo?v=${v}`), { params: Promise.resolve({ id: "7" }) });
+  const withSearch = (search: string) =>
+    GET(new Request(`http://localhost/api/landing/sponsors/7/logo${search}`), { params: Promise.resolve({ id: "7" }) });
+  const withVersion = (v: string) => withSearch(`?v=${v}`);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -251,11 +255,32 @@ describe("GET /api/landing/sponsors/[id]/logo — ?v= vérifié (revue de sécur
     expect(res.status).toBe(200);
   });
 
-  it("GET_noVersion_relaysLogo", async () => {
-    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+  // Cycle 3 : toute requête autre que `?v=<empreinte>` est un 404 — sinon
+  // chaque valeur neuve contournait le cache de l'optimiseur.
+  it("GET_noVersion_404WithoutRemoteFetch", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
 
-    const res = await call();
+    const res = await withSearch("");
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("GET_otherParamWithoutVersion_404", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withSearch("?n=1");
+
+    expect(res.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("GET_matchingVersionPlusExtraParam_404", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withSearch(`?v=${logoVersion(LOGO)}&n=2`);
+
+    expect(res.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

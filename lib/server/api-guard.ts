@@ -1310,8 +1310,48 @@ export const OAUTH_CALLBACK_FAILED_WIDE_RULE: RateLimitRule = {
 };
 
 /**
+ * Retours OAuth en échec par `/64` IPv6 (un foyer, un téléphone), en plus de
+ * {@link OAUTH_CALLBACK_RULE} : soixante, aucun humain n'en fait autant. Un
+ * seul `/64` qui forge des retours ne remplit donc qu'un dixième du seau de son
+ * `/56` ({@link OAUTH_CALLBACK_FAILED_RULE}) : chez un opérateur qui range un
+ * téléphone par `/64` dans un `/56` partagé, il faut dix abonnés hostiles pour
+ * fermer la connexion aux voisins (revue de sécurité PQ-2, cycle 3). Un `/56`
+ * entier, lui, ne remplit qu'un quart de son `/48`. Rien de tel en IPv4 : une
+ * adresse partagée ne se découpe pas, {@link OAUTH_CALLBACK_RULE} seul s'y
+ * applique.
+ */
+export const OAUTH_CALLBACK_FAILED_NETWORK_RULE: RateLimitRule = {
+  name: "oauth-callback-failed-network",
+  limit: 60,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours OAuth **tous** comptés par `/56` et par `/48` IPv6, au-dessus des
+ * seaux d'échecs : un retour réussi est rendu à ceux-ci, et un client qui
+ * enchaîne de vrais codes (son propre compte chez le fournisseur, autorisation
+ * déjà donnée) ne compterait nulle part au-delà de son `/64`. Trois mille et
+ * douze mille par quart d'heure : bien au-delà d'une soirée de tournoi.
+ */
+export const OAUTH_CALLBACK_SUBNET_RULE: RateLimitRule = {
+  name: "oauth-callback-subnet",
+  limit: 3000,
+  windowMs: 15 * 60_000,
+};
+
+/** Retours OAuth tous comptés par `/48` IPv6 (voir {@link OAUTH_CALLBACK_SUBNET_RULE}). */
+export const OAUTH_CALLBACK_SUBNET_WIDE_RULE: RateLimitRule = {
+  name: "oauth-callback-subnet-wide",
+  limit: 12_000,
+  windowMs: 15 * 60_000,
+};
+
+/**
  * Départs d'un **rattachement** OAuth (`GET /api/auth/{…}/start?intent=link`),
- * par session (compte et empreinte de la session) : chacun relit la session.
+ * par session (compte et empreinte de la session), comptés **après** la
+ * lecture de la session (il faut la session pour avoir la clé) : le plafond ne
+ * borne pas cette lecture — la même que celle de toute page connectée —, mais
+ * le nombre de rattachements qu'une session lance chez les fournisseurs.
  * Soixante par quart d'heure, aucun humain n'en fait autant ; une autre
  * session du compte, volée ou non, a son propre seau. Les départs d'une
  * **connexion** ne sont pas plafonnés ({@link OAUTH_CALLBACK_RULE}).
@@ -1347,22 +1387,31 @@ export type OAuthCallbackReservation = { refused: NextResponse; succeeded: () =>
 /**
  * Plafond d'un retour OAuth, réservé **avant** l'échange du code en une
  * instruction (contrôlés tous, puis décomptés tous) : le réseau
- * ({@link OAUTH_CALLBACK_RULE}), et en IPv6 les échecs de son `/56` et de son
- * `/48` ({@link OAUTH_CALLBACK_FAILED_RULE}, {@link OAUTH_CALLBACK_FAILED_WIDE_RULE}),
- * rendus par `succeeded()` quand le fournisseur a accepté le code. Rien sans
+ * ({@link OAUTH_CALLBACK_RULE}), et en IPv6 son `/56` et son `/48`
+ * ({@link OAUTH_CALLBACK_SUBNET_RULE}, {@link OAUTH_CALLBACK_SUBNET_WIDE_RULE}),
+ * tous comptés ; puis, en IPv6, les échecs du `/64`, du `/56` et du `/48`
+ * ({@link OAUTH_CALLBACK_FAILED_NETWORK_RULE}, {@link OAUTH_CALLBACK_FAILED_RULE},
+ * {@link OAUTH_CALLBACK_FAILED_WIDE_RULE}), rendus par `succeeded()` quand le
+ * fournisseur a accepté le code. Rien sans
  * adresse lisible (voir {@link enforceRateLimit}).
  */
 export function reserveOAuthCallback(req: Request): OAuthCallbackReservation {
   const tiers = networkTiers(requestClientIp(req));
   const none = { refused: null, succeeded: () => undefined };
   if (tiers === null) return none;
-  const limits: [RateLimitRule, string][] = [[OAUTH_CALLBACK_RULE, tiers.network]];
+  const counted: [RateLimitRule, string][] = [[OAUTH_CALLBACK_RULE, tiers.network]];
+  const failures: [RateLimitRule, string][] = [];
   if (tiers.wider) {
-    limits.push([OAUTH_CALLBACK_FAILED_RULE, tiers.wider[0]], [OAUTH_CALLBACK_FAILED_WIDE_RULE, tiers.wider[1]]);
+    counted.push([OAUTH_CALLBACK_SUBNET_RULE, tiers.wider[0]], [OAUTH_CALLBACK_SUBNET_WIDE_RULE, tiers.wider[1]]);
+    failures.push(
+      [OAUTH_CALLBACK_FAILED_NETWORK_RULE, tiers.network],
+      [OAUTH_CALLBACK_FAILED_RULE, tiers.wider[0]],
+      [OAUTH_CALLBACK_FAILED_WIDE_RULE, tiers.wider[1]],
+    );
   }
-  const state = consumeAll(limits);
+  const state = consumeAll([...counted, ...failures]);
   if (!state.allowed) return { refused: tooManyRequests(state.retryAfterMs), succeeded: () => undefined };
-  const failureTiers = limits.slice(1).map(([rule, key]) => ({ rule, key, resetAt: rateLimitWindowOf(rule, key) ?? undefined }));
+  const failureTiers = failures.map(([rule, key]) => ({ rule, key, resetAt: rateLimitWindowOf(rule, key) ?? undefined }));
   let settled = false;
   return {
     refused: null,
@@ -1379,49 +1428,17 @@ export function reserveOAuthCallback(req: Request): OAuthCallbackReservation {
  * (`POST`/`DELETE /api/auth/reactivate`), **par ticket** (son empreinte,
  * `reactivationThrottleKey`) : un seau par réseau laissait un seul client
  * d'une adresse partagée fermer l'écran aux autres le temps que leur ticket
- * expire. Vingt par quart d'heure bornent un client qui rejoue le même ticket ;
- * un cookie mal formé est refusé sans lire la base. Un cookie bien formé mais
- * inventé — un seau neuf à chaque essai — est borné par
- * {@link ACCOUNT_REACTIVATE_MISS_RULE}.
+ * expire. Vingt par quart d'heure bornent un client qui rejoue le même ticket.
+ * Un cookie mal formé ou inventé n'a pas le sceau du site
+ * (`isAuthenticReactivationToken`) : refusé sans lire la base ni ouvrir de
+ * seau — seul un ticket émis par le site, donc une vraie connexion, en ouvre
+ * un, et l'éviction ne peut pas être forcée par des tickets inventés.
  */
 export const ACCOUNT_REACTIVATE_RULE: RateLimitRule = {
   name: "account-reactivate",
   limit: 20,
   windowMs: 15 * 60_000,
 };
-
-/**
- * Tickets de réactivation **introuvables** (inventés, périmés, déjà servis),
- * par réseau ({@link clientNetworkKey}) : chacun coûte une lecture en base, et
- * un ticket inventé ouvre un seau neuf de {@link ACCOUNT_REACTIVATE_RULE}. La
- * place est réservée avant la lecture et rendue quand le ticket existe : un
- * vrai ticket ne compte pas, et seul un client qui invente des tickets en
- * boucle remplit le seau. Trente par quart d'heure : un joueur dont le ticket
- * a expiré n'en fait qu'un ou deux.
- */
-export const ACCOUNT_REACTIVATE_MISS_RULE: RateLimitRule = {
-  name: "account-reactivate-miss",
-  limit: 30,
-  windowMs: 15 * 60_000,
-};
-
-/**
- * Réserve la lecture d'un ticket de réactivation : par ticket
- * ({@link ACCOUNT_REACTIVATE_RULE}, `ticketKey`, compté), puis les tickets
- * introuvables de son réseau ({@link ACCOUNT_REACTIVATE_MISS_RULE}, rendu par
- * `found()`). `ticketKey` `null` (cookie absent ou mal formé, aucune lecture) :
- * rien n'est compté.
- */
-export function reserveReactivationLookup(
-  req: Request,
-  ticketKey: string | null,
-): { refused: NextResponse; found: () => void } | { refused: null; found: () => void } {
-  if (ticketKey === null) return { refused: null, found: () => undefined };
-  const perTicket = enforceRateLimit(ACCOUNT_REACTIVATE_RULE, ticketKey);
-  if (perTicket) return { refused: perTicket, found: () => undefined };
-  const miss = reserveRateLimit(ACCOUNT_REACTIVATE_MISS_RULE, clientNetworkKey(requestClientIp(req)));
-  return miss.refused ? { refused: miss.refused, found: () => undefined } : { refused: null, found: miss.refund };
-}
 
 /**
  * Lecture publique des annonces mises en avant (`GET /api/recruitment/highlight`),

@@ -886,7 +886,7 @@ forfaité (`registrations`, « un joueur ») : le forfait d'une suppression pass
 
 **E4 — réactivation.** Se reconnecter dans les trente jours n'ouvre pas de
 session : `createSession` (porte unique de toutes les connexions) pose un ticket
-`__Host-bg_reactivation` en production (`reactivationCookieName`, nom nu en développement ; jeton aléatoire, empreinte SHA-256 dans
+`__Host-bg_reactivation` en production (`reactivationCookieName`, nom nu en développement ; jeton de 32 octets aléatoires suivis de leur sceau HMAC-SHA-256 sous une sous-clé de `LOGIN_CODE_PEPPER` — un cookie inventé est refusé sans lire la base, `isAuthenticReactivationToken` ; empreinte SHA-256 dans
 `bg_account_reactivation_tickets`, quinze minutes) et lève
 `AccountPendingDeletionError` ; le rappel OAuth et le code Discord renvoient vers
 `/connexion/reactivation`, qui dit ce qui n'est pas rendu. La connexion Discord

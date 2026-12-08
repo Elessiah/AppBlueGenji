@@ -372,10 +372,10 @@ export function RgpdEn({
           The site also keeps, in memory only, never in the database or in a log, the IP address of
           whoever calls its routes open without an account or before logging in (home page data and that of the association, volunteers and recruitment pages, the bot
           page and its live feed, the browser&apos;s security reports, report without an account, Discord
-          login code, return from a login through Google, Discord or Battle.net — for that return, its IPv6 /64, /56 and /48 networks —, reactivation of an account being deleted (ticket not found), highlighted
+          login code, return from a login through Google, Discord or Battle.net — for that return, its IPv6 /64, /56 and /48 networks —, visit counter — for that counter, its IPv6 /64, /56 and /48 networks —, highlighted
           recruitment posts, published images, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
           /48 networks and a short digest of the browser), to cap their requests: two minutes at most after its last request, thirty-one
-          minutes for a report without an account, sixteen for a Discord code, the return from a provider login and reactivation (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
+          minutes for a report without an account, sixteen for a Discord code and the return from a provider login (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
           requests every {LOGIN_CODE_TARGET_WINDOW_HOURS} hours, not counting a code resent to whoever requested it, at most {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
           bot page&apos;s live feed stays open (same register, T17). It likewise caps the actions of each
           logged-in account (including the export of its data, three per hour), with the account
@@ -736,7 +736,7 @@ export function RgpdEn({
             <strong>What is recorded.</strong> The server computes a hash (HMAC-SHA-256, under a key derived from a
             secret that only it holds): it is derived from your account if you are logged in, otherwise from your IP address and your
             browser (user-agent). It records this hash, the page, the date and a “logged-in visitor” indicator (yes
-            or no). Your IP address, your browser and your account identifier are never recorded as such.
+            or no). Your IP address, your browser and your account identifier are never recorded as such; to cap the number of visits counted, the IP address (or its IPv6 /64, /56 and /48 networks) is kept in memory only, two minutes at most (register, T17).
           </p>
           <p>
             <strong>Pseudonymized data, not anonymous.</strong> Without the secret, no one can link a hash to a

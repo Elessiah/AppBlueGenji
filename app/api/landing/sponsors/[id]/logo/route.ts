@@ -36,12 +36,12 @@ export const dynamic = "force-dynamic";
  *
  * Ce qu'elle ne retarde **pas**, c'est l'édition : le `?v=` posé par
  * `sponsorLogoProxyPath` change avec l'URL du logo, donc un logo remplacé
- * s'affiche aussitôt sous une autre adresse. La route **vérifie** ce
- * paramètre quand il est là : l'optimiseur met en cache par adresse entière,
- * et un `?v=` quelconque accepté faisait, à chaque valeur neuve, retélécharger
- * le logo chez le tiers, le réencoder et écrire un fichier de cache de plus.
- * Un `v` qui n'est pas celui du logo actuel est un 404 (jamais mis en cache) ;
- * sans `v`, une seule adresse de plus par partenaire.
+ * s'affiche aussitôt sous une autre adresse. La route **exige** cette requête
+ * et elle seule (`?v=` du logo actuel, rien d'autre) : l'optimiseur met en
+ * cache par adresse entière, et toute requête acceptée en plus (`?v=` quelconque,
+ * `?n=1`, `?v=…&n=2`) faisait, à chaque valeur neuve, retélécharger le logo
+ * chez le tiers, le réencoder et écrire un fichier de cache de plus. Toute
+ * autre requête est un 404 (jamais mis en cache) : une seule adresse par logo.
  */
 const CACHE_SECONDS = 86_400;
 
@@ -67,9 +67,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   // renvoie directement, et le relais n'a rien à faire d'un fichier à nous.
   if (!logoUrl || isStoredSponsorLogo(logoUrl)) return notFound();
 
-  const version = new URL(req.url).searchParams.get("v");
-  // Même empreinte que `sponsorLogoSrc`, qui la calcule sur l'adresse rognée.
-  if (version !== null && version !== logoVersion(logoUrl.trim())) return notFound();
+  // Exactement `?v=<empreinte>` : même empreinte que `sponsorLogoSrc`, qui la
+  // calcule sur l'adresse rognée ; tout paramètre de plus ou en moins → 404.
+  if (new URL(req.url).search !== `?v=${logoVersion(logoUrl.trim())}`) return notFound();
 
   const remote = parseRemoteLogoUrl(logoUrl);
   if (!remote) return notFound();

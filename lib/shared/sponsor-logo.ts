@@ -31,7 +31,7 @@ const UPLOAD_SERVED_PREFIX = "/api/uploads/";
 /**
  * Chemin du relais pour le logo distant d'un partenaire.
  *
- * Le `?v=` n'est pas décoratif (la route le vérifie quand il est là) : c'est l'**optimiseur
+ * Le `?v=` n'est pas décoratif (la route l'exige, seul et exact) : c'est l'**optimiseur
  * d'images et le navigateur** qui le lisent, tous deux mettant en cache par
  * URL. Sans lui, le chemin ne dépendrait que de l'identifiant, qui ne change
  * pas quand le staff change l'URL du logo — la page continuerait d'afficher
