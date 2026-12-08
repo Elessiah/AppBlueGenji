@@ -604,7 +604,7 @@ function RgpdFr({
           la suppression du compte. En revanche, tout ce qui désigne la personne est effacé
           (tags Discord et de jeu, comptes de connexion, avatar, majorité, rôles — seule réserve,
           les codes de replay décrits ci-dessus) et le pseudo
-          est remplacé par un <strong>pseudo d'emprunt</strong> tiré au hasard (un nom suivi de dix caractères aléatoires — six pour certains comptes dont la suppression a été demandée avant le 10 décembre 2026 —, par exemple « AlphaFX-7f3k2q9x1m » — une forme qui signale un compte supprimé, sans rien dire de la personne) : le palmarès
+          est remplacé par un <strong>pseudo d'emprunt</strong> tiré au hasard (un nom suivi de dix caractères aléatoires — six pour certains comptes dont la suppression a été demandée avant le 9 décembre 2026 —, par exemple « AlphaFX-7f3k2q9x1m » — une forme qui signale un compte supprimé, sans rien dire de la personne) : le palmarès
           subsiste sous ce faux nom, et la fiche du joueur, gardée seulement s&apos;il a joué au moins un
           match, indique que le compte a été supprimé ; sans match joué, la fiche disparaît (page
           introuvable) et les liens qui y menaient deviennent du texte simple au fil de la navigation (une page déjà ouverte garde le sien jusqu&apos;à son rechargement). Pour cela, la page soumet au site les noms qu&apos;elle affiche ; contre qui voudrait deviner quels comptes sont dans ce cas, le site retient, en mémoire seulement et au plus 24 heures, une empreinte jamais écrite des noms erronés soumis pour un tel compte : passé quatre, son lien demeure, vers la page introuvable, jusqu&apos;à la fin de ce délai.
@@ -976,7 +976,7 @@ function RgpdFr({
             (HMAC-SHA256) de votre adresse IP (réduite à son réseau /64 en IPv6) et de votre navigateur, avec un sel aléatoire tiré pour la
             journée (heure de Paris), gardé en mémoire seulement (jamais en base ni dans un journal) et oublié le lendemain, dès la journée comptée (à partir de 1 h 15),
             ou plus tôt si le site redémarre : passé ce moment, plus personne, l&apos;association
-            comprise, ne peut recalculer votre empreinte (hors une copie de sauvegarde chiffrée faite avant le 10 décembre
+            comprise, ne peut recalculer votre empreinte (hors une copie de sauvegarde chiffrée faite avant le 9 décembre
             2026, quand le sel était encore en base, {BACKUP_RETENTION_DAYS} jours au plus), et vous n&apos;êtes reconnu que le temps
             d&apos;une journée au plus. Il enregistre cette empreinte avec
             le type de page, sa langue, la date et l&apos;heure, la classe d&apos;appareil, le temps
@@ -1002,7 +1002,7 @@ function RgpdFr({
             chiffrées, {BACKUP_RETENTION_DAYS} jours au plus). Les chiffres agrégés par jour, sans
             empreinte, sont gardés sans limite : ils ne concernent plus personne. Le sel du jour
             n&apos;est gardé qu&apos;en mémoire, jamais en base ni dans un journal, et n&apos;entre plus dans les copies de
-            sauvegarde (celles faites avant le 10 décembre 2026, quand il était encore en base, peuvent
+            sauvegarde (celles faites avant le 9 décembre 2026, quand il était encore en base, peuvent
             le contenir avec vos pages vues de ce jour-là, {BACKUP_RETENTION_DAYS} jours au plus) ; il est oublié le lendemain, dès la journée comptée (à partir de 1 h 15, heure
             de Paris), ou plus tôt si le site redémarre. Votre
             adresse IP (et, en IPv6, ses réseaux /64 et /48) et un condensé court de votre navigateur ne

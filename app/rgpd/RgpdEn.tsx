@@ -478,7 +478,7 @@ export function RgpdEn({
           placements) are not erased when the account is deleted. On the other hand, everything that identifies
           the person is erased (Discord and game tags, login accounts, avatar, adulthood, roles — the only
           exception being the replay codes described above) and the username is replaced by a randomly drawn{" "}
-          <strong>borrowed username</strong> (a name followed by ten random characters — six for some accounts whose deletion was requested before 10 December 2026 —, for example “AlphaFX-7f3k2q9x1m” — a form that marks a deleted account, without saying anything about the person): the record remains under this false name, and the player&apos;s
+          <strong>borrowed username</strong> (a name followed by ten random characters — six for some accounts whose deletion was requested before 9 December 2026 —, for example “AlphaFX-7f3k2q9x1m” — a form that marks a deleted account, without saying anything about the person): the record remains under this false name, and the player&apos;s
           page, kept only if they played at least one match, states that the account has been deleted; with no
           match played, the page is gone (page not found) and the links that led to it become plain text as you browse (a page already open keeps its link until it is reloaded). To do so, the page submits the names it displays to the site; against anyone trying to guess which accounts are in that case, the site keeps, in memory only and for 24 hours at most, a never-written fingerprint of the wrong names submitted for such an account: past four, its link stays, to the page not found, until the end of that period. An account that has never played a match has no record
           to preserve: it is erased entirely, with no remaining row — with two exceptions, where its row remains because it is the holder of something that survives: if it has <strong>organized</strong> a
@@ -800,7 +800,7 @@ export function RgpdEn({
             memory only (never in the database or in a log) and forgotten the next day, as
             soon as the day is counted (from 1:15 a.m.), or earlier if the site restarts: after that, no
             one, the association included, can recompute your hash (apart from an encrypted backup copy made
-            before 10 December 2026, when the salt was still in the database, {BACKUP_RETENTION_DAYS} days at most), and you are only recognised for one
+            before 9 December 2026, when the salt was still in the database, {BACKUP_RETENTION_DAYS} days at most), and you are only recognised for one
             day at most.
             It records
             this hash with the type of page, its language, the date and hour, the device class, the
@@ -826,7 +826,7 @@ export function RgpdEn({
             backup copies, {BACKUP_RETENTION_DAYS} days at most). Aggregate figures per day, without
             any hash, are kept with no limit: they no longer concern anyone. The daily salt is only
             kept in memory, never in the database or in a log, and no longer enters the backup copies
-            (those made before 10 December 2026, when it was still in the database, may contain it with
+            (those made before 9 December 2026, when it was still in the database, may contain it with
             your page views of that day, {BACKUP_RETENTION_DAYS} days at most); it is forgotten the
             next day, as soon as the day is counted (from 1:15 a.m., Paris time), or earlier if the
             site restarts. Your IP address (and, in IPv6, its /64
