@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
 import { quarantinedLogoFile } from "@/lib/server/logo-quarantine";
 import { can } from "@/lib/shared/permissions";
-import { ACCOUNT_READ_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { QUARANTINE_IMAGE_READ_RULE, takeRateToken } from "@/lib/server/api-guard";
 
 /**
  * Aperçu d'un logo en quarantaine, pour la seule modération : juger une
@@ -14,7 +14,8 @@ import { ACCOUNT_READ_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
-  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  // Seau propre (une image par carte de la liste), hors des lectures du staff.
+  const rateRefused = takeRateToken(QUARANTINE_IMAGE_READ_RULE, user.id);
   if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 

@@ -1477,6 +1477,21 @@ export const UPLOAD_READ_RULE: TokenBucketRule = {
 };
 
 /**
+ * Aperçus des logos en quarantaine (`GET /api/admin/logo-quarantines/:id/image`),
+ * par compte de modération : un **seau à jetons** à part de
+ * {@link ACCOUNT_READ_RULE}, que la liste des signalements (une image par
+ * carte) épuisait avec les autres lectures du staff. Trois cents d'avance puis
+ * cinq par seconde (la réserve se remplit en une minute) : plusieurs
+ * rechargements d'une longue liste y tiennent ; ne borne qu'un parcours en
+ * boucle du disque.
+ */
+export const QUARANTINE_IMAGE_READ_RULE: TokenBucketRule = {
+  name: "quarantine-image-read",
+  capacity: 300,
+  refillMs: 200,
+};
+
+/**
  * Lectures d'un compte connecté sans plafond propre (profil, sessions,
  * connexions, invitations reçues, abonnement push, signalements qui le
  * concernent, et les lectures du staff : contacts, seeding, listes de la

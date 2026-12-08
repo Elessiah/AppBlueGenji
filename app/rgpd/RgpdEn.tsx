@@ -379,7 +379,7 @@ export function RgpdEn({
           requests every {LOGIN_CODE_TARGET_WINDOW_HOURS} hours, not counting a code resent to whoever requested it, at most {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
           bot page&apos;s live feed stays open (same register, T17). It likewise caps the actions of each
           logged-in account (including the export of its data, three per hour), with the account
-          identifier kept in memory only — and, to sign out its other sessions, link or unlink a login method
+          identifier kept in memory only — and, to sign out its other sessions, link a login method through Google, Discord or Battle.net, unlink one
           or request the account&apos;s deletion, the hash of the session acting, so that a stolen
           session cannot block these actions; for the reactivation of an account being deleted, the hash
           of its ticket, sixteen minutes at most —, one hour and one minute at most, twenty-four hours and
@@ -478,7 +478,7 @@ export function RgpdEn({
           placements) are not erased when the account is deleted. On the other hand, everything that identifies
           the person is erased (Discord and game tags, login accounts, avatar, adulthood, roles — the only
           exception being the replay codes described above) and the username is replaced by a randomly drawn{" "}
-          <strong>borrowed username</strong> (a name followed by ten random characters — six for some accounts deleted before 10 December 2026 —, for example “AlphaFX-7f3k2q9x1m” — a form that marks a deleted account, without saying anything about the person): the record remains under this false name, and the player&apos;s
+          <strong>borrowed username</strong> (a name followed by ten random characters — six for some accounts whose deletion was requested before 10 December 2026 —, for example “AlphaFX-7f3k2q9x1m” — a form that marks a deleted account, without saying anything about the person): the record remains under this false name, and the player&apos;s
           page, kept only if they played at least one match, states that the account has been deleted; with no
           match played, the page is gone (page not found) and the links that led to it become plain text as you browse (a page already open keeps its link until it is reloaded). To do so, the page submits the names it displays to the site; against anyone trying to guess which accounts are in that case, the site keeps, in memory only and for 24 hours at most, a never-written fingerprint of the wrong names submitted for such an account: past four, its link stays, to the page not found, until the end of that period. An account that has never played a match has no record
           to preserve: it is erased entirely, with no remaining row — with two exceptions, where its row remains because it is the holder of something that survives: if it has <strong>organized</strong> a

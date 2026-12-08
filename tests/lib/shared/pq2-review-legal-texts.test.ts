@@ -34,13 +34,31 @@ describe("entrée 2026-12-empreintes-sel-et-plafonds", () => {
   });
 
   it("privacyChange_pq2_hashChangesAgain_FR", () => {
-    expect(frEntry()).toContain("changent donc une fois de plus à la mise en ligne");
-    expect(frEntry()).toContain("une seconde fois");
+    expect(frEntry()).toContain("Les empreintes changent donc à la mise en ligne : un visiteur déjà vu compte comme nouveau à son retour, même s'il venait déjà de compter comme nouveau après un renouvellement de ce secret.");
   });
 
   it("privacyChange_pq2_hashChangesAgain_EN", () => {
-    expect(enEntry()).toContain("change once more when this goes live");
-    expect(enEntry()).toContain("a second time");
+    expect(enEntry()).toContain("Hashes therefore change when this goes live: a visitor already seen counts as new when they come back, even if they had just counted as new after a renewal of that secret.");
+  });
+
+  it("privacyChange_pq2_hashReset_noUnverifiedDate_FR", () => {
+    expect(frEntry()).not.toContain("8 décembre");
+    expect(frEntry()).not.toContain("seconde fois");
+  });
+
+  it("privacyChange_pq2_hashReset_noUnverifiedDate_EN", () => {
+    expect(enEntry()).not.toContain("8 December");
+    expect(enEntry()).not.toContain("second time");
+  });
+
+  it("privacyChange_pq2_reactivationPerTicket_FR", () => {
+    expect(frEntry()).toContain("les essais de réactivation d'un compte en cours de suppression, ticket par ticket (l'empreinte du ticket");
+    expect(frEntry()).not.toContain("d'un même compte");
+  });
+
+  it("privacyChange_pq2_reactivationPerTicket_EN", () => {
+    expect(enEntry()).toContain("reactivation attempts for an account being deleted, ticket by ticket (the hash of the ticket");
+    expect(enEntry()).not.toContain("of a same account");
   });
 
   it("privacyChange_pq2_preDeployBackupsCaveat_FR", () => {
@@ -137,16 +155,16 @@ describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)",
     expect(frEntry()).toContain("les réseaux /64, /56 et /48 en IPv6");
     expect(frEntry()).toContain("un ticket inventé est refusé sans rien garder");
     expect(frEntry()).not.toContain("tickets introuvables");
-    expect(frEntry()).toContain("rattacher ou retirer un moyen de connexion");
-    expect(frEntry()).toContain("l'empreinte de son ticket");
+    expect(frEntry()).toContain("rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un");
+    expect(frEntry()).not.toContain("rattacher ou retirer");
   });
 
   it("privacyChange_pq2_oauthReturnAndTicket_EN", () => {
     expect(enEntry()).toContain("the /64, /56 and /48 networks in IPv6");
     expect(enEntry()).toContain("an invented ticket is refused without keeping anything");
     expect(enEntry()).not.toContain("tickets not found");
-    expect(enEntry()).toContain("link or unlink a login method");
-    expect(enEntry()).toContain("the hash of its ticket");
+    expect(enEntry()).toContain("link a login method through Google, Discord or Battle.net, unlink one");
+    expect(enEntry()).not.toContain("link or unlink");
   });
 
   it("rgpd_FR_reactivationTicketAndOauthReturn", () => {
@@ -210,5 +228,52 @@ describe("plafond du compteur de visites déclaré (revue de sécurité PQ-2, cy
 
   it("rgpd_EN_visitCounterCap", () => {
     expect(readSource("app/rgpd/RgpdEn.tsx")).toContain("the IP address (or its IPv6 /64, /56 and /48 networks) is kept in memory only, two minutes at most (register, T17)");
+  });
+});
+
+/** Revue juridique PQ-2, cycle 1 : rétention T17, empreinte de session, suffixe d'emprunt. */
+describe("revue juridique PQ-2 — cycle 1", () => {
+  it("register_T17_accountRetentionUpToOneHour_FR", () => {
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("de quelques minutes à une heure pour les autres gestes selon leur plafond");
+    expect(t17(PROCESSING_ACTIVITIES)).not.toContain("quelques minutes pour les autres gestes)");
+  });
+
+  it("register_T17_accountRetentionUpToOneHour_EN", () => {
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("from a few minutes to one hour for other actions depending on their cap");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).not.toContain("a few minutes for other actions)");
+  });
+
+  it("register_T17_sessionHashProviderLinkingOnly_FR", () => {
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un");
+    expect(t17(PROCESSING_ACTIVITIES)).not.toContain("rattacher ou retirer");
+  });
+
+  it("register_T17_sessionHashProviderLinkingOnly_EN", () => {
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("link a login method through Google, Discord or Battle.net, unlink one");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).not.toContain("link or unlink");
+  });
+
+  it("rgpd_FR_sessionHashProviderLinkingOnly", () => {
+    const source = readSource("app/rgpd/page.tsx");
+    expect(source).toContain("rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un");
+    expect(source).not.toContain("rattacher ou retirer un moyen de connexion");
+  });
+
+  it("rgpd_EN_sessionHashProviderLinkingOnly", () => {
+    const source = readSource("app/rgpd/RgpdEn.tsx");
+    expect(source).toContain("link a login method through Google, Discord or Battle.net, unlink one");
+    expect(source).not.toContain("link or unlink a login method");
+  });
+
+  it("rgpd_FR_borrowedSuffix_deletionRequestedBefore", () => {
+    const source = readSource("app/rgpd/page.tsx");
+    expect(source).toContain("six pour certains comptes dont la suppression a été demandée avant le 10 décembre 2026");
+    expect(source).not.toContain("comptes supprimés avant le 10 décembre 2026");
+  });
+
+  it("rgpd_EN_borrowedSuffix_deletionRequestedBefore", () => {
+    const source = readSource("app/rgpd/RgpdEn.tsx");
+    expect(source).toContain("six for some accounts whose deletion was requested before 10 December 2026");
+    expect(source).not.toContain("accounts deleted before 10 December 2026");
   });
 });

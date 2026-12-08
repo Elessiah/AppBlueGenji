@@ -490,7 +490,7 @@ function RgpdFr({
           plus par période de {LOGIN_CODE_TARGET_WINDOW_HOURS} heures, sans compter les renvois d&apos;un code par qui l&apos;a demandé, {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} au plus par demande, ce réseau et une empreinte de chaque tag ou identifiant Discord demandé et du jeton rendu, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande), et en outre tant que le direct de la page du bot reste ouvert (même
           registre, T17). Il plafonne de même les gestes de chaque compte connecté (dont l&apos;export
           de ses données, trois par heure), avec l&apos;identifiant du compte gardé en mémoire seulement
-          — et, pour fermer ses autres sessions, rattacher ou retirer un moyen de connexion ou demander la
+          — et, pour fermer ses autres sessions, rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un ou demander la
           suppression du compte, l&apos;empreinte de la session qui agit, pour qu&apos;une session volée ne
           puisse pas empêcher ces gestes ; pour la réactivation d&apos;un compte en cours de suppression,
           l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus, vingt-quatre heures et
@@ -604,7 +604,7 @@ function RgpdFr({
           la suppression du compte. En revanche, tout ce qui désigne la personne est effacé
           (tags Discord et de jeu, comptes de connexion, avatar, majorité, rôles — seule réserve,
           les codes de replay décrits ci-dessus) et le pseudo
-          est remplacé par un <strong>pseudo d'emprunt</strong> tiré au hasard (un nom suivi de dix caractères aléatoires — six pour certains comptes supprimés avant le 10 décembre 2026 —, par exemple « AlphaFX-7f3k2q9x1m » — une forme qui signale un compte supprimé, sans rien dire de la personne) : le palmarès
+          est remplacé par un <strong>pseudo d'emprunt</strong> tiré au hasard (un nom suivi de dix caractères aléatoires — six pour certains comptes dont la suppression a été demandée avant le 10 décembre 2026 —, par exemple « AlphaFX-7f3k2q9x1m » — une forme qui signale un compte supprimé, sans rien dire de la personne) : le palmarès
           subsiste sous ce faux nom, et la fiche du joueur, gardée seulement s&apos;il a joué au moins un
           match, indique que le compte a été supprimé ; sans match joué, la fiche disparaît (page
           introuvable) et les liens qui y menaient deviennent du texte simple au fil de la navigation (une page déjà ouverte garde le sien jusqu&apos;à son rechargement). Pour cela, la page soumet au site les noms qu&apos;elle affiche ; contre qui voudrait deviner quels comptes sont dans ce cas, le site retient, en mémoire seulement et au plus 24 heures, une empreinte jamais écrite des noms erronés soumis pour un tel compte : passé quatre, son lien demeure, vers la page introuvable, jusqu&apos;à la fin de ce délai.
