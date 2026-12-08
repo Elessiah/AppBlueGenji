@@ -618,10 +618,41 @@ export const STREAM_OPEN_RULE: RateLimitRule = {
  * Clés suivies au plus par seau de la mesure d'audience et du compteur de
  * visites ({@link VISIT_REQUEST_RULE}). Ses seaux refusent
  * une clé nouvelle quand ils sont pleins (jamais vidés : ce serait rendre ses
- * plafonds à qui les sature) ; large, pour qu'il faille des dizaines de
- * milliers de réseaux actifs dans la minute pour les remplir. Quelques Mo.
+ * plafonds à qui les sature). Quelques Mo. Les remplir reste à la portée d'un
+ * client décidé — cinquante mille adresses IPv4, ou une centaine de `/48`
+ * IPv6 qui ouvrent chacun des centaines de `/64` par minute : un envoi dont
+ * le seau est plein puise alors dans une réserve commune du site
+ * ({@link VISIT_REQUEST_OVERFLOW_RULE}, {@link AUDIENCE_REQUEST_OVERFLOW_RULE})
+ * au lieu d'être refusé, pour que les nouveaux venus restent comptés.
  */
 export const AUDIENCE_MAX_KEYS = 50_000;
+
+/** Clé des plafonds communs à tout le site (réserves de débordement). */
+const SITE_WIDE_KEY = "site";
+
+/**
+ * Réserve commune des envois de `/api/visits` dont un seau par réseau est
+ * plein (revue PQ-2, cycle 6) : sans elle, remplir les seaux refusait tout
+ * visiteur nouveau. Bornée : celui qui remplit les seaux ne gagne au plus que
+ * cette réserve, et les insertions gardent leurs propres plafonds.
+ */
+export const VISIT_REQUEST_OVERFLOW_RULE: RateLimitRule = {
+  name: "site-visits-request-overflow",
+  limit: 1_200,
+  windowMs: 60_000,
+};
+
+/**
+ * Envois de `/api/visits` dont l'adresse est illisible ou n'est pas une
+ * adresse (proxy mal réglé : `TRUSTED_PROXY_HOPS`) : un seau commun à la
+ * taille du site. Sans lui, ces envois n'avaient aucun plafond ; par valeur
+ * d'en-tête, chaque valeur inventée aurait occupé une clé des seaux pleins.
+ */
+export const VISIT_REQUEST_UNKNOWN_RULE: RateLimitRule = {
+  name: "site-visits-request-unknown",
+  limit: 1_200,
+  windowMs: 60_000,
+};
 
 /**
  * Enregistrement d'une visite, par réseau (`clientNetworkKey` : l'adresse
@@ -677,6 +708,17 @@ export const AUDIENCE_REQUEST_RULE: RateLimitRule = {
   windowMs: 60_000,
   maxKeys: AUDIENCE_MAX_KEYS,
   overflow: "refuse",
+};
+
+/**
+ * Réserve commune des envois de `/api/audience` dont un seau par réseau est
+ * plein (comme {@link VISIT_REQUEST_OVERFLOW_RULE}) : les pages vues gardent
+ * ensuite leurs propres plafonds, réserve du site comprise.
+ */
+export const AUDIENCE_REQUEST_OVERFLOW_RULE: RateLimitRule = {
+  name: "audience-request-overflow",
+  limit: 1_200,
+  windowMs: 60_000,
 };
 
 /**
@@ -891,6 +933,22 @@ function consumeAll(limits: readonly (readonly [RateLimitRule, string])[]): { al
   return { allowed: true, retryAfterMs: 0 };
 }
 
+/**
+ * Plafonds d'un geste dont un seau **plein** (clé absente, aucune place) est
+ * remplacé par une réserve commune du site (`overflow`) : un seau rempli
+ * exprès ne ferme plus la porte aux nouveaux venus, et qui le remplit ne
+ * gagne que cette réserve, bornée. Une clé déjà suivie garde son plafond.
+ */
+function withOverflowReserve(
+  limits: readonly [RateLimitRule, string][],
+  overflow: RateLimitRule,
+): [RateLimitRule, string][] {
+  const withRoom = limits.filter(
+    ([rule, key]) => rateLimitWindowOf(rule, key) !== null || checkRateLimit(rule, key).allowed,
+  );
+  return withRoom.length === limits.length ? [...limits] : [...withRoom, [overflow, SITE_WIDE_KEY]];
+}
+
 /** Plafonds d'un réseau, puis de son `/48` s'il est en IPv6. */
 function tiers(network: string, perNetwork: RateLimitRule, perWide: RateLimitRule): [RateLimitRule, string][] {
   const wide = wideOf(network);
@@ -900,7 +958,8 @@ function tiers(network: string, perNetwork: RateLimitRule, perWide: RateLimitRul
 /** Plafond des envois de `/api/audience` (réseau, puis `/48` en IPv6) : `429` au-delà. */
 export function throttleAudienceRequest(ip: string | null): NextResponse | null {
   const network = audienceNetworkKey(ip);
-  const state = consumeAll(tiers(network, AUDIENCE_REQUEST_RULE, AUDIENCE_WIDE_REQUEST_RULE));
+  const limits = tiers(network, AUDIENCE_REQUEST_RULE, AUDIENCE_WIDE_REQUEST_RULE);
+  const state = consumeAll(withOverflowReserve(limits, AUDIENCE_REQUEST_OVERFLOW_RULE));
   if (state.allowed) return null;
   warnUnknownNetworkThrottled(network);
   return tooManyRequests(state.retryAfterMs);
@@ -1642,14 +1701,37 @@ export const DATA_EXPORT_ATTEMPT_RULE: RateLimitRule = {
 /**
  * Plafond de `POST /api/visits` : le réseau ({@link VISIT_REQUEST_RULE}), puis
  * son `/48` en IPv6 ({@link VISIT_REQUEST_WIDE_RULE}), contrôlés tous puis
- * décomptés tous : un `/48` plein ne crée aucune clé `/64`. `429` au-delà,
- * rien sans adresse lisible (voir {@link enforceRateLimit}).
+ * décomptés tous : un `/48` plein ne crée aucune clé `/64`. `429` au-delà.
+ * Seau plein de réseaux : la réserve commune ({@link VISIT_REQUEST_OVERFLOW_RULE}).
+ * Adresse illisible ou valeur qui n'en est pas une : un seau commun
+ * ({@link VISIT_REQUEST_UNKNOWN_RULE}), signalé dans les journaux une fois plein.
  */
 export function throttleVisitRequest(req: Request): NextResponse | null {
-  const network = clientNetworkKey(requestClientIp(req));
-  if (network === null) return null;
-  const state = consumeAll(tiers(network, VISIT_REQUEST_RULE, VISIT_REQUEST_WIDE_RULE));
+  const network = audienceNetworkKey(requestClientIp(req));
+  if (network === AUDIENCE_UNKNOWN_NETWORK) {
+    const state = consumeRateLimit(VISIT_REQUEST_UNKNOWN_RULE, SITE_WIDE_KEY);
+    if (state.allowed) return null;
+    warnUnknownVisitNetworkThrottled();
+    return tooManyRequests(state.retryAfterMs);
+  }
+  const limits = tiers(network, VISIT_REQUEST_RULE, VISIT_REQUEST_WIDE_RULE);
+  const state = consumeAll(withOverflowReserve(limits, VISIT_REQUEST_OVERFLOW_RULE));
   return state.allowed ? null : tooManyRequests(state.retryAfterMs);
+}
+
+/** Dernier avertissement « adresse illisible » du compteur de visites. */
+let lastUnknownVisitWarnAt = Number.NEGATIVE_INFINITY;
+
+/** Signale, au plus une fois par {@link AUDIENCE_UNKNOWN_WARN_INTERVAL_MS}, des visites refusées faute d'adresse lisible. */
+function warnUnknownVisitNetworkThrottled(now: number = Date.now()): void {
+  if (now - lastUnknownVisitWarnAt < AUDIENCE_UNKNOWN_WARN_INTERVAL_MS) return;
+  lastUnknownVisitWarnAt = now;
+  console.warn("[site-visits] Adresse client illisible : plafond commun atteint, visites écartées (vérifier TRUSTED_PROXY_HOPS).");
+}
+
+/** Remet à zéro l'avertissement « adresse illisible » du compteur de visites (tests). */
+export function resetUnknownVisitWarning(): void {
+  lastUnknownVisitWarnAt = Number.NEGATIVE_INFINITY;
 }
 
 /**

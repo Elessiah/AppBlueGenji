@@ -131,6 +131,8 @@ export function loginErrorMessage(code: string | null | undefined, text: LoginTe
  *
  * - `not_configured` : la variable d'environnement manque — rien à réessayer, la
  *   panne est chez nous et aucune patience ne la corrigera ;
+ * - `unavailable` : le fournisseur étrangle le site (429, pause de son
+ *   `Retry-After`) ou le départ a échoué — réessayer plus tard, ou une autre porte ;
  * - `params` : le rappel est arrivé sans code ni état (lien tronqué, ou
  *   consentement refusé chez le fournisseur) ;
  * - `state` : l'état a expiré (dix minutes) ou ne correspond pas — relancer est

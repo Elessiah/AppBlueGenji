@@ -14,6 +14,14 @@ import {
   TOURNAMENT_READ_RULE,
   VISIT_REQUEST_RULE,
   VISIT_REQUEST_WIDE_RULE,
+  VISIT_REQUEST_OVERFLOW_RULE,
+  VISIT_REQUEST_UNKNOWN_RULE,
+  AUDIENCE_MAX_KEYS,
+  AUDIENCE_REQUEST_RULE,
+  AUDIENCE_REQUEST_OVERFLOW_RULE,
+  throttleAudienceRequest,
+  throttleVisitRequest,
+  resetUnknownVisitWarning,
   clientNetworkKey,
   loginCodeNetworkKey,
   enforceRateLimit,
@@ -28,7 +36,15 @@ import {
   networkTiers,
   reserveOAuthCallback,
 } from "@/lib/server/api-guard";
-import { checkRateLimit, resetRateLimit, type RateLimitRule, type TokenBucketRule } from "@/lib/server/rate-limit";
+import {
+  chargeRateLimit,
+  checkRateLimit,
+  consumeRateLimit,
+  resetRateLimit,
+  trackedRateKeyCount,
+  type RateLimitRule,
+  type TokenBucketRule,
+} from "@/lib/server/rate-limit";
 
 const RULE: RateLimitRule = { name: "guard-test", limit: 2, windowMs: 60_000 };
 
@@ -643,5 +659,78 @@ describe("throttleAccountSecurity (revue PQ-2)", () => {
     exhaust("s5");
 
     expect(throttleAccountDeletion(7, "s6")).toBeNull();
+  });
+});
+
+describe("throttleVisitRequest / throttleAudienceRequest — seaux pleins et adresses illisibles (revue PQ-2, cycle 6)", () => {
+  const visit = (headers: Record<string, string> = {}) =>
+    new Request("https://bluegenji.test/api/visits", { method: "POST", headers });
+
+  /** Remplit un seau par réseau de clés IPv4 actives (comme un client qui en tient des milliers). */
+  const fillBucket = (rule: RateLimitRule) => {
+    for (let i = 0; i < AUDIENCE_MAX_KEYS; i += 1) {
+      chargeRateLimit(rule, `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`);
+    }
+  };
+
+  afterEach(() => {
+    resetUnknownVisitWarning();
+    jest.restoreAllMocks();
+  });
+
+  it("throttleVisitRequest_noClientIp_sharedUnknownBucketThenWarns", () => {
+    const warned = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (let i = 0; i < VISIT_REQUEST_UNKNOWN_RULE.limit; i += 1) expect(throttleVisitRequest(visit())).toBeNull();
+
+    const refused = throttleVisitRequest(visit());
+    throttleVisitRequest(visit());
+
+    expect(refused?.status).toBe(429);
+    expect(warned).toHaveBeenCalledTimes(1);
+  });
+
+  it("throttleVisitRequest_junkForwardedValues_shareUnknownBucketWithoutKeys", () => {
+    throttleVisitRequest(visit({ "x-forwarded-for": "junk-1" }));
+    throttleVisitRequest(visit({ "x-forwarded-for": "junk-2" }));
+
+    expect(trackedRateKeyCount(VISIT_REQUEST_RULE.name)).toBe(0);
+  });
+
+  it("throttleVisitRequest_networkBucketFull_newcomerUsesOverflowReserve", () => {
+    fillBucket(VISIT_REQUEST_RULE);
+
+    const result = throttleVisitRequest(visit({ "x-forwarded-for": "203.0.113.50" }));
+
+    expect(result).toBeNull();
+    expect(checkRateLimit(VISIT_REQUEST_OVERFLOW_RULE, "site").remaining).toBe(VISIT_REQUEST_OVERFLOW_RULE.limit - 1);
+  });
+
+  it("throttleVisitRequest_overflowReserveExhausted_returns429", () => {
+    fillBucket(VISIT_REQUEST_RULE);
+    for (let i = 0; i < VISIT_REQUEST_OVERFLOW_RULE.limit; i += 1) consumeRateLimit(VISIT_REQUEST_OVERFLOW_RULE, "site");
+
+    const result = throttleVisitRequest(visit({ "x-forwarded-for": "203.0.113.50" }));
+
+    expect(result?.status).toBe(429);
+  });
+
+  it("throttleVisitRequest_trackedKeyAtOwnLimitInFullBucket_stillRefused", () => {
+    // Le client qui a rempli le seau ne regagne pas un plafond neuf par la réserve.
+    fillBucket(VISIT_REQUEST_RULE);
+    for (let i = 1; i < VISIT_REQUEST_RULE.limit; i += 1) chargeRateLimit(VISIT_REQUEST_RULE, "10.0.0.0");
+
+    const result = throttleVisitRequest(visit({ "x-forwarded-for": "10.0.0.0" }));
+
+    expect(result?.status).toBe(429);
+    expect(checkRateLimit(VISIT_REQUEST_OVERFLOW_RULE, "site").remaining).toBe(VISIT_REQUEST_OVERFLOW_RULE.limit);
+  });
+
+  it("throttleAudienceRequest_networkBucketFull_newcomerUsesOverflowReserve", () => {
+    fillBucket(AUDIENCE_REQUEST_RULE);
+
+    const result = throttleAudienceRequest("203.0.113.50");
+
+    expect(result).toBeNull();
+    expect(checkRateLimit(AUDIENCE_REQUEST_OVERFLOW_RULE, "site").remaining).toBe(AUDIENCE_REQUEST_OVERFLOW_RULE.limit - 1);
   });
 });

@@ -95,11 +95,13 @@ const VISIT_WIDE_RATE_RULE: RateLimitRule = {
  * `X-Forwarded-For`, `next start` exposé) : un seau commun, à la taille du
  * site et non d'un réseau — sous {@link VISIT_RATE_RULE} (trente par minute),
  * un soir de tournoi perdait sans bruit presque toutes ses visites. Il borne
- * encore la croissance de la table.
+ * encore la croissance de la table : trois cents insertions par minute (un
+ * visiteur réel en fait deux par heure), soit dix fois moins de lignes qu'un
+ * seuil de mille deux cents qu'un seul client remplissait (revue PQ-2, cycle 6).
  */
 const VISIT_UNKNOWN_RATE_RULE: RateLimitRule = {
   name: "site-visits-unknown",
-  limit: 1_200,
+  limit: 300,
   windowMs: 60 * 1000,
 };
 

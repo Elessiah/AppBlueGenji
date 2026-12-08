@@ -73,7 +73,7 @@
   "oauthErrors": {
     "providerFallback": "OAuth",
     "not_configured": "Connexion {provider} indisponible : configuration manquante. Essaie un autre moyen de connexion.",
-    "unavailable": "Connexion {provider} temporairement indisponible. Réessaie dans un instant.",
+    "unavailable": "Connexion {provider} temporairement indisponible. Réessaie dans quelques minutes ou utilise un autre moyen de connexion.",
     "params": "Connexion {provider} interrompue. Relance la connexion depuis cette page.",
     "state": "Session de connexion expirée ou invalide. Relance la connexion.",
     "oauth": "Échec de la connexion {provider}. Réessaie dans un instant.",

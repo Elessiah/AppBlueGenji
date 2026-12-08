@@ -39,6 +39,7 @@ import {
   OAuthCodeRejectedError,
   OAuthProviderThrottledError,
   isOAuthProviderPaused,
+  pauseOAuthProvider,
   resetOAuthProviderPauses,
 } from "@/lib/server/oauth-errors";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
@@ -1206,5 +1207,64 @@ describe("aller-retour OAuth — fournisseur qui étrangle le site (revue de sé
     expect(response.headers.get("location")).toBe(
       "http://localhost:3000/profil?connection_error=OAUTH_FAILED&provider=discord",
     );
+  });
+});
+
+describe("aller-retour OAuth — pause du fournisseur au départ (revue de sécurité PQ-2, cycle 6)", () => {
+  afterEach(() => {
+    resetOAuthProviderPauses();
+    resetRateLimit();
+  });
+
+  it("startOAuth_providerPaused_redirectsUnavailableWithoutState", async () => {
+    pauseOAuthProvider("DISCORD", 60_000);
+
+    const response = await startOAuth(request("http://localhost:3000/api/auth/x/start"), "DISCORD");
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=unavailable&provider=discord");
+    expect(saveOAuthState).not.toHaveBeenCalled();
+  });
+
+  it("startOAuth_linkWhileProviderPaused_redirectsProfileOauthFailed", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 7 }));
+    pauseOAuthProvider("DISCORD", 60_000);
+
+    const response = await startOAuth(request("http://localhost:3000/api/auth/x/start?intent=link"), "DISCORD");
+
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/profil?connection_error=OAUTH_FAILED&provider=discord",
+    );
+    expect(saveOAuthState).not.toHaveBeenCalled();
+  });
+
+  it("startOAuth_otherProviderPaused_redirectsToProvider", async () => {
+    pauseOAuthProvider("DISCORD", 60_000);
+
+    const response = await startOAuth(request("http://localhost:3000/api/auth/x/start"), "GOOGLE");
+
+    expect(response.headers.get("location")).toBe("https://accounts.google.test/auth");
+  });
+
+  it("completeOAuth_provider429OnLogin_redirectsUnavailable", async () => {
+    // La requête qui reçoit le 429 annonce la même indisponibilité que la
+    // pause qui suit, pas « oauth » (qui accuse le navigateur).
+    jest.mocked(consumeOAuthState).mockResolvedValue({
+      provider: "DISCORD",
+      state: STATE,
+      redirectTo: "/tournois",
+      intent: "LOGIN",
+      termsAccepted: true,
+      termsAcceptedNow: false,
+      localeFromPage: true,
+      codeVerifier: null,
+    });
+    jest.mocked(fetchDiscordUser).mockRejectedValue(new OAuthProviderThrottledError("DISCORD_TOKEN_EXCHANGE_FAILED", 60_000));
+
+    const response = await completeOAuth(
+      request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
+      "DISCORD",
+    );
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=unavailable&provider=discord");
   });
 });

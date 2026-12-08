@@ -91,15 +91,22 @@ Le quota d'insertions (`VISIT_RATE_RULE`, 30 / min) est tenu par **réseau**
 réservée avant l'insertion, en une instruction, et rendue si rien n'est inséré
 (fenêtre de session, panne). Sans adresse lisible (proxy sans
 `X-Forwarded-For`), un seau commun à la taille du site
-(`VISIT_UNKNOWN_RATE_RULE`, 1 200 / min) : celui d'un réseau perdait presque
-toutes les visites d'un soir de tournoi.
+(`VISIT_UNKNOWN_RATE_RULE`, 300 / min) : celui d'un réseau perdait presque
+toutes les visites d'un soir de tournoi ; 300 bornent encore la croissance de
+la table face à un seul client (revue PQ-2, cycle 6).
 
 Le plafond de **requêtes** de `/api/visits` (`throttleVisitRequest`) suit le
 réseau (`VISIT_REQUEST_RULE`, 60 / min) puis, en IPv6, son `/48`
 (`VISIT_REQUEST_WIDE_RULE`, 480 / min) ; ses deux seaux (50 000 clés)
 **refusent** une clé nouvelle quand ils sont pleins plutôt que d'oublier la
 plus ancienne, qui rendait un plafond neuf au client qui l'avait atteint (revue
-de sécurité PQ-2, cycle 5).
+de sécurité PQ-2, cycle 5). Un envoi dont le seau est plein (clé absente, aucune place)
+puise dans une réserve commune du site (`VISIT_REQUEST_OVERFLOW_RULE`,
+1 200 / min) au lieu d'être refusé : une centaine de `/48` suffisent à remplir
+les seaux, et les nouveaux venus restaient alors sans compte (cycle 6). Une
+adresse illisible, ou une valeur d'en-tête qui n'est pas une adresse, rejoint
+un seau commun (`VISIT_REQUEST_UNKNOWN_RULE`, 1 200 / min, signalé au journal
+une fois plein) : elle n'occupe aucune clé des seaux par réseau.
 
 L'IP transite en mémoire le temps de la requête — pour le hachage et le plafond
 de débit — et n'est écrite nulle part.

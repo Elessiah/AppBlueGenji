@@ -234,6 +234,31 @@ function startTerms(req: NextRequest, localeFromPage: boolean): { termsAccepted:
 }
 
 /**
+ * Refus d'un départ, avant tout état posé : rattachement sans session ou
+ * au-delà de son plafond, fournisseur en pause (il étrangle le site,
+ * `oauth-errors.ts`) — inutile de promener le visiteur sur son écran de
+ * consentement pour lui annoncer au retour que la connexion est indisponible.
+ */
+async function refuseStart(
+  base: string,
+  provider: OAuthProvider,
+  intent: OAuthIntent,
+  locale: Locale,
+): Promise<NextResponse | null> {
+  if (intent === "LINK") {
+    const user = await getCurrentUser();
+    if (!user) return loginFailure(base, provider, "session", locale);
+    if (enforceRateLimit(OAUTH_LINK_START_RULE, `${user.id}:${(await currentTokenHash()) || "no-session"}`)) {
+      return linkFailure(base, provider, TOO_MANY_REQUESTS, locale);
+    }
+  }
+  if (isOAuthProviderPaused(provider)) {
+    return callbackFailure(intent === "LINK", base, provider, locale, ["OAUTH_FAILED", "unavailable"]);
+  }
+  return null;
+}
+
+/**
  * Départ : pose l'état et envoie le navigateur chez le fournisseur.
  *
  * `intent=link` **exige une session ici**, et non au retour. Les deux contrôles
@@ -266,13 +291,8 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
   // les autres. Un rattachement est plafonné par session, une fois la session
   // lue (`OAUTH_LINK_START_RULE`, qu'aucune autre session ne peut épuiser) : le
   // plafond borne les rattachements lancés, pas cette lecture.
-  if (intent === "LINK") {
-    const user = await getCurrentUser();
-    if (!user) return loginFailure(base, provider, "session", locale);
-    if (enforceRateLimit(OAUTH_LINK_START_RULE, `${user.id}:${(await currentTokenHash()) || "no-session"}`)) {
-      return linkFailure(base, provider, TOO_MANY_REQUESTS, locale);
-    }
-  }
+  const refused = await refuseStart(base, provider, intent, locale);
+  if (refused) return refused;
 
   const state = crypto.randomBytes(24).toString("hex");
   // PKCE (RFC 7636) : le vérificateur reste dans le cookie d'état, seule son
@@ -416,6 +436,9 @@ function identityFailure(
   if (intent === "LINK") {
     return linkFailure(base, provider, missing ? "NOT_CONFIGURED" : "OAUTH_FAILED", locale);
   }
+  // Le fournisseur étrangle le site : même message que pendant la pause qui
+  // suit, pas « oauth » (qui accuse le navigateur).
+  if (error instanceof OAuthProviderThrottledError) return loginFailure(base, provider, "unavailable", locale);
   return loginFailure(base, provider, missing ? "not_configured" : "oauth", locale);
 }
 

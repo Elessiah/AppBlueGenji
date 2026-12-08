@@ -426,20 +426,21 @@ describe("plafond de débit par IP", () => {
     await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: "UA" })).resolves.toEqual({ recorded: true });
   });
 
-  it("recordSiteVisit_unknownIp_sharedSiteWideBucketCappedAt1200", async () => {
+  it("recordSiteVisit_unknownIp_sharedSiteWideBucketCappedAt300", async () => {
     // Proxy sans en-tête : tous les visiteurs partagent un seau à la taille du
     // site, pas celui d'un réseau (trente par minute perdaient un soir de
-    // tournoi presque toutes ses visites — revue de sécurité PQ-2, cycle 5).
+    // tournoi presque toutes ses visites — revue de sécurité PQ-2, cycle 5),
+    // borné à trois cents pour la croissance de la table (cycle 6).
     const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
     await mockDb(execute);
 
     const results: boolean[] = [];
-    for (let i = 0; i < 1_205; i += 1) {
+    for (let i = 0; i < 305; i += 1) {
       const { recorded } = await recordSiteVisit({ ip: null, userAgent: `UA-${i}` });
       results.push(recorded);
     }
 
-    expect(results.filter(Boolean)).toHaveLength(1_200);
+    expect(results.filter(Boolean)).toHaveLength(300);
   });
 
   it("ne décompte que les insertions, pas les chargements absorbés par la fenêtre", async () => {

@@ -65,7 +65,10 @@ toucher : T06 compte des arrivées, T19 des pages vues et du temps.
   lieu d'avoir ses plafonds neufs), le **`/48`** en IPv6 (`audienceWideNetworkKey` : un abonné
   reçoit souvent un `/56`, un hébergeur un `/48`) et le **site entier**.
   `throttleAudienceRequest` : `AUDIENCE_REQUEST_RULE` (120 envois/min par
-  réseau), `AUDIENCE_WIDE_REQUEST_RULE` (600 par `/48`). `admitAudienceViews` :
+  réseau), `AUDIENCE_WIDE_REQUEST_RULE` (600 par `/48`) ; un envoi dont le
+  seau est plein (50 000 clés, clé absente) puise dans une réserve commune
+  (`AUDIENCE_REQUEST_OVERFLOW_RULE`, 1 200/min) au lieu d'être refusé
+  (revue PQ-2, cycle 6). `admitAudienceViews` :
   navigateurs nouveaux (clé : réseau + condensé court du user-agent, celle
   de l'empreinte ; `AUDIENCE_IDENTITY_SEEN_RULE`, fenêtre glissante : un
   navigateur actif ne redevient pas nouveau chaque minute) plafonnés à

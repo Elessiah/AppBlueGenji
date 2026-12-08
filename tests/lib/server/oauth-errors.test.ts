@@ -60,10 +60,37 @@ describe("tokenExchangeFailure", () => {
     expect(isOAuthCodeRejected(error)).toBe(false);
   });
 
-  it("tokenExchangeFailure_status401_returnsPlainError", async () => {
-    const error = await tokenExchangeFailure("DISCORD", answer(401, '{"error":"invalid_grant"}'));
+  it("tokenExchangeFailure_status401InvalidGrant_returnsCodeRejectedError", async () => {
+    // Un 401 qui nomme une autre erreur que celle de la configuration refuse
+    // bien le code (revue PQ-2, cycle 6) : sinon un fournisseur qui répond 401
+    // aux codes forgés les ferait échapper aux seaux d'échecs.
+    const error = await tokenExchangeFailure("BLIZZARD", answer(401, '{"error":"invalid_grant"}'));
+
+    expect(isOAuthCodeRejected(error)).toBe(true);
+  });
+
+  it("tokenExchangeFailure_status401UnreadableBody_returnsPlainError", async () => {
+    const error = await tokenExchangeFailure("DISCORD", answer(401, "<html>unauthorized</html>"));
 
     expect(isOAuthCodeRejected(error)).toBe(false);
+  });
+
+  it("tokenExchangeFailure_status401InvalidClient_returnsPlainErrorAndLogs", async () => {
+    const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const error = await tokenExchangeFailure("GOOGLE", answer(401, '{"error":"invalid_client"}'));
+
+    expect(isOAuthCodeRejected(error)).toBe(false);
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  it("tokenExchangeFailure_status403Html_returnsPlainError", async () => {
+    // Pare-feu devant le fournisseur qui bloque l'adresse du serveur : rien à
+    // reprocher au code, ne pas fermer la connexion aux salles (cycle 6).
+    const error = await tokenExchangeFailure("DISCORD", answer(403, "<html>Access denied</html>"));
+
+    expect(isOAuthCodeRejected(error)).toBe(false);
+    expect(error).not.toBeInstanceOf(OAuthProviderThrottledError);
   });
 
   it("tokenExchangeFailure_status429_returnsThrottledErrorWithRetryAfter", async () => {
@@ -87,6 +114,10 @@ describe("retryAfterMsOf", () => {
   it("retryAfterMsOf_missingOrGarbage_returnsDefault", () => {
     expect(retryAfterMsOf(null)).toBe(OAUTH_PROVIDER_PAUSE_DEFAULT_MS);
     expect(retryAfterMsOf("soon")).toBe(OAUTH_PROVIDER_PAUSE_DEFAULT_MS);
+  });
+
+  it("retryAfterMsOf_missing_returnsFiveSecondDefault", () => {
+    expect(retryAfterMsOf(null)).toBe(5_000);
   });
 
   it("retryAfterMsOf_httpDate_returnsDelta", () => {

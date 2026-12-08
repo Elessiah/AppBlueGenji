@@ -73,7 +73,7 @@
   "oauthErrors": {
     "providerFallback": "OAuth",
     "not_configured": "{provider} login unavailable: configuration missing. Try another way to log in.",
-    "unavailable": "{provider} login temporarily unavailable. Try again in a moment.",
+    "unavailable": "{provider} login temporarily unavailable. Try again in a few minutes or use another way to log in.",
     "params": "{provider} login interrupted. Start the login again from this page.",
     "state": "Login session expired or invalid. Start the login again.",
     "oauth": "{provider} login failed. Try again in a moment.",
