@@ -10,7 +10,7 @@ import { GET as readQuarantinedLogo } from "@/app/api/admin/logo-quarantines/[id
 import { getCurrentUser } from "@/lib/server/auth";
 import { quarantinedLogoFile } from "@/lib/server/logo-quarantine";
 import { ACCOUNT_READ_RULE, enforceRateLimit, QUARANTINE_IMAGE_READ_RULE } from "@/lib/server/api-guard";
-import { resetRateLimit } from "@/lib/server/rate-limit";
+import { resetRateLimit, trackedRateKeyCount } from "@/lib/server/rate-limit";
 import { authUser } from "../../../helpers/auth-user";
 
 const moderator = authUser({ id: 1, pseudo: "Admin", isAdmin: true, roles: ["ADMIN"] });
@@ -53,6 +53,24 @@ describe("GET /api/admin/logo-quarantines/[id]/image", () => {
 
     expect(response.status).toBe(403);
     expect(quarantinedLogoFile).not.toHaveBeenCalled();
+  });
+
+  it("GET_nonModeratorPastAccountReadLimit_returns429", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(member);
+    for (let i = 0; i < ACCOUNT_READ_RULE.limit; i += 1) enforceRateLimit(ACCOUNT_READ_RULE, member.id);
+
+    const response = await readQuarantinedLogo(request(), params("7"));
+
+    expect(response.status).toBe(429);
+    expect(quarantinedLogoFile).not.toHaveBeenCalled();
+  });
+
+  it("GET_nonModerator_notTrackedInQuarantineBucket", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(member);
+
+    await readQuarantinedLogo(request(), params("7"));
+
+    expect(trackedRateKeyCount(QUARANTINE_IMAGE_READ_RULE.name)).toBe(0);
   });
 
   it("GET_invalidId_returns404", async () => {

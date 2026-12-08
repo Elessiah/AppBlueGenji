@@ -490,10 +490,10 @@ function RgpdFr({
           plus par période de {LOGIN_CODE_TARGET_WINDOW_HOURS} heures, sans compter les renvois d&apos;un code par qui l&apos;a demandé, {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} au plus par demande, ce réseau et une empreinte de chaque tag ou identifiant Discord demandé et du jeton rendu, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande), et en outre tant que le direct de la page du bot reste ouvert (même
           registre, T17). Il plafonne de même les gestes de chaque compte connecté (dont l&apos;export
           de ses données, trois par heure), avec l&apos;identifiant du compte gardé en mémoire seulement
-          — et, pour fermer ses autres sessions, rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un ou demander la
+          — et, pour fermer ses autres sessions, rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un ou demander la
           suppression du compte, l&apos;empreinte de la session qui agit, pour qu&apos;une session volée ne
           puisse pas empêcher ces gestes ; pour la réactivation d&apos;un compte en cours de suppression,
-          l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus, vingt-quatre heures et
+          l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus (une minute et demie après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération), vingt-quatre heures et
           une minute pour le plafond quotidien des signalements d&apos;un problème de match (même
           registre, T17).
         </p>

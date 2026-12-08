@@ -379,10 +379,10 @@ export function RgpdEn({
           requests every {LOGIN_CODE_TARGET_WINDOW_HOURS} hours, not counting a code resent to whoever requested it, at most {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
           bot page&apos;s live feed stays open (same register, T17). It likewise caps the actions of each
           logged-in account (including the export of its data, three per hour), with the account
-          identifier kept in memory only — and, to sign out its other sessions, link a login method through Google, Discord or Battle.net, unlink one
+          identifier kept in memory only — and, to sign out its other sessions, link a login method through the Google, Discord or Battle.net sign-in page, unlink one
           or request the account&apos;s deletion, the hash of the session acting, so that a stolen
           session cannot block these actions; for the reactivation of an account being deleted, the hash
-          of its ticket, sixteen minutes at most —, one hour and one minute at most, twenty-four hours and
+          of its ticket, sixteen minutes at most —, one hour and one minute at most (one and a half minutes after the last request for previews of quarantined logos, reserved to moderation), twenty-four hours and
           one minute for the daily cap on match issue reports (same register, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, ...NOTE_STYLE }}>

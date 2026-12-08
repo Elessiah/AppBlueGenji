@@ -155,7 +155,7 @@ describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)",
     expect(frEntry()).toContain("les réseaux /64, /56 et /48 en IPv6");
     expect(frEntry()).toContain("un ticket inventé est refusé sans rien garder");
     expect(frEntry()).not.toContain("tickets introuvables");
-    expect(frEntry()).toContain("rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un");
+    expect(frEntry()).toContain("rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un");
     expect(frEntry()).not.toContain("rattacher ou retirer");
   });
 
@@ -163,7 +163,7 @@ describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)",
     expect(enEntry()).toContain("the /64, /56 and /48 networks in IPv6");
     expect(enEntry()).toContain("an invented ticket is refused without keeping anything");
     expect(enEntry()).not.toContain("tickets not found");
-    expect(enEntry()).toContain("link a login method through Google, Discord or Battle.net, unlink one");
+    expect(enEntry()).toContain("link a login method through the Google, Discord or Battle.net sign-in page, unlink one");
     expect(enEntry()).not.toContain("link or unlink");
   });
 
@@ -234,34 +234,38 @@ describe("plafond du compteur de visites déclaré (revue de sécurité PQ-2, cy
 /** Revue juridique PQ-2, cycle 1 : rétention T17, empreinte de session, suffixe d'emprunt. */
 describe("revue juridique PQ-2 — cycle 1", () => {
   it("register_T17_accountRetentionUpToOneHour_FR", () => {
-    expect(t17(PROCESSING_ACTIVITIES)).toContain("de quelques minutes à une heure pour les autres gestes selon leur plafond");
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("la création ou la dissolution d'une équipe et les autres plafonds d'une heure");
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("trente et une minutes au plus pour les autres gestes selon leur plafond");
+    expect(t17(PROCESSING_ACTIVITIES)).not.toContain("renommage d'une équipe ;");
     expect(t17(PROCESSING_ACTIVITIES)).not.toContain("quelques minutes pour les autres gestes)");
   });
 
   it("register_T17_accountRetentionUpToOneHour_EN", () => {
-    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("from a few minutes to one hour for other actions depending on their cap");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("creating or dissolving a team and the other one-hour caps");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("thirty-one minutes at most for other actions depending on their cap");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).not.toContain("renaming a team;");
     expect(t17(PROCESSING_ACTIVITIES_EN)).not.toContain("a few minutes for other actions)");
   });
 
   it("register_T17_sessionHashProviderLinkingOnly_FR", () => {
-    expect(t17(PROCESSING_ACTIVITIES)).toContain("rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un");
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un");
     expect(t17(PROCESSING_ACTIVITIES)).not.toContain("rattacher ou retirer");
   });
 
   it("register_T17_sessionHashProviderLinkingOnly_EN", () => {
-    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("link a login method through Google, Discord or Battle.net, unlink one");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("link a login method through the Google, Discord or Battle.net sign-in page, unlink one");
     expect(t17(PROCESSING_ACTIVITIES_EN)).not.toContain("link or unlink");
   });
 
   it("rgpd_FR_sessionHashProviderLinkingOnly", () => {
     const source = readSource("app/rgpd/page.tsx");
-    expect(source).toContain("rattacher un moyen de connexion par Google, Discord ou Battle.net, en retirer un");
+    expect(source).toContain("rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un");
     expect(source).not.toContain("rattacher ou retirer un moyen de connexion");
   });
 
   it("rgpd_EN_sessionHashProviderLinkingOnly", () => {
     const source = readSource("app/rgpd/RgpdEn.tsx");
-    expect(source).toContain("link a login method through Google, Discord or Battle.net, unlink one");
+    expect(source).toContain("link a login method through the Google, Discord or Battle.net sign-in page, unlink one");
     expect(source).not.toContain("link or unlink a login method");
   });
 
@@ -275,5 +279,23 @@ describe("revue juridique PQ-2 — cycle 1", () => {
     const source = readSource("app/rgpd/RgpdEn.tsx");
     expect(source).toContain("six for some accounts whose deletion was requested before 10 December 2026");
     expect(source).not.toContain("accounts deleted before 10 December 2026");
+  });
+});
+
+/** Revue juridique PQ-2, cycle 2 : le seau des aperçus en quarantaine garde l'identifiant d'un modérateur. */
+describe("revue juridique PQ-2 — cycle 2", () => {
+  it("register_T17_quarantinePreviewRetention_FR_EN", () => {
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("pour les aperçus des logos en quarantaine, réservés à la modération, une minute et demie au plus après sa dernière requête");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("for previews of quarantined logos, reserved to moderation, one and a half minutes at most after its last request");
+  });
+
+  it("privacyChange_pq2_quarantinePreviewRetention_FR_EN", () => {
+    expect(frEntry()).toContain("une minute et demie après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération");
+    expect(enEntry()).toContain("one and a half minutes after the last request for previews of quarantined logos, reserved to moderation");
+  });
+
+  it("rgpd_FR_EN_quarantinePreviewRetention", () => {
+    expect(readSource("app/rgpd/page.tsx")).toContain("une heure et une minute au plus (une minute et demie après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération)");
+    expect(readSource("app/rgpd/RgpdEn.tsx")).toContain("one hour and one minute at most (one and a half minutes after the last request for previews of quarantined logos, reserved to moderation)");
   });
 });
