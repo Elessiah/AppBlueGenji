@@ -16,7 +16,7 @@ import { AccountSuspendedError } from "@/lib/server/account-suspensions";
 import { discardReactivationTicket, reactivateAccount } from "@/lib/server/users/account-reactivation";
 import { fakeCookieStore } from "../../../helpers/cookie-store";
 import { resetRateLimit } from "@/lib/server/rate-limit";
-import { ACCOUNT_REACTIVATE_RULE } from "@/lib/server/api-guard";
+import { ACCOUNT_REACTIVATE_MISS_RULE, ACCOUNT_REACTIVATE_RULE } from "@/lib/server/api-guard";
 
 /*
  * `POST /api/auth/reactivate` : le clic explicite qui relève une suppression
@@ -42,7 +42,7 @@ beforeEach(() => {
   get.mockReturnValue({ value: "a".repeat(64) });
   jest.mocked(cookies).mockResolvedValue(fakeCookieStore({ get, set }));
   jest.mocked(createSession).mockResolvedValue(undefined);
-  jest.mocked(discardReactivationTicket).mockResolvedValue(undefined);
+  jest.mocked(discardReactivationTicket).mockResolvedValue(true);
 });
 
 describe("POST /api/auth/reactivate", () => {
@@ -247,5 +247,85 @@ describe("plafond par ticket (revue de sécurité PQ-2)", () => {
 
     expect(res.status).toBe(429);
     expect(set).not.toHaveBeenCalled();
+  });
+});
+
+describe("plafond des tickets introuvables (revue de sécurité PQ-2, cycle 2)", () => {
+  // Un cookie bien formé inventé à chaque essai ouvrait un seau de ticket neuf
+  // et une lecture en base : le réseau compte ses tickets introuvables.
+  const FROM_NETWORK = { "sec-fetch-site": "same-origin", "content-type": "application/json", "x-forwarded-for": "203.0.113.9" };
+  let counter = 0;
+  const inventTicket = () => {
+    counter += 1;
+    get.mockReturnValue({ value: counter.toString(16).padStart(64, "0") });
+  };
+
+  it("POST_inventedTicketsOverMissLimit_429BeforeDatabase", async () => {
+    jest.mocked(reactivateAccount).mockResolvedValue(null);
+    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) {
+      inventTicket();
+      await reactivate(FROM_NETWORK);
+    }
+    jest.mocked(reactivateAccount).mockClear();
+    inventTicket();
+
+    const res = await reactivate(FROM_NETWORK);
+
+    expect(res.status).toBe(429);
+    expect(reactivateAccount).not.toHaveBeenCalled();
+  });
+
+  it("POST_validTickets_neverFillMissBucket", async () => {
+    jest.mocked(reactivateAccount).mockResolvedValue(REACTIVATED);
+    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) {
+      inventTicket();
+      await reactivate(FROM_NETWORK);
+    }
+    inventTicket();
+
+    const res = await reactivate(FROM_NETWORK);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("POST_databaseError_doesNotCountAsMiss", async () => {
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    jest.mocked(reactivateAccount).mockRejectedValue(new Error("DB_DOWN"));
+    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) {
+      inventTicket();
+      await reactivate(FROM_NETWORK);
+    }
+    jest.mocked(reactivateAccount).mockResolvedValue(REACTIVATED);
+    inventTicket();
+
+    const res = await reactivate(FROM_NETWORK);
+
+    expect(res.status).toBe(200);
+    log.mockRestore();
+  });
+
+  it("DELETE_unknownTickets_countAsMisses", async () => {
+    jest.mocked(discardReactivationTicket).mockResolvedValue(false);
+    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) {
+      inventTicket();
+      await decline(FROM_NETWORK);
+    }
+    inventTicket();
+
+    const res = await decline(FROM_NETWORK);
+
+    expect(res.status).toBe(429);
+  });
+
+  it("DELETE_foundTickets_neverFillMissBucket", async () => {
+    for (let i = 0; i < ACCOUNT_REACTIVATE_MISS_RULE.limit; i += 1) {
+      inventTicket();
+      await decline(FROM_NETWORK);
+    }
+    inventTicket();
+
+    const res = await decline(FROM_NETWORK);
+
+    expect(res.status).toBe(200);
   });
 });

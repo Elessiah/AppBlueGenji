@@ -30,7 +30,7 @@
 import { createHmac } from "node:crypto";
 import { deriveSubKey } from "@/lib/server/secrets";
 import { failureReason } from "@/lib/server/failure-reason";
-import { clientNetworkKey } from "@/lib/server/api-guard";
+import { networkTiers } from "@/lib/server/api-guard";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "./database";
 import { toIso } from "./serialization";
@@ -38,6 +38,8 @@ import { pushSiteVisitStats } from "./bot-integration";
 import {
   chargeRateLimit,
   checkRateLimit,
+  rateLimitWindowOf,
+  refundRateLimit,
   resetRateLimit,
   type RateLimitRule,
 } from "./rate-limit";
@@ -64,6 +66,26 @@ const BOT_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const VISIT_RATE_RULE: RateLimitRule = {
   name: "site-visits",
   limit: 30,
+  windowMs: 60 * 1000,
+  maxKeys: 10_000,
+};
+
+/**
+ * Le même plafond pour un préfixe IPv6 `/56` (un abonné à domicile : 256
+ * `/64`, donc 256 parts de {@link VISIT_RATE_RULE}) : cent vingt insertions par
+ * minute, quatre `/64` pleins.
+ */
+const VISIT_SUBSCRIBER_RATE_RULE: RateLimitRule = {
+  name: "site-visits-subscriber",
+  limit: 120,
+  windowMs: 60 * 1000,
+  maxKeys: 10_000,
+};
+
+/** Le même plafond pour un préfixe IPv6 `/48` (256 `/56`) : quatre `/56` pleins. */
+const VISIT_WIDE_RATE_RULE: RateLimitRule = {
+  name: "site-visits-wide",
+  limit: 480,
   windowMs: 60 * 1000,
   maxKeys: 10_000,
 };
@@ -138,44 +160,54 @@ export function hashVisitorIdentity(salt: string, source: string): string {
 let missingSaltReported = false;
 
 /**
- * Clé du quota d'insertions : le **réseau** du visiteur (`clientNetworkKey` :
- * l'adresse IPv4, le préfixe IPv6 `/64`) — keyé par adresse brute, un client
- * IPv6 tirait une adresse neuve de son `/64` à chaque visite et insérait sans
- * borne. Sans adresse lisible, un seau commun.
+ * Seaux du quota d'insertions : le **réseau** du visiteur (l'adresse IPv4, le
+ * préfixe IPv6 `/64`), et en IPv6 son `/56` et son `/48` (`networkTiers`) —
+ * keyé par adresse brute, un client IPv6 tirait une adresse neuve de son `/64`
+ * à chaque visite ; par `/64` seul, un abonné tenait encore 256 parts. Sans
+ * adresse lisible, un seau commun.
  */
-function rateLimitKey(ip: string | null | undefined): string {
-  return clientNetworkKey(ip ?? null) ?? "unknown-ip";
+function visitRateLimits(ip: string | null | undefined): [RateLimitRule, string][] {
+  const tiers = networkTiers(ip ?? null);
+  if (tiers === null) return [[VISIT_RATE_RULE, "unknown-ip"]];
+  const limits: [RateLimitRule, string][] = [[VISIT_RATE_RULE, tiers.network]];
+  if (tiers.wider) limits.push([VISIT_SUBSCRIBER_RATE_RULE, tiers.wider[0]], [VISIT_WIDE_RATE_RULE, tiers.wider[1]]);
+  return limits;
 }
 
 /**
- * Le quota de cette IP est-il déjà épuisé ?
+ * Réserve une insertion dans le quota du visiteur, **en une instruction**
+ * (contrôlés tous, puis décomptés tous) : rend de quoi la rendre, ou `null`
+ * si un seau est plein.
  *
  * Fenêtre fixe d'une minute, en mémoire du processus : volontairement
  * approximatif (plusieurs instances comptent chacune de leur côté), mais cela
  * borne la croissance de la table — ce qu'aucune déduplication par empreinte ne
  * peut faire, l'empreinte étant fournie par le client.
- */
-function isVisitRateExceeded(ip: string | null | undefined): boolean {
-  return !checkRateLimit(VISIT_RATE_RULE, rateLimitKey(ip)).allowed;
-}
-
-/**
- * Décompte une **ligne réellement insérée** du quota de l'IP.
  *
- * C'est l'insertion qu'on plafonne, pas la requête : un visiteur dont le
- * chargement est absorbé par la fenêtre de session ne consomme rien. Sans cette
- * nuance, plusieurs vrais visiteurs partageant une sortie NAT (école,
- * entreprise, réseau mobile) s'épuiseraient mutuellement leur quota et seraient
- * sous-comptés — alors que le client qui fabrique une empreinte neuve à chaque
- * requête, lui, insère à chaque fois et atteint donc le plafond tout de suite.
+ * C'est l'insertion qu'on plafonne, pas la requête : la place d'un chargement
+ * absorbé par la fenêtre de session est rendue. Sans cette nuance, plusieurs
+ * vrais visiteurs partageant une sortie NAT (école, entreprise, réseau mobile)
+ * s'épuiseraient mutuellement leur quota et seraient sous-comptés — alors que
+ * le client qui fabrique une empreinte neuve à chaque requête, lui, insère à
+ * chaque fois et atteint donc le plafond tout de suite. Réservée **avant**
+ * l'insertion : contrôlée avant puis décomptée après, une rafale de requêtes
+ * parallèles passait toute le contrôle.
  */
-function chargeVisitToRateLimit(ip: string | null | undefined): void {
-  chargeRateLimit(VISIT_RATE_RULE, rateLimitKey(ip));
+function reserveVisitInsert(ip: string | null | undefined): (() => void) | null {
+  const limits = visitRateLimits(ip);
+  if (!limits.every(([rule, key]) => checkRateLimit(rule, key).allowed)) return null;
+  const reserved = limits.map(([rule, key]) => {
+    chargeRateLimit(rule, key);
+    return { rule, key, resetAt: rateLimitWindowOf(rule, key) ?? undefined };
+  });
+  return () => {
+    for (const { rule, key, resetAt } of reserved) refundRateLimit(rule, key, Date.now(), resetAt);
+  };
 }
 
 /** Vide le limiteur de débit (tests). */
 export function resetVisitRateLimit(): void {
-  resetRateLimit(VISIT_RATE_RULE.name);
+  for (const rule of [VISIT_RATE_RULE, VISIT_SUBSCRIBER_RATE_RULE, VISIT_WIDE_RATE_RULE]) resetRateLimit(rule.name);
 }
 
 function count(value: number | string | null | undefined): number {
@@ -231,11 +263,14 @@ export async function recordSiteVisit(input: {
 }): Promise<{ recorded: boolean }> {
   // L'empreinte étant dérivée d'en-têtes fournis par le client, la fenêtre de
   // session ne protège pas d'un client qui en change à chaque requête : le
-  // plafond d'insertions par IP, lui, tient.
-  if (isVisitRateExceeded(input.ip)) return { recorded: false };
+  // plafond d'insertions par réseau, lui, tient. Réservé ici, rendu si rien
+  // n'est inséré.
+  const release = reserveVisitInsert(input.ip);
+  if (release === null) return { recorded: false };
 
   const salt = visitHashSalt();
   if (salt === null) {
+    release();
     if (!missingSaltReported) {
       missingSaltReported = true;
       console.error(
@@ -253,26 +288,33 @@ export async function recordSiteVisit(input: {
   const authenticated =
     typeof input.userId === "number" && Number.isInteger(input.userId) && input.userId > 0 ? 1 : 0;
 
-  const db = await getDatabase();
-  const [result] = await db.execute<ResultSetHeader>(
-    `INSERT INTO bg_site_visits (visitor_key, authenticated, path)
-     SELECT ?, ?, ?
-     FROM DUAL
-     WHERE NOT EXISTS (
-       SELECT 1 FROM (
-         SELECT 1 FROM bg_site_visits
-         WHERE visitor_key = ?
-           AND created_at > (NOW() - INTERVAL ? MINUTE)
-         LIMIT 1
-       ) AS recent
-     )`,
-    [visitorKey, authenticated, path, visitorKey, SITE_VISIT_WINDOW_MINUTES],
-  );
+  let result: ResultSetHeader;
+  try {
+    const db = await getDatabase();
+    [result] = await db.execute<ResultSetHeader>(
+      `INSERT INTO bg_site_visits (visitor_key, authenticated, path)
+       SELECT ?, ?, ?
+       FROM DUAL
+       WHERE NOT EXISTS (
+         SELECT 1 FROM (
+           SELECT 1 FROM bg_site_visits
+           WHERE visitor_key = ?
+             AND created_at > (NOW() - INTERVAL ? MINUTE)
+           LIMIT 1
+         ) AS recent
+       )`,
+      [visitorKey, authenticated, path, visitorKey, SITE_VISIT_WINDOW_MINUTES],
+    );
+  } catch (error) {
+    release();
+    throw error;
+  }
 
   const recorded = result.affectedRows > 0;
   if (recorded) {
-    chargeVisitToRateLimit(input.ip);
     await rememberVisitor(visitorKey, authenticated);
+  } else {
+    release();
   }
 
   return { recorded };

@@ -121,8 +121,11 @@ describe("loadDevDocIndex — index échu", () => {
     try {
       // L'index échu est rendu tout de suite : personne n'attend la réindexation.
       expect(await loadDevDocIndex()).toBe(first);
+      // Réindexation en tâche de fond : sous la charge de toute la suite
+      // (workers parallèles), elle dépassait les 5 s du délai par défaut de
+      // Jest — vingt secondes d'attente au plus, sous un délai de trente.
       let next = first;
-      for (let attempt = 0; attempt < 100 && next === first; attempt++) {
+      for (let attempt = 0; attempt < 400 && next === first; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 50));
         next = await loadDevDocIndex();
       }
@@ -132,7 +135,7 @@ describe("loadDevDocIndex — index échu", () => {
       clock.mockRestore();
       clearCache();
     }
-  });
+  }, 30_000);
 });
 
 describe("renderMarkdown — motifs de lien bornés", () => {

@@ -178,6 +178,24 @@ describe("discardReactivationTicket", () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  it("discardReactivationTicket_found_returnsTrue", async () => {
+    poolExecute([{ user_id: 7 }]);
+
+    expect(await discardReactivationTicket(TOKEN)).toBe(true);
+  });
+
+  it("discardReactivationTicket_unknown_returnsFalse", async () => {
+    poolExecute([]);
+
+    expect(await discardReactivationTicket(TOKEN)).toBe(false);
+  });
+
+  it("discardReactivationTicket_malformed_returnsFalse", async () => {
+    poolExecute([]);
+
+    expect(await discardReactivationTicket("pas-un-jeton")).toBe(false);
+  });
+
   it("discardReactivationTicket_malformedToken_noQuery", async () => {
     const execute = poolExecute([]);
 

@@ -1,7 +1,7 @@
 import { LANDING_READ_RULE, throttleNetwork } from "@/lib/server/api-guard";
 import { fetchRemoteImage } from "@/lib/server/remote-image-fetch";
 import { getSponsorLogoUrl } from "@/lib/server/sponsors-service";
-import { isStoredSponsorLogo, parseRemoteLogoUrl } from "@/lib/shared/sponsor-logo";
+import { isStoredSponsorLogo, logoVersion, parseRemoteLogoUrl } from "@/lib/shared/sponsor-logo";
 
 /**
  * Relais du logo distant d'un partenaire — la seule façon dont une image
@@ -36,8 +36,12 @@ export const dynamic = "force-dynamic";
  *
  * Ce qu'elle ne retarde **pas**, c'est l'édition : le `?v=` posé par
  * `sponsorLogoProxyPath` change avec l'URL du logo, donc un logo remplacé
- * s'affiche aussitôt sous une autre adresse. La route, elle, ignore ce
- * paramètre — c'est l'optimiseur et le navigateur qui le lisent.
+ * s'affiche aussitôt sous une autre adresse. La route **vérifie** ce
+ * paramètre quand il est là : l'optimiseur met en cache par adresse entière,
+ * et un `?v=` quelconque accepté faisait, à chaque valeur neuve, retélécharger
+ * le logo chez le tiers, le réencoder et écrire un fichier de cache de plus.
+ * Un `v` qui n'est pas celui du logo actuel est un 404 (jamais mis en cache) ;
+ * sans `v`, une seule adresse de plus par partenaire.
  */
 const CACHE_SECONDS = 86_400;
 
@@ -62,6 +66,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   // Un logo importé est déjà servi par `/api/uploads/...` : `sponsorLogoSrc` y
   // renvoie directement, et le relais n'a rien à faire d'un fichier à nous.
   if (!logoUrl || isStoredSponsorLogo(logoUrl)) return notFound();
+
+  const version = new URL(req.url).searchParams.get("v");
+  // Même empreinte que `sponsorLogoSrc`, qui la calcule sur l'adresse rognée.
+  if (version !== null && version !== logoVersion(logoUrl.trim())) return notFound();
 
   const remote = parseRemoteLogoUrl(logoUrl);
   if (!remote) return notFound();

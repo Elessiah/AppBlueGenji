@@ -372,14 +372,14 @@ export function RgpdEn({
           The site also keeps, in memory only, never in the database or in a log, the IP address of
           whoever calls its routes open without an account or before logging in (home page data and that of the association, volunteers and recruitment pages, the bot
           page and its live feed, the browser&apos;s security reports, report without an account, Discord
-          login code, return from a login through Google, Discord or Battle.net — for that return, its IPv6 /56 and /48 networks —, highlighted
+          login code, return from a login through Google, Discord or Battle.net — for that return, its IPv6 /64, /56 and /48 networks —, reactivation of an account being deleted (ticket not found), highlighted
           recruitment posts, published images, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
           /48 networks and a short digest of the browser), to cap their requests: two minutes at most after its last request, thirty-one
-          minutes for a report without an account, sixteen for a Discord code and the return from a provider login (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
+          minutes for a report without an account, sixteen for a Discord code, the return from a provider login and reactivation (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
           requests every {LOGIN_CODE_TARGET_WINDOW_HOURS} hours, not counting a code resent to whoever requested it, at most {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
           bot page&apos;s live feed stays open (same register, T17). It likewise caps the actions of each
           logged-in account (including the export of its data, three per hour), with the account
-          identifier kept in memory only — and, to sign out its other sessions, unlink a login method
+          identifier kept in memory only — and, to sign out its other sessions, link or unlink a login method
           or request the account&apos;s deletion, the hash of the session acting, so that a stolen
           session cannot block these actions; for the reactivation of an account being deleted, the hash
           of its ticket, sixteen minutes at most —, one hour and one minute at most, twenty-four hours and

@@ -22,6 +22,7 @@ import { NextResponse } from "next/server";
 import { GET } from "@/app/api/landing/sponsors/[id]/logo/route";
 import { throttleNetwork } from "@/lib/server/api-guard";
 import { getSponsorLogoUrl } from "@/lib/server/sponsors-service";
+import { logoVersion } from "@/lib/shared/sponsor-logo";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -196,17 +197,6 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
     expect((await call()).status).toBe(404);
   });
 
-  it("ignores the `v` cache-busting parameter — it is read by the optimiser, not by us", async () => {
-    jest.mocked(getSponsorLogoUrl).mockResolvedValue("https://cdn.example.com/logo.png");
-    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
-
-    const res = await GET(
-      new Request("http://localhost/api/landing/sponsors/7/logo?v=zzz"),
-      { params: Promise.resolve({ id: "7" }) },
-    );
-    expect(res.status).toBe(200);
-  });
-
   it("returns the rate limiter's answer before touching the database", async () => {
     const tooMany = new NextResponse(null, { status: 429 });
     jest.mocked(throttleNetwork).mockReturnValue(tooMany);
@@ -215,5 +205,57 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
     expect((await call()).status).toBe(429);
     expect(getSponsorLogoUrl).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/landing/sponsors/[id]/logo — ?v= vérifié (revue de sécurité PQ-2, cycle 2)", () => {
+  const realFetch = global.fetch;
+  const LOGO = "https://cdn.example.com/logo.png";
+  const withVersion = (v: string) =>
+    GET(new Request(`http://localhost/api/landing/sponsors/7/logo?v=${v}`), { params: Promise.resolve({ id: "7" }) });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(throttleNetwork).mockReturnValue(null);
+    jest.mocked(getSponsorLogoUrl).mockResolvedValue(LOGO);
+  });
+
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it("GET_versionMismatch_404WithoutRemoteFetch", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withVersion("n1");
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("GET_matchingVersion_relaysLogo", async () => {
+    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withVersion(logoVersion(LOGO));
+
+    expect(res.status).toBe(200);
+  });
+
+  it("GET_versionOfTrimmedUrl_accepted", async () => {
+    jest.mocked(getSponsorLogoUrl).mockResolvedValue(`  ${LOGO}  `);
+    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withVersion(logoVersion(LOGO));
+
+    expect(res.status).toBe(200);
+  });
+
+  it("GET_noVersion_relaysLogo", async () => {
+    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await call();
+
+    expect(res.status).toBe(200);
   });
 });

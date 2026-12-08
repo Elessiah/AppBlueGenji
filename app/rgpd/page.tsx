@@ -483,14 +483,14 @@ function RgpdFr({
           de qui appelle ses routes ouvertes sans compte ou avant la connexion (données de la page
           d&apos;accueil et des pages de l&apos;association, des bénévoles et du recrutement, page du bot et son direct, rapports de sécurité du navigateur, signalement sans
           compte, code de connexion Discord, retour d&apos;une connexion par Google, Discord ou Battle.net — pour ce
-          retour, ses réseaux IPv6 /56 et /48 —, mise en avant des annonces de recrutement, images publiées, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
+          retour, ses réseaux IPv6 /64, /56 et /48 —, réactivation d&apos;un compte en cours de suppression (ticket introuvable), mise en avant des annonces de recrutement, images publiées, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
           IPv6 /64 et /48 et un condensé court du navigateur), pour en plafonner les requêtes : deux minutes au plus
           après sa dernière requête, trente et une minutes pour un signalement sans compte, seize pour
-          un code Discord et le retour d&apos;une connexion par fournisseur (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
+          un code Discord, le retour d&apos;une connexion par fournisseur et la réactivation (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
           plus par période de {LOGIN_CODE_TARGET_WINDOW_HOURS} heures, sans compter les renvois d&apos;un code par qui l&apos;a demandé, {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} au plus par demande, ce réseau et une empreinte de chaque tag ou identifiant Discord demandé et du jeton rendu, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande), et en outre tant que le direct de la page du bot reste ouvert (même
           registre, T17). Il plafonne de même les gestes de chaque compte connecté (dont l&apos;export
           de ses données, trois par heure), avec l&apos;identifiant du compte gardé en mémoire seulement
-          — et, pour fermer ses autres sessions, retirer un moyen de connexion ou demander la
+          — et, pour fermer ses autres sessions, rattacher ou retirer un moyen de connexion ou demander la
           suppression du compte, l&apos;empreinte de la session qui agit, pour qu&apos;une session volée ne
           puisse pas empêcher ces gestes ; pour la réactivation d&apos;un compte en cours de suppression,
           l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus, vingt-quatre heures et

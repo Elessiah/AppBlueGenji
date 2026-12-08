@@ -143,17 +143,19 @@ export async function peekReactivationTicket(
  * du même compte** — le titulaire vient de dire non, et un ticket resté dans
  * le cookie d'un autre poste (onglet fermé sans répondre) ne doit pas rester
  * utilisable jusqu'à son terme. Sans effet sur la demande, qui suit son cours.
- * Jeton absent, mal formé ou inconnu : rien.
+ * Jeton absent, mal formé ou inconnu : rien. Rend `true` si un ticket a été
+ * trouvé (le plafond des tickets introuvables le lit).
  */
-export async function discardReactivationTicket(token: string | undefined): Promise<void> {
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return;
+export async function discardReactivationTicket(token: string | undefined): Promise<boolean> {
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return false;
   const db = await getDatabase();
   const [rows] = await db.execute<(RowDataPacket & { user_id: number })[]>(
     `SELECT user_id FROM bg_account_reactivation_tickets WHERE token_hash = ? LIMIT 1`,
     [hashTicket(token)],
   );
-  if (rows.length === 0) return;
+  if (rows.length === 0) return false;
   await db.execute(`DELETE FROM bg_account_reactivation_tickets WHERE user_id = ?`, [Number(rows[0].user_id)]);
+  return true;
 }
 
 /**

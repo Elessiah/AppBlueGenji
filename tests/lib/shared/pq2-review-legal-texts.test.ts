@@ -83,7 +83,7 @@ describe("/rgpd § journaux", () => {
 
     expect(source).toContain("l&apos;empreinte de la session qui agit");
     expect(source).toContain("vingt-quatre heures et\n          une minute pour le plafond quotidien des signalements");
-    expect(source).toContain("un code Discord et le retour d&apos;une connexion par fournisseur (et,");
+    expect(source).toContain("un code Discord, le retour d&apos;une connexion par fournisseur et la réactivation (et,");
     expect(source).toContain("avant le 10 décembre 2026, quand il était encore en base");
   });
 
@@ -92,7 +92,7 @@ describe("/rgpd § journaux", () => {
 
     expect(source).toContain("the hash of the session acting");
     expect(source).toContain("twenty-four hours and\n          one minute for the daily cap on match issue reports");
-    expect(source).toContain("sixteen for a Discord code and the return from a provider login (and,");
+    expect(source).toContain("sixteen for a Discord code, the return from a provider login and reactivation (and,");
     expect(source).toContain("before 10 December 2026, when it was still in the database");
   });
 });
@@ -111,15 +111,20 @@ describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)",
   it("registerT17_oauthReturnSlash56Slash48_FR", () => {
     const text = t17(PROCESSING_ACTIVITIES);
 
-    expect(text).toContain("pour le retour d'une connexion par fournisseur, l'adresse IPv4, ou les réseaux /56 et /48 en IPv6");
+    expect(text).toContain("pour le retour d'une connexion par fournisseur, l'adresse IPv4, ou les réseaux /64, /56 et /48 en IPv6");
     expect(text).not.toContain("réactivation d'un compte, mise en avant");
   });
 
   it("registerT17_oauthReturnSlash56Slash48_EN", () => {
     const text = t17(PROCESSING_ACTIVITIES_EN);
 
-    expect(text).toContain("for the return from a provider login, the IPv4 address, or the /56 and /48 networks in IPv6");
+    expect(text).toContain("for the return from a provider login, the IPv4 address, or the /64, /56 and /48 networks in IPv6");
     expect(text).not.toContain("account reactivation, highlighted");
+  });
+
+  it("registerT17_reactivationMissesPerNetwork_FR_EN", () => {
+    expect(t17(PROCESSING_ACTIVITIES)).toContain("les images et les tickets de réactivation introuvables, l'adresse IPv4, ou le réseau /64 en IPv6");
+    expect(t17(PROCESSING_ACTIVITIES_EN)).toContain("images and reactivation tickets not found, the IPv4 address, or the /64 network in IPv6");
   });
 
   it("registerT17_reactivationTicketHash_FR_EN", () => {
@@ -128,26 +133,30 @@ describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)",
   });
 
   it("privacyChange_pq2_oauthReturnAndTicket_FR", () => {
-    expect(frEntry()).toContain("les réseaux /56 et /48 en IPv6");
+    expect(frEntry()).toContain("les réseaux /64, /56 et /48 en IPv6");
+    expect(frEntry()).toContain("l'adresse IPv4 ou le réseau /64 en IPv6 pour les tickets introuvables");
+    expect(frEntry()).toContain("rattacher ou retirer un moyen de connexion");
     expect(frEntry()).toContain("l'empreinte de son ticket");
   });
 
   it("privacyChange_pq2_oauthReturnAndTicket_EN", () => {
-    expect(enEntry()).toContain("the /56 and /48 networks in IPv6");
+    expect(enEntry()).toContain("the /64, /56 and /48 networks in IPv6");
+    expect(enEntry()).toContain("the IPv4 address or the /64 network in IPv6 for tickets not found");
+    expect(enEntry()).toContain("link or unlink a login method");
     expect(enEntry()).toContain("the hash of its ticket");
   });
 
   it("rgpd_FR_reactivationTicketAndOauthReturn", () => {
     const source = readSource("app/rgpd/page.tsx");
 
-    expect(source).toContain("retour, ses réseaux IPv6 /56 et /48");
+    expect(source).toContain("retour, ses réseaux IPv6 /64, /56 et /48 —, réactivation d&apos;un compte en cours de suppression (ticket introuvable)");
     expect(source).toContain("l&apos;empreinte de son ticket, seize minutes au plus");
   });
 
   it("rgpd_EN_reactivationTicketAndOauthReturn", () => {
     const source = readSource("app/rgpd/RgpdEn.tsx");
 
-    expect(source).toContain("for that return, its IPv6 /56 and /48 networks");
+    expect(source).toContain("for that return, its IPv6 /64, /56 and /48 networks —, reactivation of an account being deleted (ticket not found)");
     expect(source).toContain("of its ticket, sixteen minutes at most");
   });
 });

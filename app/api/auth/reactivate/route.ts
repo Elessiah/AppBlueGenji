@@ -13,7 +13,7 @@ import {
   reactivationThrottleKey,
 } from "@/lib/server/users/account-reactivation";
 import { failureReason } from "@/lib/server/failure-reason";
-import { ACCOUNT_REACTIVATE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { reserveReactivationLookup } from "@/lib/server/api-guard";
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
@@ -46,11 +46,14 @@ export async function POST(req: Request) {
   if (crossSite) return crossSite;
   const cookieStore = await cookies();
   const token = cookieStore.get(reactivationCookieName())?.value;
-  // Avant la lecture du ticket en base (`ACCOUNT_REACTIVATE_RULE`), **par
-  // ticket** : un seau par réseau laissait un voisin d'adresse partagée fermer
-  // l'écran à la victime le temps que son ticket expire.
-  const throttled = enforceRateLimit(ACCOUNT_REACTIVATE_RULE, reactivationThrottleKey(token));
-  if (throttled) return throttled;
+  // Avant la lecture du ticket en base, **par ticket**
+  // (`ACCOUNT_REACTIVATE_RULE` : un seau par réseau laissait un voisin
+  // d'adresse partagée fermer l'écran à la victime le temps que son ticket
+  // expire), puis les tickets introuvables du réseau
+  // (`ACCOUNT_REACTIVATE_MISS_RULE`, rendu quand le ticket existe) : un cookie
+  // inventé à chaque essai ouvrait sinon un seau neuf et une lecture en base.
+  const lookup = reserveReactivationLookup(req, reactivationThrottleKey(token));
+  if (lookup.refused) return lookup.refused;
   let reactivated: Awaited<ReturnType<typeof reactivateAccount>>;
   try {
     // Un compte suspendu se réactive aussi (décision du 2026-11-04) : la
@@ -58,9 +61,12 @@ export async function POST(req: Request) {
     // (`reactivated: true` : l'écran annonce aussi la réactivation).
     reactivated = await reactivateAccount(token);
   } catch (error) {
+    // Panne, pas un ticket introuvable : la place est rendue (le même écran réessaie).
+    lookup.found();
     console.error("[auth] réactivation impossible", failureReason(error));
     return fail("REACTIVATION_FAILED", 500);
   }
+  if (reactivated) lookup.found();
   clearTicketCookie(cookieStore);
   if (!reactivated) return fail("REACTIVATION_EXPIRED", 410);
   const { pseudoChanged } = reactivated;
@@ -89,13 +95,14 @@ export async function DELETE(req: Request) {
   if (crossSite) return crossSite;
   const cookieStore = await cookies();
   const token = cookieStore.get(reactivationCookieName())?.value;
-  // Même seau que la réactivation : refusé, le cookie reste (l'écran le dit).
-  const throttled = enforceRateLimit(ACCOUNT_REACTIVATE_RULE, reactivationThrottleKey(token));
-  if (throttled) return throttled;
+  // Mêmes seaux que la réactivation : refusé, le cookie reste (l'écran le dit).
+  const lookup = reserveReactivationLookup(req, reactivationThrottleKey(token));
+  if (lookup.refused) return lookup.refused;
   clearTicketCookie(cookieStore);
   try {
-    await discardReactivationTicket(token);
+    if (await discardReactivationTicket(token)) lookup.found();
   } catch (error) {
+    lookup.found();
     console.error("[auth] ticket de réactivation non retiré", failureReason(error));
   }
   return ok({ discarded: true });

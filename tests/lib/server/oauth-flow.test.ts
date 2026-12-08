@@ -29,7 +29,7 @@ import { AccountDeletedError } from "@/lib/server/users/account-reactivation";
 import { SUSPENSION_NOTICE_COOKIE, parseSuspensionNotice } from "@/lib/shared/account-suspension";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { authUser } from "../../helpers/auth-user";
-import { OAUTH_CALLBACK_RULE } from "@/lib/server/api-guard";
+import { OAUTH_CALLBACK_FAILED_RULE, OAUTH_CALLBACK_RULE, OAUTH_LINK_START_RULE } from "@/lib/server/api-guard";
 import { consumeRateLimit, resetRateLimit, type RateLimitRule } from "@/lib/server/rate-limit";
 
 /**
@@ -981,5 +981,80 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
 
     expect(fetchGoogleUser).not.toHaveBeenCalled();
     expect(response.headers.get("location")).toContain("rate_limited");
+  });
+});
+
+describe("aller-retour OAuth — échecs par /56 et départs de rattachement (revue de sécurité PQ-2, cycle 2)", () => {
+  const LOGIN_STATE = {
+    provider: "GOOGLE" as const,
+    state: STATE,
+    redirectTo: "/tournois",
+    intent: "LOGIN" as const,
+    termsAccepted: true,
+    termsAcceptedNow: false,
+    localeFromPage: true,
+    codeVerifier: null,
+  };
+  /** Un voisin du même /56 : un /64 par appel (opérateur mobile, un /64 par téléphone). */
+  const neighbour = (i: number) =>
+    new NextRequest(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`, {
+      headers: { "x-forwarded-for": `2001:db8:0:${(i % 256).toString(16)}:${Math.floor(i / 256) + 1}::1` },
+    });
+
+  beforeEach(() => {
+    jest.mocked(consumeOAuthState).mockResolvedValue(LOGIN_STATE);
+  });
+  afterEach(() => resetRateLimit());
+
+  it("completeOAuth_successfulExchangesSameSlash56_notRateLimited", async () => {
+    jest.mocked(fetchGoogleUser).mockResolvedValue({ sub: "sub-1" });
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_RULE.limit; i += 1) await completeOAuth(neighbour(i), "GOOGLE");
+
+    const response = await completeOAuth(neighbour(OAUTH_CALLBACK_FAILED_RULE.limit), "GOOGLE");
+
+    expect(response.headers.get("location")).not.toContain("rate_limited");
+  });
+
+  it("completeOAuth_failedExchangesSameSlash56_rateLimitedAfterLimit", async () => {
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("invalid_grant"));
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_RULE.limit; i += 1) await completeOAuth(neighbour(i), "GOOGLE");
+    jest.mocked(fetchGoogleUser).mockClear();
+
+    const response = await completeOAuth(neighbour(OAUTH_CALLBACK_FAILED_RULE.limit), "GOOGLE");
+
+    expect(fetchGoogleUser).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toContain("rate_limited");
+  });
+
+  it("completeOAuth_missingConfiguration_doesNotCountAsFailure", async () => {
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("Missing GOOGLE_CLIENT_SECRET"));
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_RULE.limit; i += 1) await completeOAuth(neighbour(i), "GOOGLE");
+
+    const response = await completeOAuth(neighbour(OAUTH_CALLBACK_FAILED_RULE.limit), "GOOGLE");
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=not_configured&provider=google");
+  });
+
+  it("startOAuth_linkOverSessionLimit_redirectsWithTooManyRequests", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 7 }));
+    for (let i = 0; i < OAUTH_LINK_START_RULE.limit; i += 1) {
+      await startOAuth(new NextRequest("http://localhost:3000/api/auth/x/start?intent=link"), "GOOGLE");
+    }
+    jest.mocked(saveOAuthState).mockClear();
+
+    const response = await startOAuth(new NextRequest("http://localhost:3000/api/auth/x/start?intent=link"), "GOOGLE");
+
+    expect(saveOAuthState).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/profil?connection_error=TOO_MANY_REQUESTS&provider=google",
+    );
+  });
+
+  it("startOAuth_linkUnderSessionLimit_sendsToProvider", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 7 }));
+
+    const response = await startOAuth(new NextRequest("http://localhost:3000/api/auth/x/start?intent=link"), "GOOGLE");
+
+    expect(response.headers.get("location")).toBe("https://accounts.google.test/auth");
   });
 });

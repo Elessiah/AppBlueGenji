@@ -387,6 +387,45 @@ describe("plafond de débit par IP", () => {
     await expect(recordSiteVisit({ ip: "2001:db8:0:2::1", userAgent: "UA" })).resolves.toEqual({ recorded: true });
   });
 
+  it("recordSiteVisit_slash56RotatingSlash64_cappedAt120", async () => {
+    // Revue de sécurité PQ-2, cycle 2 : un abonné tient 256 /64 ; son /56 est
+    // plafonné à son tour (quatre /64 pleins).
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+
+    const results: boolean[] = [];
+    for (let i = 0; i < 200; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: `2001:db8:0:${(i % 256).toString(16)}::1`, userAgent: `UA-${i}` });
+      results.push(recorded);
+    }
+
+    expect(results.filter(Boolean)).toHaveLength(120);
+  });
+
+  it("recordSiteVisit_slash48RotatingSlash56_cappedAt480", async () => {
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+
+    const results: boolean[] = [];
+    for (let i = 0; i < 600; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: `2001:db8:0:${(i % 256).toString(16)}00::1`, userAgent: `UA-${i}` });
+      results.push(recorded);
+    }
+
+    expect(results.filter(Boolean)).toHaveLength(480);
+  });
+
+  it("recordSiteVisit_insertThrows_refundsAndRethrows", async () => {
+    const execute = jest.fn<SqlQuery>().mockRejectedValue(new Error("DB_DOWN"));
+    await mockDb(execute);
+    for (let i = 0; i < 40; i += 1) {
+      await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: `UA-${i}` })).rejects.toThrow("DB_DOWN");
+    }
+    execute.mockResolvedValue([{ affectedRows: 1 }]);
+
+    await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: "UA" })).resolves.toEqual({ recorded: true });
+  });
+
   it("regroupe les requêtes sans IP sous une même clé plutôt que de les ignorer", async () => {
     const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
     await mockDb(execute);
@@ -544,6 +583,20 @@ describe("recordSiteVisit — sans secret en production", () => {
       error.mockRestore();
     }
   });
+
+  it("recordSiteVisit_noSalt_refunds", async () => {
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+    resetVisitRateLimit();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const env = jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "production", VISIT_HASH_SALT: "" });
+    for (let i = 0; i < 40; i += 1) await recordSiteVisit({ ip: "203.0.113.7", userAgent: `UA-${i}` });
+    env.restore();
+
+    await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: "UA" })).resolves.toEqual({ recorded: true });
+    jest.restoreAllMocks();
+  });
+
 });
 
 describe("rollUpExpiredSiteVisits", () => {

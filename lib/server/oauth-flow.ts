@@ -23,7 +23,7 @@
  */
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { createSession, getCurrentUser } from "@/lib/server/auth";
+import { createSession, currentTokenHash, getCurrentUser } from "@/lib/server/auth";
 import { AccountDeletedError, AccountPendingDeletionError } from "@/lib/server/users/account-reactivation";
 import { REACTIVATION_PATH } from "@/lib/shared/account-deletion";
 import { AccountSuspendedError } from "@/lib/server/account-suspensions";
@@ -76,7 +76,7 @@ import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { startedOnSitePage } from "@/lib/server/request-origin";
 import { forgetCertificationPromptsAround } from "@/lib/server/tournaments/certification-prompt";
-import { throttleOAuthCallback } from "@/lib/server/api-guard";
+import { OAUTH_LINK_START_RULE, enforceRateLimit, reserveOAuthCallback } from "@/lib/server/api-guard";
 
 /** Où retombe un rattachement, réussi ou non. */
 const PROFILE_PATH = "/profil";
@@ -252,12 +252,18 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
   const localeFromPage = startedOnSitePage(req);
   const { termsAccepted, termsAcceptedNow } = startTerms(req, localeFromPage);
 
-  // Aucun plafond au départ (seul le retour en a un, `OAUTH_CALLBACK_RULE`) : il ne fait qu'un cookie
-  // et une redirection, et un seau par réseau laissait un client d'une adresse
-  // partagée fermer la connexion à tous les autres.
+  // Départ d'une connexion : aucun plafond (seul le retour en a un,
+  // `OAUTH_CALLBACK_RULE`) — il ne lit pas la base et ne fait aucun appel
+  // sortant, un cookie et une redirection comme une page, et un seau par
+  // réseau laissait un client d'une adresse partagée fermer la connexion à tous
+  // les autres. Un rattachement lit la session : plafonné par session
+  // (`OAUTH_LINK_START_RULE`), qu'aucune autre session ne peut épuiser.
   if (intent === "LINK") {
     const user = await getCurrentUser();
     if (!user) return loginFailure(base, provider, "session", locale);
+    if (enforceRateLimit(OAUTH_LINK_START_RULE, `${user.id}:${(await currentTokenHash()) || "no-session"}`)) {
+      return linkFailure(base, provider, TOO_MANY_REQUESTS, locale);
+    }
   }
 
   const state = crypto.randomBytes(24).toString("hex");
@@ -333,15 +339,18 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   if (!saved || !oauthStateMatches(state, saved.state) || saved.provider !== provider) {
     return linking ? linkFailure(base, provider, "LINK_STATE_MISMATCH", locale) : loginFailure(base, provider, "state", locale);
   }
-  // Plafond par réseau de connexion (`OAUTH_CALLBACK_RULE`, `/56` puis `/48`
-  // en IPv6, `throttleOAuthCallback`) juste avant l'échange du code
-  // chez le fournisseur, seule requête sortante de la route — et **après**
-  // l'état : un retour sans cookie d'état, ou dont l'état ne correspond pas,
-  // ne coûte rien (lien périmé, onglet rouvert). Le cookie d'état n'est pas
-  // signé : un client qui fabrique le sien passe ce contrôle et compte, comme
-  // un vrai retour — le plafond borne alors ses appels au fournisseur. Le
-  // cookie est déjà consommé : un retour refusé ne se rejoue pas.
-  if (throttleOAuthCallback(req)) {
+  // Plafond réservé juste avant l'échange du code chez le fournisseur, seule
+  // requête sortante de la route (`reserveOAuthCallback`) : le réseau
+  // (`OAUTH_CALLBACK_RULE`, IPv4 ou `/64`), et en IPv6 les **échecs** de son
+  // `/56` et de son `/48`, rendus quand le fournisseur accepte le code — un
+  // `/56` partagé par des voisins (un `/64` par téléphone) ne se partage que
+  // ses échecs. **Après** l'état : un retour sans cookie d'état, ou dont l'état
+  // ne correspond pas, ne coûte rien (lien périmé, onglet rouvert). Le cookie
+  // d'état n'est pas signé : un client qui fabrique le sien passe ce contrôle
+  // et compte, comme un vrai retour — le plafond borne alors ses appels au
+  // fournisseur. Le cookie est déjà consommé : un retour refusé ne se rejoue pas.
+  const reservation = reserveOAuthCallback(req);
+  if (reservation.refused) {
     return linking ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
   }
 
@@ -349,8 +358,12 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   try {
     identity = await OAUTH_CLIENTS[provider].fetchIdentity(code, saved.codeVerifier);
   } catch (error) {
+    // Configuration absente : rien n'est parti chez le fournisseur, l'échec
+    // n'est pas celui d'un code forgé.
+    if (isMissingConfiguration(error)) reservation.succeeded();
     return identityFailure(base, provider, saved.intent, error, locale);
   }
+  reservation.succeeded();
 
   if (saved.intent === "LINK") return completeLink(base, provider, identity, locale);
   return completeLogin(base, provider, identity, saved, locale);

@@ -71,4 +71,28 @@ describe("optimiseur d'images (revue de sécurité PQ-2)", () => {
     // cent fois par largeur (lecture interne sans adresse, hors plafond).
     expect(nextConfig.images?.qualities).toEqual([75]);
   });
+
+  it("nextConfig_images_uploadsAndPublicImagesWithoutQueryOnly", () => {
+    // Revue de sécurité PQ-2, cycle 2 : la clé du cache est l'adresse entière ;
+    // `?n=1`, `?n=2`… faisaient réencoder la même image sans fin.
+    expect(nextConfig.images?.localPatterns).toEqual(
+      expect.arrayContaining([
+        { pathname: "/api/uploads/**", search: "" },
+        { pathname: "/uploads/**", search: "" },
+        { pathname: "/*.webp", search: "" },
+        { pathname: "/*.png", search: "" },
+      ]),
+    );
+  });
+
+  it("nextConfig_images_noApiRouteExceptSponsorLogo", () => {
+    // Aucune route publique ne tourne par la lecture interne de l'optimiseur,
+    // sans adresse donc hors plafond ; seul le relais du logo d'un partenaire,
+    // qui vérifie son `?v=`.
+    const apiPatterns = (nextConfig.images?.localPatterns ?? []).filter(
+      (pattern) => pattern.pathname?.startsWith("/api/") && pattern.pathname !== "/api/uploads/**",
+    );
+
+    expect(apiPatterns).toEqual([{ pathname: "/api/landing/sponsors/*/logo" }]);
+  });
 });

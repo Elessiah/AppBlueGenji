@@ -85,8 +85,11 @@ touchent la base. Le sel vient de `VISIT_HASH_SALT` ; hors production seulement,
 à défaut, d'une constante (dev local). **En production, sans `VISIT_HASH_SALT`,
 aucune visite n'est comptée** (`visitHashSalt` rend `null`, signalé une fois au
 journal) : une empreinte sans sel secret serait rejouable depuis une IP connue.
-Le quota d'insertions (`VISIT_RATE_RULE`) est tenu par **réseau**
-(`clientNetworkKey` : IPv4, ou `/64` en IPv6), pas par adresse brute.
+Le quota d'insertions (`VISIT_RATE_RULE`, 30 / min) est tenu par **réseau**
+(IPv4, ou `/64` en IPv6), pas par adresse brute, et en IPv6 aussi par `/56`
+(120 / min) et `/48` (480 / min) : un abonné tient 256 `/64`. La place est
+réservée avant l'insertion, en une instruction, et rendue si rien n'est inséré
+(fenêtre de session, panne).
 
 L'IP transite en mémoire le temps de la requête — pour le hachage et le plafond
 de débit — et n'est écrite nulle part.

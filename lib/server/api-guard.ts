@@ -1265,18 +1265,17 @@ export const DISCORD_VERIFY_CONFIRM_RULE: RateLimitRule = {
 };
 
 /**
- * Retours d'une connexion OAuth (`GET /api/auth/{…}/callback`), par réseau de
- * connexion ({@link loginCodeNetworkKey} : l'adresse IPv4, le préfixe IPv6
- * `/56` d'un abonné — un `/64` laissait à un seul foyer 256 seaux). Un retour
- * valide échange un code auprès du fournisseur (requête sortante) : sans
- * plafond, une boucle de retours forgés (le cookie d'état n'est pas signé)
- * faisait appeler Google, Discord ou Blizzard sans fin, jusqu'à faire
- * étrangler le site par le fournisseur. Six cents par quart d'heure : une
- * salle de LAN (jusqu'à trois cents joueurs, chacun deux essais) derrière une
- * seule adresse. Les **départs** ne sont pas plafonnés : un départ ne pose
- * qu'un cookie et ne fait aucun appel sortant, et un seau par réseau laissait
- * un seul client d'une adresse partagée (CGNAT mobile, réseau d'école) fermer
- * la connexion à tous les autres.
+ * Retours d'une connexion OAuth (`GET /api/auth/{…}/callback`), par réseau
+ * ({@link clientNetworkKey} : l'adresse IPv4, le préfixe IPv6 `/64` — un
+ * foyer, un téléphone), **tous** comptés. Un retour échange un code auprès du
+ * fournisseur (requête sortante) : sans plafond, une boucle de retours forgés
+ * (le cookie d'état n'est pas signé) faisait appeler Google, Discord ou
+ * Blizzard sans fin, jusqu'à faire étrangler le site par le fournisseur. Six
+ * cents par quart d'heure : une salle de LAN (jusqu'à trois cents joueurs,
+ * chacun deux essais) derrière une seule adresse. Les **départs** ne sont pas
+ * plafonnés : un départ ne pose qu'un cookie et ne fait aucun appel sortant,
+ * et un seau par réseau laissait un seul client d'une adresse partagée (CGNAT
+ * mobile, réseau d'école) fermer la connexion à tous les autres.
  */
 export const OAUTH_CALLBACK_RULE: RateLimitRule = {
   name: "oauth-callback",
@@ -1285,13 +1284,41 @@ export const OAUTH_CALLBACK_RULE: RateLimitRule = {
 };
 
 /**
- * Retours OAuth par préfixe IPv6 `/48` (un client qui tient un `/48` entier,
- * soit 256 `/56`), en plus de {@link OAUTH_CALLBACK_RULE} : quatre `/56`
- * pleins.
+ * Retours OAuth **en échec** (code refusé par le fournisseur) par préfixe IPv6
+ * `/56` ({@link loginCodeNetworkKey}) : un abonné qui tient un `/56` a 256
+ * `/64`, donc 256 seaux de {@link OAUTH_CALLBACK_RULE}. Un retour réussi est
+ * rendu à ce seau (réservé avant l'échange, rendu après) : les voisins d'un
+ * opérateur qui range un téléphone par `/64` dans un même `/56` ne se
+ * partagent que leurs échecs, et seul un client qui forge des retours en boucle
+ * peut le remplir — il ferme alors la connexion par fournisseur à son `/56` le
+ * temps de la fenêtre, le prix de la protection du fournisseur.
  */
-export const OAUTH_CALLBACK_WIDE_RULE: RateLimitRule = {
-  name: "oauth-callback-wide",
+export const OAUTH_CALLBACK_FAILED_RULE: RateLimitRule = {
+  name: "oauth-callback-failed",
+  limit: 600,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours OAuth en échec par préfixe IPv6 `/48` (256 `/56`), comme
+ * {@link OAUTH_CALLBACK_FAILED_RULE} : quatre `/56` pleins.
+ */
+export const OAUTH_CALLBACK_FAILED_WIDE_RULE: RateLimitRule = {
+  name: "oauth-callback-failed-wide",
   limit: 2400,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Départs d'un **rattachement** OAuth (`GET /api/auth/{…}/start?intent=link`),
+ * par session (compte et empreinte de la session) : chacun relit la session.
+ * Soixante par quart d'heure, aucun humain n'en fait autant ; une autre
+ * session du compte, volée ou non, a son propre seau. Les départs d'une
+ * **connexion** ne sont pas plafonnés ({@link OAUTH_CALLBACK_RULE}).
+ */
+export const OAUTH_LINK_START_RULE: RateLimitRule = {
+  name: "oauth-link-start",
+  limit: 60,
   windowMs: 15 * 60_000,
 };
 
@@ -1302,18 +1329,49 @@ function wideOfLoginNetwork(network: string): string | null {
 }
 
 /**
- * Plafond d'un retour OAuth : réseau de connexion (`/56`), puis son `/48` en
- * IPv6 — contrôlés tous, puis décomptés tous. Rien sans adresse lisible
- * (voir {@link enforceRateLimit}).
+ * Réseaux d'une adresse, du plus étroit au plus large : le réseau
+ * ({@link clientNetworkKey}), et en IPv6 son `/56` et son `/48` ; `null` sans
+ * adresse lisible.
  */
-export function throttleOAuthCallback(req: Request): NextResponse | null {
-  const network = loginCodeNetworkKey(requestClientIp(req));
+export function networkTiers(ip: string | null): { network: string; wider: [string, string] | null } | null {
+  const network = clientNetworkKey(ip);
   if (network === null) return null;
-  const wide = wideOfLoginNetwork(network);
-  const limits: [RateLimitRule, string][] = [[OAUTH_CALLBACK_RULE, network]];
-  if (wide) limits.push([OAUTH_CALLBACK_WIDE_RULE, wide]);
+  const sub = loginCodeNetworkKey(ip);
+  const wide = sub === null ? null : wideOfLoginNetwork(sub);
+  return { network, wider: sub !== null && wide !== null ? [sub, wide] : null };
+}
+
+/** Réservation d'un retour OAuth : refus à servir, ou de quoi dire que l'échange a réussi. */
+export type OAuthCallbackReservation = { refused: NextResponse; succeeded: () => void } | { refused: null; succeeded: () => void };
+
+/**
+ * Plafond d'un retour OAuth, réservé **avant** l'échange du code en une
+ * instruction (contrôlés tous, puis décomptés tous) : le réseau
+ * ({@link OAUTH_CALLBACK_RULE}), et en IPv6 les échecs de son `/56` et de son
+ * `/48` ({@link OAUTH_CALLBACK_FAILED_RULE}, {@link OAUTH_CALLBACK_FAILED_WIDE_RULE}),
+ * rendus par `succeeded()` quand le fournisseur a accepté le code. Rien sans
+ * adresse lisible (voir {@link enforceRateLimit}).
+ */
+export function reserveOAuthCallback(req: Request): OAuthCallbackReservation {
+  const tiers = networkTiers(requestClientIp(req));
+  const none = { refused: null, succeeded: () => undefined };
+  if (tiers === null) return none;
+  const limits: [RateLimitRule, string][] = [[OAUTH_CALLBACK_RULE, tiers.network]];
+  if (tiers.wider) {
+    limits.push([OAUTH_CALLBACK_FAILED_RULE, tiers.wider[0]], [OAUTH_CALLBACK_FAILED_WIDE_RULE, tiers.wider[1]]);
+  }
   const state = consumeAll(limits);
-  return state.allowed ? null : tooManyRequests(state.retryAfterMs);
+  if (!state.allowed) return { refused: tooManyRequests(state.retryAfterMs), succeeded: () => undefined };
+  const failureTiers = limits.slice(1).map(([rule, key]) => ({ rule, key, resetAt: rateLimitWindowOf(rule, key) ?? undefined }));
+  let settled = false;
+  return {
+    refused: null,
+    succeeded: () => {
+      if (settled) return;
+      settled = true;
+      for (const { rule, key, resetAt } of failureTiers) refundRateLimit(rule, key, Date.now(), resetAt);
+    },
+  };
 }
 
 /**
@@ -1322,14 +1380,48 @@ export function throttleOAuthCallback(req: Request): NextResponse | null {
  * `reactivationThrottleKey`) : un seau par réseau laissait un seul client
  * d'une adresse partagée fermer l'écran aux autres le temps que leur ticket
  * expire. Vingt par quart d'heure bornent un client qui rejoue le même ticket ;
- * un ticket deviné, lui, n'existe pas (256 bits), et un cookie mal formé est
- * refusé sans lire la base.
+ * un cookie mal formé est refusé sans lire la base. Un cookie bien formé mais
+ * inventé — un seau neuf à chaque essai — est borné par
+ * {@link ACCOUNT_REACTIVATE_MISS_RULE}.
  */
 export const ACCOUNT_REACTIVATE_RULE: RateLimitRule = {
   name: "account-reactivate",
   limit: 20,
   windowMs: 15 * 60_000,
 };
+
+/**
+ * Tickets de réactivation **introuvables** (inventés, périmés, déjà servis),
+ * par réseau ({@link clientNetworkKey}) : chacun coûte une lecture en base, et
+ * un ticket inventé ouvre un seau neuf de {@link ACCOUNT_REACTIVATE_RULE}. La
+ * place est réservée avant la lecture et rendue quand le ticket existe : un
+ * vrai ticket ne compte pas, et seul un client qui invente des tickets en
+ * boucle remplit le seau. Trente par quart d'heure : un joueur dont le ticket
+ * a expiré n'en fait qu'un ou deux.
+ */
+export const ACCOUNT_REACTIVATE_MISS_RULE: RateLimitRule = {
+  name: "account-reactivate-miss",
+  limit: 30,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Réserve la lecture d'un ticket de réactivation : par ticket
+ * ({@link ACCOUNT_REACTIVATE_RULE}, `ticketKey`, compté), puis les tickets
+ * introuvables de son réseau ({@link ACCOUNT_REACTIVATE_MISS_RULE}, rendu par
+ * `found()`). `ticketKey` `null` (cookie absent ou mal formé, aucune lecture) :
+ * rien n'est compté.
+ */
+export function reserveReactivationLookup(
+  req: Request,
+  ticketKey: string | null,
+): { refused: NextResponse; found: () => void } | { refused: null; found: () => void } {
+  if (ticketKey === null) return { refused: null, found: () => undefined };
+  const perTicket = enforceRateLimit(ACCOUNT_REACTIVATE_RULE, ticketKey);
+  if (perTicket) return { refused: perTicket, found: () => undefined };
+  const miss = reserveRateLimit(ACCOUNT_REACTIVATE_MISS_RULE, clientNetworkKey(requestClientIp(req)));
+  return miss.refused ? { refused: miss.refused, found: () => undefined } : { refused: null, found: miss.refund };
+}
 
 /**
  * Lecture publique des annonces mises en avant (`GET /api/recruitment/highlight`),
@@ -1430,7 +1522,11 @@ export const ACCOUNT_SECURITY_ACCOUNT_RULE: RateLimitRule = {
  * session `sessionTokenHash` de ce compte (`currentTokenHash()`, `""` sans
  * cookie — le contournement de développement) : fermer ses autres sessions,
  * retirer un moyen de connexion. **Seau de la session seule** : aucune autre
- * session, si nombreuse soit-elle, ne peut refuser ce geste à la victime.
+ * session, si nombreuse soit-elle, ne peut refuser ce geste à la victime. Pas
+ * de plafond du compte, à dessein (revue de sécurité PQ-2, cycle 2) : il se
+ * remplirait par les sessions de l'attaquant ; le total reste borné par
+ * l'ouverture des sessions (retours OAuth, code Discord), et un geste sans
+ * objet (plus rien à retirer) ne coûte qu'une lecture.
  */
 export function throttleAccountSecurity(userId: number, sessionTokenHash: string): NextResponse | null {
   return enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
