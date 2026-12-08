@@ -1,4 +1,6 @@
+import { ACCOUNT_READ_RULE, enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
+import type { RateLimitRule } from "@/lib/server/rate-limit";
 import { fail, ok } from "@/lib/server/http";
 import {
   loadEditableTournament,
@@ -27,9 +29,12 @@ function parseId(raw: string): number | null {
 
 async function guard(
   idRaw: string,
+  rule: RateLimitRule,
 ): Promise<{ error: NextResponse; id?: never } | { error?: never; id: number }> {
   const user = await getCurrentUser();
   if (!user) return { error: fail("UNAUTHORIZED", 401) };
+  const rateRefused = enforceRateLimit(rule, user.id);
+  if (rateRefused) return { error: rateRefused };
   if (!can(user, "tournaments")) return { error: fail("FORBIDDEN", 403) };
 
   const id = parseId(idRaw);
@@ -40,7 +45,7 @@ async function guard(
 
 export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const checked = await guard(id);
+  const checked = await guard(id, ACCOUNT_READ_RULE);
   if (checked.error) return checked.error;
 
   const loaded = await loadEditableTournament(checked.id);
@@ -51,7 +56,7 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const checked = await guard(id);
+  const checked = await guard(id, STAFF_WRITE_RULE);
   if (checked.error) return checked.error;
 
   const read = await readJsonBodyOrFallback(req, {});

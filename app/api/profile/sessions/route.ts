@@ -8,10 +8,13 @@
 import { countOtherSessions, getCurrentUser, revokeOtherSessions } from "@/lib/server/auth";
 import { failureReason } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
+import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   try {
     return ok({ otherSessions: await countOtherSessions(user.id) });
   } catch (error) {
@@ -23,6 +26,8 @@ export async function GET() {
 export async function DELETE() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   try {
     return ok({ revoked: await revokeOtherSessions(user.id) });
   } catch (error) {

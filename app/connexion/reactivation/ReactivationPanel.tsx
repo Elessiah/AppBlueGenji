@@ -139,6 +139,8 @@ export function ReactivationPanel({
         if (response.status === 410) {
           setExpiredUnderClick(true);
           setExpired(true);
+        } else if (response.status === 429) {
+          showError(t("reactivation.tooMany"));
         } else {
           showError(payload.error === ACCOUNT_SUSPENDED ? suspendedLoginText(text, null) : t("reactivation.failed"));
         }
@@ -168,6 +170,7 @@ export function ReactivationPanel({
     inFlight.current = true;
     setPending("decline");
     let recorded = false;
+    let throttled = false;
     // `AbortController` + minuteur, pas `AbortSignal.timeout` (absent des
     // navigateurs d'avant 2022 : il lèverait, et le refus ne partirait jamais).
     const controller = new AbortController();
@@ -180,13 +183,14 @@ export function ReactivationPanel({
         signal: controller.signal,
       });
       recorded = response.ok;
+      throttled = response.status === 429;
     } catch {
       recorded = false;
     } finally {
       clearTimeout(timer);
     }
     if (!recorded) {
-      showError(t("reactivation.declineFailed"));
+      showError(t(throttled ? "reactivation.tooMany" : "reactivation.declineFailed"));
       giveBack("decline");
       return;
     }

@@ -6,6 +6,7 @@ import { formatRoundRolledBackLog } from "@/lib/shared/bot-logs";
 import { can } from "@/lib/shared/permissions";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Efface le dernier stade joué du tournoi et le ramène à l'instant qui le
@@ -33,6 +34,8 @@ import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

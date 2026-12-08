@@ -5,13 +5,17 @@ import { fail, ok } from "@/lib/server/http";
 import { getContactInfo, setContactInfo } from "@/lib/server/contact-service";
 import { readJsonBody } from "@/lib/server/request-body";
 import { toPublicContact } from "@/lib/shared/contact";
+import { enforceRateLimit, LANDING_READ_RULE, STAFF_WRITE_RULE, throttleNetwork } from "@/lib/server/api-guard";
 
 /**
  * Lecture publique : le courriel part **encodé**, comme dans le pied de page
  * (`lib/shared/obfuscated-contact.ts`) — une route anonyme qui le rendrait en
  * clair serait le chemin le plus court pour un robot.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  // Lecture publique de la vitrine, par réseau (`LANDING_READ_RULE`).
+  const throttled = throttleNetwork(LANDING_READ_RULE, req);
+  if (throttled) return throttled;
   const contact = await getContactInfo();
   return ok({ contact: toPublicContact(contact) });
 }
@@ -19,6 +23,8 @@ export async function GET() {
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "showcase")) return fail("FORBIDDEN", 403);
 
   let body: { email?: unknown; discordTag?: unknown; discordUrl?: unknown };

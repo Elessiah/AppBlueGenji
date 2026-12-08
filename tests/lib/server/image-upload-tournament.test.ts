@@ -46,7 +46,7 @@ beforeEach(() => {
 describe("storeImageBuffer — gabarit tournament-image", () => {
   it("range le fichier sous /uploads/tournaments/, au nom du tournoi", async () => {
     const rel = await storeImageBuffer(await png(800, 300), "image/png", "tournament-image", 42);
-    expect(rel).toMatch(/^\/uploads\/tournaments\/42-[0-9a-f]{16}\.webp$/);
+    expect(rel).toMatch(/^\/uploads\/tournaments\/42-[0-9a-f]{32}\.webp$/);
     // Le dossier d'un gabarit récent peut manquer sur un serveur déjà déployé.
     expect(mkdir).toHaveBeenCalledWith(path.join(process.cwd(), "public", "uploads", "tournaments"), {
       recursive: true,

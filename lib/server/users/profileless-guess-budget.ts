@@ -7,7 +7,8 @@
  * d'une liste publique de mille (`lib/shared/anonymous-pseudos.ts`) : sans
  * borne, essayer pour un identifiant les pseudos d'emprunt possibles disait
  * s'il était celui d'un compte supprimé (D86). Depuis D99, le pseudo d'emprunt
- * porte un suffixe aléatoire (six caractères base 36) qui rend la devinette
+ * porte un suffixe aléatoire (dix caractères base 36 depuis l'audit PQ m15,
+ * six avant) qui rend la devinette
  * vaine ; la borne reste, en défense en profondeur.
  *
  * La borne est tenue **par compte demandé, tous visiteurs confondus** — et non

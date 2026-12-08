@@ -1,4 +1,6 @@
+import { ACCOUNT_READ_RULE, enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
+import type { RateLimitRule } from "@/lib/server/rate-limit";
 import { fail, ok } from "@/lib/server/http";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { isPositiveId, launchFailure, parseMatchIdParam } from "@/lib/server/tournaments/match-launch-routes";
@@ -19,10 +21,12 @@ const STATUSES: Readonly<Record<string, number>> = {
 
 type MatchRouteContext = { params: Promise<{ matchId: string }> };
 
-/** Le staff des tournois (permission `tournaments`) et le match visé — ou le refus à rendre. */
-async function staffMatch(context: MatchRouteContext) {
+/** Le staff des tournois (permission `tournaments`) et le match visé — ou le refus à rendre (plafond `rule` compris). */
+async function staffMatch(context: MatchRouteContext, rule: RateLimitRule) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(rule, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
   const matchId = parseMatchIdParam((await context.params).matchId);
   if (matchId === null) return fail("INVALID_MATCH_ID", 400);
@@ -34,7 +38,7 @@ async function staffMatch(context: MatchRouteContext) {
  * et les comptes qui peuvent l'être. Réservée au staff (permission `tournaments`).
  */
 export async function GET(_req: Request, context: MatchRouteContext) {
-  const gate = await staffMatch(context);
+  const gate = await staffMatch(context, ACCOUNT_READ_RULE);
   if (gate instanceof Response) return gate;
   const { matchId } = gate;
 
@@ -57,7 +61,7 @@ export async function GET(_req: Request, context: MatchRouteContext) {
  * change (409 `PROD_CHANGED`).
  */
 export async function PUT(req: Request, context: MatchRouteContext) {
-  const gate = await staffMatch(context);
+  const gate = await staffMatch(context, STAFF_WRITE_RULE);
   if (gate instanceof Response) return gate;
   const { user, matchId } = gate;
 

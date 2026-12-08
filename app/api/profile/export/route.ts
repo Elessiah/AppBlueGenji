@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
 import { exportOwnData } from "@/lib/server/users/data-export";
+import { DATA_EXPORT_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Export RGPD des données personnelles (droit à la portabilité, art. 20).
@@ -11,6 +12,8 @@ import { exportOwnData } from "@/lib/server/users/data-export";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(DATA_EXPORT_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   try {
     const data = await exportOwnData(user.id);

@@ -1307,6 +1307,17 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
       `The same update strengthens the code itself: it now has eight characters (digits and letters) instead of six digits, and the site keeps only an HMAC-SHA-256 digest of it under a server secret, instead of a plain digest; login through Google and Discord adds a PKCE proof (S256), whose single-use random verifier is kept for the duration of the login in the __Host-bg_oauth cookie. A site-wide daily cap on the number of accounts sent a code closes login by code once reached; the technical team is told by a notification that carries only a number of accounts, no name. The bot, for its part, sends no more than ${BOT_LOGIN_CODES_PER_RECIPIENT} codes per quarter of an hour to a single Discord account: for this it holds in memory the recipient's Discord ID and the time of each send, until fifteen minutes after the last one (the bot's privacy policy). No other data is collected, and no other retention period changes.`,
     ],
   },
+  "2026-12-empreintes-sel-et-plafonds": {
+    linkLabels: ["Read record T06 of the register", "Read record T17 of the register", "Read record T19 of the register"],
+    title: "Visit hashes, the audience measurement salt and rate limits",
+    summary: "The daily salt of the audience measurement no longer leaves the site's memory: it is no longer written to the database, so no longer in the backup copies. The visit hash becomes an HMAC-SHA-256 hash, and the site caps more routes.",
+    details: [
+      "Detailed audience measurement (T19): the salt drawn each day to compute a visitor's hash is no longer kept in the database but in memory only; it therefore no longer appears in any backup copy, and it is forgotten the next day as soon as the day is counted, or earlier if the site restarts (a visitor who comes back after a restart may then count twice that day). The salts already in the database are erased when this goes live.",
+      "Visit counter (T06): a visit's hash is now computed as HMAC-SHA-256 under a key derived from the server secret, instead of a SHA-256 hash mixed with that secret; nothing else is recorded. As the secret was already renewed on 8 December 2026, earlier hashes already no longer match the new ones: a returning visitor has counted as new once since then.",
+      "Rate limits (T17): the site also caps, in memory only, the requests of each IP address (the IPv4 address, or the /64 network in IPv6) on login through Google, Discord or Battle.net, account reactivation, logout (sixteen minutes at most), the data of the association, volunteers and recruitment pages, highlighted recruitment posts and published images (two minutes at most), and the actions of each logged-in account, including the export of its data, limited to three per hour (the account identifier, one hour and one minute at most). Nothing of it is written to the database or to a log. Legal basis: the association's legitimate interest in the security and availability of the service.",
+      "The borrowed username that replaces that of a deleted account now has ten random characters after the name, instead of six; those already given do not change. No other data is collected, and no other retention period changes.",
+    ],
+  },
 };
 
 /**

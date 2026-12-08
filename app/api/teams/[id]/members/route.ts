@@ -6,10 +6,13 @@ import { inviteToTeam } from "@/lib/server/teams/invitations";
 import { removeTeamMember, updateTeamMemberRoles } from "@/lib/server/teams/roster";
 import { inviteRolesFromBody, rolesListFromBody } from "@/lib/server/team-invite-roles";
 import { readJsonBody } from "@/lib/server/request-body";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = parseTeamId(id);
@@ -37,6 +40,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = parseTeamId(id);
@@ -62,6 +67,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = parseTeamId(id);

@@ -6,6 +6,7 @@ import { announceStaffTournamentAction } from "@/lib/server/tournaments/staff-ac
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 import { readOptionalJsonObject, SMALL_JSON_BODY_MAX_BYTES } from "@/lib/server/request-body";
 import { isAdvanceTarget } from "@/lib/shared/tournament-launch";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * « Avancer le tournoi » : fait franchir au tournoi l'étape suivante de son
@@ -29,9 +30,22 @@ import { isAdvanceTarget } from "@/lib/shared/tournament-launch";
  * deux arbitres confirmant ensemble « Ouvrir les inscriptions » ne les closent
  * plus au passage.
  */
+/** `expectedTarget` du corps : absent ou `null` → `null`, sinon une étape valide, ou un refus. */
+async function readExpectedTarget(
+  req: Request,
+): Promise<{ refusal: string } | { target: Parameters<typeof advanceTournamentNow>[1] | null }> {
+  const read = await readOptionalJsonObject(req, "INVALID_ADVANCE_BODY", SMALL_JSON_BODY_MAX_BYTES);
+  if ("refusal" in read) return { refusal: read.refusal };
+  const rawExpected = read.body.expectedTarget;
+  if (rawExpected === undefined || rawExpected === null) return { target: null };
+  return isAdvanceTarget(rawExpected) ? { target: rawExpected } : { refusal: "INVALID_ADVANCE_BODY" };
+}
+
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;
@@ -40,13 +54,9 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return fail("INVALID_TOURNAMENT_ID", 400);
   }
 
-  const read = await readOptionalJsonObject(req, "INVALID_ADVANCE_BODY", SMALL_JSON_BODY_MAX_BYTES);
-  if ("refusal" in read) return fail(read.refusal, 400);
-  const rawExpected = read.body.expectedTarget;
-  if (rawExpected !== undefined && rawExpected !== null && !isAdvanceTarget(rawExpected)) {
-    return fail("INVALID_ADVANCE_BODY", 400);
-  }
-  const expectedTarget = isAdvanceTarget(rawExpected) ? rawExpected : null;
+  const expected = await readExpectedTarget(req);
+  if ("refusal" in expected) return fail(expected.refusal, 400);
+  const expectedTarget = expected.target;
 
   try {
     const advanced = expectedTarget

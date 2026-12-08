@@ -5,6 +5,7 @@ import { flushRoundMapsNotice } from "@/lib/server/tournaments/round-maps-notice
 import { readOptionalJsonBody } from "@/lib/server/request-body";
 import { can } from "@/lib/shared/permissions";
 import { ROUND_MAPS_FLUSH_ROUNDS_MAX } from "@/lib/shared/round-maps";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /** 1024 clés de 31 caractères (ASCII) au plus, guillemets et virgules compris : au-delà, le corps n'est pas lu. */
 const BODY_MAX_BYTES = 40_000;
@@ -39,6 +40,8 @@ async function ownRoundsOf(req: Request): Promise<{ rounds: string[] | undefined
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
   const tournamentId = parseMatchIdParam((await context.params).id);
   if (tournamentId === null) return fail("INVALID_TOURNAMENT_ID", 400);

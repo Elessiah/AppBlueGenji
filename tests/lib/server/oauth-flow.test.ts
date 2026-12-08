@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("@/lib/server/tournaments/certification-prompt", () => ({ forgetCertificationPromptsAround: jest.fn(async () => undefined) }));
 jest.mock("@/lib/server/auth");
@@ -29,6 +29,8 @@ import { AccountDeletedError } from "@/lib/server/users/account-reactivation";
 import { SUSPENSION_NOTICE_COOKIE, parseSuspensionNotice } from "@/lib/shared/account-suspension";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { authUser } from "../../helpers/auth-user";
+import { OAUTH_CALLBACK_RULE, OAUTH_START_RULE } from "@/lib/server/api-guard";
+import { consumeRateLimit, resetRateLimit, type RateLimitRule } from "@/lib/server/rate-limit";
 
 /**
  * **L'aller-retour OAuth, écrit une fois pour trois portes.**
@@ -868,5 +870,70 @@ describe("PKCE et comparaison de l'état", () => {
     await completeOAuth(request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "DISCORD");
 
     expect(fetchDiscordUser).toHaveBeenCalledWith("abc", "v".repeat(43));
+  });
+});
+
+describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
+  // Chaque départ écrit un cookie d'état et promène chez le fournisseur ;
+  // chaque rappel échange un code contre un appel sortant. Un réseau qui boucle
+  // dessus est arrêté, et renvoyé sur une page — jamais sur du JSON.
+  const IP = "203.0.113.7";
+  const fromIp = (url: string) => new NextRequest(url, { headers: { "x-forwarded-for": IP } });
+  const exhaust = (rule: RateLimitRule) => {
+    for (let i = 0; i < rule.limit; i += 1) consumeRateLimit(rule, IP);
+  };
+
+  afterEach(() => resetRateLimit());
+
+  it("startOAuth_networkQuotaExhausted_redirectsLoginRateLimited", async () => {
+    exhaust(OAUTH_START_RULE);
+
+    const response = await startOAuth(fromIp("http://localhost:3000/api/auth/x/start"), "GOOGLE");
+
+    expect(saveOAuthState).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/connexion?error=rate_limited&provider=google",
+    );
+  });
+
+  it("startOAuth_linkModeQuotaExhausted_redirectsProfileTooManyRequests", async () => {
+    exhaust(OAUTH_START_RULE);
+
+    const response = await startOAuth(fromIp("http://localhost:3000/api/auth/x/start?intent=link"), "DISCORD");
+
+    expect(saveOAuthState).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toContain("/profil");
+    expect(response.headers.get("location")).toContain("TOO_MANY_REQUESTS");
+  });
+
+  it("startOAuth_underNetworkQuota_sendsToProvider", async () => {
+    const response = await startOAuth(fromIp("http://localhost:3000/api/auth/x/start"), "GOOGLE");
+
+    expect(response.headers.get("location")).toBe("https://accounts.google.test/auth");
+  });
+
+  it("completeOAuth_networkQuotaExhausted_redirectsWithoutExchangingCode", async () => {
+    exhaust(OAUTH_CALLBACK_RULE);
+    jest.mocked(consumeOAuthState).mockResolvedValue({
+      provider: "GOOGLE",
+      state: STATE,
+      redirectTo: "/tournois",
+      intent: "LOGIN",
+      termsAccepted: true,
+      termsAcceptedNow: false,
+      localeFromPage: true,
+      codeVerifier: null,
+    });
+
+    const response = await completeOAuth(
+      fromIp(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
+      "GOOGLE",
+    );
+
+    expect(fetchGoogleUser).not.toHaveBeenCalled();
+    expect(createSession).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/connexion?error=rate_limited&provider=google",
+    );
   });
 });

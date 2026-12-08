@@ -32,15 +32,16 @@ export type RateLimitRule = {
    */
   maxKeys?: number;
   /**
-   * Seau plein de fenêtres actives : `"reset"` (défaut) le vide et repart de
-   * zéro ; `"refuse"` refuse toute clé nouvelle jusqu'à ce qu'une fenêtre
-   * expire. À choisir quand saturer le seau ne doit rendre à personne ses
-   * plafonds (clés fabriquées en masse : réseaux, navigateurs). `"evict"`
-   * oublie la plus ancienne fenêtre pour faire place : saturer le seau ne rend
-   * de plafond qu'aux clés de qui le sature, et ne ferme la porte à personne
-   * (une route que tous doivent pouvoir atteindre, comme la demande de code).
+   * Seau plein de fenêtres actives : `"evict"` (défaut) oublie la plus
+   * ancienne fenêtre pour faire place — saturer le seau ne rend de plafond
+   * qu'aux clés de qui le sature, et ne ferme la porte à personne ;
+   * `"refuse"` refuse toute clé nouvelle jusqu'à ce qu'une fenêtre expire, à
+   * choisir quand une clé nouvelle ne doit jamais passer avant une ancienne
+   * (registre « déjà vu » de la mesure d'audience). Le seau n'est **jamais
+   * vidé d'un coup** : le vider rendait ses plafonds à tous, celui qui le
+   * sature compris (dix mille réseaux fabriqués suffisaient, audit PQ m8).
    */
-  overflow?: "reset" | "refuse" | "evict";
+  overflow?: "refuse" | "evict";
   /**
    * Fenêtre glissante : chaque décompte d'une clé vivante repousse sa fin à
    * `windowMs` après lui. Pour un registre « déjà vu » (limite immense), où
@@ -212,21 +213,17 @@ export function chargeRateLimit(
 /**
  * Fait place à une clé nouvelle dans un seau plein de fenêtres actives. Un
  * seau qui refuse garde les plafonds en cours (la clé nouvelle attend une
- * place : rend le délai) ; `evict` oublie la plus ancienne ; les autres
- * repartent de zéro plutôt que de laisser la mémoire filer. Rend `null`
- * quand la clé peut entrer.
+ * place : rend le délai) ; sinon (`evict`, défaut) la plus ancienne fenêtre
+ * est oubliée, une seule — jamais tout le seau. Rend `null` quand la clé peut
+ * entrer.
  */
 function makeRoomForNewKey(rule: RateLimitRule, bucket: Map<string, Counter>, now: number): number | null {
   const full = fullBucketRetry(rule, bucket, now);
   if (full === null) return null;
   if (rule.overflow === "refuse") return full;
-  if (rule.overflow === "evict") {
-    // Tête de la `Map` = fin de fenêtre la plus proche : la plus ancienne.
-    const oldest = bucket.keys().next().value;
-    if (oldest !== undefined) bucket.delete(oldest);
-  } else {
-    bucket.clear();
-  }
+  // Tête de la `Map` = fin de fenêtre la plus proche : la plus ancienne.
+  const oldest = bucket.keys().next().value;
+  if (oldest !== undefined) bucket.delete(oldest);
   return null;
 }
 

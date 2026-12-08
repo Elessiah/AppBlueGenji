@@ -16,21 +16,23 @@ toucher : T06 compte des arrivées, T19 des pages vues et du temps.
   appareils d'un même navigateur derrière un `/64` comptent pour un, comme
   derrière une adresse IPv4 partagée.
   Le sel est tiré au hasard (`randomBytes(32)`) au premier signalement d'une
-  journée de Paris et gardé dans `bg_audience_salts` (`INSERT IGNORE` puis
-  relecture : un redémarrage ou un envoi concurrent reprend le même sel, un
-  visiteur ne compte pas deux fois). Chaque entrée prend le sel de **son**
-  jour, pas du jour de réception. Une fois le jour replié (75 min après
-  minuit, au premier entretien), `forgetSalts` efface son sel (base et
-  mémoire) — **même si le repli échoue** (le repli lit l'empreinte gardée,
-  jamais le sel), et la purge des 13 mois tourne aussi — ; une lecture de
-  sel abandonnée (délai dépassé) qui écrit après l'entretien voit son sel
-  effacé dès qu'elle finit (`forgetSaltIfClosed`) ; aucun sel neuf n'est tiré
-  pour un jour clos (`loadSalt`, horloge du signalement) — un sel neuf ferait
-  de ses visiteurs tardifs des visiteurs de plus ; et `recordAudienceViews`
-  écarte les entrées tardives de ce jour :
-  plus personne ne peut recalculer une empreinte, hors une copie de
-  sauvegarde chiffrée faite entre-temps (T09, 30 jours) — les textes légaux
-  le disent.
+  journée de Paris et gardé **en mémoire seulement** (`dailySalt`, audit PQ
+  m17) : jamais en base, donc jamais dans une sauvegarde à côté des
+  empreintes — une sauvegarde déchiffrée ne permet plus d'essayer hors ligne
+  adresse IPv4 × navigateur pour relier une personne à ses pages vues du
+  jour. Prix accepté : un redémarrage du site en cours de journée tire un sel
+  neuf, et un visiteur revenu ensuite compte deux fois ce jour-là (un
+  déploiement par nuit au plus, hors des heures de trafic). La table
+  `bg_audience_salts` qui le gardait est effacée (`DROP TABLE IF EXISTS`,
+  `RECENT_SCHEMA_CHANGES`). Chaque entrée prend le sel de **son** jour, pas du
+  jour de réception. Une fois le jour replié (75 min après minuit, au premier
+  entretien), `forgetSalts` oublie son sel — **même si le repli échoue** (le
+  repli lit l'empreinte gardée, jamais le sel), et la purge des 13 mois tourne
+  aussi — ; aucun sel neuf n'est tiré pour un jour clos ou déjà replié
+  (`dailySalt`, horloge du signalement) — un sel neuf ferait de ses visiteurs
+  tardifs des visiteurs de plus ; et `recordAudienceViews` écarte les entrées
+  tardives de ce jour : plus personne ne peut recalculer une empreinte — les
+  textes légaux le disent.
 - **Rien d'identifiant n'est gardé tel quel** : type de page (gabarit, jamais
   l'adresse, un numéro ni un nom), langue, classe d'appareil (largeur de
   fenêtre), famille de provenance (le site d'origine est réduit aussitôt :
@@ -156,13 +158,13 @@ toucher : T06 compte des arrivées, T19 des pages vues et du temps.
 POST /api/audience  { v: [{ p, t, a, d, r?, f?, c?, o? }] }   fetch keepalive ; 200, ou 429 au-delà du plafond
    │  opposition → robot / provenance déclarée étrangère → plafond réseau + /48 → corps ≤ 32 Ko → parseAudienceBatch → admitAudienceViews
    ▼
-recordAudienceViews : sel du jour de la page (lu une fois par jour ; échec resservi 30 s) + empreinte + file serveur (≤ 5 000)
+recordAudienceViews : sel du jour de la page (en mémoire, tiré une fois par jour) + empreinte + file serveur (≤ 5 000)
    │  toutes les 10 s ou par 200 lignes (INSERT multi-lignes)
    ▼
 bg_audience_views (détail, 13 mois)
    │  maintainAudience, au fil du trafic (au plus toutes les 10 min) :
    │  attente des signalements en cours et vidage de la file, repli des jours clos
-   │  (veille, 75 min de grâce), effacement de leur sel, puis purge
+   │  (veille, 75 min de grâce), oubli de leur sel, puis purge
    ▼
 bg_audience_days / _day_pages / _day_hours / _day_dims (agrégats, sans limite)
 ```
@@ -219,23 +221,20 @@ bg_audience_days / _day_pages / _day_hours / _day_dims (agrégats, sans limite)
   pendant `next build` (`NEXT_PHASE`). Sous `next dev`, la porte des
   migrations est celle de chaque copie du module (un schéma modifié se rejoue
   au rechargement) ; en production, celle du processus.
-- **Un seul processus** pour la file et l'entretien (pm2 en lance un) ; le
-  sel, lui, est en base : un redémarrage ne compte pas deux fois un visiteur.
+- **Un seul processus** pour la file, le sel et l'entretien (pm2 en lance
+  un ; les deux copies du module partagent l'état par `globalThis`).
   L'entretien attend les signalements en cours de son processus (15 s au
-  plus, `RECORDING_WAIT_MS` = délai d'une lecture de sel + 5 s) et vide la
+  plus, `RECORDING_WAIT_MS`) et vide la
   file avant de replier ; un signalement qui finit après cette attente écarte
   ses lignes des jours que l'entretien a commencé à replier (rouverts si le
   repli échoue). Quel que soit le processus, l'écriture de la file écarte les
   lignes d'un jour déjà replié (`MAX(bg_audience_days.day)`, relu seulement si
   une ligne est d'un jour repliable à cet instant), et le sel d'un
-  jour replié n'est jamais recréé (lecture lente finie après l'entretien). Une lecture de sel sans réponse échoue au bout de 10 s
-  (`SALT_READ_TIMEOUT_MS`) : rien n'attend une base figée sans fin. Chaque processus oublie en mémoire les sels des jours clos
+  jour replié n'est jamais recréé. Chaque processus oublie en mémoire les sels des jours clos
   au plus 10 min après la clôture, même sans trafic. Un passage d'entretien
   est borné à 5 min (`MAINTENANCE_TIMEOUT_MS`) : figé, il est abandonné et
-  journalisé (`Entretien interrompu`), et le suivant efface les sels et purge
+  journalisé (`Entretien interrompu`), et le suivant oublie les sels et purge
   quand même.
-- Un sel illisible (base en panne) écarte les seules entrées de son jour, et
-  n'est relu qu'au bout de 30 s (une ligne de journal par essai).
 - **Adresse partagée** : deux visiteurs derrière la même IP avec le même
   navigateur ne font qu'une empreinte ce jour-là (sous-compte assumé).
 - La file serveur (≤ 10 s) est perdue à un arrêt brutal.

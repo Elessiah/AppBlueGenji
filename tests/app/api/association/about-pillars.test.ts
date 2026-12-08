@@ -37,7 +37,7 @@ describe("GET /api/association/about-pillars", () => {
     const pillars = [{ id: 1, title: "Accessible", text: "Inscription gratuite.", titleEn: null, textEn: null }];
     jest.mocked(service.listAboutPillars).mockResolvedValue(pillars);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ pillars });
   });

@@ -10,6 +10,8 @@ import { GET as HIGHLIGHT } from "@/app/api/recruitment/highlight/route";
 import { getCurrentUser } from "@/lib/server/auth";
 import * as service from "@/lib/server/recruitment-service";
 import { resetIdempotencyForTests } from "@/lib/server/idempotency";
+import { LANDING_READ_RULE, RECRUITMENT_HIGHLIGHT_RULE } from "@/lib/server/api-guard";
+import { consumeRateLimit, resetRateLimit, type RateLimitRule } from "@/lib/server/rate-limit";
 import type { RecruitmentAd } from "@/lib/shared/recruitment";
 import { authUser } from "../../../helpers/auth-user";
 
@@ -56,6 +58,48 @@ function params(id: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetRateLimit();
+});
+
+/** Requête d'un visiteur derrière l'adresse `ip` (en-tête du mandataire). */
+function fromIp(ip: string): Request {
+  return new Request("http://localhost/", { headers: { "x-forwarded-for": ip } });
+}
+
+function drain(rule: RateLimitRule, key: string) {
+  for (let i = 0; i < rule.limit; i += 1) consumeRateLimit(rule, key);
+}
+
+describe("lectures publiques — plafond par réseau", () => {
+  it("GET_networkOverLimit_returns429WithoutReadingAds", async () => {
+    drain(LANDING_READ_RULE, "203.0.113.7");
+
+    const res = await GET(fromIp("203.0.113.7"));
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).not.toBeNull();
+    expect(await res.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
+    expect(service.listRecruitmentAds).not.toHaveBeenCalled();
+  });
+
+  it("HIGHLIGHT_networkOverLimit_returns429", async () => {
+    drain(RECRUITMENT_HIGHLIGHT_RULE, "203.0.113.7");
+
+    const res = await HIGHLIGHT(fromIp("203.0.113.7"));
+
+    expect(res.status).toBe(429);
+    expect(service.getRecruitmentSpotlight).not.toHaveBeenCalled();
+  });
+
+  it("GET_otherNetwork_stillServed", async () => {
+    drain(LANDING_READ_RULE, "203.0.113.7");
+    jest.mocked(getCurrentUser).mockResolvedValue(null);
+    jest.mocked(service.listRecruitmentAds).mockResolvedValue([]);
+
+    const res = await GET(fromIp("198.51.100.9"));
+
+    expect(res.status).toBe(200);
+  });
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -66,7 +110,7 @@ describe("GET /api/recruitment", () => {
     jest.mocked(getCurrentUser).mockResolvedValue(null);
     jest.mocked(service.listRecruitmentAds).mockResolvedValue([sampleAd]);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ads: [sampleAd] });
     // Les visiteurs ne voient pas les brouillons.
@@ -77,7 +121,7 @@ describe("GET /api/recruitment", () => {
     jest.mocked(getCurrentUser).mockResolvedValue(admin);
     jest.mocked(service.listRecruitmentAds).mockResolvedValue([]);
 
-    await GET();
+    await GET(new Request("http://localhost/"));
     expect(service.listRecruitmentAds).toHaveBeenCalledWith(true);
   });
 });
@@ -282,7 +326,7 @@ describe("GET /api/recruitment/highlight", () => {
       .mocked(service.getRecruitmentSpotlight)
       .mockResolvedValue({ modal: [urgent], banner: [urgent, important] });
 
-    const res = await HIGHLIGHT();
+    const res = await HIGHLIGHT(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ modal: [urgent], banner: [urgent, important] });
     // Réponse publique mise en cache pour éviter une requête DB par page.
@@ -292,7 +336,7 @@ describe("GET /api/recruitment/highlight", () => {
 
   it("returns empty lists when there is nothing to highlight", async () => {
     jest.mocked(service.getRecruitmentSpotlight).mockResolvedValue({ modal: [], banner: [] });
-    const res = await HIGHLIGHT();
+    const res = await HIGHLIGHT(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ modal: [], banner: [] });
   });
@@ -300,7 +344,7 @@ describe("GET /api/recruitment/highlight", () => {
   it("does not cache the degraded (error) response", async () => {
     jest.mocked(service.getRecruitmentSpotlight).mockRejectedValue(new Error("down"));
     const spy = jest.spyOn(console, "error").mockImplementation(() => {});
-    const res = await HIGHLIGHT();
+    const res = await HIGHLIGHT(new Request("http://localhost/"));
     expect(res.status).toBe(500);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(await res.json()).toEqual({ modal: [], banner: [] });

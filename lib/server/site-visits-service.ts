@@ -15,7 +15,7 @@
  * l'historique : elle relisait toute la table, sept `COUNT(DISTINCT …)` à
  * chaque synchronisation.
  *
- * Vie privée : seule une empreinte SHA-256 salée est stockée
+ * Vie privée : seule une empreinte HMAC-SHA-256 est stockée
  * ({@link lib/shared/site-visits.visitorIdentitySource}) — jamais l'IP, ni le
  * user-agent, ni l'identifiant du compte. L'empreinte rend un visiteur unique
  * sans permettre de remonter à lui : le sel est un secret du serveur, absent de
@@ -27,7 +27,8 @@
  * Le résultat est poussé au bot Discord par le canal interne déjà existant
  * (`lib/server/bot-integration.ts`), qui le sert à la commande `/stats-site`.
  */
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { deriveSubKey } from "@/lib/server/secrets";
 import { failureReason } from "@/lib/server/failure-reason";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "./database";
@@ -109,8 +110,28 @@ export function visitHashSalt(env: NodeJS.ProcessEnv = process.env): string | nu
   return env.NODE_ENV === "production" ? null : "bg-site-visits";
 }
 
-function hashVisitorIdentity(salt: string, source: string): string {
-  return createHash("sha256").update(`${salt}:${source}`).digest("hex");
+/** Étiquette HKDF de la clé des empreintes ; la changer recommence tous les visiteurs uniques. */
+export const VISITOR_KEY_LABEL = "bg-site-visits:visitor-key:v1";
+
+let cachedKey: { salt: string; key: Buffer } | null = null;
+
+/** Sous-clé HKDF-SHA-256 (256 bits) de `VISIT_HASH_SALT`, dérivée une fois par valeur du secret. */
+function visitorKeyOf(salt: string): Buffer {
+  if (cachedKey?.salt !== salt) cachedKey = { salt, key: deriveSubKey(salt, VISITOR_KEY_LABEL) };
+  return cachedKey.key;
+}
+
+/**
+ * L'empreinte d'un visiteur : **HMAC-SHA-256** sous une sous-clé HKDF de
+ * `VISIT_HASH_SALT` (audit PQ m5), et non plus `SHA-256(sel:source)` — une
+ * construction maison qui n'était une fonction à clé que par convention. Le
+ * HMAC est la construction standard d'une empreinte à clé ; la sous-clé
+ * sépare cet usage de tout autre usage du même secret (`deriveSubKey`). Le
+ * passage a changé toutes les empreintes une fois : un visiteur revenu après le
+ * déploiement est compté comme nouveau.
+ */
+export function hashVisitorIdentity(salt: string, source: string): string {
+  return createHmac("sha256", visitorKeyOf(salt)).update(source).digest("hex");
 }
 
 let missingSaltReported = false;

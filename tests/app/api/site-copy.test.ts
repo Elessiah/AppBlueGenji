@@ -39,7 +39,7 @@ describe("GET /api/site-copy", () => {
     const bundle = resolveSiteCopy(new Map([["copy_home.hero.title", "Titre"]]));
     jest.mocked(getSiteCopyBundle).mockResolvedValue(bundle);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ copy: bundle.fr, copyEn: bundle.en });

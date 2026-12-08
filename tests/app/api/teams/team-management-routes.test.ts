@@ -23,7 +23,8 @@ import { POST as transferPost } from "@/app/api/teams/[id]/transfer-ownership/ro
 import { PUT as myRolesPut } from "@/app/api/teams/[id]/my-roles/route";
 import { POST as leavePost } from "@/app/api/teams/[id]/leave/route";
 import { NextResponse } from "next/server";
-import { TEAM_OWN_ROLES_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { ACCOUNT_WRITE_RULE, TEAM_OWN_ROLES_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { consumeRateLimit, resetRateLimit } from "@/lib/server/rate-limit";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getTeamDetail } from "@/lib/server/teams/detail";
 import { createTeam, updateTeamMeta } from "@/lib/server/teams/identity";
@@ -56,6 +57,7 @@ async function errorOf(res: Response) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetRateLimit();
   jest.mocked(getCurrentUser).mockResolvedValue(player);
   jest.mocked(getTeamDetail).mockResolvedValue(teamDetailResponse());
 });
@@ -176,6 +178,18 @@ describe("DELETE /api/invitations/[id]", () => {
     const res = await invitationDelete(req("DELETE"), params("5"));
     expect(res.status).toBe(200);
     expect(cancelInvitation).toHaveBeenCalledWith(3, 5, true);
+  });
+
+  it("invitationDelete_accountWriteQuotaExhausted_returns429BeforeService", async () => {
+    // Le quota se compte avant le service : une boucle sur des identifiants
+    // étrangers s'arrête au plafond, et ne lit rien (audit PQ m13).
+    for (let i = 0; i < ACCOUNT_WRITE_RULE.limit; i += 1) consumeRateLimit(ACCOUNT_WRITE_RULE, "2");
+
+    const res = await invitationDelete(req("DELETE"), params("5"));
+
+    expect(res.status).toBe(429);
+    expect(await errorOf(res)).toBe("TOO_MANY_REQUESTS");
+    expect(cancelInvitation).not.toHaveBeenCalled();
   });
 
   it.each([

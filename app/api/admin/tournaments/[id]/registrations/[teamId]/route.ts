@@ -6,6 +6,7 @@ import { removeTournamentEntrant } from "@/lib/server/tournaments/registration-r
 import { formatEntrantRemovedLog } from "@/lib/shared/bot-logs";
 import { ENTRANT_REMOVAL_BLOCK_MESSAGES } from "@/lib/shared/entrant-removal";
 import { can } from "@/lib/shared/permissions";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 function readId(raw: string): number | null {
   const value = Number(raw);
@@ -32,6 +33,8 @@ export async function DELETE(
 ) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id, teamId: rawTeamId } = await context.params;

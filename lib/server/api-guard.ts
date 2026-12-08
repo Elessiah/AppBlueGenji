@@ -1199,9 +1199,9 @@ export const DISCORD_CODE_TAG_SEARCH_KEY = "site";
  * (`MAX_DISCORD_CODE_ATTEMPTS`, réservé par un `UPDATE … WHERE attempts < ?`)
  * et le nombre de codes délivrables à un compte
  * (`MAX_DISCORD_CODES_PER_WINDOW`). Ce plafond-ci vit dans une `Map` d'un seul
- * processus dont le seau se vide entièrement dès qu'on lui fabrique dix mille
- * clés (`rate-limit.ts`, `bucket.clear()`) — et la clé est justement un
- * identifiant que l'appelant choisit. Il écarte le bruit ; il ne prouve rien.
+ * processus, dont un seau plein oublie ses plus anciennes fenêtres
+ * (`rate-limit.ts`, éviction) — et la clé est justement un identifiant que
+ * l'appelant choisit. Il écarte le bruit ; il ne prouve rien.
  *
  * **L'IP appelante est dans la clé, et ce n'est pas cosmétique.** Posé sur le
  * seul compte visé — l'axe de la demande de code —, ce plafond désignait la
@@ -1263,6 +1263,155 @@ export const DISCORD_VERIFY_CONFIRM_RULE: RateLimitRule = {
   limit: 10,
   windowMs: 15 * 60_000,
 };
+
+/**
+ * Départs d'une connexion OAuth (`GET /api/auth/{google,discord,blizzard}/start`),
+ * par réseau (`clientNetworkKey`). Chaque départ pose un cookie d'état et
+ * renvoie vers le fournisseur ; cent vingt par quart d'heure, la même largeur
+ * que {@link DISCORD_CODE_REQUEST_IP_RULE} et pour la même raison : une salle de
+ * tournoi en réseau local se connecte d'un coup derrière une seule adresse
+ * (quarante joueurs, chacun deux ou trois essais). Borne un script qui boucle,
+ * pas un humain.
+ */
+export const OAUTH_START_RULE: RateLimitRule = {
+  name: "oauth-start",
+  limit: 120,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours d'une connexion OAuth (`GET /api/auth/{…}/callback`), par réseau.
+ * Un retour valide échange un code auprès du fournisseur (requête sortante) :
+ * sans plafond, une boucle « départ → retour » faisait appeler Google, Discord
+ * ou Blizzard sans fin, jusqu'à faire étrangler le site par le fournisseur.
+ * Même largeur que les départs, dont chaque retour est la suite.
+ */
+export const OAUTH_CALLBACK_RULE: RateLimitRule = {
+  name: "oauth-callback",
+  limit: 120,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Réactivation d'un compte en cours de suppression et « ne pas réactiver »
+ * (`POST`/`DELETE /api/auth/reactivate`), par réseau. Un joueur ne voit cet
+ * écran qu'une fois, juste après une connexion ; vingt par quart d'heure
+ * laissent une salle entière réessayer après une panne, et bornent la lecture
+ * en base (ticket) d'un script — le ticket, lui, tient par ses 256 bits.
+ */
+export const ACCOUNT_REACTIVATE_RULE: RateLimitRule = {
+  name: "account-reactivate",
+  limit: 20,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Déconnexions (`POST /api/auth/logout`), par réseau. Une déconnexion efface
+ * une session en base ; une salle qui se déconnecte en fin de soirée en fait
+ * une par joueur. Cent vingt par quart d'heure, comme les connexions.
+ */
+export const LOGOUT_RULE: RateLimitRule = {
+  name: "logout",
+  limit: 120,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Lecture publique des annonces mises en avant (`GET /api/recruitment/highlight`),
+ * par réseau. Aucune page ne l'appelle plus (la mise en page lit le service) ;
+ * la réponse est en cache public une minute. Soixante par minute, comme
+ * {@link BOT_READ_RULE}, ne bornent qu'une boucle.
+ */
+export const RECRUITMENT_HIGHLIGHT_RULE: RateLimitRule = {
+  name: "recruitment-highlight",
+  limit: 60,
+  windowMs: 60_000,
+};
+
+/**
+ * Fichiers téléversés (`GET /api/uploads/…` : avatars, logos, photos), par
+ * réseau : un **seau à jetons**, six cents d'avance puis vingt par seconde.
+ *
+ * Une page de tournoi affiche jusqu'à 64 logos et leurs joueurs ; l'optimiseur
+ * d'images (`/_next/image`) garde son résultat sur disque et ne relit le
+ * fichier qu'une fois par taille, et la réponse est en cache navigateur un an
+ * (`immutable`). Une salle de LAN qui ouvre ensemble l'annuaire et un plateau
+ * (quelques centaines d'images) tient dans la réserve ; vingt par seconde
+ * ensuite. Ne borne qu'un parcours en boucle du disque.
+ */
+export const UPLOAD_READ_RULE: TokenBucketRule = {
+  name: "upload-read",
+  capacity: 600,
+  refillMs: 50,
+};
+
+/**
+ * Lectures d'un compte connecté sans plafond propre (profil, sessions,
+ * connexions, invitations reçues, abonnement push, signalements qui le
+ * concernent, et les lectures du staff : contacts, seeding, listes de la
+ * vitrine, textes du site…), par compte. Aucune n'est relue à intervalle : une
+ * ouverture de page ou de fenêtre en fait une. La page de profil, la plus
+ * chargée, en lit six ; cent vingt par minute en laissent vingt chargements
+ * complets. Ne borne qu'un script qui boucle.
+ */
+export const ACCOUNT_READ_RULE: RateLimitRule = {
+  name: "account-read",
+  limit: 120,
+  windowMs: 60_000,
+};
+
+/**
+ * Écritures d'un compte sans plafond propre (rejoindre ou quitter une équipe,
+ * gérer ses membres, transférer la propriété, se dire prêt, déclarer forfait,
+ * langue, conditions, préférences, sessions et connexions retirées…), par
+ * compte, **refus compris** (chaque appel prend une place). Une équipe se
+ * gère en quelques gestes, un match en demande un ou deux ; soixante en cinq
+ * minutes couvrent une soirée de tournoi pressée, et bornent une boucle de
+ * « rejoindre → quitter » (verrous, messages privés).
+ */
+export const ACCOUNT_WRITE_RULE: RateLimitRule = {
+  name: "account-write",
+  limit: 60,
+  windowMs: 5 * 60_000,
+};
+
+/**
+ * Écritures du staff sans plafond propre (routes `admin/*`, listes de la
+ * vitrine, textes du site, désignations de cast, d'arbitre et de production,
+ * pénalités, forfaits, invitations d'équipe…), par compte, **un seul seau**
+ * pour toutes, refus compris. Six cents en cinq minutes : une double
+ * élimination à 64 compte 126 manches, chacune lancée, saisie et validée
+ * (près de 400 gestes), plus les engagées fantômes et le seeding — tout un
+ * plateau saisi d'une traite tient dessous. Au-delà, c'est un client qui boucle
+ * ou une session volée qui martèle les écritures (rejeu, avancée de tour).
+ */
+export const STAFF_WRITE_RULE: RateLimitRule = {
+  name: "staff-write",
+  limit: 600,
+  windowMs: 5 * 60_000,
+};
+
+/**
+ * Export complet des données d'un compte (`GET /api/profile/export`, droit
+ * d'accès RGPD), par compte. L'export relit tout ce qui touche au compte
+ * (matchs, équipes, journaux) : la lecture la plus lourde qu'un compte puisse
+ * commander. Trois par heure laissent réessayer un téléchargement raté ; le
+ * droit d'accès n'en demande pas plus (une réponse par demande).
+ */
+export const DATA_EXPORT_RULE: RateLimitRule = {
+  name: "profile-data-export",
+  limit: 3,
+  windowMs: 60 * 60_000,
+};
+
+/**
+ * Plafond d'une route anonyme, par **réseau** (`clientNetworkKey` : une adresse
+ * IPv4, un préfixe IPv6 `/64`) : `429` au-delà, rien sans adresse lisible
+ * (voir {@link enforceRateLimit}).
+ */
+export function throttleNetwork(rule: RateLimitRule, req: Request): NextResponse | null {
+  return enforceRateLimit(rule, clientNetworkKey(requestClientIp(req)));
+}
 
 /**
  * Applique un plafond. Renvoie la réponse 429 à retourner tel quel, ou `null`

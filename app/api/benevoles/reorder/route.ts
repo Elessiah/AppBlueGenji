@@ -5,11 +5,14 @@ import { fail, ok } from "@/lib/server/http";
 import { reorderBenevoleCategories } from "@/lib/server/benevoles-service";
 import { validateCategoryReorder } from "@/lib/shared/benevoles";
 import { readJsonBody } from "@/lib/server/request-body";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /** Réordonne les catégories de bénévoles (admin uniquement). */
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "showcase")) return fail("FORBIDDEN", 403);
 
   let body: { categories?: unknown };

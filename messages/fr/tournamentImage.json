@@ -38,6 +38,7 @@
     "TOURNAMENT_IMAGE_MISSING": "Ce tournoi n'a plus d'image : recharge la page.",
     "TOURNAMENT_NOT_FOUND": "Tournoi introuvable.",
     "forbidden": "Action réservée aux arbitres et administrateurs.",
+    "TOO_MANY_REQUESTS": "Trop de demandes coup sur coup. Patiente quelques minutes avant de réessayer.",
     "fallback": "L'image n'a pas pu être enregistrée."
   },
   "success": {

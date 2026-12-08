@@ -271,6 +271,9 @@ export const LINK_REFUSALS: readonly string[] = [
   // pas celui émis : le joueur revient sur `/profil`, pas sur `/connexion`.
   "LINK_CANCELLED",
   "LINK_STATE_MISMATCH",
+  // Départ ou retour plafonné pour ce réseau (`OAUTH_START_RULE`,
+  // `OAUTH_CALLBACK_RULE`).
+  "TOO_MANY_REQUESTS",
 ];
 
 /** Ce motif peut-il être écrit dans l'URL de retour ? */

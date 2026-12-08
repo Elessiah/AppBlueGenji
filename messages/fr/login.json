@@ -79,7 +79,8 @@
     "oauth": "Échec de la connexion {provider}. Réessaie dans un instant.",
     "session": "Tu dois être connecté pour lier une application. Connecte-toi, puis réessaie.",
     "terms": "Pour créer ton compte, accepte les conditions d'utilisation, puis relance la connexion.",
-    "deleted": "Ce compte a été supprimé : son délai de réactivation est écoulé, il ne peut plus être rouvert."
+    "deleted": "Ce compte a été supprimé : son délai de réactivation est écoulé, il ne peut plus être rouvert.",
+    "rate_limited": "Trop de connexions {provider} depuis ce réseau. Attends une quinzaine de minutes, ou essaie un autre moyen de connexion."
   },
   "suspension": {
     "title": "Compte suspendu",
@@ -172,6 +173,7 @@
     "missing": "Aucune réactivation n'attend sur cet appareil. Connecte-toi : si la suppression de ton compte est demandée, tu pourras le réactiver.",
     "pseudoChanged": "Ton pseudo d'avant n'a pas pu t'être rendu : tu en portes un autre, que tu peux changer dans Mon profil.",
     "declineFailed": "Ton choix n'a pas pu être enregistré. Réessaie dans un instant.",
+    "tooMany": "Trop d'essais depuis ce réseau. Attends une quinzaine de minutes, puis réessaie.",
     "metaDescription": "Réactiver un compte BlueGenji Esport dont la suppression a été demandée, pendant les {days} jours qui suivent la demande."
   }
 }

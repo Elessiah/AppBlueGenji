@@ -4,6 +4,7 @@ import { fail, ok } from "@/lib/server/http";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { publishPlanningGuestChange, setPlanningGuest, type PlanningGuestSaveResult } from "@/lib/server/users/planning-guest";
 import { can } from "@/lib/shared/permissions";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /** Hors du `try` de l'écriture, validée : une levée du journal ne rend pas 500 après coup. */
 function publishAfterCommit(actor: { id: number; pseudo: string }, targetId: number, saved: PlanningGuestSaveResult): void {
@@ -34,6 +35,8 @@ function publishAfterCommit(actor: { id: number; pseudo: string }, targetId: num
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "roles")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

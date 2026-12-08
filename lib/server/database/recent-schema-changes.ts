@@ -712,6 +712,11 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     // chaque demande anonyme : un index couvrant plutôt qu'un balayage.
     `ALTER TABLE bg_discord_login_challenges
        ADD INDEX idx_bg_challenges_purpose_created (purpose, created_at, discord_id)`,
+    // Audit PQ m17 — le sel du jour de la mesure d'audience ne vit plus qu'en
+    // mémoire (`dailySalt`) : gardé en base, il partait dans chaque sauvegarde
+    // à côté des empreintes qu'il permet de recalculer. La table, retirée du
+    // `CREATE TABLE`, est effacée des bases qui tournent ; no-op ailleurs.
+    `DROP TABLE IF EXISTS bg_audience_salts`,
   ];
 
   for (const change of RECENT_SCHEMA_CHANGES) await applySchemaChange(db, change);

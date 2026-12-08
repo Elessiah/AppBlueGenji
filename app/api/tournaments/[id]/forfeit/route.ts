@@ -4,6 +4,7 @@ import { canActOnTournament } from "@/lib/server/tournaments/write-visibility";
 import { forfeitTournamentTeam, getUserEntrant } from "@/lib/server/tournaments-service";
 import { can } from "@/lib/shared/permissions";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Déclare le forfait d'un engagé dans un tournoi « Survie » ou « Ronde suisse »
@@ -20,6 +21,8 @@ import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const tournamentId = Number(id);

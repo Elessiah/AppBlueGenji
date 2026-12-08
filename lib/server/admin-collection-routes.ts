@@ -1,3 +1,4 @@
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
@@ -12,7 +13,8 @@ import { can, type Permission } from "@/lib/shared/permissions";
  * même déroulé, recopié d'un fichier à l'autre ; il vit ici, et chaque route ne
  * dit plus que ce qui lui est propre (permission, service, codes d'erreur).
  *
- * Déroulé, dans cet ordre : session (401 `UNAUTHORIZED`), permission
+ * Déroulé, dans cet ordre : session (401 `UNAUTHORIZED`), plafond des
+ * écritures du staff (429 `TOO_MANY_REQUESTS`, `STAFF_WRITE_RULE`), permission
  * (403 `FORBIDDEN`), identifiant (400 `INVALID_ID`), corps JSON
  * (400 `INVALID_BODY`), puis le service — dont le message d'erreur devient le
  * code renvoyé s'il a la forme d'un code du site (404 pour l'élément
@@ -29,10 +31,12 @@ function parseId(raw: string): number | null {
   return id;
 }
 
-/** Session et permission ; rend la réponse de refus, ou `null` si l'accès est permis. */
+/** Session, plafond et permission ; rend la réponse de refus, ou `null` si l'accès est permis. */
 async function refuseAccess(permission: Permission): Promise<Response | null> {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, permission)) return fail("FORBIDDEN", 403);
   return null;
 }

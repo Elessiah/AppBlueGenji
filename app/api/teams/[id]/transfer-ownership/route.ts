@@ -4,10 +4,13 @@ import { TERMS_ACCEPTANCE_REQUIRED } from "@/lib/shared/terms-of-use";
 import { getTeamDetail } from "@/lib/server/teams/detail";
 import { transferTeamOwnership } from "@/lib/server/teams/roster";
 import { readJsonBody } from "@/lib/server/request-body";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = Number(id);

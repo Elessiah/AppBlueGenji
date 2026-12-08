@@ -5,7 +5,7 @@ Le registre décrit les traitements de données personnelles du site et du bot D
 Il décrit aussi le portail de support (Spiceworks), la retransmission des matchs et les journaux techniques du serveur web. La gestion des adhésions à l'association ne relève pas du site : l'association la tient hors du site, et ce registre ne la décrit pas — pour toute question à son sujet, utilisez les moyens de contact de la politique de confidentialité.
 Télécharger le registre (tableur CSV)← Politique de confidentialité
 RESPONSABLE
-ActeursMIS À JOUR LE 09/12/2026
+ActeursMIS À JOUR LE 10/12/2026
 Responsable du traitement
 Bluegenji Esport — Association loi 1901, 4 impasse des Cyprès, 51210 Janvilliers, France
 Contact
@@ -306,7 +306,7 @@ Intérêt légitime (art. 6.1.f RGPD : connaître la fréquentation du site), sa
 Personnes concernées
 Visiteurs du site
 Données
-Empreinte salée par un secret du serveur (SHA-256), dérivée du compte ou de l'adresse IP et du navigateur : donnée pseudonymisée — sans le secret, elle ne se rattache à personne, mais l'association, qui le détient, peut recalculer l'empreinte d'un compte ou d'un couple IP et navigateur
+Empreinte HMAC-SHA-256 sous une clé tirée d'un secret du serveur, calculée à partir du compte ou de l'adresse IP et du navigateur : donnée pseudonymisée — sans le secret, elle ne se rattache à personne, mais l'association, qui le détient, peut recalculer l'empreinte d'un compte ou d'un couple IP et navigateur
 Page consultée (sans paramètres d'URL), date
 Indicateur « visiteur connecté » (oui / non), sans le compte concerné
 Plusieurs chargements d'un même visiteur en 30 minutes ne comptent qu'une visite
@@ -732,19 +732,22 @@ Assurer la sécurité du serveur et diagnostiquer les pannes
 Sous-finalités
 Consigner chaque requête reçue par le serveur mandataire (nginx) du site
 Détecter les attaques et les abus, comprendre une panne
-Plafonner, en mémoire du site, les requêtes par adresse IP sur les routes ouvertes sans compte ou avant la connexion (données de la page d'accueil, page du bot et son direct, rapports de sécurité du navigateur, signalement sans compte, demande et saisie d'un code de connexion Discord, envoi des statistiques de fréquentation détaillées de T19)
+Plafonner, en mémoire du site, les requêtes par adresse IP sur les routes ouvertes sans compte ou avant la connexion (données de la page d'accueil et des pages de l'association, des bénévoles et du recrutement, page du bot et son direct, rapports de sécurité du navigateur, signalement sans compte, demande et saisie d'un code de connexion Discord, connexion par Google, Discord ou Battle.net, réactivation d'un compte, déconnexion, mise en avant des annonces de recrutement, images publiées sur le site, envoi des statistiques de fréquentation détaillées de T19)
+Plafonner, en mémoire du site, les gestes de chaque compte connecté (dont l'export de ses données, trois par heure), pour qu'un compte ou un automate ne sature pas le service
 Base légale
 Intérêt légitime (RGPD, art. 6.1.f) : sécurité du service (art. 32)
 Personnes concernées
 Visiteurs du site
 Données
 Adresse IP, date et heure, page demandée, code de réponse, taille de la réponse, page d'origine et navigateur (format de journal par défaut de nginx)
-Adresse IP de qui appelle ces routes, en mémoire seulement, pour ces plafonds, à part du journal ci-dessus (ni en base ni dans un journal du site) ; pour l'envoi des statistiques de fréquentation détaillées (T19), aussi ses réseaux IPv6 /64 et /48 et un condensé court de son navigateur ; pour la demande de code de connexion Discord, aussi son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site), pour la part de demandes de chaque réseau (T02)
+Adresse IP de qui appelle ces routes, en mémoire seulement, pour ces plafonds, à part du journal ci-dessus (ni en base ni dans un journal du site) ; pour l'envoi des statistiques de fréquentation détaillées (T19), aussi ses réseaux IPv6 /64 et /48 et un condensé court de son navigateur ; pour la demande de code de connexion Discord, aussi son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site), pour la part de demandes de chaque réseau (T02) ; pour la connexion par fournisseur, la réactivation, la déconnexion, la mise en avant des annonces et les images, l'adresse IPv4, ou le réseau /64 en IPv6
+Identifiant du compte connecté, en mémoire seulement (ni en base ni dans un journal), pour plafonner ses gestes
 Données sensibles
 Aucune
 Conservation
 14 jours au plus, par rotation automatique, puis suppression
-Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord (et, pour la part de demandes de code de chaque réseau, 4 heures au plus après la première demande) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout
+Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord, la connexion par fournisseur, la réactivation et la déconnexion (et, pour la part de demandes de code de chaque réseau, 4 heures au plus après la première demande) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout
+Identifiant du compte des plafonds en mémoire : au plus une heure et une minute après le début de sa fenêtre (l'export des données ; quelques minutes pour les autres gestes) ; un redémarrage du site efface tout
 Destinataires
 Responsable technique de l'association, qui est aussi l'hébergeur du site
 Transferts hors UE
@@ -819,7 +822,7 @@ Intérêt légitime (RGPD, art. 6.1.f : faire connaître l'audience de l'associa
 Personnes concernées
 Visiteurs du site, connectés ou non (le compte n'est jamais lu)
 Données
-Empreinte du jour (HMAC-SHA256) de l'adresse IP (réduite à son réseau /64 en IPv6) et du navigateur, calculée avec un sel aléatoire tiré pour la journée (heure de Paris), gardé en base le temps de la journée et effacé le lendemain dès la journée comptée : passé ce moment, plus personne — l'association comprise — ne peut recalculer l'empreinte d'un visiteur, hors une copie de sauvegarde chiffrée faite entre-temps, qui peut contenir le sel et les pages vues de la journée (T09, 30 jours au plus) ; un même visiteur n'est donc reconnu que le temps d'une journée
+Empreinte du jour (HMAC-SHA256) de l'adresse IP (réduite à son réseau /64 en IPv6) et du navigateur, calculée avec un sel aléatoire tiré pour la journée (heure de Paris), gardé en mémoire seulement (jamais en base, dans un journal ni dans une sauvegarde) et oublié le lendemain dès la journée comptée, ou plus tôt si le site redémarre : passé ce moment, plus personne — l'association comprise — ne peut recalculer l'empreinte d'un visiteur ; un même visiteur n'est donc reconnu que le temps d'une journée
 Type de page consultée (accueil, fiche d'un tournoi, fiche d'une équipe…), jamais son adresse précise, un numéro ni un nom — les pages d'administration (dont la création et la modification d'un tournoi) et de signalements ne sont pas mesurées ; langue de la page ; date et heure (heure de Paris)
 Classe d'appareil (mobile, tablette, ordinateur), déduite de la largeur de la fenêtre
 Famille de provenance de la première page d'une visite (accès direct, moteur de recherche, Discord, réseau social, plateforme vidéo, autre site), déduite du site d'origine, qui n'est pas gardé
@@ -830,7 +833,7 @@ Aucune
 Conservation
 Pages vues détaillées (empreinte du jour, type de page, langue, date et heure, appareil, provenance, temps) : 13 mois, puis effacées par lots au fil de l'activité du site, hors les copies de sauvegarde chiffrées (T09, 30 jours au plus)
 Chiffres agrégés par jour (totaux, par type de page, par heure, par appareil, par langue, par provenance), sans empreinte : gardés sans limite, ils ne concernent plus personne
-Sel du jour : en base le temps de la journée (un redémarrage du site le reprend), effacé le lendemain dès la journée comptée (à partir de 1 h 15, heure de Paris, au premier entretien entraîné par l'activité du site) ; jamais dans un journal ; une copie de sauvegarde chiffrée faite entre-temps peut le contenir (T09, 30 jours au plus)
+Sel du jour : en mémoire seulement, le temps de la journée (un redémarrage du site l'oublie et en tire un autre), oublié le lendemain dès la journée comptée (à partir de 1 h 15, heure de Paris) ; jamais en base, dans un journal ni dans une copie de sauvegarde
 Adresse IP (et réseaux) et condensé du navigateur des plafonds d'envois : deux minutes au plus après sa dernière requête, en mémoire ; pages vues reçues : quelques secondes en mémoire avant leur écriture groupée
 Destinataires
 Toute personne qui a le lien de la page /frequentation, pour les seuls chiffres agrégés, sans répartition de moins de 5 visiteurs d'une même journée, les totaux de chaque jour exceptés (partenaires, annonceurs)

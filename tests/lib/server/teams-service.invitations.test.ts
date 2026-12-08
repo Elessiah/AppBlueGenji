@@ -609,7 +609,7 @@ describe("reprise d'une équipe fantôme — le joueur accepte", () => {
   it("sans la dérogation, personne ne retire une reprise : une fantôme n'a aucun gérant", async () => {
     const inv = claimInvite();
 
-    await expect(cancelInvitation(3, inv.id, false)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(3, inv.id, false)).rejects.toThrow("INVITATION_NOT_FOUND");
     expect(inv.status).toBe("PENDING");
   });
 
@@ -725,7 +725,7 @@ describe("cancelInvitation", () => {
 
   it("refuse au destinataire de « retirer » une invitation : il la décline", async () => {
     const inv = invite();
-    await expect(cancelInvitation(42, inv.id)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(42, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
     expect(inv.status).toBe("PENDING");
   });
 
@@ -737,12 +737,12 @@ describe("cancelInvitation", () => {
 
   it("refuse à la gestion de retirer la demande d'un joueur : elle la refuse", async () => {
     const inv = invite({ kind: "REQUEST" });
-    await expect(cancelInvitation(1, inv.id)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(1, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
   });
 
   it("refuse un inconnu", async () => {
     const inv = invite();
-    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
   });
 
   it("rend INVITATION_NOT_FOUND sur un identifiant inconnu", async () => {
@@ -768,6 +768,45 @@ describe("cancelInvitation", () => {
 
     await expect(cancelInvitation(1, inv.id)).rejects.toThrow("INVITATION_NOT_PENDING");
     expect(inv.status).toBe("ACCEPTED");
+  });
+});
+
+describe("invitations d'un autre — aucun oracle sur l'identifiant (audit PQ m13)", () => {
+  // Les identifiants se suivent : en lisant 404 / 409 / 403, un compte
+  // quelconque apprenait lesquels existent et lesquels attendent encore.
+  // Le droit se juge avant l'état, et ce qui n'est pas à l'appelant est
+  // introuvable, quel que soit son état.
+
+  it("respondToInvitation_foreignPendingInvite_throwsNotFound", async () => {
+    const inv = invite();
+
+    await expect(respondToInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+    expect(inv.status).toBe("PENDING");
+  });
+
+  it("respondToInvitation_foreignAnsweredInvite_throwsNotFoundNotNotPending", async () => {
+    const inv = invite({ status: "ACCEPTED" });
+
+    await expect(respondToInvitation(99, inv.id, false)).rejects.toThrow("INVITATION_NOT_FOUND");
+  });
+
+  it("respondToInvitation_foreignRequestNonManager_throwsNotFound", async () => {
+    const inv = invite({ kind: "REQUEST" });
+
+    await expect(respondToInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+    expect(inv.status).toBe("PENDING");
+  });
+
+  it("respondToInvitation_ownAnsweredInvite_throwsNotPending", async () => {
+    const inv = invite({ status: "DECLINED" });
+
+    await expect(respondToInvitation(42, inv.id, true)).rejects.toThrow("INVITATION_NOT_PENDING");
+  });
+
+  it("cancelInvitation_foreignAnsweredInvite_throwsNotFound", async () => {
+    const inv = invite({ status: "ACCEPTED" });
+
+    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
   });
 });
 

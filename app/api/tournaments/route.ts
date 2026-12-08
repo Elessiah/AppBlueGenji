@@ -2,7 +2,7 @@
 import { failureReason } from "@/lib/server/failure-reason";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/server/auth";
-import { enforceRateLimit, TOURNAMENT_READ_RULE } from "@/lib/server/api-guard";
+import { enforceRateLimit, STAFF_WRITE_RULE, TOURNAMENT_READ_RULE } from "@/lib/server/api-guard";
 import { fail, ok } from "@/lib/server/http";
 import { createTournament, listTournamentBuckets } from "@/lib/server/tournaments-service";
 import { can } from "@/lib/shared/permissions";
@@ -107,6 +107,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   try {

@@ -55,7 +55,7 @@ describe("GET /api/landing/sponsors", () => {
     }];
     jest.mocked(service.listSponsors).mockResolvedValue(sponsors);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ sponsors });
   });

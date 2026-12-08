@@ -16,12 +16,14 @@ describe("registre T19", () => {
     expect(PROCESSING_ACTIVITIES_EN.find((activity) => activity.ref === "T19")?.name).toBe("Detailed audience statistics");
   });
 
-  it("register_t19Retention_thirteenMonthsAndSaltErasedNextDay", () => {
+  it("register_t19Retention_thirteenMonthsAndSaltForgottenNextDay", () => {
     const retention = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T19")?.retention.join(" | ") ?? "";
 
     expect(retention).toContain("13 mois");
-    expect(retention).toContain("Sel du jour : en base le temps de la journée");
-    expect(retention).toContain("effacé le lendemain");
+    // Le sel ne vit plus qu'en mémoire (audit PQ m17) : ni base ni sauvegarde.
+    expect(retention).toContain("Sel du jour : en mémoire seulement");
+    expect(retention).toContain("oublié le lendemain");
+    expect(retention).toContain("jamais en base, dans un journal ni dans une copie de sauvegarde");
     expect(retention).toContain("deux minutes au plus");
   });
 
@@ -34,9 +36,9 @@ describe("registre T19", () => {
 describe("historique des changements", () => {
   it("privacyChanges_statsEntry_followedByPhashEntryAndDated", () => {
     // Suivie de l'empreinte perceptuelle des avatars bloqués (EF-72), de « Tester mes MP », des rôles de plateforme et de la vue joueur.
-    expect(PRIVACY_CHANGES.at(-18)?.id).toBe(ENTRY_ID);
-    expect(PRIVACY_CHANGES.at(-18)?.publishedAt).toBe("2026-11-18");
-    expect(PRIVACY_CHANGES.at(-18)?.links?.map((link) => link.href)).toEqual(["/rgpd#audience-detaillee", "/rgpd#audience"]);
+    expect(PRIVACY_CHANGES.at(-19)?.id).toBe(ENTRY_ID);
+    expect(PRIVACY_CHANGES.at(-19)?.publishedAt).toBe("2026-11-18");
+    expect(PRIVACY_CHANGES.at(-19)?.links?.map((link) => link.href)).toEqual(["/rgpd#audience-detaillee", "/rgpd#audience"]);
   });
 
   it("privacyChanges_statsEntry_hasEnglish", () => {

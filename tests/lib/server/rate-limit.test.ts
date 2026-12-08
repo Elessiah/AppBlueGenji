@@ -362,3 +362,28 @@ describe("rate-limit — seau qui oublie (`overflow: \"evict\"`)", () => {
     expect(checkRateLimit(EVICT, "d", 10).allowed).toBe(true);
   });
 });
+
+describe("rate-limit — débordement par défaut (audit PQ m8)", () => {
+  // Sans `overflow`, un magasin plein oubliait **toutes** les clés : un
+  // attaquant qui fabriquait assez de clés neuves remettait à zéro le compteur
+  // de tout le monde, le sien compris.
+  const DEFAULT: RateLimitRule = { name: "test-default-overflow", limit: 2, windowMs: 60_000, maxKeys: 3 };
+
+  it("chargeRateLimit_defaultOverflowBucketFull_admitsNewKey", () => {
+    for (const key of ["a", "b", "c"]) chargeRateLimit(DEFAULT, key, 0);
+
+    expect(chargeRateLimit(DEFAULT, "d", 10).allowed).toBe(true);
+  });
+
+  it("chargeRateLimit_defaultOverflowBucketFull_keepsOtherKeysCounters", () => {
+    chargeRateLimit(DEFAULT, "a", 0);
+    chargeRateLimit(DEFAULT, "b", 1);
+    chargeRateLimit(DEFAULT, "b", 1);
+    chargeRateLimit(DEFAULT, "c", 2);
+
+    chargeRateLimit(DEFAULT, "d", 10);
+
+    expect(checkRateLimit(DEFAULT, "a", 10).remaining).toBe(2);
+    expect(checkRateLimit(DEFAULT, "b", 10).allowed).toBe(false);
+  });
+});

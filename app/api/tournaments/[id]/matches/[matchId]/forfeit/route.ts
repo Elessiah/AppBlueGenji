@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/server/auth";
 import { fail, ok } from "@/lib/server/http";
 import { canActOnTournament } from "@/lib/server/tournaments/write-visibility";
 import { forfeitOwnMatch } from "@/lib/server/tournaments-service";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Forfait d'un engagé sur **sa** manche (`lib/server/tournaments/player-forfeit.ts`).
@@ -13,6 +14,8 @@ import { forfeitOwnMatch } from "@/lib/server/tournaments-service";
 export async function POST(_req: Request, context: { params: Promise<{ id: string; matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id, matchId: rawMatchId } = await context.params;
   const tournamentId = Number(id);

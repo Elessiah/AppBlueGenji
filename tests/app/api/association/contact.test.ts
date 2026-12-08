@@ -32,7 +32,7 @@ describe("GET /api/association/contact", () => {
 
   it("returns the contact info without auth, email encoded", async () => {
     jest.mocked(service.getContactInfo).mockResolvedValue(CONTACT);
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { contact: { emailEncoded: string } };
     expect(body).toEqual({

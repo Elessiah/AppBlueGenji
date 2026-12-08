@@ -13,6 +13,7 @@ import {
   peekRateLimit,
   requestClientIp,
   reserveRateLimit,
+  throttleNetwork,
 } from "@/lib/server/api-guard";
 import { checkRateLimit, resetRateLimit, type RateLimitRule, type TokenBucketRule } from "@/lib/server/rate-limit";
 
@@ -344,5 +345,36 @@ describe("reserveRateLimit", () => {
 
   it("reserveRateLimit_anonymous_neitherCappedNorCounted", () => {
     for (let i = 0; i < RULE.limit + 1; i += 1) expect(reserveRateLimit(RULE, null).refused).toBeNull();
+  });
+});
+
+describe("throttleNetwork (audit PQ m9)", () => {
+  const NET: RateLimitRule = { name: "guard-network-test", limit: 1, windowMs: 60_000 };
+  const from = (ip: string) => new Request("https://bluegenji.test/api/landing/sponsors", { headers: { "x-forwarded-for": ip } });
+
+  it("throttleNetwork_underLimit_returnsNull", () => {
+    expect(throttleNetwork(NET, from("203.0.113.7"))).toBeNull();
+  });
+
+  it("throttleNetwork_overLimit_returns429WithRetryAfter", async () => {
+    throttleNetwork(NET, from("203.0.113.7"));
+
+    const refused = throttleNetwork(NET, from("203.0.113.7"));
+
+    expect(refused?.status).toBe(429);
+    expect(refused?.headers.get("Retry-After")).toBe("60");
+    await expect(refused?.json()).resolves.toEqual({ error: "TOO_MANY_REQUESTS" });
+  });
+
+  it("throttleNetwork_sameIpv6Slash64_sharesCounter", () => {
+    throttleNetwork(NET, from("2001:db8:1:2::1"));
+
+    expect(throttleNetwork(NET, from("2001:db8:1:2::ffff"))?.status).toBe(429);
+  });
+
+  it("throttleNetwork_otherNetwork_keepsOwnCounter", () => {
+    throttleNetwork(NET, from("203.0.113.7"));
+
+    expect(throttleNetwork(NET, from("198.51.100.4"))).toBeNull();
   });
 });

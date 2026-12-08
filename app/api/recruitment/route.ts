@@ -6,8 +6,12 @@ import { can } from "@/lib/shared/permissions";
 import { recruitmentAdInputFromBody } from "@/lib/shared/recruitment";
 import { readJsonObject } from "@/lib/server/request-body";
 import { runOnceForBody } from "@/lib/server/idempotency";
+import { enforceRateLimit, LANDING_READ_RULE, STAFF_WRITE_RULE, throttleNetwork } from "@/lib/server/api-guard";
 
-export async function GET() {
+export async function GET(req: Request) {
+  // Lecture publique de la vitrine, par réseau (`LANDING_READ_RULE`).
+  const throttled = throttleNetwork(LANDING_READ_RULE, req);
+  if (throttled) return throttled;
   const user = await getCurrentUser().catch(() => null);
   try {
     // Les gestionnaires du recrutement voient aussi les annonces inactives (brouillons).
@@ -22,6 +26,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "recruitment")) return fail("FORBIDDEN", 403);
 
   // Corps illisible, trop lourd (413), non JSON (415), ou JSON qui n'est pas un objet.

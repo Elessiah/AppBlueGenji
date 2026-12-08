@@ -4,6 +4,7 @@ import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 import { publishStaffAction } from "@/lib/server/staff-audit";
 import { cancelTournamentForfeit } from "@/lib/server/tournaments/forfeit-cancellation";
 import { formatForfeitCancelledLog } from "@/lib/shared/bot-logs";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 function readId(raw: string): number | null {
   const value = Number(raw);
@@ -26,6 +27,8 @@ export async function DELETE(
 ) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (user.isAdmin !== true) return fail("FORBIDDEN", 403);
 
   const { id, teamId: rawTeamId } = await context.params;

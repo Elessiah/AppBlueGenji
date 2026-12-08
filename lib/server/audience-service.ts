@@ -3,26 +3,29 @@
  *
  * Règles (`docs/features/AUDIENCE_MEASUREMENT.md`, registre T19) :
  *
- * - **Sel du jour, effacé une fois le jour replié.** {@link dailySalt} tire
- *   32 octets au hasard au premier signalement d'un jour (heure de Paris) et
- *   les garde dans `bg_audience_salts` : un redémarrage du site reprend le même
- *   sel, et un visiteur ne compte pas deux fois. Chaque page vue prend le sel
- *   de **son** jour (une page ouverte à 23 h 58 et reçue à 0 h 02 garde celui
- *   de la veille), et la suite d'une lecture celui du jour où sa page s'est
- *   ouverte. Le jour replié, son sel est effacé (base et mémoire de chaque
- *   processus, onze minutes plus tard au plus) et ses
- *   entrées tardives sont écartées : une empreinte d'un jour passé ne se
- *   recalcule plus, même par l'association. L'entretien attend les
- *   signalements en cours avant de replier : aucun n'écrit dans un jour clos.
+ * - **Sel du jour, en mémoire seulement, oublié une fois le jour replié.**
+ *   {@link dailySalt} tire 32 octets au hasard au premier signalement d'un jour
+ *   (heure de Paris) et ne les garde **que dans la mémoire du processus**
+ *   (audit PQ m17) : jamais en base, donc jamais dans une sauvegarde à côté des
+ *   empreintes qu'il a produites — une sauvegarde déchiffrée ne permet plus
+ *   d'essayer, hors ligne, adresse IPv4 × navigateur pour relier une personne
+ *   à ses pages vues du jour. Prix accepté : un redémarrage du site en cours de
+ *   journée tire un sel neuf, et un visiteur revenu après compte deux fois ce
+ *   jour-là. Chaque page vue prend le sel de **son** jour (une page ouverte à
+ *   23 h 58 et reçue à 0 h 02 garde celui de la veille), et la suite d'une
+ *   lecture celui du jour où sa page s'est ouverte. Le jour replié, son sel
+ *   est oublié (onze minutes plus tard au plus) et ses entrées tardives sont
+ *   écartées : une empreinte d'un jour passé ne se recalcule plus, même par
+ *   l'association. L'entretien attend les signalements en cours avant de
+ *   replier : aucun n'écrit dans un jour clos.
  * - **Aucune adresse IP gardée.** L'IP sert au HMAC, à l'instant, puis au seul
  *   plafonds de débit (`throttleAudienceRequest`, `admitAudienceViews`, en mémoire, deux minutes au plus) ;
  *   la file d'écriture ne porte que l'empreinte.
  * - **Écritures groupées.** Les pages vues attendent en mémoire (au plus
  *   {@link FLUSH_DELAY_MS} ms ou {@link FLUSH_SIZE} lignes) puis partent en un
- *   seul `INSERT` : un signalement n'attend la base que pour lire le sel du
- *   jour, une fois par jour et par processus.
+ *   seul `INSERT` : un signalement n'attend jamais la base.
  * - **Repli** des jours révolus (une fois la marge {@link ROLLUP_GRACE_MINUTES}
- *   passée après minuit), effacement de leur sel, puis **purge** du détail
+ *   passée après minuit), oubli de leur sel, puis **purge** du détail
  *   au-delà de `AUDIENCE_RAW_RETENTION_MONTHS` mois ; entraînés par le trafic
  *   (au plus toutes les {@link MAINTENANCE_INTERVAL_MS} ms), la page et
  *   l'horloge du serveur ({@link startAudienceMaintenanceClock}).
@@ -78,16 +81,13 @@ export const ROLLUP_GRACE_MINUTES = 75;
 export const MAINTENANCE_INTERVAL_MS = 10 * 60 * 1000;
 /** Durée de vie de la lecture mise en cache pour la page. */
 export const STATS_CACHE_MS = 10 * 60 * 1000;
-/** Délai avant de relire un sel dont la lecture a échoué (base en panne). */
-export const SALT_RETRY_MS = 30_000;
-/** Une lecture de sel sans réponse passé ce délai échoue (puis {@link SALT_RETRY_MS}) : rien ne l'attend sans fin. */
-export const SALT_READ_TIMEOUT_MS = 10_000;
 /**
  * L'entretien attend au plus ce délai les signalements en cours avant de
- * replier : la lecture de sel la plus longue ({@link SALT_READ_TIMEOUT_MS}) et
- * une marge, pour qu'un signalement en cours finisse avant le repli.
+ * replier, pour qu'un signalement en cours finisse avant le repli. Le sel ne
+ * se lit plus en base (audit PQ m17) : un signalement ne fait que calculer ;
+ * le délai, inchangé, ne borne plus qu'un processus saturé.
  */
-export const RECORDING_WAIT_MS = SALT_READ_TIMEOUT_MS + 5_000;
+export const RECORDING_WAIT_MS = 15_000;
 /**
  * Durée maximale d'un passage d'entretien : une étape qui ne répond plus (base
  * figée, connexion à moitié ouverte) ne bloque pas les passages suivants, qui
@@ -115,7 +115,7 @@ interface PendingRow {
  * replierait un jour sans attendre ni vider leurs pages vues.
  */
 interface AudienceState {
-  /** Sels lus ou tirés, par jour : la veille tant qu'elle n'est pas repliée, et le jour. */
+  /** Sels tirés, par jour, en mémoire seulement : la veille tant qu'elle n'est pas repliée, et le jour. */
   salts: Map<string, Promise<Buffer>>;
   /** Balayage des sels en mémoire, actif tant qu'il en reste : un processus sans trafic les oublie aussi. */
   saltSweep: ReturnType<typeof setInterval> | null;
@@ -149,7 +149,7 @@ interface AudienceState {
   statsGeneration: number;
 }
 
-type MaintenanceStep = "rollup" | "salts" | "purge";
+type MaintenanceStep = "rollup" | "purge";
 
 const audienceGlobal = globalThis as typeof globalThis & { __bgAudienceState?: AudienceState };
 
@@ -194,76 +194,27 @@ export function sharedAudienceState(): AudienceState {
 /** État partagé par toutes les copies du module (voir {@link AudienceState}). */
 const S: AudienceState = sharedAudienceState();
 
-interface SaltRow extends RowDataPacket {
-  salt: Buffer;
-}
-
-async function loadSalt(day: string, clock: () => Date): Promise<Buffer> {
-  const db = await getDatabase();
-  // Le premier signalement du jour tire le sel ; un signalement concurrent, ou
-  // le site redémarré, relit celui qui est en base. Jamais pour un jour déjà
-  // replié (une lecture lente qui finit après l'entretien, ou un autre
-  // processus) ni pour un jour clos (repli raté) : son sel est effacé et doit
-  // le rester — un sel neuf ferait de ses visiteurs tardifs des visiteurs de plus.
-  if (day > lastRollableDay(clock())) await db.execute(
-    `INSERT IGNORE INTO bg_audience_salts (day, salt)
-       SELECT ?, ? FROM DUAL
-        WHERE NOT EXISTS (SELECT 1 FROM bg_audience_days WHERE day >= ?)`,
-    [day, randomBytes(32), day],
-  );
-  const [rows] = await db.execute<SaltRow[]>(`SELECT salt FROM bg_audience_salts WHERE day = ?`, [day]);
-  const value = rows[0]?.salt;
-  if (!Buffer.isBuffer(value) || value.length !== 32) throw new Error("audience salt unreadable");
-  return value;
-}
-
 /**
- * Sel du jour `day` : tiré au hasard la première fois, gardé en base jusqu'au
- * repli du jour, puis effacé (voir {@link forgetSalts}).
+ * Sel du jour `day` : 32 octets tirés au hasard la première fois, gardés en
+ * mémoire jusqu'au repli du jour, puis oubliés (voir {@link forgetSalts}) —
+ * jamais écrits en base (audit PQ m17).
  *
- * @param now Instant du signalement ; l'horloge de la lecture en part et
- * avance avec le temps écoulé depuis l'appel.
+ * Refusé pour un jour clos à `now` ou déjà replié par ce processus : son sel
+ * est oublié et doit le rester — un sel neuf ferait de ses visiteurs tardifs
+ * des visiteurs de plus.
+ *
+ * @param now Instant du signalement.
  */
 export function dailySalt(day: string, now: Date = new Date()): Promise<Buffer> {
+  if (day <= lastRollableDay(now) || (S.rolledThrough !== null && day <= S.rolledThrough)) {
+    return Promise.reject(new Error("audience day closed"));
+  }
   const known = S.salts.get(day);
   if (known) return known;
-  const started = Date.now();
-  const clock = () => new Date(now.getTime() + Math.max(0, Date.now() - started));
-  const load = loadSalt(day, clock);
-  // Une lecture abandonnée (délai dépassé) peut encore écrire le sel après
-  // l'entretien qui l'a effacé : celui d'un jour clos à sa fin est effacé aussitôt.
-  load.then(
-    () => forgetSaltIfClosed(day, clock()),
-    () => undefined,
-  );
-  const value = withTimeout(load, SALT_READ_TIMEOUT_MS, "audience salt read timed out");
+  const value = Promise.resolve(randomBytes(32));
   S.salts.set(day, value);
   startSaltSweep();
-  // Une lecture ratée reste en échec SALT_RETRY_MS ms (une ligne au journal,
-  // pas une requête par signalement), puis le signalement suivant réessaie.
-  value.catch((error: unknown) => {
-    console.error(`[audience] Sel du ${day} illisible : pages vues de ce jour écartées.`, failureReason(error));
-    const retry = setTimeout(() => {
-      if (S.salts.get(day) === value) S.salts.delete(day);
-    }, SALT_RETRY_MS);
-    retry.unref?.();
-  });
   return value;
-}
-
-/**
- * Efface les sels des jours clos à `at` ({@link forgetSalts}) si `day` en
- * est : rattrape une écriture de sel finie après l'entretien. Jamais levé
- * (une erreur est journalisée).
- */
-async function forgetSaltIfClosed(day: string, at: Date): Promise<void> {
-  const closed = lastRollableDay(at);
-  if (day > closed) return;
-  try {
-    await forgetSalts(closed);
-  } catch (error) {
-    console.error(`[audience] Sel du ${day} (jour clos) non effacé.`, failureReason(error));
-  }
 }
 
 /** `promise`, ou un échec `message` passé `ms` ms. */
@@ -307,10 +258,8 @@ export async function audienceVisitorKey(day: string, ip: string | null, userAge
   return createHmac("sha256", salt).update(visitorIdentitySource({ ip: audienceNetworkKey(ip), userAgent })).digest("hex");
 }
 
-/** Efface les sels des jours repliés (`day <= until`), en base puis en mémoire. */
-export async function forgetSalts(until: string): Promise<void> {
-  const db = await getDatabase();
-  await db.execute(`DELETE FROM bg_audience_salts WHERE day <= ?`, [until]);
+/** Oublie les sels des jours repliés (`day <= until`) : ils ne vivent qu'en mémoire, l'oubli ne peut pas échouer. */
+export function forgetSalts(until: string): void {
   dropClosedSalts(until);
 }
 
@@ -378,7 +327,7 @@ async function recordViews(input: AudienceRecordInput): Promise<number> {
     if (result.status === "fulfilled") keys.set(days[index], result.value);
   });
   // L'entretien attend ce signalement avant de replier, puis vide la file : un
-  // jour devenu clos pendant la lecture des sels est encore compté. Seul un
+  // jour devenu clos pendant le calcul des empreintes est encore compté. Seul un
   // jour que l'entretien a déjà commencé à replier (attente dépassée) est écarté.
   // File à moitié pleine (base lente, rafale d'un client) : chaque envoi n'y
   // ajoute plus qu'une ligne, pour qu'un seul client ne prenne pas toute la
@@ -564,11 +513,10 @@ type StepOutcome = { ok: true } | { ok: false; error: unknown };
  * Journalise l'échec d'une étape de l'entretien au premier passage qui échoue,
  * puis plus jusqu'à ce qu'elle réussisse de nouveau : une base en panne (ou
  * absente, comme en intégration continue) ne remplit pas le journal toutes les
- * dix minutes. Un succès réarme l'alerte. Le repli et l'effacement des sels se
- * journalisent de nouveau chaque fois que la panne atteint un jour de plus
- * (`until`) : le journal nomme toujours le dernier jour concerné — un sel
- * resté en base contredit les textes, et un jour jamais replié finit purgé au
- * bout de la conservation du détail (la purge ne l'attend pas), il doit se voir.
+ * dix minutes. Un succès réarme l'alerte. Le repli se journalise de nouveau
+ * chaque fois que la panne atteint un jour de plus (`until`) : le journal nomme
+ * toujours le dernier jour concerné — un jour jamais replié finit purgé au bout
+ * de la conservation du détail (la purge ne l'attend pas), il doit se voir.
  */
 function reportStep(step: MaintenanceStep, outcome: StepOutcome, until = ""): void {
   if (outcome.ok) {
@@ -578,12 +526,11 @@ function reportStep(step: MaintenanceStep, outcome: StepOutcome, until = ""): vo
   if (S.failing.get(step) === until) return;
   S.failing.set(step, until);
   if (step === "rollup") console.error(`[audience] Repli des jours clos impossible (jusqu'au ${until}).`, failureReason(outcome.error));
-  else if (step === "salts") console.error(`[audience] Sels jusqu'au ${until} non effacés.`, failureReason(outcome.error));
   else console.error("[audience] Purge du détail impossible.", failureReason(outcome.error));
 }
 
 /**
- * Repli, effacement des sels des jours repliés, puis purge (attendus : tests, et
+ * Repli, oubli des sels des jours repliés (en mémoire), puis purge (attendus : tests, et
  * `maintainAudience`). Chaque étape ratée est journalisée ({@link reportStep}),
  * puis la première erreur est levée.
  */
@@ -624,7 +571,7 @@ async function runMaintenanceSteps(now: Date): Promise<{ error: unknown } | null
     // Repli raté : ces jours se replieront plus tard (le repli lit l'empreinte
     // gardée, jamais le sel). Un signalement attardé qui tient déjà leur sel
     // y ajoute encore ses lignes ; sans lui, plus aucun sel neuf n'est tiré
-    // pour un jour clos (`loadSalt`) : ses lignes sont écartées. Les jours déjà
+    // pour un jour clos (`dailySalt`) : ses lignes sont écartées. Les jours déjà
     // validés avant l'échec restent clos.
     const kept: string | null = lastRolled;
     S.rolledThrough = previous !== null && (kept === null || previous >= kept) ? previous : kept;
@@ -633,7 +580,8 @@ async function runMaintenanceSteps(now: Date): Promise<{ error: unknown } | null
   // Un jour clos n'a plus besoin de son sel, même si son repli a échoué : ses
   // entrées tardives sont écartées. La purge du détail ne dépend pas non plus
   // du repli : ni le sel ni le détail ne restent au-delà des durées annoncées.
-  const [salted, purged] = await Promise.allSettled([forgetSalts(until), purgeAudienceViews(now)]);
+  forgetSalts(until);
+  const [purged] = await Promise.allSettled([purgeAudienceViews(now)]);
   // Un jour replié, même suivi d'un échec, change les chiffres : le cache tombe.
   // De même quand un autre processus a replié (verrou tenu ailleurs) : le
   // dernier jour replié en base a changé depuis le passage précédent.
@@ -642,13 +590,10 @@ async function runMaintenanceSteps(now: Date): Promise<{ error: unknown } | null
     S.statsCache = null;
     S.statsGeneration += 1;
   }
-  // Chaque échec du nettoyage se journalise (une fois, puis à chaque jour de
-  // plus), même quand le repli a échoué aussi : un sel resté en base contredit
-  // ce que disent les textes, il doit se voir.
-  reportStep("salts", salted.status === "rejected" ? { ok: false, error: salted.reason } : { ok: true }, until);
+  // L'échec de la purge se journalise (une fois), même quand le repli a échoué
+  // aussi : du détail gardé au-delà de sa durée contredirait les textes.
   reportStep("purge", purged.status === "rejected" ? { ok: false, error: purged.reason } : { ok: true });
   if (failure) return failure;
-  if (salted.status === "rejected") return { error: salted.reason };
   if (purged.status === "rejected") return { error: purged.reason };
   return null;
 }

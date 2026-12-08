@@ -5,6 +5,7 @@ import { INVALID_LOCALE, recordAccountLocale } from "@/lib/server/users/account-
 import { ACCOUNT_DELETED_ERROR } from "@/lib/shared/account-deletion";
 import { isLocale } from "@/lib/shared/locales";
 import { failureReason } from "@/lib/server/failure-reason";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Choix explicite de la langue du compte, depuis « Mon profil » (lot 9-3) :
@@ -15,6 +16,8 @@ import { failureReason } from "@/lib/server/failure-reason";
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   let locale: unknown;
   try {

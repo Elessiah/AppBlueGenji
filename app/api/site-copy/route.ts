@@ -3,12 +3,16 @@ import { fail, ok } from "@/lib/server/http";
 import { getSiteCopyBundle, resetSiteCopy, setSiteCopy } from "@/lib/server/site-copy-service";
 import { can } from "@/lib/shared/permissions";
 import { readJsonBody } from "@/lib/server/request-body";
+import { enforceRateLimit, LANDING_READ_RULE, STAFF_WRITE_RULE, throttleNetwork } from "@/lib/server/api-guard";
 
 /**
  * Textes du site vitrine (défauts compris), en français (`copy`) et en anglais
  * (`copyEn`). Lecture publique : ce sont les textes de la page.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  // Lecture publique de la vitrine, par réseau (`LANDING_READ_RULE`).
+  const throttled = throttleNetwork(LANDING_READ_RULE, req);
+  if (throttled) return throttled;
   const bundle = await getSiteCopyBundle();
   return ok({ copy: bundle.fr, copyEn: bundle.en });
 }
@@ -20,6 +24,8 @@ export async function GET() {
 export async function PATCH(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "showcase")) return fail("FORBIDDEN", 403);
 
   let body: { key?: unknown; value?: unknown; valueEn?: unknown };
@@ -45,6 +51,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "showcase")) return fail("FORBIDDEN", 403);
 
   const key = new URL(req.url).searchParams.get("key");

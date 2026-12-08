@@ -87,6 +87,38 @@ describe("encryptPushPayload", () => {
   });
 });
 
+/**
+ * Vecteur de l'annexe A de la RFC 8291 (« When I grow up, I want to be a
+ * watermelon ») : clés, sel et secret fixés, le corps chiffré doit être celui
+ * de la RFC à l'octet près — un test aller-retour seul ne verrait pas une
+ * erreur commise à l'identique au chiffrement et au déchiffrement.
+ */
+describe("encryptPushPayload — vecteur RFC 8291", () => {
+  const RFC_8291 = {
+    plaintext: "When I grow up, I want to be a watermelon",
+    asPrivate: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+    asPublic: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+    uaPublic: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+    salt: "DGv6ra1nlYgDCS1FRnbzlw",
+    auth: "BTBZMqHH6r4Tts7J_aSIgg",
+    body:
+      "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+  };
+
+  it("encryptPushPayload_rfc8291AppendixA_matchesExpectedBody", () => {
+    const ephemeral = crypto.createECDH("prime256v1");
+    ephemeral.setPrivateKey(Buffer.from(RFC_8291.asPrivate, "base64url"));
+    expect(ephemeral.getPublicKey().toString("base64url")).toBe(RFC_8291.asPublic);
+
+    const body = encryptPushPayload({ p256dh: RFC_8291.uaPublic, auth: RFC_8291.auth }, RFC_8291.plaintext, {
+      ephemeral,
+      salt: Buffer.from(RFC_8291.salt, "base64url"),
+    });
+
+    expect(body.toString("base64url")).toBe(RFC_8291.body);
+  });
+});
+
 describe("VAPID", () => {
   it("signe un jeton ES256 que la clé publique vérifie, pour l'origine du service", () => {
     const cfg = config();

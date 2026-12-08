@@ -386,6 +386,12 @@ export async function requestToJoinTeam(userId: number, teamId: number): Promise
  * Répond à une invitation/demande en attente.
  * - INVITE : seul le joueur invité (user_id) peut répondre.
  * - REQUEST : seule la gestion de l'équipe peut répondre.
+ *
+ * **Le droit d'abord, l'état ensuite** : une invitation qui ne concerne pas
+ * l'appelant est `INVITATION_NOT_FOUND`, comme un identifiant absent — sans
+ * quoi un compte quelconque lisait, en parcourant les identifiants (suite
+ * croissante), lesquels existent et lesquels sont encore en attente
+ * (404 / 409 / 403, audit PQ m13).
  */
 export async function respondToInvitation(
   actingUserId: number,
@@ -408,16 +414,16 @@ export async function respondToInvitation(
   );
   if (rows.length === 0) throw new Error("INVITATION_NOT_FOUND");
   const inv = rows[0];
-  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
 
-  if (inv.kind === "INVITE") {
-    if (Number(inv.user_id) !== actingUserId) throw new Error("FORBIDDEN");
-  } else {
-    if (!(await userCanManageTeam(Number(inv.team_id), actingUserId))) throw new Error("FORBIDDEN");
-    // Faire entrer quelqu'un dans l'équipe est un geste de gestion ; refuser
-    // une demande ne l'est pas — on ne bloque pas un « non ».
-    if (accept) await assertTermsAccepted(actingUserId);
-  }
+  const concerned =
+    inv.kind === "INVITE"
+      ? Number(inv.user_id) === actingUserId
+      : await userCanManageTeam(Number(inv.team_id), actingUserId);
+  if (!concerned) throw new Error("INVITATION_NOT_FOUND");
+  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
+  // Faire entrer quelqu'un dans l'équipe est un geste de gestion ; refuser
+  // une demande ne l'est pas — on ne bloque pas un « non ».
+  if (inv.kind === "REQUEST" && accept) await assertTermsAccepted(actingUserId);
 
   if (!accept) {
     // Conditionné à `PENDING`, comme l'acceptation et le retrait : un refus
@@ -565,19 +571,21 @@ export async function cancelInvitation(
   );
   if (rows.length === 0) throw new Error("INVITATION_NOT_FOUND");
   const inv = rows[0];
-  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
 
+  // Le droit d'abord (voir `respondToInvitation`) : une invitation d'un autre
+  // est introuvable, quel que soit son état.
   if (inv.kind === "INVITE") {
     const teamId = Number(inv.team_id);
     if (
       !(await userCanManageTeam(teamId, actingUserId)) &&
       !(await ghostAdminOverride(teamId, viewerManagesGhostTeams))
     ) {
-      throw new Error("FORBIDDEN");
+      throw new Error("INVITATION_NOT_FOUND");
     }
   } else if (Number(inv.user_id) !== actingUserId) {
-    throw new Error("FORBIDDEN");
+    throw new Error("INVITATION_NOT_FOUND");
   }
+  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
 
   const [res] = await db.execute<ResultSetHeader>(
     `UPDATE bg_team_invitations

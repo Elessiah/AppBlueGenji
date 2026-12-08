@@ -245,7 +245,10 @@
   "account": {
     "export": "Export my data",
     "delete": "Delete my account",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "exporting": "Exporting…",
+    "exportTooMany": "Three exports per hour at most. Try again in a while.",
+    "exportFailed": "Your data export couldn't be prepared. Try again in a moment."
   },
   "deletion": {
     "question": "Delete your account?",
@@ -284,6 +287,7 @@
       "ACCOUNT_STILL_REFERENCED": "Your account was linked to a tournament or a team during the deletion. Try again: it will then be anonymized rather than erased.",
       "LAST_ADMIN_ACCOUNT": "You are the last administrator: appoint another administrator before deleting your account.",
       "ACCOUNT_DELETION_PLAN_CHANGED": "What the deletion would remove has just changed: read the updated confirmation before confirming.",
+      "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
       "fallback": "Account deletion failed. Try again in a moment.",
       "sessionGone": "Your session has ended: either your account has just been deleted, or your session expired. The page is reloading. If your deletion request was recorded, logging in again within {days} days lets you reactivate your account; otherwise, log in again to restart it."
     }
@@ -304,7 +308,8 @@
     },
     "shared": {
       "UNAUTHORIZED": "Your session has expired. Log in again.",
-      "PROFILE_NOT_FOUND": "Your account can't be found. Log in again."
+      "PROFILE_NOT_FOUND": "Your account can't be found. Log in again.",
+      "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again."
     },
     "saveFallback": "Saving failed. Try again in a moment.",
     "loadFallback": "Couldn't load your profile. Try again in a moment.",
@@ -416,7 +421,8 @@
       "PROFILE_NOT_FOUND": "Your account can't be found. Log in again.",
       "UNAUTHORIZED": "Log in again to manage your apps.",
       "SESSIONS_READ_FAILED": "Your other sessions couldn't be counted. Try again in a moment.",
-      "SESSIONS_REVOKE_FAILED": "Your other sessions couldn't be closed. Try again in a moment."
+      "SESSIONS_REVOKE_FAILED": "Your other sessions couldn't be closed. Try again in a moment.",
+      "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again."
     },
     "fallback": "The operation failed. Try again in a moment.",
     "success": {

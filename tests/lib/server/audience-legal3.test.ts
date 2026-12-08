@@ -127,22 +127,11 @@ describe("startAudienceMaintenanceClock — cadence", () => {
     await jest.advanceTimersByTimeAsync(MAINTENANCE_INTERVAL_MS + MAINTENANCE_CLOCK_TICK_MS - 1);
     await settle();
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")).toHaveLength(2);
+    expect(calls(execute, "DELETE FROM bg_audience_views")).toHaveLength(2);
   });
 });
 
 describe("journal de l'entretien", () => {
-  it("maintainAudience_saltDeleteFails_logsOnce", async () => {
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockDb(database(["DELETE FROM bg_audience_salts"]));
-
-    maintainAudience(NOON);
-    await settle();
-
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(errorSpy).toHaveBeenCalledWith("[audience] Sels jusqu'au 2026-11-15 non effacés.", expect.anything());
-  });
-
   it("runMaintenance_consecutiveFailures_logsFirstOnly", async () => {
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
     mockDb(database(["DELETE FROM bg_audience_views"]));

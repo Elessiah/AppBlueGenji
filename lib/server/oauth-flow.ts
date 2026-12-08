@@ -62,6 +62,9 @@ import {
   type OAuthProvider,
 } from "@/lib/shared/oauth-providers";
 import { isLinkRefusal } from "@/lib/shared/account-connections";
+
+/** Refus de débit d'un rattachement, rendu sur `/profil` (`connection_error`). */
+const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
 import {
   DEFAULT_REDIRECT,
   loginDestination,
@@ -73,6 +76,7 @@ import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { startedOnSitePage } from "@/lib/server/request-origin";
 import { forgetCertificationPromptsAround } from "@/lib/server/tournaments/certification-prompt";
+import { OAUTH_CALLBACK_RULE, OAUTH_START_RULE, throttleNetwork } from "@/lib/server/api-guard";
 
 /** Où retombe un rattachement, réussi ou non. */
 const PROFILE_PATH = "/profil";
@@ -209,6 +213,36 @@ function linkFailure(base: string, provider: OAuthProvider, code: string, locale
 }
 
 /**
+ * Conditions cochées au départ, valables pour un départ prouvé sur une page du
+ * site seulement. La version **en vigueur**, pas un simple « oui » : un onglet
+ * de `/connexion` chargé avant une nouvelle version porte l'ancienne, qu'il a
+ * seule montrée — elle ne vaut pas acceptation de celle-ci. `termsAcceptedNow` :
+ * acceptée **dans la page**, pas relue du navigateur — seule celle-ci met à jour
+ * l'acceptation d'un compte existant (`settleTermsAfterLogin`).
+ */
+function startTerms(req: NextRequest, localeFromPage: boolean): { termsAccepted: boolean; termsAcceptedNow: boolean } {
+  const termsAccepted = localeFromPage && req.nextUrl.searchParams.get(OAUTH_TERMS_PARAM) === String(TERMS_VERSION);
+  const termsAcceptedNow = termsAccepted && req.nextUrl.searchParams.get(OAUTH_TERMS_NOW_PARAM) === "1";
+  return { termsAccepted, termsAcceptedNow };
+}
+
+/**
+ * Plafond par réseau des départs (`OAUTH_START_RULE`), avant toute lecture : le
+ * refus revient sur la page de départ, jamais en JSON dans un onglet de
+ * navigation. `null` : le départ peut continuer.
+ */
+function refuseThrottledStart(
+  req: NextRequest,
+  base: string,
+  provider: OAuthProvider,
+  intent: OAuthIntent,
+  locale: Locale,
+): NextResponse | null {
+  if (!throttleNetwork(OAUTH_START_RULE, req)) return null;
+  return intent === "LINK" ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
+}
+
+/**
  * Départ : pose l'état et envoie le navigateur chez le fournisseur.
  *
  * `intent=link` **exige une session ici**, et non au retour. Les deux contrôles
@@ -232,14 +266,10 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
   // ne choisit ni l'un ni l'autre. Sans preuve, la langue reste telle qu'elle
   // est, et une inscription se voit redemander les conditions (« terms »).
   const localeFromPage = startedOnSitePage(req);
-  // La version **en vigueur**, pas un simple « oui » : un onglet de
-  // `/connexion` chargé avant une nouvelle version porte l'ancienne, qu'il a
-  // seule montrée — elle ne vaut pas acceptation de celle-ci.
-  const termsAccepted =
-    localeFromPage && req.nextUrl.searchParams.get(OAUTH_TERMS_PARAM) === String(TERMS_VERSION);
-  // Acceptée **dans la page**, pas relue du navigateur : seule celle-ci met à
-  // jour l'acceptation d'un compte existant (`settleTermsAfterLogin`).
-  const termsAcceptedNow = termsAccepted && req.nextUrl.searchParams.get(OAUTH_TERMS_NOW_PARAM) === "1";
+  const { termsAccepted, termsAcceptedNow } = startTerms(req, localeFromPage);
+
+  const throttled = refuseThrottledStart(req, base, provider, intent, locale);
+  if (throttled) return throttled;
 
   if (intent === "LINK") {
     const user = await getCurrentUser();
@@ -313,6 +343,12 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   // Langue du départ, relue dans la destination scellée (jamais dans l'URL du
   // rappel, fixée chez le fournisseur) ; sans cookie, le français.
   const locale = sealedReturnLocale(saved?.redirectTo);
+  // Plafond par réseau (`OAUTH_CALLBACK_RULE`) avant l'échange du code chez le
+  // fournisseur, seule requête sortante de la route. Le cookie d'état est déjà
+  // consommé : un retour refusé ne se rejoue pas.
+  if (throttleNetwork(OAUTH_CALLBACK_RULE, req)) {
+    return linking ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
+  }
   if (!code || !state) {
     return linking ? linkFailure(base, provider, "LINK_CANCELLED", locale) : loginFailure(base, provider, "params", locale);
   }

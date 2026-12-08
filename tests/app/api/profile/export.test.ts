@@ -9,6 +9,8 @@ import { exportOwnData } from "@/lib/server/users/data-export";
 import { emptyDeepStats } from "@/lib/shared/stats";
 import type { PersonalDataExport } from "@/lib/shared/types";
 import { authUser } from "../../../helpers/auth-user";
+import { DATA_EXPORT_RULE } from "@/lib/server/api-guard";
+import { resetRateLimit } from "@/lib/server/rate-limit";
 
 const user = authUser({ id: 42 });
 
@@ -72,6 +74,7 @@ function sampleExport(): PersonalDataExport {
 describe("GET /api/profile/export", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetRateLimit();
   });
   afterEach(() => {
     jest.restoreAllMocks();
@@ -121,5 +124,35 @@ describe("GET /api/profile/export", () => {
     const res = await GET();
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "PROFILE_NOT_FOUND" });
+  });
+
+  it("profileExport_atHourlyLimit_stillServes", async () => {
+    // L'export est la route la plus chère qu'un compte puisse appeler : trois
+    // par heure suffisent à qui veut ses données (audit PQ m10).
+    jest.mocked(getCurrentUser).mockResolvedValue(user);
+    jest.mocked(exportOwnData).mockResolvedValue(sampleExport());
+    await GET();
+    await GET();
+
+    const res = await GET();
+
+    expect(DATA_EXPORT_RULE.limit).toBe(3);
+    expect(res.status).toBe(200);
+  });
+
+  it("profileExport_overHourlyLimit_returns429WithoutBuildingExport", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(user);
+    jest.mocked(exportOwnData).mockResolvedValue(sampleExport());
+    await GET();
+    await GET();
+    await GET();
+    jest.mocked(exportOwnData).mockClear();
+
+    const res = await GET();
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).not.toBeNull();
+    expect(await res.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
+    expect(exportOwnData).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { claimGhostTeam } from "@/lib/server/ghost-teams-service";
 import { getUserIdByPseudo } from "@/lib/server/users/roles";
 import { can } from "@/lib/shared/permissions";
 import { readJsonBody } from "@/lib/server/request-body";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * **Propose** une équipe fantôme à un joueur réel. Réservé à la permission
@@ -16,6 +17,8 @@ import { readJsonBody } from "@/lib/server/request-body";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

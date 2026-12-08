@@ -9,6 +9,7 @@ import { can } from "@/lib/shared/permissions";
 import { castOverseer } from "@/lib/shared/live-trigger-owner";
 import { readOptionalJsonObject } from "@/lib/server/request-body";
 import { announceStaffMatchAction, staffActionAuthor } from "@/lib/server/tournaments/staff-action-logs";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 function parseMatchId(raw: string): number | null {
   const matchId = Number(raw);
@@ -142,6 +143,8 @@ async function readMatchLiveBody(req: Request): Promise<MatchLiveBody | Response
 export async function PUT(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { matchId: rawMatchId } = await context.params;
   const matchId = parseMatchId(rawMatchId);
@@ -191,6 +194,8 @@ export async function PUT(req: Request, context: { params: Promise<{ matchId: st
 export async function POST(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { matchId: rawMatchId } = await context.params;
   const matchId = parseMatchId(rawMatchId);

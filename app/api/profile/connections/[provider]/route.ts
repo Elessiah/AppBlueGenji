@@ -15,6 +15,7 @@ import { unlinkOAuthIdentity } from "@/lib/server/account-identities";
 import { serviceErrorCode, failureReason } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
 import { oauthProviderFromSlug } from "@/lib/shared/oauth-providers";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 function statusFor(message: string): number {
   switch (message) {
@@ -35,6 +36,8 @@ export async function DELETE(
 ): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { provider: slug } = await context.params;
   const provider = oauthProviderFromSlug(slug);

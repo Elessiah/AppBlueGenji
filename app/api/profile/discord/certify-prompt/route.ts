@@ -33,6 +33,7 @@ import {
   parseCertifyPromptAction,
   parseCertifyPromptUserId,
 } from "@/lib/shared/discord-certify-prompt";
+import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * `{ prompt }` — le parcours encore offert à cette session, ou `null` (déjà
@@ -42,6 +43,8 @@ import {
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!user.certifyPromptDue) return ok({ prompt: null });
   try {
     return ok({ prompt: await loadDiscordCertifyPrompt(user.id, await currentTokenHash(), { clearStale: false }) });
@@ -54,6 +57,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   let action;
   let shownTo;

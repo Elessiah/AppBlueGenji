@@ -1,9 +1,9 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import {
   ANONYMOUS_PSEUDOS,
   ANONYMOUS_SUFFIX_LENGTH,
   anonymousPseudoSuffix,
-  cryptoRandom,
+  cryptoUniformIndex,
   isLegacyDeletedPseudo,
   pickAnonymousPseudo,
   SUFFIXED_ANONYMOUS_PSEUDO,
@@ -44,28 +44,28 @@ describe("ANONYMOUS_PSEUDOS — la liste", () => {
 });
 
 describe("pickAnonymousPseudo", () => {
-  it("pickAnonymousPseudo_freshDraw_returnsListNameDashSixBase36", () => {
-    expect(pickAnonymousPseudo(fixed(0))).toBe("AlphaFX-000000");
-    expect(pickAnonymousPseudo(fixed(0.9999))).toBe(`${ANONYMOUS_PSEUDOS[999]}-zzzzzz`);
+  it("pickAnonymousPseudo_freshDraw_returnsListNameDashTenBase36", () => {
+    expect(pickAnonymousPseudo(fixed(0))).toBe("AlphaFX-0000000000");
+    expect(pickAnonymousPseudo(fixed(0.9999))).toBe(`${ANONYMOUS_PSEUDOS[999]}-zzzzzzzzzz`);
   });
 
   it("pickAnonymousPseudo_randomReturnsOne_keepsUpperBound", () => {
-    expect(pickAnonymousPseudo(fixed(1))).toBe(`${ANONYMOUS_PSEUDOS[999]}-zzzzzz`);
+    expect(pickAnonymousPseudo(fixed(1))).toBe(`${ANONYMOUS_PSEUDOS[999]}-zzzzzzzzzz`);
   });
 
-  it("pickAnonymousPseudo_sequenceRandom_nameFromFirstDrawSuffixFromNextSix", () => {
-    const values = [0.5, 0, 1 / 36, 2 / 36, 10 / 36, 35 / 36, 0];
+  it("pickAnonymousPseudo_sequenceRandom_nameFromFirstDrawSuffixFromNextTen", () => {
+    const values = [0.5, 0, 1 / 36, 2 / 36, 10 / 36, 35 / 36, 0, 0, 0, 0, 3 / 36];
     let index = 0;
 
-    expect(pickAnonymousPseudo(() => values[index++])).toBe(`${ANONYMOUS_PSEUDOS[500]}-012az0`);
-    expect(index).toBe(7);
+    expect(pickAnonymousPseudo(() => values[index++])).toBe(`${ANONYMOUS_PSEUDOS[500]}-012az00003`);
+    expect(index).toBe(11);
   });
 
   it("pickAnonymousPseudo_defaultRandom_matchesSuffixedPatternAndFitsColumn", () => {
     const picked = pickAnonymousPseudo();
 
     expect(picked).toMatch(SUFFIXED_ANONYMOUS_PSEUDO);
-    expect(ANONYMOUS_PSEUDOS).toContain(picked.slice(0, -7));
+    expect(ANONYMOUS_PSEUDOS).toContain(picked.slice(0, -(ANONYMOUS_SUFFIX_LENGTH + 1)));
     expect(pseudoLength(picked)).toBeLessThanOrEqual(PSEUDO_MAX_LENGTH);
   });
 
@@ -81,27 +81,46 @@ describe("pickAnonymousPseudo", () => {
 });
 
 describe("anonymousPseudoSuffix", () => {
-  it("anonymousPseudoSuffix_defaultRandom_returnsSixBase36Chars", () => {
-    expect(anonymousPseudoSuffix()).toMatch(/^[0-9a-z]{6}$/);
+  it("anonymousPseudoSuffix_defaultRandom_returnsTenBase36Chars", () => {
+    // Audit PQ m15 : dix caractères (≈ 52 bits), six jusque-là (≈ 31 bits).
+    expect(anonymousPseudoSuffix()).toMatch(/^[0-9a-z]{10}$/);
   });
 
   it("anonymousPseudoSuffix_fixedRandom_mapsToAlphabet", () => {
-    expect(anonymousPseudoSuffix(fixed(10 / 36))).toBe("aaaaaa");
+    expect(anonymousPseudoSuffix(fixed(10 / 36))).toBe("aaaaaaaaaa");
   });
 });
 
-describe("cryptoRandom", () => {
-  it("cryptoRandom_called_returnsValueInUnitInterval", () => {
-    const value = cryptoRandom();
+describe("cryptoUniformIndex", () => {
+  it("cryptoUniformIndex_length36_staysInRange", () => {
+    const value = cryptoUniformIndex(36);
 
+    expect(Number.isInteger(value)).toBe(true);
     expect(value).toBeGreaterThanOrEqual(0);
-    expect(value).toBeLessThan(1);
+    expect(value).toBeLessThan(36);
+  });
+
+  it("cryptoUniformIndex_drawAboveLastFullMultiple_rejectsAndRedraws", () => {
+    // 2^32 - 1 tombe dans la queue incomplète (2^32 mod 36 = 4) : il serait
+    // biaisé, le tirage suivant est pris.
+    const draws = [0xffff_ffff, 37];
+    const spy = jest.spyOn(globalThis.crypto, "getRandomValues").mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
+      (array as unknown as Uint32Array)[0] = draws.shift() ?? 0;
+      return array;
+    });
+
+    expect(cryptoUniformIndex(36)).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
   });
 });
 
 describe("SUFFIXED_ANONYMOUS_PSEUDO", () => {
   it.each<[string, boolean]>([
     ["AlphaFX-7f3k2q", true],
+    ["AlphaFX-7f3k2q9x1m", true],
+    ["AlphaFX-7f3k2q9x1", false],
+    ["AlphaFX-7f3k2q9x1mz", false],
     ["AlphaFX", false],
     ["AlphaFX-7f3k2", false],
     ["AlphaFX10001", false],

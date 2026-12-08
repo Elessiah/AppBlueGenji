@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
   emptySiteVisitStats,
+  hashVisitorIdentity,
+  VISITOR_KEY_LABEL,
   visitHashSalt,
   getSiteVisitStats,
   maintainSiteVisitRetention,
@@ -23,6 +25,8 @@ import {
   fakeConnection,
   fakePool,
 } from "../../helpers/sql-double";
+
+import { createHash, createHmac, hkdfSync } from "node:crypto";
 
 jest.mock("@/lib/server/database");
 jest.mock("@/lib/server/bot-integration");
@@ -671,5 +675,30 @@ describe("rollUpExpiredSiteVisits", () => {
     expect(connection.rollback).toHaveBeenCalledTimes(1);
     expect(connection.commit).not.toHaveBeenCalled();
     expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("hashVisitorIdentity (audit PQ m5)", () => {
+  const SALT = "a-visit-hash-salt-of-enough-length-000000";
+  const SOURCE = "ip:203.0.113.7|ua:Mozilla/5.0";
+
+  it("hashVisitorIdentity_anySource_isHmacSha256UnderHkdfSubKey", () => {
+    const key = Buffer.from(hkdfSync("sha256", Buffer.from(SALT), Buffer.alloc(0), Buffer.from(VISITOR_KEY_LABEL), 32));
+
+    expect(hashVisitorIdentity(SALT, SOURCE)).toBe(createHmac("sha256", key).update(SOURCE).digest("hex"));
+  });
+
+  it("hashVisitorIdentity_anySource_differsFromFormerSaltedSha256", () => {
+    const former = createHash("sha256").update(`${SALT}:${SOURCE}`).digest("hex");
+
+    expect(hashVisitorIdentity(SALT, SOURCE)).not.toBe(former);
+  });
+
+  it("hashVisitorIdentity_otherSalt_givesOtherFingerprint", () => {
+    expect(hashVisitorIdentity(SALT, SOURCE)).not.toBe(hashVisitorIdentity(`${SALT}-rotated`, SOURCE));
+  });
+
+  it("hashVisitorIdentity_sameSaltAndSource_isStable", () => {
+    expect(hashVisitorIdentity(SALT, SOURCE)).toBe(hashVisitorIdentity(SALT, SOURCE));
   });
 });

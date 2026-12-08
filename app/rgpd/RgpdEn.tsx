@@ -370,13 +370,16 @@ export function RgpdEn({
           {WEB_ACCESS_LOG_FIELDS_EN}), for its security (<LocaleLink href="/rgpd/registre#t17">register, T17</LocaleLink>
           ).
           The site also keeps, in memory only, never in the database or in a log, the IP address of
-          whoever calls its routes open without an account or before logging in (home page data, the bot
+          whoever calls its routes open without an account or before logging in (home page data and that of the association, volunteers and recruitment pages, the bot
           page and its live feed, the browser&apos;s security reports, report without an account, Discord
-          login code, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
+          login code, login through Google, Discord or Battle.net, account reactivation, logout, highlighted
+          recruitment posts, published images, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
           /48 networks and a short digest of the browser), to cap their requests: two minutes at most after its last request, thirty-one
-          minutes for a report without an account, sixteen for a Discord code (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
+          minutes for a report without an account, sixteen for a Discord code, provider login, reactivation and logout (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
           requests every {LOGIN_CODE_TARGET_WINDOW_HOURS} hours, not counting a code resent to whoever requested it, at most {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
-          bot page&apos;s live feed stays open (same register, T17).
+          bot page&apos;s live feed stays open (same register, T17). It likewise caps the actions of each
+          logged-in account (including the export of its data, three per hour), with the account
+          identifier kept in memory only, one hour and one minute at most (same register, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, ...NOTE_STYLE }}>
           <strong>Account deletion.</strong> Requested from “My profile”, it only becomes final after{" "}
@@ -471,7 +474,7 @@ export function RgpdEn({
           placements) are not erased when the account is deleted. On the other hand, everything that identifies
           the person is erased (Discord and game tags, login accounts, avatar, adulthood, roles — the only
           exception being the replay codes described above) and the username is replaced by a randomly drawn{" "}
-          <strong>borrowed username</strong> (a name followed by six random characters, for example “AlphaFX-7f3k2q” — a form that marks a deleted account, without saying anything about the person): the record remains under this false name, and the player&apos;s
+          <strong>borrowed username</strong> (a name followed by ten random characters — six for some accounts deleted before 10 December 2026 —, for example “AlphaFX-7f3k2q9x1m” — a form that marks a deleted account, without saying anything about the person): the record remains under this false name, and the player&apos;s
           page, kept only if they played at least one match, states that the account has been deleted; with no
           match played, the page is gone (page not found) and the links that led to it become plain text as you browse (a page already open keeps its link until it is reloaded). To do so, the page submits the names it displays to the site; against anyone trying to guess which accounts are in that case, the site keeps, in memory only and for 24 hours at most, a never-written fingerprint of the wrong names submitted for such an account: past four, its link stays, to the page not found, until the end of that period. An account that has never played a match has no record
           to preserve: it is erased entirely, with no remaining row — with two exceptions, where its row remains because it is the holder of something that survives: if it has <strong>organized</strong> a
@@ -726,8 +729,8 @@ export function RgpdEn({
             {SITE_VISIT_WINDOW_MINUTES} minutes count as a single visit.
           </p>
           <p>
-            <strong>What is recorded.</strong> The server computes a hash (SHA-256) mixed with a secret that only it
-            holds: it is derived from your account if you are logged in, otherwise from your IP address and your
+            <strong>What is recorded.</strong> The server computes a hash (HMAC-SHA-256, under a key derived from a
+            secret that only it holds): it is derived from your account if you are logged in, otherwise from your IP address and your
             browser (user-agent). It records this hash, the page, the date and a “logged-in visitor” indicator (yes
             or no). Your IP address, your browser and your account identifier are never recorded as such.
           </p>
@@ -788,11 +791,11 @@ export function RgpdEn({
           </p>
           <p>
             <strong>What is recorded.</strong> The server computes a daily hash (HMAC-SHA256) of your
-            IP address (reduced to its /64 network in IPv6) and your browser, with a random salt drawn for the day (Paris time), kept in the
-            database for the day and erased the next day, as soon as the day is counted (from 1:15
-            a.m.): after that, no one, the association included, can recompute your hash (apart from an
-            encrypted backup copy made in the meantime, which may contain the salt and your page views
-            of the day, {BACKUP_RETENTION_DAYS} days at most), and you are only recognised for one day.
+            IP address (reduced to its /64 network in IPv6) and your browser, with a random salt drawn for the day (Paris time), kept in
+            memory only (never in the database, in a log or in a backup) and forgotten the next day, as
+            soon as the day is counted (from 1:15 a.m.), or earlier if the site restarts: after that, no
+            one, the association included, can recompute your hash, and you are only recognised for one
+            day at most.
             It records
             this hash with the type of page, its language, the date and hour, the device class, the
             time spent and a referral family (direct access, search engine, Discord, social network,
@@ -815,10 +818,10 @@ export function RgpdEn({
             <strong>Retention period.</strong> Detailed page views are erased after{" "}
             <strong>{monthsEn(AUDIENCE_RAW_RETENTION_MONTHS)}</strong> (apart from the encrypted
             backup copies, {BACKUP_RETENTION_DAYS} days at most). Aggregate figures per day, without
-            any hash, are kept with no limit: they no longer concern anyone. The daily salt is erased
-            from the database the next day, as soon as the day is counted (from 1:15 a.m., Paris
-            time); it is written in no log, but an encrypted backup copy made in the meantime may
-            contain it ({BACKUP_RETENTION_DAYS} days at most). Your IP address (and, in IPv6, its /64
+            any hash, are kept with no limit: they no longer concern anyone. The daily salt is only
+            kept in memory, never in the database, in a log or in a backup copy; it is forgotten the
+            next day, as soon as the day is counted (from 1:15 a.m., Paris time), or earlier if the
+            site restarts. Your IP address (and, in IPv6, its /64
             and /48 networks) and a short digest of your browser are only kept in memory, to cap each
             network&apos;s submissions: two minutes at most after your last request.
           </p>

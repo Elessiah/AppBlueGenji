@@ -1,3 +1,4 @@
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
 import { fail, ok } from "@/lib/server/http";
 import {
@@ -93,6 +94,8 @@ export async function POST(req: Request, context: RouteContext) {
 export async function PATCH(req: Request, context: RouteContext) {
   const auth = await authorize(context);
   if (auth instanceof Response) return auth;
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, auth.userId);
+  if (rateRefused) return rateRefused;
 
   const read = await readJsonBodyOrFallback(req, null);
   if ("refusal" in read) return read.refusal;
@@ -123,6 +126,8 @@ export async function PATCH(req: Request, context: RouteContext) {
 export async function DELETE(_req: Request, context: RouteContext) {
   const auth = await authorize(context);
   if (auth instanceof Response) return auth;
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, auth.userId);
+  if (rateRefused) return rateRefused;
 
   try {
     await removeTournamentImage(auth.tournamentId);

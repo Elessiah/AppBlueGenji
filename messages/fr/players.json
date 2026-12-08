@@ -86,6 +86,7 @@
     "PLAYER_LOAD_FAILED": "Le profil du joueur n'a pas pu être chargé.",
     "PLAYERS_LOAD_FAILED": "La liste des joueurs n'a pas pu être chargée.",
     "UNAUTHORIZED": "Ta session a expiré : reconnecte-toi pour continuer.",
+    "TOO_MANY_REQUESTS": "Trop de demandes coup sur coup. Patiente quelques minutes avant de réessayer.",
     "fallback": "L'opération a échoué."
   },
   "page": {
@@ -212,6 +213,7 @@
       "PLANNING_GUEST_NOT_STAFF": "Seul un caster ou un prod peut être invité : attribue-lui d'abord l'un de ces rôles.",
       "CONCURRENT_UPDATE_RETRY": "Une autre modification de ce compte est passée au même moment : rien n'a été enregistré. Réessaie.",
       "PROFILE_RELOAD_FAILED": "La fiche n'a pas pu être relue : recharge la page.",
+      "TOO_MANY_REQUESTS": "Trop de demandes coup sur coup. Patiente quelques minutes avant de réessayer.",
       "fallback": "L'enregistrement du réglage « Invité » a échoué."
     }
   }

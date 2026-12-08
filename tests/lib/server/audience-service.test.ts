@@ -15,7 +15,6 @@ import {
   lastRollableDay,
   MAINTENANCE_INTERVAL_MS,
   RECORDING_WAIT_MS,
-  SALT_READ_TIMEOUT_MS,
   pendingAudienceCount,
   purgeAudienceViews,
   rawRetentionStart,
@@ -23,7 +22,6 @@ import {
   resetAudienceState,
   rollUpAudienceDays,
   runMaintenance,
-  SALT_RETRY_MS,
 } from "@/lib/server/audience-service";
 import { getDatabase } from "@/lib/server/database";
 import { inTransaction } from "@/lib/server/tournaments/transaction";
@@ -43,25 +41,24 @@ function mockDb(execute: SqlMock) {
   jest.mocked(getDatabase).mockResolvedValue(fakePool({ execute }));
 }
 
-const SALT = Buffer.alloc(32, 7);
-
 /**
  * Base vide : rien à replier, rien à purger, aucun jour compté, communauté à
- * 3 (accueil : 4 équipes, 5 comptes) ; le sel de chaque jour vaut {@link SALT}.
+ * 3 (accueil : 4 équipes, 5 comptes). Le sel du jour ne s'y lit plus : il vit
+ * en mémoire (audit PQ m17).
  */
-function emptyDatabase(salt: Buffer = SALT): SqlMock {
+function emptyDatabase(): SqlMock {
   return jest.fn<SqlQuery>(async (sql: string) => {
     if (sql.includes("AS players")) return [[{ players: 5, teams: 4, tournaments: 9 }]];
     if (sql.includes("AS matches")) return [[{ matches: 3, tournaments: 2 }]];
     if (sql.includes("COUNT(*)")) return [[{ n: 3 }]];
-    if (sql.includes("SELECT salt")) return [[{ salt }]];
     if (sql.startsWith("DELETE") || sql.startsWith("INSERT IGNORE")) return [{ affectedRows: 0 }];
     return [[]];
   });
 }
 
-function saltWrites(execute: SqlMock) {
-  return execute.mock.calls.filter(([sql]) => sql.startsWith("INSERT IGNORE INTO bg_audience_salts"));
+/** Aucune instruction ne touche plus à une table de sels. */
+function saltStatements(execute: SqlMock) {
+  return execute.mock.calls.filter(([sql]) => sql.includes("bg_audience_salts") || sql.includes("SELECT salt"));
 }
 
 beforeEach(() => {
@@ -74,112 +71,99 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe("dailySalt", () => {
-  it("dailySalt_sameDay_readsDatabaseOnce", async () => {
+describe("dailySalt (audit PQ m17 : en mémoire seulement)", () => {
+  it("dailySalt_firstOfDay_draws32RandomBytesWithoutDatabase", async () => {
     const execute = emptyDatabase();
     mockDb(execute);
 
-    // Un jour encore ouvert (horloge réelle) : le sel d'un jour clos est effacé dès sa lecture.
-    await dailySalt("2099-11-16");
-    await dailySalt("2099-11-16");
+    const salt = await dailySalt("2026-11-16", NOW);
 
-    expect(saltWrites(execute)).toHaveLength(1);
-  });
-
-  it("dailySalt_restart_reusesStoredSalt", async () => {
-    mockDb(emptyDatabase());
-
-    expect((await dailySalt("2026-11-16")).equals(SALT)).toBe(true);
-  });
-
-  it("dailySalt_firstOfDay_insertsRandom32Bytes", async () => {
-    const execute = emptyDatabase();
-    mockDb(execute);
-
-    await dailySalt("2026-11-16", NOW);
-
-    const [day, salt] = saltWrites(execute)[0][1] as [string, Buffer];
-    expect(day).toBe("2026-11-16");
     expect(salt).toHaveLength(32);
+    expect(execute).not.toHaveBeenCalled();
   });
 
-  it("dailySalt_databaseFails_retriesAfterBackoffAndLogsOnce", async () => {
-    jest.useFakeTimers();
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    const execute = emptyDatabase();
-    execute.mockRejectedValueOnce(new Error("down"));
-    mockDb(execute);
+  it("dailySalt_sameDay_returnsSameSalt", async () => {
+    const first = await dailySalt("2026-11-16", NOW);
 
-    await expect(dailySalt("2026-11-16", NOW)).rejects.toThrow("down");
-    // Pendant le délai, l'échec est resservi sans relire la base.
-    await expect(dailySalt("2026-11-16", NOW)).rejects.toThrow("down");
-    expect(saltWrites(execute)).toHaveLength(1);
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-
-    jest.advanceTimersByTime(SALT_RETRY_MS);
-    await expect(dailySalt("2026-11-16", NOW)).resolves.toEqual(SALT);
-    jest.useRealTimers();
+    expect((await dailySalt("2026-11-16", NOW)).equals(first)).toBe(true);
   });
 
-  it("dailySalt_wrongLength_rejects", async () => {
-    mockDb(emptyDatabase(Buffer.alloc(8)));
+  it("dailySalt_otherDay_returnsOtherSalt", async () => {
+    const monday = await dailySalt("2026-11-16", NOW);
 
-    await expect(dailySalt("2026-11-16")).rejects.toThrow("audience salt unreadable");
+    expect((await dailySalt("2026-11-17", NOW)).equals(monday)).toBe(false);
+  });
+
+  it("dailySalt_afterRestart_drawsNewSalt", async () => {
+    // Prix assumé de la mémoire seule : un redémarrage tire un sel neuf.
+    const before = await dailySalt("2026-11-16", NOW);
+    resetAudienceState();
+
+    expect((await dailySalt("2026-11-16", NOW)).equals(before)).toBe(false);
+  });
+
+  it("dailySalt_dayClosedAtCall_rejects", async () => {
+    // 1 h 20 à Paris le 16 : le 15 est repliable.
+    await expect(dailySalt("2026-11-15", new Date("2026-11-16T00:20:00Z"))).rejects.toThrow("audience day closed");
+  });
+
+  it("dailySalt_lastDayBeforeGrace_stillOpen", async () => {
+    // 1 h 14 à Paris le 16 : le 15 n'est pas encore repliable.
+    await expect(dailySalt("2026-11-15", new Date("2026-11-16T00:14:00Z"))).resolves.toHaveLength(32);
   });
 });
 
 describe("audienceVisitorKey", () => {
   it("rend la même empreinte le même jour pour la même IP et le même navigateur", async () => {
-    mockDb(emptyDatabase());
+    const first = await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox", NOW);
 
-    const first = await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox");
-
-    expect(await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox")).toBe(first);
+    expect(await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox", NOW)).toBe(first);
   });
 
   it("audienceVisitorKey_differentDaySalts_differ", async () => {
-    mockDb(
-      jest.fn<SqlQuery>(async (sql: string, params?: unknown) => {
-        if (sql.includes("SELECT salt")) return [[{ salt: Buffer.alloc(32, (params as string[])[0] === "2026-11-16" ? 1 : 2) }]];
-        return [{ affectedRows: 1 }];
-      }),
-    );
+    const monday = await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox", NOW);
 
-    const monday = await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox");
-
-    expect(await audienceVisitorKey("2026-11-17", "203.0.113.7", "Firefox")).not.toBe(monday);
+    expect(await audienceVisitorKey("2026-11-17", "203.0.113.7", "Firefox", NOW)).not.toBe(monday);
   });
 
   it("ne contient pas l'adresse IP", async () => {
-    mockDb(emptyDatabase());
-
-    expect(await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox")).toMatch(/^[0-9a-f]{64}$/);
+    expect(await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox", NOW)).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
 describe("forgetSalts", () => {
-  it("forgetSalts_until_deletesUpToThatDayAndForgetsMemory", async () => {
+  it("forgetSalts_until_forgetsThatDayInMemoryWithoutDatabase", async () => {
     const execute = emptyDatabase();
     mockDb(execute);
-    await dailySalt("2026-11-16", NOW);
+    const before = await dailySalt("2026-11-16", NOW);
 
     await forgetSalts("2026-11-16");
-    await dailySalt("2026-11-16", NOW);
 
-    expect(execute.mock.calls.find(([sql]) => sql.startsWith("DELETE FROM bg_audience_salts"))?.[1]).toEqual(["2026-11-16"]);
-    // Oublié en mémoire : relu en base au signalement suivant.
-    expect(execute.mock.calls.filter(([sql]) => sql.startsWith("SELECT salt"))).toHaveLength(2);
+    expect((await dailySalt("2026-11-16", NOW)).equals(before)).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("forgetSalts_until_keepsLaterDays", async () => {
+    const tuesday = await dailySalt("2026-11-17", NOW);
+
+    await forgetSalts("2026-11-16");
+
+    expect((await dailySalt("2026-11-17", NOW)).equals(tuesday)).toBe(true);
   });
 });
 
 describe("runMaintenance", () => {
-  it("runMaintenance_afterGrace_deletesSaltsOfRolledDays", async () => {
+  it("runMaintenance_afterGrace_forgetsSaltsOfRolledDaysWithoutSaltTable", async () => {
     const execute = emptyDatabase();
     mockDb(execute);
+    // 1 h 14 à Paris le 16 : le sel du 15 est tiré ; l'entretien de midi le clôt.
+    const before = await dailySalt("2026-11-15", new Date("2026-11-16T00:14:00Z"));
 
     await runMaintenance(NOW);
 
-    expect(execute.mock.calls.find(([sql]) => sql.startsWith("DELETE FROM bg_audience_salts"))?.[1]).toEqual(["2026-11-15"]);
+    await expect(dailySalt("2026-11-15", new Date("2026-11-16T00:14:00Z"))).rejects.toThrow("audience day closed");
+    expect(before).toHaveLength(32);
+    expect(saltStatements(execute)).toHaveLength(0);
   });
 });
 
@@ -206,7 +190,12 @@ describe("recordAudienceViews", () => {
     });
 
     expect(kept).toBe(1);
-    expect(saltWrites(execute).map(([, params]) => (params as unknown[])[0])).toEqual(["2026-11-15"]);
+    await flushAudienceViews();
+    const insert = execute.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO bg_audience_views"));
+    expect((insert?.[1] as unknown[])[0]).toBe("2026-11-15");
+    expect((insert?.[1] as unknown[])[3]).toBe(
+      await audienceVisitorKey("2026-11-15", "203.0.113.7", "Firefox", new Date("2026-11-15T23:02:00Z")),
+    );
   });
 
   it("cesse de retenir au-delà de 5 000 pages en attente", async () => {
@@ -411,46 +400,18 @@ describe("recordAudienceViews — jour de la page ouverte, sels par jour", () =>
     await flushAudienceViews();
 
     expect(kept).toBe(1);
-    expect(saltWrites(execute).map(([, params]) => (params as unknown[])[0])).toEqual(["2026-11-15"]);
     const insert = execute.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO bg_audience_views"));
     expect((insert?.[1] as unknown[]).slice(0, 3)).toEqual(["2026-11-15", 23, "2026-11-15 23:20:00"]);
-  });
-
-  it("recordAudienceViews_oneDaySaltFails_keepsOtherDaysRows", async () => {
-    jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockDb(
-      jest.fn<SqlQuery>(async (sql: string, params?: unknown) => {
-        if (sql.includes("SELECT salt")) {
-          if ((params as string[])[0] === "2026-11-15") throw new Error("down");
-          return [[{ salt: SALT }]];
-        }
-        return [{ affectedRows: 1 }];
-      }),
+    expect((insert?.[1] as unknown[])[3]).toBe(
+      await audienceVisitorKey("2026-11-15", "203.0.113.7", "Firefox", new Date("2026-11-15T23:20:00Z")),
     );
-
-    const kept = await recordAudienceViews({
-      ip: "203.0.113.7",
-      userAgent: "Firefox",
-      views: [view({ ageMs: 4 * 60_000 }), view()],
-      now: new Date("2026-11-15T23:02:00Z"),
-    });
-
-    expect(kept).toBe(1);
-    expect(pendingAudienceCount()).toBe(1);
   });
+
 });
 
 describe("runMaintenance — signalements en cours", () => {
   it("runMaintenance_recordInFlight_waitsBeforeRollup", async () => {
-    let releaseSalt: () => void = () => undefined;
-    const saltReady = new Promise<void>((resolve) => {
-      releaseSalt = resolve;
-    });
     const execute = jest.fn<SqlQuery>(async (sql: string) => {
-      if (sql.includes("SELECT salt")) {
-        await saltReady;
-        return [[{ salt: SALT }]];
-      }
       if (sql.startsWith("DELETE") || sql.startsWith("INSERT")) return [{ affectedRows: 0 }];
       return [[]];
     });
@@ -458,7 +419,6 @@ describe("runMaintenance — signalements en cours", () => {
 
     const record = recordAudienceViews({ ip: "203.0.113.7", userAgent: "Firefox", views: [view()], now: NOW });
     const maintenance = runMaintenance(NOW);
-    releaseSalt();
     await Promise.all([record, maintenance]);
 
     const sqls = execute.mock.calls.map(([sql]) => sql);
@@ -473,72 +433,17 @@ describe("dailySalt — balayage en mémoire", () => {
   it("dailySalt_idleProcess_sweepForgetsClosedSalt", async () => {
     // 1 h 10 à Paris le 17 : le 16 est encore ouvert ; dix minutes plus tard, il est clos.
     jest.useFakeTimers({ now: new Date("2026-11-17T00:10:00Z") });
-    const execute = emptyDatabase();
-    mockDb(execute);
-    await dailySalt("2026-11-16");
+    const before = await dailySalt("2026-11-16", new Date("2026-11-17T00:10:00Z"));
 
     jest.advanceTimersByTime(MAINTENANCE_INTERVAL_MS);
-    await dailySalt("2026-11-16");
 
-    // Oublié en mémoire, le sel est relu en base (sans en tirer un neuf : jour clos).
-    expect(execute.mock.calls.filter(([sql]) => sql.startsWith("SELECT salt"))).toHaveLength(2);
-    expect(saltWrites(execute)).toHaveLength(1);
+    // Oublié par le balayage : à la même horloge qu'avant, un sel neuf est tiré.
+    expect((await dailySalt("2026-11-16", new Date("2026-11-17T00:10:00Z"))).equals(before)).toBe(false);
     jest.useRealTimers();
   });
 });
 
 describe("délais bornés et jours repliés", () => {
-  it("dailySalt_readHangs_rejectsAfterTimeout", async () => {
-    jest.useFakeTimers();
-    jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockDb(
-      jest.fn<SqlQuery>(async (sql: string) => {
-        if (sql.includes("SELECT salt")) return new Promise<never>(() => undefined);
-        return [{ affectedRows: 1 }];
-      }),
-    );
-
-    const salt = dailySalt("2026-11-16");
-    const outcome = expect(salt).rejects.toThrow("timed out");
-    await jest.advanceTimersByTimeAsync(SALT_READ_TIMEOUT_MS);
-    await outcome;
-    jest.useRealTimers();
-  });
-
-  it("runMaintenance_recordStuck_rollsUpAfterWaitAndDropsLateRows", async () => {
-    jest.useFakeTimers();
-    let releaseSalt: () => void = () => undefined;
-    const saltReady = new Promise<void>((resolve) => {
-      releaseSalt = resolve;
-    });
-    const execute = jest.fn<SqlQuery>(async (sql: string) => {
-      if (sql.includes("SELECT salt")) {
-        await saltReady;
-        return [[{ salt: SALT }]];
-      }
-      if (sql.startsWith("DELETE") || sql.startsWith("INSERT")) return [{ affectedRows: 0 }];
-      return [[]];
-    });
-    mockDb(execute);
-    // 1 h 20 à Paris : la veille (15) est repliable ; la page date de la veille au soir.
-    const now = new Date("2026-11-16T00:20:00Z");
-
-    const record = recordAudienceViews({
-      ip: "203.0.113.7",
-      userAgent: "Firefox",
-      views: [view({ ageMs: 30 * 60_000 })],
-      now,
-    });
-    const maintenance = runMaintenance(now);
-    await jest.advanceTimersByTimeAsync(RECORDING_WAIT_MS);
-    await maintenance;
-    releaseSalt();
-    jest.useRealTimers();
-
-    expect(await record).toBe(0);
-    expect(pendingAudienceCount()).toBe(0);
-  });
-
   it("recordAudienceViews_noMaintenanceYet_keepsRowOfOpenDay", async () => {
     mockDb(emptyDatabase());
 
@@ -572,8 +477,8 @@ describe("délais bornés et jours repliés", () => {
     expect(execute.mock.calls.map(([sql]) => sql).find((sql) => sql.includes("AS matches"))).toContain("t.state IN ('RUNNING', 'FINISHED')");
   });
 
-  it("RECORDING_WAIT_MS_exceedsSaltReadTimeout", () => {
-    expect(RECORDING_WAIT_MS).toBeGreaterThan(SALT_READ_TIMEOUT_MS);
+  it("RECORDING_WAIT_MS_boundsTheWaitBeforeRollup", () => {
+    expect(RECORDING_WAIT_MS).toBe(15_000);
   });
 });
 
@@ -582,7 +487,6 @@ describe("cycle 4 — jours repliés, quel que soit le processus", () => {
   function rolledDatabase(lastRolled: string | null): SqlMock {
     return jest.fn<SqlQuery>(async (sql: string) => {
       if (sql.includes("MAX(day)") && sql.includes("FROM bg_audience_days")) return [[{ day: lastRolled }]];
-      if (sql.includes("SELECT salt")) return [[{ salt: SALT }]];
       if (sql.startsWith("DELETE") || sql.startsWith("INSERT")) return [{ affectedRows: 0 }];
       return [[]];
     });
@@ -613,15 +517,13 @@ describe("cycle 4 — jours repliés, quel que soit le processus", () => {
     expect(viewInserts(execute)).toHaveLength(1);
   });
 
-  it("dailySalt_insert_guardedAgainstRolledDay", async () => {
-    const execute = emptyDatabase();
-    mockDb(execute);
+  it("dailySalt_dayRolledByThisProcess_rejects", async () => {
+    mockDb(emptyDatabase());
+    // 1 h 20 à Paris le 16 : l'entretien replie le 15.
+    await runMaintenance(new Date("2026-11-16T00:20:00Z"));
 
-    await dailySalt("2026-11-16", NOW);
-
-    const [sql, params] = saltWrites(execute)[0];
-    expect(sql).toContain("NOT EXISTS (SELECT 1 FROM bg_audience_days WHERE day >= ?)");
-    expect((params as unknown[])[2]).toBe("2026-11-16");
+    // Un signalement daté d'avant la clôture (1 h 14) ne retire pas de sel pour le 15.
+    await expect(dailySalt("2026-11-15", new Date("2026-11-16T00:14:00Z"))).rejects.toThrow("audience day closed");
   });
 
   it("recordAudienceViews_hugeOpenAgeAmongValid_keepsValidEntries", async () => {
@@ -642,7 +544,6 @@ describe("cycle 4 — jours repliés, quel que soit le processus", () => {
     mockDb(
       jest.fn<SqlQuery>(async (sql: string) => {
         if (sql.includes("GROUP BY day")) throw new Error("deadlock");
-        if (sql.includes("SELECT salt")) return [[{ salt: SALT }]];
         return [{ affectedRows: 0 }];
       }),
     );

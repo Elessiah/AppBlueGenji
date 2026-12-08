@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { buildFrame } from "@/lib/server/tournaments/snapshot";
+import { buildFrame, snapshotVersion } from "@/lib/server/tournaments/snapshot";
 
 /**
  * La trame SSE est assemblée à la main pour ne pas sérialiser l'instantané deux
@@ -78,5 +78,17 @@ describe("buildFrame", () => {
     // Un saut de ligne mal échappé terminerait le message trop tôt : le
     // séparateur SSE ne doit apparaître qu'à la fin.
     expect(text.indexOf("\n\n")).toBe(text.length - 2);
+  });
+});
+
+describe("snapshotVersion (audit PQ m1)", () => {
+  it("snapshotVersion_knownPayload_returnsSha256Base64urlPrefix", () => {
+    // SHA-256("{\"a\":1}") en base64url, 16 premiers caractères — SHA-1
+    // aurait rendu « n4nHQM60bXQYySSn ».
+    expect(snapshotVersion('{"a":1}')).toBe("AVq9f1zFei3ZS3WQ");
+  });
+
+  it("snapshotVersion_differentPayloads_returnDifferentVersions", () => {
+    expect(snapshotVersion('{"a":1}')).not.toBe(snapshotVersion('{"a":2}'));
   });
 });

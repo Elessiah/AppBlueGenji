@@ -1,5 +1,6 @@
 import { getRecruitmentSpotlight } from "@/lib/server/recruitment-service";
 import { failureReason } from "@/lib/server/failure-reason";
+import { RECRUITMENT_HIGHLIGHT_RULE, throttleNetwork } from "@/lib/server/api-guard";
 
 // La mise en avant change rarement et la réponse est identique pour tous les
 // visiteurs : on autorise une mise en cache publique courte (navigateur/CDN)
@@ -14,7 +15,9 @@ const CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
  * Public. Le premier rendu ne passe plus par ici — la mise en page racine lit
  * le service directement —, la route reste pour qui veut l'état sans page.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const throttled = throttleNetwork(RECRUITMENT_HIGHLIGHT_RULE, req);
+  if (throttled) return throttled;
   try {
     const spotlight = await getRecruitmentSpotlight();
     return Response.json(spotlight, { headers: { "Cache-Control": CACHE_CONTROL } });

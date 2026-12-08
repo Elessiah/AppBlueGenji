@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { clientNetworkKey, requestClientIp, takeRateToken, UPLOAD_READ_RULE } from "@/lib/server/api-guard";
 
 // Sert les fichiers de `public/uploads/` via un route handler qui lit le disque.
 // En dev (Turbopack), le serveur statique ne sert que les fichiers présents au
@@ -16,7 +17,11 @@ const CONTENT_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
 };
 
-export async function GET(_req: Request, context: { params: Promise<{ path: string[] }> }) {
+export async function GET(req: Request, context: { params: Promise<{ path: string[] }> }) {
+  // Par réseau, un seau à jetons (`UPLOAD_READ_RULE`) : borne une lecture du
+  // disque en boucle, jamais une page (réserve large, cache d'un an).
+  const throttled = takeRateToken(UPLOAD_READ_RULE, clientNetworkKey(requestClientIp(req)));
+  if (throttled) return throttled;
   const { path: segments } = await context.params;
   if (!segments || segments.length === 0) {
     return new Response(null, { status: 404 });

@@ -203,60 +203,83 @@ export function isLegacyDeletedPseudo(pseudo: string): boolean {
   return /^compte_supprime_\d+$/.test(pseudo);
 }
 
-/** Longueur du suffixe aléatoire d'un pseudo d'emprunt (base 36, minuscules). */
-export const ANONYMOUS_SUFFIX_LENGTH = 6;
+/**
+ * Longueur du suffixe aléatoire d'un pseudo d'emprunt (base 36, minuscules) :
+ * dix caractères, soit 36^10 ≈ 3,7·10^15 valeurs par nom (≈ 52 bits, audit PQ
+ * m15) — six (≈ 31 bits) jusqu'au lot PQ-2 ; les pseudos déjà posés gardent
+ * leurs six caractères ({@link LEGACY_ANONYMOUS_SUFFIX_LENGTH}).
+ */
+export const ANONYMOUS_SUFFIX_LENGTH = 10;
+
+/** Longueur du suffixe des pseudos d'emprunt posés avant le lot PQ-2, toujours reconnus. */
+export const LEGACY_ANONYMOUS_SUFFIX_LENGTH = 6;
 
 /** Base du suffixe : chiffres puis lettres minuscules. */
 const SUFFIX_RADIX = 36;
 
 /**
- * Forme d'un pseudo d'emprunt suffixé : `<nom>-<6 caractères base 36 en
- * minuscules>`. Sensible à la casse ; la migration des comptes déjà anonymisés
+ * Forme d'un pseudo d'emprunt suffixé : `<nom>-<10 caractères base 36 en
+ * minuscules>`, ou les 6 d'un pseudo posé avant le lot PQ-2. Sensible à la casse ; la migration des comptes déjà anonymisés
  * (`recent-schema-changes.ts`) écrit le même motif en SQL sous une collation
  * binaire (`COLLATE utf8mb4_bin`), sans quoi la collation de la colonne, sans
  * casse, l'élargirait aux majuscules.
  */
-export const SUFFIXED_ANONYMOUS_PSEUDO = /-[0-9a-z]{6}$/;
+export const SUFFIXED_ANONYMOUS_PSEUDO = /-(?:[0-9a-z]{10}|[0-9a-z]{6})$/;
 
 /**
- * Un aléa **cryptographique** dans [0, 1) : le suffixe est ce qui rend le
- * pseudo d'emprunt indevinable (décision D99, revue sécurité EF-65), un
- * `Math.random` prévisible ne le ferait pas. `crypto.getRandomValues` existe
- * côté serveur (Node ≥ 19) comme dans le navigateur.
+ * Un indice uniforme dans [0, length) tiré du CSPRNG, **sans biais de modulo** :
+ * un tirage de 32 bits au-delà du dernier multiple entier de `length` est
+ * rejeté et retiré (audit PQ m15 ; même rôle que `crypto.randomInt`, absent
+ * du navigateur). Le suffixe est ce qui rend le pseudo d'emprunt indevinable
+ * (décision D99, revue sécurité EF-65) : un `Math.random` prévisible ne le
+ * ferait pas. `crypto.getRandomValues` existe côté serveur (Node ≥ 19) comme
+ * dans le navigateur.
  */
-export function cryptoRandom(): number {
+export function cryptoUniformIndex(length: number): number {
+  const span = 0x1_0000_0000;
+  const limit = span - (span % length);
   const buffer = new Uint32Array(1);
-  globalThis.crypto.getRandomValues(buffer);
-  return buffer[0] / 0x1_0000_0000;
+  for (;;) {
+    globalThis.crypto.getRandomValues(buffer);
+    if (buffer[0] < limit) return buffer[0] % length;
+  }
+}
+
+/**
+ * Un indice dans [0, length) : uniforme par le CSPRNG sans `random`, sinon tiré
+ * de l'aléa fourni (les tests en passent un fixe).
+ */
+function drawIndex(length: number, random: (() => number) | undefined): number {
+  return random ? randomIndex(length, random) : cryptoUniformIndex(length);
 }
 
 /** Un suffixe aléatoire de {@link ANONYMOUS_SUFFIX_LENGTH} caractères base 36. */
-export function anonymousPseudoSuffix(random: () => number = cryptoRandom): string {
+export function anonymousPseudoSuffix(random?: () => number): string {
   let suffix = "";
   for (let i = 0; i < ANONYMOUS_SUFFIX_LENGTH; i += 1) {
-    suffix += randomIndex(SUFFIX_RADIX, random).toString(SUFFIX_RADIX);
+    suffix += drawIndex(SUFFIX_RADIX, random).toString(SUFFIX_RADIX);
   }
   return suffix;
 }
 
 /**
  * Tire un pseudo d'emprunt : un nom de la liste suivi d'un suffixe aléatoire
- * (« AlphaFX-7f3k2q »).
+ * (« AlphaFX-7f3k2q9x1m »).
  *
  * Le nom seul venait d'une liste publique de mille : essayer ces mille noms
  * pour un identifiant disait, à la longue, s'il était celui d'un compte
- * supprimé (revue sécurité EF-65, cycle 4, décision D99). Le suffixe — six
- * caractères base 36 tirés d'un aléa cryptographique, plus de deux milliards
- * de valeurs par nom — rend le pseudo indevinable ; le nom de la liste le garde
+ * supprimé (revue sécurité EF-65, cycle 4, décision D99). Le suffixe — dix
+ * caractères base 36 tirés sans biais du CSPRNG, plus de trois millions de
+ * milliards de valeurs par nom (audit PQ m15) — rend le pseudo indevinable ; le nom de la liste le garde
  * lisible dans un plateau.
  *
  * Aucun pseudo porté n'est consulté : une collision (improbable) est refusée
  * par l'index unique de `bg_users.pseudo`, et l'appelant tire de nouveau. Le
  * résultat tient toujours dans la colonne : 23 caractères au plus pour le nom,
- * 7 pour le suffixe.
+ * 11 pour le suffixe (tiret compris), 34 sur 40.
  */
-export function pickAnonymousPseudo(random: () => number = cryptoRandom): string {
-  const base = ANONYMOUS_PSEUDOS[randomIndex(ANONYMOUS_PSEUDOS.length, random)];
+export function pickAnonymousPseudo(random?: () => number): string {
+  const base = ANONYMOUS_PSEUDOS[drawIndex(ANONYMOUS_PSEUDOS.length, random)];
   return `${base}-${anonymousPseudoSuffix(random)}`;
 }
 

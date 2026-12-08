@@ -2479,6 +2479,29 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
       `La même mise à jour renforce le code lui-même : il compte désormais huit caractères (chiffres et lettres) au lieu de six chiffres, et le site n'en garde qu'une empreinte HMAC-SHA-256 sous un secret du serveur, au lieu d'une empreinte simple ; la connexion par Google et par Discord ajoute une preuve PKCE (S256), dont le vérificateur, aléatoire et à usage unique, est gardé le temps de la connexion dans le cookie __Host-bg_oauth. Un plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé ferme la connexion par code une fois atteint ; l'équipe technique est prévenue par une notification qui ne porte qu'un nombre de comptes, aucun nom. Le bot, pour sa part, ne fait pas partir plus de ${BOT_LOGIN_CODES_PER_RECIPIENT} codes par quart d'heure vers un même compte Discord : il tient pour cela en mémoire l'identifiant Discord du destinataire et l'heure de chaque envoi, jusqu'à quinze minutes après le dernier (politique de confidentialité du bot). Aucune autre donnée n'est collectée, et aucune autre durée de conservation ne change.`,
     ],
   },
+  {
+    // PQ-2 (audit de sécurité) : empreinte des visites en HMAC-SHA-256 (m5),
+    // sel de la mesure d'audience en mémoire seulement (m17), plafonds de
+    // débit étendus (m9, m10), pseudo d'emprunt plus long (m15) ; registre
+    // T06, T17, T19, /rgpd. Datée comme `REGISTER_UPDATED_AT` (lendemain de la
+    // mise en ligne supposée le 9 décembre) : les avancer ensemble si le
+    // déploiement glisse.
+    id: "2026-12-empreintes-sel-et-plafonds",
+    publishedAt: "2026-12-10",
+    title: "Empreintes des visites, sel de la mesure d'audience et plafonds de débit",
+    links: [
+      { href: "/rgpd/registre#t06", label: "Lire la fiche T06 du registre" },
+      { href: "/rgpd/registre#t17", label: "Lire la fiche T17 du registre" },
+      { href: "/rgpd/registre#t19", label: "Lire la fiche T19 du registre" },
+    ],
+    summary: "Le sel du jour de la mesure d'audience ne quitte plus la mémoire du site : il n'est plus écrit en base, donc plus dans les copies de sauvegarde. L'empreinte des visites devient une empreinte HMAC-SHA-256, et le site plafonne davantage de routes.",
+    details: [
+      "Mesure d'audience détaillée (T19) : le sel tiré chaque jour pour calculer l'empreinte d'un visiteur n'est plus gardé en base mais en mémoire seulement ; il n'apparaît donc plus dans aucune copie de sauvegarde, et il est oublié le lendemain dès la journée comptée, ou plus tôt si le site redémarre (un visiteur revenu après un redémarrage peut alors compter deux fois ce jour-là). Les sels déjà en base sont effacés à la mise en ligne.",
+      "Compteur de visites (T06) : l'empreinte d'une visite se calcule désormais en HMAC-SHA-256 sous une clé dérivée du secret du serveur, au lieu d'une empreinte SHA-256 mêlée à ce secret ; rien d'autre n'est enregistré. Comme le secret a déjà été renouvelé le 8 décembre 2026, les empreintes d'avant ne se rattachent déjà plus aux nouvelles : un visiteur revenu depuis compte comme nouveau une fois.",
+      "Plafonds de débit (T17) : le site plafonne aussi, en mémoire seulement, les requêtes de chaque adresse IP (l'adresse IPv4, ou le réseau /64 en IPv6) sur la connexion par Google, Discord ou Battle.net, la réactivation d'un compte, la déconnexion (seize minutes au plus), les données des pages de l'association, des bénévoles et du recrutement, la mise en avant des annonces de recrutement et les images publiées (deux minutes au plus), et les gestes de chaque compte connecté, dont l'export de ses données, limité à trois par heure (l'identifiant du compte, une heure et une minute au plus). Rien n'en est écrit en base ni dans un journal. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.",
+      "Le pseudo d'emprunt qui remplace celui d'un compte supprimé compte désormais dix caractères aléatoires après le nom, au lieu de six ; ceux déjà attribués ne changent pas. Aucune autre donnée n'est collectée, et aucune autre durée de conservation ne change.",
+    ],
+  },
 ];
 
 /** Fuseau des dates de publication : celui de l'association. */

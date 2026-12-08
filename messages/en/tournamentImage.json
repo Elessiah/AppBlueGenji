@@ -38,6 +38,7 @@
     "TOURNAMENT_IMAGE_MISSING": "This tournament no longer has an image: reload the page.",
     "TOURNAMENT_NOT_FOUND": "Tournament not found.",
     "forbidden": "Only referees and administrators can do this.",
+    "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
     "fallback": "The image couldn't be saved."
   },
   "success": {

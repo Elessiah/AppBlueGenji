@@ -37,7 +37,7 @@ describe("GET /api/association/bureau", () => {
     const members = [{ id: 1, name: "Léo", role: "Président", roleEn: null, initials: "LP", color: "c" }];
     jest.mocked(service.listBureauMembers).mockResolvedValue(members);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ members });
   });
