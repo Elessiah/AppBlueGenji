@@ -6,7 +6,7 @@ import { DISCORD_CODE_VALIDITY_MINUTES } from "@/lib/shared/processing-register"
 import { normalizeDiscordHandle } from "./tag-normalization";
 import { DISCORD_CODE_PURPOSE_COLUMN as PURPOSE_COLUMN, type DiscordCodePurpose } from "@/lib/shared/discord-code-purpose";
 import { DISCORD_CODE_ALPHABET, DISCORD_CODE_LENGTH, normalizeDiscordCode } from "@/lib/shared/discord-code";
-import { loginCodePepper } from "@/lib/server/secrets";
+import { deriveSubKey, loginCodePepper } from "@/lib/server/secrets";
 
 /*
  * Codes de connexion Discord envoyés en message privé : création sous quotas,
@@ -60,8 +60,17 @@ function sha256Hex(value: string): string {
 }
 
 /**
- * Empreinte d'un code : **HMAC-SHA-256** sous `LOGIN_CODE_PEPPER`
- * (`lib/server/secrets.ts`), sur la forme canonique du code.
+ * Étiquette HKDF de la clé des empreintes de codes : `LOGIN_CODE_PEPPER` sert
+ * aussi à sceller les tickets de réactivation (autre étiquette) — un secret
+ * maître ne sert jamais directement de clé (`deriveSubKey`, un usage par
+ * étiquette). Les codes émis avant cette dérivation (dix minutes au plus) ne
+ * se vérifient plus.
+ */
+const CODE_HASH_KEY_LABEL = "bg-discord-login-code:code-hash:v1";
+
+/**
+ * Empreinte d'un code : **HMAC-SHA-256** sous une sous-clé HKDF de
+ * `LOGIN_CODE_PEPPER` (`lib/server/secrets.ts`), sur la forme canonique du code.
  *
  * Un SHA-256 nu se renversait par énumération dès la base lue : quarante bits
  * se parcourent hors ligne. Sous une clé que la base ne contient pas, l'empreinte
@@ -69,7 +78,7 @@ function sha256Hex(value: string): string {
  * avant ce poivre ne se vérifient plus : ils expirent d'eux-mêmes en dix minutes.
  */
 function hashCode(code: string): string {
-  return crypto.createHmac("sha256", loginCodePepper()).update(code).digest("hex");
+  return crypto.createHmac("sha256", deriveSubKey(loginCodePepper(), CODE_HASH_KEY_LABEL)).update(code).digest("hex");
 }
 
 /**

@@ -21,7 +21,7 @@ import {
   MAX_DISCORD_CODES_PER_WINDOW,
 } from "@/lib/server/users/discord-challenges";
 import { getDatabase } from "@/lib/server/database";
-import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, loginCodePepper } from "@/lib/server/secrets";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED, deriveSubKey, loginCodePepper } from "@/lib/server/secrets";
 import { DISCORD_CODE_VALIDITY_MINUTES } from "@/lib/shared/processing-register";
 import { fakePool } from "../../helpers/sql-double";
 
@@ -52,7 +52,11 @@ const OTHER_TOKEN = "B".repeat(32);
 
 const hash = (code: string) => crypto.createHash("sha256").update(code).digest("hex");
 /** Empreinte d'un code : HMAC-SHA-256 sous le poivre (celui de dev hors production). */
-const codeHash = (code: string) => crypto.createHmac("sha256", loginCodePepper()).update(code).digest("hex");
+/** Clé des empreintes de codes : sous-clé HKDF étiquetée du poivre, jamais le poivre nu. */
+const codeHash = (code: string) =>
+  crypto.createHmac("sha256", deriveSubKey(loginCodePepper(), "bg-discord-login-code:code-hash:v1")).update(code).digest("hex");
+/** Empreinte sous le poivre nu, comme avant la séparation des clés. */
+const rawPepperCodeHash = (code: string) => crypto.createHmac("sha256", loginCodePepper()).update(code).digest("hex");
 
 /**
  * Base factice qui **rejoue** les écritures plutôt que de les compter : le
@@ -662,6 +666,15 @@ describe("consumeDiscordLoginChallenge — usage du code (EF-14)", () => {
     fakeDb(pendingChallenge({ id: 9, purpose: "LOGIN" }));
 
     await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "handle")).resolves.toBeNull();
+  });
+
+  it("consumeDiscordLoginChallenge_codeHashedUnderRawPepper_rejected", async () => {
+    // Séparation des clés (revue de sécurité PQ-2, cycle 4) : l'empreinte se
+    // calcule sous une sous-clé étiquetée, plus sous le poivre nu ; un code émis
+    // avant la séparation ne se vérifie plus (il expire en dix minutes).
+    fakeDb(pendingChallenge({ id: 9, purpose: "LOGIN", code_hash: rawPepperCodeHash("7K3QX9MD") }));
+
+    await expect(consumeDiscordLoginChallenge(TOKEN, "7K3QX9MD", "login")).resolves.toBeNull();
   });
 
   it("consumeDiscordLoginChallenge_matchingHandlePurpose_accepted", async () => {

@@ -77,6 +77,8 @@ import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { startedOnSitePage } from "@/lib/server/request-origin";
 import { forgetCertificationPromptsAround } from "@/lib/server/tournaments/certification-prompt";
 import { OAUTH_LINK_START_RULE, enforceRateLimit, reserveOAuthCallback } from "@/lib/server/api-guard";
+import { isOAuthCodeRejected } from "@/lib/server/oauth-errors";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 
 /** Où retombe un rattachement, réussi ou non. */
 const PROFILE_PATH = "/profil";
@@ -360,9 +362,11 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   try {
     identity = await OAUTH_CLIENTS[provider].fetchIdentity(code, saved.codeVerifier);
   } catch (error) {
-    // Configuration absente : rien n'est parti chez le fournisseur, l'échec
-    // n'est pas celui d'un code forgé.
-    if (isMissingConfiguration(error)) reservation.succeeded();
+    // Seul un code **refusé** par le fournisseur (4xx hors 429) compte comme
+    // un échec : configuration absente, panne (5xx), étranglement (429) ou
+    // erreur réseau ne disent rien d'un code forgé, et les compter fermait la
+    // connexion à toute une salle le temps d'une panne (`oauth-errors.ts`).
+    if (!isOAuthCodeRejected(error)) reservation.succeeded();
     return identityFailure(base, provider, saved.intent, error, locale);
   }
   reservation.succeeded();
@@ -480,6 +484,14 @@ async function completeLogin(
         maxAge: SUSPENSION_NOTICE_COOKIE_MAX_AGE_SECONDS,
       });
       return response;
+    }
+    // Poivre absent en production : le ticket de réactivation ne peut pas être
+    // scellé, et l'écran de réactivation ne s'ouvre pas. Dit tel quel (le
+    // bouton ne marchera pas tant que la configuration manque) et nommé dans
+    // le journal, plutôt qu'un « échec de connexion » qui ferait réessayer.
+    if ((error as Error).message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) {
+      console.error("[auth] LOGIN_CODE_PEPPER absent ou trop court : réactivation de compte impossible — docs/ENVIRONMENT.md");
+      return loginFailure(base, provider, "not_configured", locale);
     }
     return loginFailure(base, provider, "oauth", locale);
   }

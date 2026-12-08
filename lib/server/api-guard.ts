@@ -615,7 +615,9 @@ export const STREAM_OPEN_RULE: RateLimitRule = {
 };
 
 /**
- * Enregistrement d'une visite, par IP.
+ * Enregistrement d'une visite, par réseau (`clientNetworkKey` : l'adresse
+ * IPv4, le `/64` en IPv6 — jamais l'adresse IPv6 complète, que les textes
+ * légaux ne déclarent pas).
  *
  * Plafond de **requêtes**, distinct du plafond d'**insertions** appliqué par
  * `site-visits-service` : celui-ci borne le travail fait avant même de savoir

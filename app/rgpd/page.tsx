@@ -708,7 +708,8 @@ function RgpdFr({
               <strong>__Host-bg_reactivation</strong> — cookie httpOnly, sameSite=lax, déposé{" "}
               <strong>seulement</strong> quand vous vous reconnectez à un compte dont la suppression est
               demandée, et supprimé quand vous réactivez le compte ou choisissez de ne pas le réactiver ; sinon il expire de lui-même. Il dure{" "}
-              {REACTIVATION_TICKET_MINUTES} minutes au plus et ne contient qu&apos;un jeton aléatoire à usage unique, dont nos serveurs
+              {REACTIVATION_TICKET_MINUTES} minutes au plus et ne contient qu&apos;un jeton aléatoire à usage unique, suivi de son sceau
+              (HMAC-SHA-256 sous une clé du serveur, qui fait refuser un jeton inventé), dont nos serveurs
               ne gardent que l&apos;empreinte (SHA-256).
             </li>
             <li>

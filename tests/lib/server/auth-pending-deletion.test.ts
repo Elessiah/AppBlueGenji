@@ -46,12 +46,12 @@ beforeEach(() => {
 describe("createSession — compte en attente de suppression", () => {
   it("createSession_pendingWindowOpen_setsReactivationCookieAndThrowsPending", async () => {
     jest.mocked(readPendingDeletion).mockResolvedValue({ requestedAt: "2026-11-01T00:00:00.000Z", windowOpen: true });
-    jest.mocked(createReactivationTicket).mockResolvedValue("b".repeat(64));
+    jest.mocked(createReactivationTicket).mockResolvedValue("b".repeat(128));
 
     await expect(createSession(7, "LOGIN_GOOGLE")).rejects.toBeInstanceOf(AccountPendingDeletionError);
 
     expect(createReactivationTicket).toHaveBeenCalledWith(7, "LOGIN_GOOGLE");
-    expect(set).toHaveBeenCalledWith("bg_reactivation", "b".repeat(64), expect.objectContaining({ httpOnly: true, maxAge: 900 }));
+    expect(set).toHaveBeenCalledWith("bg_reactivation", "b".repeat(128), expect.objectContaining({ httpOnly: true, maxAge: 900 }));
     expect(execute.mock.calls.some(([sql]) => sql.includes("INSERT INTO bg_user_sessions"))).toBe(false);
   });
 

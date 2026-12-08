@@ -29,7 +29,14 @@ import { AccountDeletedError } from "@/lib/server/users/account-reactivation";
 import { SUSPENSION_NOTICE_COOKIE, parseSuspensionNotice } from "@/lib/shared/account-suspension";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { authUser } from "../../helpers/auth-user";
-import { OAUTH_CALLBACK_FAILED_RULE, OAUTH_CALLBACK_RULE, OAUTH_LINK_START_RULE } from "@/lib/server/api-guard";
+import {
+  OAUTH_CALLBACK_FAILED_NETWORK_RULE,
+  OAUTH_CALLBACK_FAILED_RULE,
+  OAUTH_CALLBACK_RULE,
+  OAUTH_LINK_START_RULE,
+} from "@/lib/server/api-guard";
+import { OAuthCodeRejectedError } from "@/lib/server/oauth-errors";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 import { consumeRateLimit, resetRateLimit, type RateLimitRule } from "@/lib/server/rate-limit";
 
 /**
@@ -494,6 +501,20 @@ describe("completeOAuth — connexion", () => {
     expect(parseSuspensionNotice(cookie?.value)).toEqual(notice);
   });
 
+  it("completeOAuth_reactivationWithoutPepper_redirectsNotConfiguredAndLogs", async () => {
+    // Production sans LOGIN_CODE_PEPPER : le ticket de réactivation ne se
+    // scelle pas. Le joueur lit « non configuré », le journal nomme la cause.
+    jest.mocked(fetchGoogleUser).mockResolvedValue({ sub: "sub-1" });
+    jest.mocked(createSession).mockRejectedValueOnce(new Error(LOGIN_CODE_PEPPER_NOT_CONFIGURED));
+    const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await completeOAuth(request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "GOOGLE");
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=not_configured&provider=google");
+    expect(String(logged.mock.calls[0][0])).toContain("LOGIN_CODE_PEPPER");
+    logged.mockRestore();
+  });
+
   it("n'écrit aucun cookie d'exposé pour un autre refus", async () => {
     jest.mocked(fetchGoogleUser).mockResolvedValue({ sub: "sub-1" });
     jest.mocked(createSession).mockRejectedValueOnce(new Error("ACCOUNT_SUSPENDED"));
@@ -945,7 +966,7 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
       localeFromPage: true,
       codeVerifier: null,
     });
-    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("invalid_grant"));
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new OAuthCodeRejectedError("GOOGLE_TOKEN_EXCHANGE_FAILED"));
 
     const response = await completeOAuth(
       fromIp(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
@@ -968,7 +989,7 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
       localeFromPage: false,
       codeVerifier: null,
     });
-    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("invalid_grant"));
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new OAuthCodeRejectedError("GOOGLE_TOKEN_EXCHANGE_FAILED"));
     for (let i = 0; i < OAUTH_CALLBACK_RULE.limit; i += 1) {
       await completeOAuth(fromIp(`http://localhost:3000/api/auth/x/callback?code=junk&state=${STATE}`), "GOOGLE");
     }
@@ -1016,7 +1037,7 @@ describe("aller-retour OAuth — échecs par /56 et départs de rattachement (re
   });
 
   it("completeOAuth_failedExchangesSameSlash56_rateLimitedAfterLimit", async () => {
-    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("invalid_grant"));
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new OAuthCodeRejectedError("GOOGLE_TOKEN_EXCHANGE_FAILED"));
     for (let i = 0; i < OAUTH_CALLBACK_FAILED_RULE.limit; i += 1) await completeOAuth(neighbour(i), "GOOGLE");
     jest.mocked(fetchGoogleUser).mockClear();
 
@@ -1056,5 +1077,61 @@ describe("aller-retour OAuth — échecs par /56 et départs de rattachement (re
     const response = await startOAuth(new NextRequest("http://localhost:3000/api/auth/x/start?intent=link"), "GOOGLE");
 
     expect(response.headers.get("location")).toBe("https://accounts.google.test/auth");
+  });
+});
+
+describe("aller-retour OAuth — pannes du fournisseur sur un /64 partagé (revue de sécurité PQ-2, cycle 4)", () => {
+  // Une salle de LAN ou un campus derrière un seul /64 : une panne du
+  // fournisseur pendant la rafale de connexions ne doit pas fermer la porte à
+  // toute la salle une fois le fournisseur rétabli.
+  const LOGIN_STATE = {
+    provider: "GOOGLE" as const,
+    state: STATE,
+    redirectTo: "/tournois",
+    intent: "LOGIN" as const,
+    termsAccepted: true,
+    termsAcceptedNow: false,
+    localeFromPage: true,
+    codeVerifier: null,
+  };
+  const sameRoom = (i: number) =>
+    new NextRequest(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`, {
+      headers: { "x-forwarded-for": `2001:db8:0:1::${(i + 1).toString(16)}` },
+    });
+
+  beforeEach(() => {
+    jest.mocked(consumeOAuthState).mockResolvedValue(LOGIN_STATE);
+  });
+  afterEach(() => resetRateLimit());
+
+  it("completeOAuth_providerUnavailableSameSlash64_notRateLimited", async () => {
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("GOOGLE_TOKEN_EXCHANGE_FAILED"));
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit + 20; i += 1) await completeOAuth(sameRoom(i), "GOOGLE");
+    jest.mocked(fetchGoogleUser).mockResolvedValue({ sub: "sub-1" });
+
+    const response = await completeOAuth(sameRoom(999), "GOOGLE");
+
+    expect(response.headers.get("location")).not.toContain("rate_limited");
+    expect(createSession).toHaveBeenCalled();
+  });
+
+  it("completeOAuth_networkErrorSameSlash64_notRateLimited", async () => {
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new TypeError("fetch failed"));
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit + 20; i += 1) await completeOAuth(sameRoom(i), "GOOGLE");
+
+    const response = await completeOAuth(sameRoom(999), "GOOGLE");
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=oauth&provider=google");
+  });
+
+  it("completeOAuth_codeRejectedSameSlash64_rateLimitedAfterLimit", async () => {
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new OAuthCodeRejectedError("GOOGLE_TOKEN_EXCHANGE_FAILED"));
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit; i += 1) await completeOAuth(sameRoom(i), "GOOGLE");
+    jest.mocked(fetchGoogleUser).mockClear();
+
+    const response = await completeOAuth(sameRoom(999), "GOOGLE");
+
+    expect(fetchGoogleUser).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toContain("rate_limited");
   });
 });

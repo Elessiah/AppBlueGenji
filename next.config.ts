@@ -96,8 +96,9 @@ const nextConfig: NextConfig = {
    * `url=/api/landing/…` faisait tourner une route publique par une lecture
    * interne sans adresse, hors de tout plafond. Les fichiers téléversés et les
    * images de `public/` se demandent **sans requête** ; le relais du logo d'un
-   * partenaire garde son `?v=`, que la route vérifie (un `v` qui n'est pas
-   * celui du logo actuel est un 404, jamais mis en cache).
+   * partenaire garde son `?v=`, que la route vérifie : seule la requête exacte
+   * `?v=<version du logo actuel>` est servie — `v` absent, faux, ou tout autre
+   * paramètre ajouté est un 404, jamais mis en cache.
    */
   images: {
     qualities: [75],

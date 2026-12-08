@@ -195,8 +195,8 @@ export async function peekReactivationTicket(
  * du même compte** — le titulaire vient de dire non, et un ticket resté dans
  * le cookie d'un autre poste (onglet fermé sans répondre) ne doit pas rester
  * utilisable jusqu'à son terme. Sans effet sur la demande, qui suit son cours.
- * Jeton absent, mal formé ou inconnu : rien. Rend `true` si un ticket a été
- * trouvé (le plafond des tickets introuvables le lit).
+ * Jeton absent, mal formé, au sceau faux ou inconnu : rien. Rend `true` si
+ * un ticket a été trouvé.
  */
 export async function discardReactivationTicket(token: string | undefined): Promise<boolean> {
   if (!isAuthenticReactivationToken(token)) return false;

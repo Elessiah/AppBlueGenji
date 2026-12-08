@@ -11,6 +11,8 @@ import {
   syncSiteVisitStatsToBot,
 } from "@/lib/server/site-visits-service";
 import { authUser } from "../../helpers/auth-user";
+import { VISIT_REQUEST_RULE } from "@/lib/server/api-guard";
+import { resetRateLimit } from "@/lib/server/rate-limit";
 
 const member = authUser({ id: 42, isAdmin: false, roles: [] });
 
@@ -175,5 +177,33 @@ describe("POST /api/visits — opposition à la mesure", () => {
 
     expect(await res.json()).toEqual({ recorded: true });
     expect(recordSiteVisit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /api/visits — plafond par réseau (revue de sécurité PQ-2, cycle 4)", () => {
+  // Les textes légaux ne déclarent en mémoire que l'adresse IPv4 ou le /64
+  // IPv6 : le plafond de requêtes ne garde jamais l'adresse IPv6 complète.
+  const fromAddress = (ip: string) => visitReq({ path: "/" }, { "x-forwarded-for": ip });
+
+  beforeEach(() => {
+    jest.mocked(getCurrentUser).mockResolvedValue(null);
+    jest.mocked(recordSiteVisit).mockResolvedValue({ recorded: false });
+  });
+  afterEach(() => resetRateLimit());
+
+  it("POST_sameIpv6Slash64DifferentAddresses_sharesOneBucket", async () => {
+    for (let i = 0; i < VISIT_REQUEST_RULE.limit; i += 1) await POST(fromAddress(`2001:db8:0:1::${(i + 1).toString(16)}`));
+
+    const res = await POST(fromAddress("2001:db8:0:1:aaaa:bbbb:cccc:dddd"));
+
+    expect(res.status).toBe(429);
+  });
+
+  it("POST_differentSlash64_notThrottled", async () => {
+    for (let i = 0; i < VISIT_REQUEST_RULE.limit; i += 1) await POST(fromAddress(`2001:db8:0:1::${(i + 1).toString(16)}`));
+
+    const res = await POST(fromAddress("2001:db8:0:2::1"));
+
+    expect(res.status).toBe(200);
   });
 });
