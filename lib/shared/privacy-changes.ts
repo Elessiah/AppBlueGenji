@@ -2487,7 +2487,7 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
     // mise en ligne supposée le 9 décembre) : les avancer ensemble si le
     // déploiement glisse.
     id: "2026-12-empreintes-sel-et-plafonds",
-    publishedAt: "2026-12-10",
+    publishedAt: "2026-12-09",
     title: "Empreintes des visites, sel de la mesure d'audience et plafonds de débit",
     links: [
       { href: "/rgpd/registre#t06", label: "Lire la fiche T06 du registre" },

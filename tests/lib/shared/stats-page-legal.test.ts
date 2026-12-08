@@ -25,7 +25,7 @@ describe("registre T19", () => {
     expect(retention).toContain("Sel du jour : en mémoire seulement");
     expect(retention).toContain("oublié le lendemain");
     expect(retention).toContain("jamais en base ni dans un journal, et plus dans les copies de sauvegarde");
-    expect(retention).toContain("celles faites avant le 10 décembre 2026");
+    expect(retention).toContain("celles faites avant le 9 décembre 2026");
     expect(retention).toContain("30 jours au plus");
     expect(retention).toContain("deux minutes au plus");
   });

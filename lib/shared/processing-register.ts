@@ -103,15 +103,15 @@ import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/
  * Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification.
  *
  * PQ-2 (fiches T06, T17, T19) : **lendemain** de sa mise en ligne supposée la
- * nuit du 9 décembre, comme l'entrée `2026-12-empreintes-sel-et-plafonds` de
+ * journée du 8 décembre, comme l'entrée `2026-12-empreintes-sel-et-plafonds` de
  * `PRIVACY_CHANGES` — les avancer ensemble si le déploiement glisse, **avec**
- * la date « 10 décembre 2026 » / « 10 December 2026 » écrite en clair dans
+ * la date « 9 décembre 2026 » / « 9 December 2026 » écrite en clair dans
  * la fiche T19 (sel des sauvegardes, FR et EN), dans `/rgpd` (`page.tsx` :
  * suffixe du pseudo d'emprunt, sel des sauvegardes) et dans `RgpdEn.tsx` (les
  * trois mêmes mentions) : une sauvegarde faite la nuit d'un déploiement
  * retardé garderait le sel, et ces textes deviendraient faux.
  */
-export const REGISTER_UPDATED_AT = "2026-12-10";
+export const REGISTER_UPDATED_AT = "2026-12-09";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et
@@ -1809,8 +1809,8 @@ const ACTIVITIES = registerActivities({
       frEn("Visiteurs du site, connectés ou non (le compte n'est jamais lu)", "Visitors of the site, logged in or not (the account is never read)"),
     ],
     dataCategories: [
-      frEn(`Empreinte du jour (HMAC-SHA256) de l'adresse IP (réduite à son réseau /64 en IPv6) et du navigateur, calculée avec un sel aléatoire tiré pour la journée (heure de Paris), gardé en mémoire seulement (jamais en base ni dans un journal) et oublié le lendemain dès la journée comptée, ou plus tôt si le site redémarre : passé ce moment, plus personne — l'association comprise — ne peut recalculer l'empreinte d'un visiteur, hors une copie de sauvegarde chiffrée faite avant le 10 décembre 2026, quand le sel était encore en base (T09, ${BACKUP_RETENTION_DAYS} jours au plus) ; un même visiteur n'est donc reconnu que le temps d'une journée`,
-        `Daily hash (HMAC-SHA256) of the IP address (reduced to its /64 network in IPv6) and the browser, computed with a random salt drawn for the day (Paris time), kept in memory only (never in the database or in a log) and forgotten the next day as soon as the day is counted, or earlier if the site restarts: after that, no one — the association included — can recompute a visitor's hash, apart from an encrypted backup copy made before 10 December 2026, when the salt was still in the database (T09, ${BACKUP_RETENTION_DAYS} days at most); the same visitor is therefore only recognised for one day`),
+      frEn(`Empreinte du jour (HMAC-SHA256) de l'adresse IP (réduite à son réseau /64 en IPv6) et du navigateur, calculée avec un sel aléatoire tiré pour la journée (heure de Paris), gardé en mémoire seulement (jamais en base ni dans un journal) et oublié le lendemain dès la journée comptée, ou plus tôt si le site redémarre : passé ce moment, plus personne — l'association comprise — ne peut recalculer l'empreinte d'un visiteur, hors une copie de sauvegarde chiffrée faite avant le 9 décembre 2026, quand le sel était encore en base (T09, ${BACKUP_RETENTION_DAYS} jours au plus) ; un même visiteur n'est donc reconnu que le temps d'une journée`,
+        `Daily hash (HMAC-SHA256) of the IP address (reduced to its /64 network in IPv6) and the browser, computed with a random salt drawn for the day (Paris time), kept in memory only (never in the database or in a log) and forgotten the next day as soon as the day is counted, or earlier if the site restarts: after that, no one — the association included — can recompute a visitor's hash, apart from an encrypted backup copy made before 9 December 2026, when the salt was still in the database (T09, ${BACKUP_RETENTION_DAYS} days at most); the same visitor is therefore only recognised for one day`),
       frEn("Type de page consultée (accueil, fiche d'un tournoi, fiche d'une équipe…), jamais son adresse précise, un numéro ni un nom — les pages d'administration (dont la création et la modification d'un tournoi) et de signalements ne sont pas mesurées ; langue de la page ; date et heure (heure de Paris)",
         "Type of page viewed (home, a tournament's page, a team's page…), never its exact address, a number or a name — the administration pages (including creating and editing a tournament) and the report pages are not measured; language of the page; date and hour (Paris time)"),
       frEn("Classe d'appareil (mobile, tablette, ordinateur), déduite de la largeur de la fenêtre",
@@ -1828,8 +1828,8 @@ const ACTIVITIES = registerActivities({
         `Detailed page views (daily hash, type of page, language, date and hour, device, referral, time): ${monthsEn(AUDIENCE_RAW_RETENTION_MONTHS)}, then erased in batches as the site is used, apart from the encrypted backup copies (T09, ${BACKUP_RETENTION_DAYS} days at most)`),
       frEn("Chiffres agrégés par jour (totaux, par type de page, par heure, par appareil, par langue, par provenance), sans empreinte : gardés sans limite, ils ne concernent plus personne",
         "Aggregate figures per day (totals, by type of page, by hour, by device, by language, by referral), without any hash: kept with no limit, they no longer concern anyone"),
-      frEn(`Sel du jour : en mémoire seulement, le temps de la journée (un redémarrage du site l'oublie et en tire un autre), oublié le lendemain dès la journée comptée (à partir de 1 h 15, heure de Paris) ; jamais en base ni dans un journal, et plus dans les copies de sauvegarde (celles faites avant le 10 décembre 2026, quand il était encore en base, peuvent le contenir avec les pages vues de ce jour-là, ${BACKUP_RETENTION_DAYS} jours au plus)`,
-        `Daily salt: in memory only, for the day (a restart of the site forgets it and draws another), forgotten the next day as soon as the day is counted (from 1:15 a.m., Paris time); never in the database or in a log, and no longer in the backup copies (those made before 10 December 2026, when it was still in the database, may contain it with the page views of that day, ${BACKUP_RETENTION_DAYS} days at most)`),
+      frEn(`Sel du jour : en mémoire seulement, le temps de la journée (un redémarrage du site l'oublie et en tire un autre), oublié le lendemain dès la journée comptée (à partir de 1 h 15, heure de Paris) ; jamais en base ni dans un journal, et plus dans les copies de sauvegarde (celles faites avant le 9 décembre 2026, quand il était encore en base, peuvent le contenir avec les pages vues de ce jour-là, ${BACKUP_RETENTION_DAYS} jours au plus)`,
+        `Daily salt: in memory only, for the day (a restart of the site forgets it and draws another), forgotten the next day as soon as the day is counted (from 1:15 a.m., Paris time); never in the database or in a log, and no longer in the backup copies (those made before 9 December 2026, when it was still in the database, may contain it with the page views of that day, ${BACKUP_RETENTION_DAYS} days at most)`),
       frEn("Adresse IP (et réseaux) et condensé du navigateur des plafonds d'envois : deux minutes au plus après sa dernière requête, en mémoire ; pages vues reçues : quelques secondes en mémoire avant leur écriture groupée",
         "IP address (and networks) and browser digest of the submission caps: two minutes at most after its last request, in memory; page views received: a few seconds in memory before being written together"),
     ],
