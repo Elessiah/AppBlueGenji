@@ -29,16 +29,25 @@ lue puis écrite après un `await`. Une clé épuisée se balaie en 30 s au plus
 | Règle | Clé | Plafond | Pourquoi ce nombre |
 | --- | --- | --- | --- |
 | `OAUTH_START_RULE` | réseau | 120 / 15 min | Même largeur que `DISCORD_CODE_REQUEST_IP_RULE` : une salle de LAN (40 joueurs × 2–3 essais) se connecte d'un coup derrière une adresse. |
-| `OAUTH_CALLBACK_RULE` | réseau | 120 / 15 min | Chaque retour suit un départ ; borne la boucle qui ferait appeler Google, Discord ou Blizzard sans fin. |
+| `OAUTH_CALLBACK_RULE` | réseau | 120 / 15 min | Chaque retour suit un départ ; borne la boucle qui ferait appeler Google, Discord ou Blizzard sans fin. Compté **après** le contrôle de l'état : un retour forgé (sans cookie d'état valide) ne coûte rien et ne prend aucune place à la salle. |
 | `ACCOUNT_REACTIVATE_RULE` | réseau | 20 / 15 min | Écran vu une fois après une connexion ; laisse une salle réessayer après une panne. Le ticket tient par ses 256 bits. |
-| `LOGOUT_RULE` | réseau | 120 / 15 min | Une salle qui se déconnecte en fin de soirée : une par joueur, comme les connexions. |
 | `RECRUITMENT_HIGHLIGHT_RULE` | réseau | 60 / min | Réponse en cache public une minute, plus appelée par aucune page : ne borne qu'une boucle. |
 | `LANDING_READ_RULE` (étendue) | réseau | 180 / min | Pages de l'association, des bénévoles, du recrutement, textes du site : même plafond que l'accueil. |
 | `UPLOAD_READ_RULE` | réseau | seau de 600 jetons, 20 / s | Un plateau de 64 engagés et l'annuaire ouverts par une salle tiennent dans la réserve ; l'optimiseur d'images et le cache `immutable` d'un an relisent rarement. |
 | `ACCOUNT_READ_RULE` | compte | 120 / min | « Mon profil », la page la plus chargée, fait six lectures : vingt chargements complets par minute. |
 | `ACCOUNT_WRITE_RULE` | compte | 60 / 5 min | Une équipe se gère en quelques gestes, un match en demande un ou deux ; borne une boucle « rejoindre → quitter » (verrous, messages privés). |
 | `STAFF_WRITE_RULE` | compte | 600 / 5 min, un seul seau | Une double élimination à 64 compte 126 manches lancées, saisies et validées (≈ 400 gestes), plus fantômes et seeding : un plateau saisi d'une traite tient dessous. |
-| `DATA_EXPORT_RULE` | compte | 3 / heure | La lecture la plus lourde qu'un compte puisse commander ; trois laissent réessayer un téléchargement raté. |
+| `ACCOUNT_SECURITY_RULE` | compte **et session** (`throttleAccountSecurity`) | 20 / 15 min | Fermer ses autres sessions, retirer un moyen de connexion, demander la suppression : hors du seau commun, qu'une session volée épuisait pour empêcher la victime de la fermer. Chaque session a son seau. |
+| `DATA_EXPORT_RULE` | compte | 3 / heure, réservé | La lecture la plus lourde qu'un compte puisse commander ; seul un export servi compte (`reserveRateLimit`, une panne rend sa place). |
+
+**Déconnexion jamais plafonnée** : elle n'efface que la session de l'appelant
+(une suppression indexée, le coût de la lecture de session de toute route
+connectée) ; un plafond par réseau laissait un seul client d'une salle garder
+ouvertes les sessions de tous. Les plafonds par réseau restants (départ OAuth,
+réactivation) peuvent être épuisés par un client de la même salle, comme le
+plafond réseau du code Discord : compromis assumé, la fenêtre est d'un quart
+d'heure. `LANDING_READ_RULE` se compte par réseau dans **toutes** ses routes
+(`throttleNetwork`), accueil compris.
 
 Les règles plus étroites déjà posées (code Discord, signalement sans compte,
 choix de cartes, scores, lectures de match…) gardent leur plafond propre.
@@ -50,12 +59,17 @@ et le seed (écritures directes en base) ne passent par aucune de ces règles.
 `respondToInvitation` et `cancelInvitation` vérifient que l'appelant est
 concerné **avant** de lire l'état : une invitation d'un autre répond
 `INVITATION_NOT_FOUND` qu'elle soit en attente, acceptée ou inconnue — plus
-d'oracle sur des identifiants étrangers. Le plafond (`ACCOUNT_WRITE_RULE`)
+d'oracle sur des identifiants étrangers. Les rôles de l'appelant dans l'équipe
+se lisent **dans la même requête** que l'invitation : une lecture de plus pour
+les seules demandes (REQUEST) les aurait distinguées des absents au temps de
+réponse. Le plafond (`ACCOUNT_WRITE_RULE`)
 vient ensuite, à la route.
 
 ## Données
 
 Les clés ne vivent qu'en mémoire, jamais en base ni dans un journal : réseau
 deux minutes au plus pour les fenêtres d'une minute, seize pour les fenêtres
-d'un quart d'heure ; compte, au plus une heure et une minute (export). Registre
+d'un quart d'heure ; compte (et empreinte de session pour les gestes de
+sécurité), au plus une heure et une minute (export), vingt-quatre heures et une
+minute pour le plafond quotidien des signalements de problème. Registre
 T17, `/rgpd` § journaux, entrée `2026-12-empreintes-sel-et-plafonds`.

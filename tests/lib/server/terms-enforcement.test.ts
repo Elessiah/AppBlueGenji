@@ -138,10 +138,11 @@ describe("gestion d'une équipe — les conditions après le rôle", () => {
 
   it("exige les conditions pour accepter une demande d'adhésion, pas pour la refuser", async () => {
     const invitation: Route = [
-      /FROM bg_team_invitations WHERE id = \?/,
-      () => [[{ team_id: 7, user_id: 3, kind: "REQUEST", status: "PENDING", roles_json: null }]],
+      // Les rôles de l'appelant (1) sont lus dans la même requête (revue PQ-2).
+      /FROM bg_team_invitations i WHERE i\.id = \?/,
+      () => [[{ team_id: 7, user_id: 3, kind: "REQUEST", status: "PENDING", roles_json: null, acting_roles_json: JSON.stringify(["MANAGER"]) }]],
     ];
-    install([invitation, rolesOf({ 1: ["MANAGER"] }), [/SET status = 'DECLINED'/, () => [{}]]]);
+    install([invitation, [/SET status = 'DECLINED'/, () => [{}]]]);
     await respondToInvitation(1, 40, false);
     expect(assertTermsAccepted).not.toHaveBeenCalled();
 

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import {
+  ACCOUNT_SECURITY_RULE,
+  ACCOUNT_WRITE_RULE,
   LANDING_READ_RULE,
   MATCH_PROPOSALS_READ_RULE,
   STREAM_OPEN_RULE,
@@ -13,6 +15,7 @@ import {
   peekRateLimit,
   requestClientIp,
   reserveRateLimit,
+  throttleAccountSecurity,
   throttleNetwork,
 } from "@/lib/server/api-guard";
 import { checkRateLimit, resetRateLimit, type RateLimitRule, type TokenBucketRule } from "@/lib/server/rate-limit";
@@ -376,5 +379,45 @@ describe("throttleNetwork (audit PQ m9)", () => {
     throttleNetwork(NET, from("203.0.113.7"));
 
     expect(throttleNetwork(NET, from("198.51.100.4"))).toBeNull();
+  });
+});
+
+describe("throttleAccountSecurity (revue PQ-2)", () => {
+  const exhaust = (sessionHash: string) => {
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit; i += 1) throttleAccountSecurity(7, sessionHash);
+  };
+
+  it("throttleAccountSecurity_underLimit_returnsNull", () => {
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountSecurity(7, "hashA");
+
+    expect(throttleAccountSecurity(7, "hashA")).toBeNull();
+  });
+
+  it("throttleAccountSecurity_overLimit_returns429", async () => {
+    exhaust("hashA");
+
+    const refused = throttleAccountSecurity(7, "hashA");
+
+    expect(refused?.status).toBe(429);
+    await expect(refused?.json()).resolves.toEqual({ error: "TOO_MANY_REQUESTS" });
+  });
+
+  it("throttleAccountSecurity_otherSessionExhausted_stillAllowed", () => {
+    exhaust("stolen");
+
+    expect(throttleAccountSecurity(7, "victim")).toBeNull();
+  });
+
+  it("throttleAccountSecurity_emptyTokenHash_usesNoSessionBucket", () => {
+    exhaust("");
+
+    expect(throttleAccountSecurity(7, "hashA")).toBeNull();
+    expect(throttleAccountSecurity(7, "")?.status).toBe(429);
+  });
+
+  it("throttleAccountSecurity_accountWriteExhausted_unaffected", () => {
+    for (let i = 0; i < ACCOUNT_WRITE_RULE.limit; i += 1) enforceRateLimit(ACCOUNT_WRITE_RULE, 7);
+
+    expect(throttleAccountSecurity(7, "hashA")).toBeNull();
   });
 });

@@ -1306,17 +1306,6 @@ export const ACCOUNT_REACTIVATE_RULE: RateLimitRule = {
 };
 
 /**
- * Déconnexions (`POST /api/auth/logout`), par réseau. Une déconnexion efface
- * une session en base ; une salle qui se déconnecte en fin de soirée en fait
- * une par joueur. Cent vingt par quart d'heure, comme les connexions.
- */
-export const LOGOUT_RULE: RateLimitRule = {
-  name: "logout",
-  limit: 120,
-  windowMs: 15 * 60_000,
-};
-
-/**
  * Lecture publique des annonces mises en avant (`GET /api/recruitment/highlight`),
  * par réseau. Aucune page ne l'appelle plus (la mise en page lit le service) ;
  * la réponse est en cache public une minute. Soixante par minute, comme
@@ -1363,7 +1352,7 @@ export const ACCOUNT_READ_RULE: RateLimitRule = {
 /**
  * Écritures d'un compte sans plafond propre (rejoindre ou quitter une équipe,
  * gérer ses membres, transférer la propriété, se dire prêt, déclarer forfait,
- * langue, conditions, préférences, sessions et connexions retirées…), par
+ * langue, conditions, préférences…), par
  * compte, **refus compris** (chaque appel prend une place). Une équipe se
  * gère en quelques gestes, un match en demande un ou deux ; soixante en cinq
  * minutes couvrent une soirée de tournoi pressée, et bornent une boucle de
@@ -1374,6 +1363,30 @@ export const ACCOUNT_WRITE_RULE: RateLimitRule = {
   limit: 60,
   windowMs: 5 * 60_000,
 };
+
+/**
+ * Gestes de sécurité d'un compte (fermer ses autres sessions, retirer un moyen
+ * de connexion, demander la suppression du compte), **par session** : la clé
+ * est le compte **et** l'empreinte de la session qui agit
+ * ({@link throttleAccountSecurity}). Sortis de {@link ACCOUNT_WRITE_RULE} : une
+ * session volée qui épuisait le seau commun du compte empêchait la victime de
+ * la fermer. Vingt par quart d'heure : ces gestes se font une fois.
+ */
+export const ACCOUNT_SECURITY_RULE: RateLimitRule = {
+  name: "account-security",
+  limit: 20,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Plafond d'un geste de sécurité ({@link ACCOUNT_SECURITY_RULE}) pour la
+ * session `sessionTokenHash` de ce compte (`currentTokenHash()`, `""` sans
+ * cookie — le contournement de développement). Une autre session du même
+ * compte a son propre seau : elle ne peut pas épuiser celui-ci.
+ */
+export function throttleAccountSecurity(userId: number, sessionTokenHash: string): NextResponse | null {
+  return enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
+}
 
 /**
  * Écritures du staff sans plafond propre (routes `admin/*`, listes de la

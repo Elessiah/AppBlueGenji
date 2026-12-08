@@ -936,4 +936,31 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
       "http://localhost:3000/connexion?error=rate_limited&provider=google",
     );
   });
+  it("completeOAuth_forgedCallbacksWithoutState_doNotConsumeQuota", async () => {
+    // Un retour sans cookie d'état valide ne coûte rien : il ne prend aucune
+    // place à la salle qui partage l'adresse (revue PQ-2).
+    jest.mocked(consumeOAuthState).mockResolvedValue(null);
+    for (let i = 0; i < OAUTH_CALLBACK_RULE.limit; i += 1) {
+      await completeOAuth(fromIp(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "GOOGLE");
+    }
+    jest.mocked(consumeOAuthState).mockResolvedValue({
+      provider: "GOOGLE",
+      state: STATE,
+      redirectTo: "/tournois",
+      intent: "LOGIN",
+      termsAccepted: true,
+      termsAcceptedNow: false,
+      localeFromPage: true,
+      codeVerifier: null,
+    });
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("invalid_grant"));
+
+    const response = await completeOAuth(
+      fromIp(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`),
+      "GOOGLE",
+    );
+
+    expect(fetchGoogleUser).toHaveBeenCalledTimes(1);
+    expect(response.headers.get("location")).not.toContain("rate_limited");
+  });
 });

@@ -20,10 +20,13 @@ describe("registre T19", () => {
     const retention = PROCESSING_ACTIVITIES.find((activity) => activity.ref === "T19")?.retention.join(" | ") ?? "";
 
     expect(retention).toContain("13 mois");
-    // Le sel ne vit plus qu'en mémoire (audit PQ m17) : ni base ni sauvegarde.
+    // Le sel ne vit plus qu'en mémoire (audit PQ m17) : ni base ni journal, et
+    // plus dans les sauvegardes — sauf celles d'avant la mise en ligne, dites.
     expect(retention).toContain("Sel du jour : en mémoire seulement");
     expect(retention).toContain("oublié le lendemain");
-    expect(retention).toContain("jamais en base, dans un journal ni dans une copie de sauvegarde");
+    expect(retention).toContain("jamais en base ni dans un journal, et plus dans les copies de sauvegarde");
+    expect(retention).toContain("celles faites avant le 10 décembre 2026");
+    expect(retention).toContain("30 jours au plus");
     expect(retention).toContain("deux minutes au plus");
   });
 

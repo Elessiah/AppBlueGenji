@@ -1136,7 +1136,7 @@ Volontairement ouvert, à connaître pour ne pas le confondre avec un trou :
   `GET /api/association/*`, `GET /api/benevoles`, `GET /api/site-copy`,
   `GET /api/recruitment/highlight`, `GET /api/bot/*` — la vitrine publique.
 - `POST /api/visits` — la mesure de fréquentation : anonyme par construction,
-  seule une empreinte SHA-256 salée est stockée, jamais l'IP. Bornée par un
+  seule une empreinte HMAC-SHA-256 est stockée, jamais l'IP. Bornée par un
   plafond de 30 insertions par IP et par minute.
 - `GET /api/uploads/[...path]` — sert `public/uploads/`, avec refus de toute
   remontée de dossier et liste blanche d'extensions.

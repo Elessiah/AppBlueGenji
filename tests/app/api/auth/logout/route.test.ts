@@ -46,3 +46,20 @@ describe("POST /api/auth/logout", () => {
     expect(clearSessionMock).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/auth/logout — jamais plafonnée (revue PQ-2)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    clearSessionMock.mockResolvedValue(undefined);
+  });
+
+  it("logout_manyCallsFromOneNetwork_neverRefused", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 200; i += 1) {
+      statuses.push((await logout({ "sec-fetch-site": "same-origin", "x-forwarded-for": "203.0.113.7" })).status);
+    }
+
+    expect(new Set(statuses)).toEqual(new Set([200]));
+    expect(clearSessionMock).toHaveBeenCalledTimes(200);
+  });
+});

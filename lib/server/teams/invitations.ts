@@ -383,6 +383,20 @@ export async function requestToJoinTeam(userId: number, teamId: number): Promise
 }
 
 /**
+ * Rôles de l'appelant dans l'équipe de l'invitation, lus **dans la même
+ * requête** que l'invitation (premier paramètre : l'appelant). Une lecture à
+ * part, faite seulement pour une demande (REQUEST), rendait ces identifiants
+ * plus lents à refuser que les absents : un oracle de temps sur leur existence.
+ */
+const ACTING_MEMBER_ROLES_SQL = `(SELECT m.roles_json FROM bg_team_members m
+       WHERE m.team_id = i.team_id AND m.user_id = ? AND m.left_at IS NULL LIMIT 1) AS acting_roles_json`;
+
+/** Vrai si les rôles lus par {@link ACTING_MEMBER_ROLES_SQL} donnent la gestion de l'équipe. */
+function actingMemberManages(rolesJson: unknown): boolean {
+  return rolesJson !== null && rolesJson !== undefined && hasTeamManagementRole(parseRoles(rolesJson));
+}
+
+/**
  * Répond à une invitation/demande en attente.
  * - INVITE : seul le joueur invité (user_id) peut répondre.
  * - REQUEST : seule la gestion de l'équipe peut répondre.
@@ -407,18 +421,18 @@ export async function respondToInvitation(
       status: string;
       roles_json: unknown;
       created_by: number | null;
+      acting_roles_json: unknown;
     })[]
   >(
-    `SELECT team_id, user_id, kind, status, roles_json, created_by FROM bg_team_invitations WHERE id = ? LIMIT 1`,
-    [invitationId],
+    `SELECT i.team_id, i.user_id, i.kind, i.status, i.roles_json, i.created_by, ${ACTING_MEMBER_ROLES_SQL}
+     FROM bg_team_invitations i WHERE i.id = ? LIMIT 1`,
+    [actingUserId, invitationId],
   );
   if (rows.length === 0) throw new Error("INVITATION_NOT_FOUND");
   const inv = rows[0];
 
   const concerned =
-    inv.kind === "INVITE"
-      ? Number(inv.user_id) === actingUserId
-      : await userCanManageTeam(Number(inv.team_id), actingUserId);
+    inv.kind === "INVITE" ? Number(inv.user_id) === actingUserId : actingMemberManages(inv.acting_roles_json);
   if (!concerned) throw new Error("INVITATION_NOT_FOUND");
   if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
   // Faire entrer quelqu'un dans l'équipe est un geste de gestion ; refuser
@@ -564,10 +578,17 @@ export async function cancelInvitation(
 ): Promise<void> {
   const db = await getDatabase();
   const [rows] = await db.execute<
-    (RowDataPacket & { team_id: number; user_id: number; kind: "INVITE" | "REQUEST"; status: string })[]
+    (RowDataPacket & {
+      team_id: number;
+      user_id: number;
+      kind: "INVITE" | "REQUEST";
+      status: string;
+      acting_roles_json: unknown;
+    })[]
   >(
-    `SELECT team_id, user_id, kind, status FROM bg_team_invitations WHERE id = ? LIMIT 1`,
-    [invitationId],
+    `SELECT i.team_id, i.user_id, i.kind, i.status, ${ACTING_MEMBER_ROLES_SQL}
+     FROM bg_team_invitations i WHERE i.id = ? LIMIT 1`,
+    [actingUserId, invitationId],
   );
   if (rows.length === 0) throw new Error("INVITATION_NOT_FOUND");
   const inv = rows[0];
@@ -577,7 +598,7 @@ export async function cancelInvitation(
   if (inv.kind === "INVITE") {
     const teamId = Number(inv.team_id);
     if (
-      !(await userCanManageTeam(teamId, actingUserId)) &&
+      !actingMemberManages(inv.acting_roles_json) &&
       !(await ghostAdminOverride(teamId, viewerManagesGhostTeams))
     ) {
       throw new Error("INVITATION_NOT_FOUND");

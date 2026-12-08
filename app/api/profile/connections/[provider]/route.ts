@@ -10,12 +10,12 @@
  * l'appelant est bien chez lui, c'est l'état du compte qui s'y oppose — et il
  * nomme le geste qui le lève (rattacher un autre fournisseur d'abord).
  */
-import { getCurrentUser, revokeOtherSessions } from "@/lib/server/auth";
+import { currentTokenHash, getCurrentUser, revokeOtherSessions } from "@/lib/server/auth";
 import { unlinkOAuthIdentity } from "@/lib/server/account-identities";
 import { serviceErrorCode, failureReason } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
 import { oauthProviderFromSlug } from "@/lib/shared/oauth-providers";
-import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { throttleAccountSecurity } from "@/lib/server/api-guard";
 
 function statusFor(message: string): number {
   switch (message) {
@@ -36,7 +36,8 @@ export async function DELETE(
 ): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
-  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  // Par session : une session volée ne peut pas épuiser le seau de la victime.
+  const rateRefused = throttleAccountSecurity(user.id, await currentTokenHash());
   if (rateRefused) return rateRefused;
 
   const { provider: slug } = await context.params;

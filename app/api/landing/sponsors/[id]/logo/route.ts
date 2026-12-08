@@ -1,4 +1,4 @@
-import { enforceRateLimit, LANDING_READ_RULE, requestClientIp } from "@/lib/server/api-guard";
+import { LANDING_READ_RULE, throttleNetwork } from "@/lib/server/api-guard";
 import { fetchRemoteImage } from "@/lib/server/remote-image-fetch";
 import { getSponsorLogoUrl } from "@/lib/server/sponsors-service";
 import { isStoredSponsorLogo, parseRemoteLogoUrl } from "@/lib/shared/sponsor-logo";
@@ -46,7 +46,7 @@ function notFound(): Response {
 }
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
-  const throttled = enforceRateLimit(LANDING_READ_RULE, requestClientIp(req));
+  const throttled = throttleNetwork(LANDING_READ_RULE, req);
   if (throttled) return throttled;
 
   const { id: rawId } = await context.params;

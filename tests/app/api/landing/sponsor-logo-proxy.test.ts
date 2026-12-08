@@ -14,14 +14,13 @@ jest.mock("node:dns/promises", () => ({
 }));
 jest.mock("@/lib/server/sponsors-service");
 jest.mock("@/lib/server/api-guard", () => ({
-  enforceRateLimit: jest.fn(() => null),
-  requestClientIp: jest.fn(() => "203.0.113.9"),
+  throttleNetwork: jest.fn(() => null),
   LANDING_READ_RULE: { name: "landing-read", limit: 180, windowMs: 60_000 },
 }));
 
 import { NextResponse } from "next/server";
 import { GET } from "@/app/api/landing/sponsors/[id]/logo/route";
-import { enforceRateLimit } from "@/lib/server/api-guard";
+import { throttleNetwork } from "@/lib/server/api-guard";
 import { getSponsorLogoUrl } from "@/lib/server/sponsors-service";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -62,7 +61,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(enforceRateLimit).mockReturnValue(null);
+    jest.mocked(throttleNetwork).mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -210,7 +209,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
 
   it("returns the rate limiter's answer before touching the database", async () => {
     const tooMany = new NextResponse(null, { status: 429 });
-    jest.mocked(enforceRateLimit).mockReturnValue(tooMany);
+    jest.mocked(throttleNetwork).mockReturnValue(tooMany);
     const fetchMock = mockFetch();
 
     expect((await call()).status).toBe(429);

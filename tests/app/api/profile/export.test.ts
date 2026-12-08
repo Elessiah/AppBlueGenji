@@ -155,4 +155,18 @@ describe("GET /api/profile/export", () => {
     expect(await res.json()).toEqual({ error: "TOO_MANY_REQUESTS" });
     expect(exportOwnData).not.toHaveBeenCalled();
   });
+
+  it("profileExport_serverFailures_refundQuota", async () => {
+    // Une panne ne consomme pas l'un des trois exports de l'heure (revue PQ-2).
+    jest.mocked(getCurrentUser).mockResolvedValue(user);
+    jest.mocked(exportOwnData).mockRejectedValue(new Error("connect ECONNREFUSED"));
+    await GET();
+    await GET();
+    await GET();
+    jest.mocked(exportOwnData).mockResolvedValue(sampleExport());
+
+    const res = await GET();
+
+    expect(res.status).toBe(200);
+  });
 });

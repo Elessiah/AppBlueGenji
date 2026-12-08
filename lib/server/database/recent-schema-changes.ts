@@ -617,7 +617,9 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     // (MySQL 8 et MariaDB ≥ 10.10) et de l'identifiant. L'identifiant garantit
     // un suffixe propre à chaque ligne même si le moteur ne tirait l'aléa
     // qu'une fois par instruction ; l'aléa, jamais écrit, le rend indevinable.
-    // Même forme que `SUFFIXED_ANONYMOUS_PSEUDO`. Idempotent : un pseudo
+    // Forme **historique** à six caractères de `SUFFIXED_ANONYMOUS_PSEUDO`
+    // (qui accepte aussi les dix d'aujourd'hui) : ce rattrapage ne vise que
+    // les anciens pseudos, ne pas réutiliser ce motif pour les actuels. Idempotent : un pseudo
     // suffixé n'est plus un nom de la liste. Les noms de la liste ne portent
     // que `[A-Za-z0-9_]` (test de la liste), d'où leur écriture en clair.
     // L'ancien `compte_supprime_<id>` est laissé au rattrapage du démarrage

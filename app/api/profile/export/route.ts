@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/server/auth";
 import { fail } from "@/lib/server/http";
 import { exportOwnData } from "@/lib/server/users/data-export";
-import { DATA_EXPORT_RULE, enforceRateLimit } from "@/lib/server/api-guard";
+import { DATA_EXPORT_RULE, reserveRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Export RGPD des données personnelles (droit à la portabilité, art. 20).
@@ -12,8 +12,11 @@ import { DATA_EXPORT_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
-  const rateRefused = enforceRateLimit(DATA_EXPORT_RULE, user.id);
-  if (rateRefused) return rateRefused;
+  // Seul un export **servi** compte : une panne rend sa place
+  // (`reserveRateLimit`), sans quoi trois erreurs serveur fermaient le droit
+  // d'accès une heure.
+  const { refused, refund } = reserveRateLimit(DATA_EXPORT_RULE, user.id);
+  if (refused) return refused;
 
   try {
     const data = await exportOwnData(user.id);
@@ -29,6 +32,7 @@ export async function GET() {
       },
     });
   } catch (error) {
+    refund();
     const message = (error as Error).message;
     if (message === "PROFILE_NOT_FOUND") return fail(message, 404);
     return fail(message || "EXPORT_FAILED", 400);

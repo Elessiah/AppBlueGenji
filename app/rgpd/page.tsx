@@ -483,14 +483,18 @@ function RgpdFr({
           de qui appelle ses routes ouvertes sans compte ou avant la connexion (données de la page
           d&apos;accueil et des pages de l&apos;association, des bénévoles et du recrutement, page du bot et son direct, rapports de sécurité du navigateur, signalement sans
           compte, code de connexion Discord, connexion par Google, Discord ou Battle.net, réactivation
-          d&apos;un compte, déconnexion, mise en avant des annonces de recrutement, images publiées, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
+          d&apos;un compte, mise en avant des annonces de recrutement, images publiées, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
           IPv6 /64 et /48 et un condensé court du navigateur), pour en plafonner les requêtes : deux minutes au plus
           après sa dernière requête, trente et une minutes pour un signalement sans compte, seize pour
-          un code Discord, la connexion par fournisseur, la réactivation et la déconnexion (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
+          un code Discord, la connexion par fournisseur et la réactivation (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
           plus par période de {LOGIN_CODE_TARGET_WINDOW_HOURS} heures, sans compter les renvois d&apos;un code par qui l&apos;a demandé, {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} au plus par demande, ce réseau et une empreinte de chaque tag ou identifiant Discord demandé et du jeton rendu, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande), et en outre tant que le direct de la page du bot reste ouvert (même
           registre, T17). Il plafonne de même les gestes de chaque compte connecté (dont l&apos;export
-          de ses données, trois par heure), avec l&apos;identifiant du compte gardé en mémoire seulement,
-          une heure et une minute au plus (même registre, T17).
+          de ses données, trois par heure), avec l&apos;identifiant du compte gardé en mémoire seulement
+          — et, pour fermer ses autres sessions, retirer un moyen de connexion ou demander la
+          suppression du compte, l&apos;empreinte de la session qui agit, pour qu&apos;une session volée ne
+          puisse pas empêcher ces gestes —, une heure et une minute au plus, vingt-quatre heures et
+          une minute pour le plafond quotidien des signalements d&apos;un problème de match (même
+          registre, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, fontSize: 13, color: "var(--ink-dim)", fontFamily: "var(--font-mono)", letterSpacing: "0.03em" }}>
           <strong>Suppression du compte.</strong> Demandée depuis « Mon profil », elle ne devient définitive
@@ -968,8 +972,7 @@ function RgpdFr({
           <p>
             <strong>Ce qui est enregistré.</strong> Le serveur calcule une empreinte du jour
             (HMAC-SHA256) de votre adresse IP (réduite à son réseau /64 en IPv6) et de votre navigateur, avec un sel aléatoire tiré pour la
-            journée (heure de Paris), gardé en mémoire seulement (jamais en base, dans un journal ni
-            dans une sauvegarde) et oublié le lendemain, dès la journée comptée (à partir de 1 h 15),
+            journée (heure de Paris), gardé en mémoire seulement (jamais en base ni dans un journal) et oublié le lendemain, dès la journée comptée (à partir de 1 h 15),
             ou plus tôt si le site redémarre : passé ce moment, plus personne, l&apos;association
             comprise, ne peut recalculer votre empreinte, et vous n&apos;êtes reconnu que le temps
             d&apos;une journée au plus. Il enregistre cette empreinte avec
@@ -995,8 +998,9 @@ function RgpdFr({
             <strong>{AUDIENCE_RAW_RETENTION_MONTHS} mois</strong> (hors les copies de sauvegarde
             chiffrées, {BACKUP_RETENTION_DAYS} jours au plus). Les chiffres agrégés par jour, sans
             empreinte, sont gardés sans limite : ils ne concernent plus personne. Le sel du jour
-            n&apos;est gardé qu&apos;en mémoire, jamais en base, dans un journal ni dans une copie de
-            sauvegarde ; il est oublié le lendemain, dès la journée comptée (à partir de 1 h 15, heure
+            n&apos;est gardé qu&apos;en mémoire, jamais en base ni dans un journal, et n&apos;entre plus dans les copies de
+            sauvegarde (celles faites avant le 10 décembre 2026, quand il était encore en base, peuvent
+            le contenir avec vos pages vues de ce jour-là, {BACKUP_RETENTION_DAYS} jours au plus) ; il est oublié le lendemain, dès la journée comptée (à partir de 1 h 15, heure
             de Paris), ou plus tôt si le site redémarre. Votre
             adresse IP (et, en IPv6, ses réseaux /64 et /48) et un condensé court de votre navigateur ne
             sont gardés qu&apos;en mémoire, pour plafonner les envois de chaque réseau : deux minutes au

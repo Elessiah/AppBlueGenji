@@ -372,14 +372,17 @@ export function RgpdEn({
           The site also keeps, in memory only, never in the database or in a log, the IP address of
           whoever calls its routes open without an account or before logging in (home page data and that of the association, volunteers and recruitment pages, the bot
           page and its live feed, the browser&apos;s security reports, report without an account, Discord
-          login code, login through Google, Discord or Battle.net, account reactivation, logout, highlighted
+          login code, login through Google, Discord or Battle.net, account reactivation, highlighted
           recruitment posts, published images, submission of the detailed audience statistics — for that submission, also its IPv6 /64 and
           /48 networks and a short digest of the browser), to cap their requests: two minutes at most after its last request, thirty-one
-          minutes for a report without an account, sixteen for a Discord code, provider login, reactivation and logout (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
+          minutes for a report without an account, sixteen for a Discord code, provider login and reactivation (and, so that a single network — IPv4 address, or /56 prefix in IPv6 — sends at most {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code
           requests every {LOGIN_CODE_TARGET_WINDOW_HOURS} hours, not counting a code resent to whoever requested it, at most {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, that network and a digest of each Discord tag or ID requested and of the token returned, {LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request), and also as long as the
           bot page&apos;s live feed stays open (same register, T17). It likewise caps the actions of each
           logged-in account (including the export of its data, three per hour), with the account
-          identifier kept in memory only, one hour and one minute at most (same register, T17).
+          identifier kept in memory only — and, to sign out its other sessions, unlink a login method
+          or request the account&apos;s deletion, the hash of the session acting, so that a stolen
+          session cannot block these actions —, one hour and one minute at most, twenty-four hours and
+          one minute for the daily cap on match issue reports (same register, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, ...NOTE_STYLE }}>
           <strong>Account deletion.</strong> Requested from “My profile”, it only becomes final after{" "}
@@ -792,7 +795,7 @@ export function RgpdEn({
           <p>
             <strong>What is recorded.</strong> The server computes a daily hash (HMAC-SHA256) of your
             IP address (reduced to its /64 network in IPv6) and your browser, with a random salt drawn for the day (Paris time), kept in
-            memory only (never in the database, in a log or in a backup) and forgotten the next day, as
+            memory only (never in the database or in a log) and forgotten the next day, as
             soon as the day is counted (from 1:15 a.m.), or earlier if the site restarts: after that, no
             one, the association included, can recompute your hash, and you are only recognised for one
             day at most.
@@ -819,7 +822,9 @@ export function RgpdEn({
             <strong>{monthsEn(AUDIENCE_RAW_RETENTION_MONTHS)}</strong> (apart from the encrypted
             backup copies, {BACKUP_RETENTION_DAYS} days at most). Aggregate figures per day, without
             any hash, are kept with no limit: they no longer concern anyone. The daily salt is only
-            kept in memory, never in the database, in a log or in a backup copy; it is forgotten the
+            kept in memory, never in the database or in a log, and no longer enters the backup copies
+            (those made before 10 December 2026, when it was still in the database, may contain it with
+            your page views of that day, {BACKUP_RETENTION_DAYS} days at most); it is forgotten the
             next day, as soon as the day is counted (from 1:15 a.m., Paris time), or earlier if the
             site restarts. Your IP address (and, in IPv6, its /64
             and /48 networks) and a short digest of your browser are only kept in memory, to cap each

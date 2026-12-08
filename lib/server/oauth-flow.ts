@@ -343,17 +343,19 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   // Langue du départ, relue dans la destination scellée (jamais dans l'URL du
   // rappel, fixée chez le fournisseur) ; sans cookie, le français.
   const locale = sealedReturnLocale(saved?.redirectTo);
-  // Plafond par réseau (`OAUTH_CALLBACK_RULE`) avant l'échange du code chez le
-  // fournisseur, seule requête sortante de la route. Le cookie d'état est déjà
-  // consommé : un retour refusé ne se rejoue pas.
-  if (throttleNetwork(OAUTH_CALLBACK_RULE, req)) {
-    return linking ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
-  }
   if (!code || !state) {
     return linking ? linkFailure(base, provider, "LINK_CANCELLED", locale) : loginFailure(base, provider, "params", locale);
   }
   if (!saved || !oauthStateMatches(state, saved.state) || saved.provider !== provider) {
     return linking ? linkFailure(base, provider, "LINK_STATE_MISMATCH", locale) : loginFailure(base, provider, "state", locale);
+  }
+  // Plafond par réseau (`OAUTH_CALLBACK_RULE`) juste avant l'échange du code
+  // chez le fournisseur, seule requête sortante de la route — et **après**
+  // l'état : un retour forgé, sans cookie d'état valide, ne coûte rien et ne
+  // prend donc aucune place à la salle qui partage l'adresse. Le cookie d'état
+  // est déjà consommé : un retour refusé ne se rejoue pas.
+  if (throttleNetwork(OAUTH_CALLBACK_RULE, req)) {
+    return linking ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
   }
 
   let identity: OAuthIdentity;

@@ -7,9 +7,8 @@ import { describe, expect, it, jest } from "@jest/globals";
 import type { LandingCalendarEvent } from "@/lib/shared/landing";
 
 jest.mock("@/lib/server/api-guard", () => ({
-  enforceRateLimit: () => null,
+  throttleNetwork: () => null,
   LANDING_READ_RULE: {},
-  requestClientIp: () => "127.0.0.1",
 }));
 
 const event: LandingCalendarEvent = {

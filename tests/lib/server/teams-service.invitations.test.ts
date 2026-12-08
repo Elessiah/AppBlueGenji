@@ -103,7 +103,22 @@ function run(sql: string, params: unknown[], inTransaction: boolean): unknown {
   return result;
 }
 
+function readInvitationWithActingRoles(text: string, params: unknown[], members: State["members"]): unknown {
+  // Invitation lue avec les rôles de l'appelant dans son équipe, en une seule
+  // requête (pas d'oracle de temps, audit PQ m13) : (appelant, invitation).
+  if (/AS acting_roles_json FROM bg_team_invitations i WHERE i\.id = \?/.test(text)) {
+    const [actingUserId, id] = params as number[];
+    const inv = state.invitations.find((i) => i.id === id);
+    if (!inv) return [[]];
+    const member = members.find((m) => m.team_id === inv.team_id && m.user_id === actingUserId);
+    return [[{ ...inv, acting_roles_json: member ? JSON.stringify(member.roles) : null }]];
+  }
+  return undefined;
+}
+
 function readMembers(text: string, params: unknown[], members: State["members"]): unknown {
+  const invitationWithRoles = readInvitationWithActingRoles(text, params, members);
+  if (invitationWithRoles !== undefined) return invitationWithRoles;
   if (/SELECT roles_json FROM bg_team_members/.test(text)) {
     const [teamId, userId] = params as number[];
     const row = members.find((m) => m.team_id === teamId && m.user_id === userId);
@@ -415,7 +430,7 @@ describe("arrivée du joueur — les rôles de l'invitation sont posés", () => 
     // L'invitation est lue en attente, puis acceptée (autre onglet) avant le refus.
     const execute = jest.fn(async (sql: unknown, params: unknown) => {
       const result = run(String(sql), (params ?? []) as unknown[], false);
-      if (/SELECT team_id, user_id, kind, status/.test(String(sql))) inv.status = "ACCEPTED";
+      if (/SELECT i\.team_id, i\.user_id, i\.kind, i\.status/.test(String(sql))) inv.status = "ACCEPTED";
       return result;
     });
     jest.mocked(getDatabase).mockResolvedValue(fakePool({ execute, getConnection: jest.fn(async () => connection) }));
@@ -807,6 +822,30 @@ describe("invitations d'un autre — aucun oracle sur l'identifiant (audit PQ m1
     const inv = invite({ status: "ACCEPTED" });
 
     await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
+  });
+
+  // Pas d'oracle de temps non plus : un refus coûte une seule requête, que
+  // l'identifiant soit une demande, une invitation ou absent (revue PQ-2).
+  const executeCalls = async () => jest.mocked((await getDatabase()).execute);
+
+  it("respondToInvitation_foreignRequest_singleQueryBeforeRefusal", async () => {
+    const inv = invite({ kind: "REQUEST" });
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(respondToInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_foreignInvite_singleQueryBeforeRefusal", async () => {
+    const inv = invite();
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });
 

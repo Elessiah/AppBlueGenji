@@ -25,7 +25,7 @@ const COMPLIANCE_TABLES: readonly string[] = [
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `,
 
-  // Une ligne = une visite. `visitor_key` est un SHA-256 salé : ni IP ni
+  // Une ligne = une visite. `visitor_key` est un HMAC-SHA-256 : ni IP ni
   // user-agent ne sont stockés en clair. Pas de clé étrangère sur `user_id` —
   // une suppression de compte ne doit pas réécrire l'historique de
   // fréquentation, qui n'est qu'un comptage (le lien est détaché à la main,
