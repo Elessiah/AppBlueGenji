@@ -80,7 +80,8 @@
     "session": "Tu dois être connecté pour lier une application. Connecte-toi, puis réessaie.",
     "terms": "Pour créer ton compte, accepte les conditions d'utilisation, puis relance la connexion.",
     "deleted": "Ce compte a été supprimé : son délai de réactivation est écoulé, il ne peut plus être rouvert.",
-    "rate_limited": "Trop de connexions {provider} depuis ce réseau. Attends une quinzaine de minutes, ou essaie un autre moyen de connexion."
+    "rate_limited": "Trop de connexions {provider} depuis ce réseau. Attends une quinzaine de minutes, ou essaie un autre moyen de connexion.",
+    "reactivation_unavailable": "La réactivation de ce compte est momentanément indisponible. Réessaie plus tard."
   },
   "suspension": {
     "title": "Compte suspendu",

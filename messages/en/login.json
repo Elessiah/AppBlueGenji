@@ -80,7 +80,8 @@
     "session": "You need to be logged in to link an app. Log in, then try again.",
     "terms": "To create your account, accept the terms of use, then start the login again.",
     "deleted": "This account has been deleted: its reactivation period is over, so it can no longer be reopened.",
-    "rate_limited": "Too many {provider} logins from this network. Wait about fifteen minutes, or try another way to log in."
+    "rate_limited": "Too many {provider} logins from this network. Wait about fifteen minutes, or try another way to log in.",
+    "reactivation_unavailable": "Reactivating this account is temporarily unavailable. Try again later."
   },
   "suspension": {
     "title": "Account suspended",

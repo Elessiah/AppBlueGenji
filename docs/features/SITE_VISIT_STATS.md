@@ -89,7 +89,17 @@ Le quota d'insertions (`VISIT_RATE_RULE`, 30 / min) est tenu par **réseau**
 (IPv4, ou `/64` en IPv6), pas par adresse brute, et en IPv6 aussi par `/56`
 (120 / min) et `/48` (480 / min) : un abonné tient 256 `/64`. La place est
 réservée avant l'insertion, en une instruction, et rendue si rien n'est inséré
-(fenêtre de session, panne).
+(fenêtre de session, panne). Sans adresse lisible (proxy sans
+`X-Forwarded-For`), un seau commun à la taille du site
+(`VISIT_UNKNOWN_RATE_RULE`, 1 200 / min) : celui d'un réseau perdait presque
+toutes les visites d'un soir de tournoi.
+
+Le plafond de **requêtes** de `/api/visits` (`throttleVisitRequest`) suit le
+réseau (`VISIT_REQUEST_RULE`, 60 / min) puis, en IPv6, son `/48`
+(`VISIT_REQUEST_WIDE_RULE`, 480 / min) ; ses deux seaux (50 000 clés)
+**refusent** une clé nouvelle quand ils sont pleins plutôt que d'oublier la
+plus ancienne, qui rendait un plafond neuf au client qui l'avait atteint (revue
+de sécurité PQ-2, cycle 5).
 
 L'IP transite en mémoire le temps de la requête — pour le hachage et le plafond
 de débit — et n'est écrite nulle part.

@@ -13,6 +13,7 @@ import {
   STREAM_OPEN_RULE,
   TOURNAMENT_READ_RULE,
   VISIT_REQUEST_RULE,
+  VISIT_REQUEST_WIDE_RULE,
   clientNetworkKey,
   loginCodeNetworkKey,
   enforceRateLimit,
@@ -193,6 +194,7 @@ describe("plafonds des routes", () => {
       LANDING_READ_RULE,
       STREAM_OPEN_RULE,
       VISIT_REQUEST_RULE,
+      VISIT_REQUEST_WIDE_RULE,
     ].map((rule) => rule.name);
     expect(new Set(names).size).toBe(names.length);
   });
@@ -204,6 +206,14 @@ describe("plafonds des routes", () => {
       expect(rule.limit).toBeGreaterThan(0);
       expect(rule.windowMs).toBeGreaterThan(0);
     }
+  });
+
+  it("visitRequestRules_fullBucket_refuseNewKeysInsteadOfEvicting", () => {
+    // L'éviction rendait un plafond neuf au client qui l'avait atteint
+    // (revue de sécurité PQ-2, cycle 5).
+    expect(VISIT_REQUEST_RULE.overflow).toBe("refuse");
+    expect(VISIT_REQUEST_WIDE_RULE.overflow).toBe("refuse");
+    expect(VISIT_REQUEST_WIDE_RULE.limit).toBeGreaterThan(VISIT_REQUEST_RULE.limit);
   });
 
   it("borne le rythme d'ouverture des flux, que le plafond de flux simultanés laisse passer", () => {

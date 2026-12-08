@@ -134,7 +134,7 @@ export async function fetchDiscordUser(code: string, codeVerifier: string | null
     cache: "no-store",
   });
 
-  if (!tokenResponse.ok) throw tokenExchangeFailure("DISCORD", tokenResponse.status);
+  if (!tokenResponse.ok) throw await tokenExchangeFailure("DISCORD", tokenResponse);
 
   const tokenJson = (await tokenResponse.json()) as { access_token?: string };
   if (!tokenJson.access_token) throw new Error("DISCORD_ACCESS_TOKEN_MISSING");

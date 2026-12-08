@@ -90,6 +90,22 @@ const VISIT_WIDE_RATE_RULE: RateLimitRule = {
   maxKeys: 10_000,
 };
 
+/**
+ * Insertions de tous les visiteurs dont l'adresse est illisible (proxy sans
+ * `X-Forwarded-For`, `next start` exposé) : un seau commun, à la taille du
+ * site et non d'un réseau — sous {@link VISIT_RATE_RULE} (trente par minute),
+ * un soir de tournoi perdait sans bruit presque toutes ses visites. Il borne
+ * encore la croissance de la table.
+ */
+const VISIT_UNKNOWN_RATE_RULE: RateLimitRule = {
+  name: "site-visits-unknown",
+  limit: 1_200,
+  windowMs: 60 * 1000,
+};
+
+/** Clé du seau commun des adresses illisibles. */
+const UNKNOWN_VISIT_KEY = "unknown-ip";
+
 let lastBotSyncAt = 0;
 
 /** Un agrégat SQL tel que `mysql2` le rend (nombre, chaîne pour un `BIGINT`, ou `NULL`). */
@@ -164,11 +180,11 @@ let missingSaltReported = false;
  * préfixe IPv6 `/64`), et en IPv6 son `/56` et son `/48` (`networkTiers`) —
  * keyé par adresse brute, un client IPv6 tirait une adresse neuve de son `/64`
  * à chaque visite ; par `/64` seul, un abonné tenait encore 256 parts. Sans
- * adresse lisible, un seau commun.
+ * adresse lisible, un seau commun à la taille du site ({@link VISIT_UNKNOWN_RATE_RULE}).
  */
 function visitRateLimits(ip: string | null | undefined): [RateLimitRule, string][] {
   const tiers = networkTiers(ip ?? null);
-  if (tiers === null) return [[VISIT_RATE_RULE, "unknown-ip"]];
+  if (tiers === null) return [[VISIT_UNKNOWN_RATE_RULE, UNKNOWN_VISIT_KEY]];
   const limits: [RateLimitRule, string][] = [[VISIT_RATE_RULE, tiers.network]];
   if (tiers.wider) limits.push([VISIT_SUBSCRIBER_RATE_RULE, tiers.wider[0]], [VISIT_WIDE_RATE_RULE, tiers.wider[1]]);
   return limits;
@@ -207,7 +223,9 @@ function reserveVisitInsert(ip: string | null | undefined): (() => void) | null 
 
 /** Vide le limiteur de débit (tests). */
 export function resetVisitRateLimit(): void {
-  for (const rule of [VISIT_RATE_RULE, VISIT_SUBSCRIBER_RATE_RULE, VISIT_WIDE_RATE_RULE]) resetRateLimit(rule.name);
+  for (const rule of [VISIT_RATE_RULE, VISIT_SUBSCRIBER_RATE_RULE, VISIT_WIDE_RATE_RULE, VISIT_UNKNOWN_RATE_RULE]) {
+    resetRateLimit(rule.name);
+  }
 }
 
 function count(value: number | string | null | undefined): number {

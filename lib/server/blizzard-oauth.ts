@@ -95,7 +95,7 @@ export async function fetchBlizzardUser(code: string): Promise<BlizzardUserInfo>
     cache: "no-store",
   });
 
-  if (!tokenResponse.ok) throw tokenExchangeFailure("BLIZZARD", tokenResponse.status);
+  if (!tokenResponse.ok) throw await tokenExchangeFailure("BLIZZARD", tokenResponse);
 
   const tokenJson = (await tokenResponse.json()) as { access_token?: string };
   if (!tokenJson.access_token) throw new Error("BLIZZARD_ACCESS_TOKEN_MISSING");

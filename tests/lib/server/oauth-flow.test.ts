@@ -35,7 +35,12 @@ import {
   OAUTH_CALLBACK_RULE,
   OAUTH_LINK_START_RULE,
 } from "@/lib/server/api-guard";
-import { OAuthCodeRejectedError } from "@/lib/server/oauth-errors";
+import {
+  OAuthCodeRejectedError,
+  OAuthProviderThrottledError,
+  isOAuthProviderPaused,
+  resetOAuthProviderPauses,
+} from "@/lib/server/oauth-errors";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 import { consumeRateLimit, resetRateLimit, type RateLimitRule } from "@/lib/server/rate-limit";
 
@@ -501,16 +506,19 @@ describe("completeOAuth — connexion", () => {
     expect(parseSuspensionNotice(cookie?.value)).toEqual(notice);
   });
 
-  it("completeOAuth_reactivationWithoutPepper_redirectsNotConfiguredAndLogs", async () => {
+  it("completeOAuth_reactivationWithoutPepper_redirectsReactivationUnavailableAndLogs", async () => {
     // Production sans LOGIN_CODE_PEPPER : le ticket de réactivation ne se
-    // scelle pas. Le joueur lit « non configuré », le journal nomme la cause.
+    // scelle pas, par aucune porte. Le joueur lit « réactivation
+    // indisponible » (pas « essaie un autre moyen »), le journal nomme la cause.
     jest.mocked(fetchGoogleUser).mockResolvedValue({ sub: "sub-1" });
     jest.mocked(createSession).mockRejectedValueOnce(new Error(LOGIN_CODE_PEPPER_NOT_CONFIGURED));
     const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
     const response = await completeOAuth(request(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "GOOGLE");
 
-    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=not_configured&provider=google");
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/connexion?error=reactivation_unavailable&provider=google",
+    );
     expect(String(logged.mock.calls[0][0])).toContain("LOGIN_CODE_PEPPER");
     logged.mockRestore();
   });
@@ -1133,5 +1141,70 @@ describe("aller-retour OAuth — pannes du fournisseur sur un /64 partagé (revu
 
     expect(fetchGoogleUser).not.toHaveBeenCalled();
     expect(response.headers.get("location")).toContain("rate_limited");
+  });
+});
+
+describe("aller-retour OAuth — fournisseur qui étrangle le site (revue de sécurité PQ-2, cycle 5)", () => {
+  // Un 429 du fournisseur n'est pas compté comme un échec (aucune salle
+  // fermée), mais le site cesse de l'appeler le temps de son Retry-After :
+  // sinon des codes forgés, rendus, continuaient d'aller au fournisseur.
+  const callback = (intent: "LOGIN" | "LINK" = "LOGIN") => {
+    jest.mocked(consumeOAuthState).mockResolvedValue({
+      provider: "DISCORD",
+      state: STATE,
+      redirectTo: "/tournois",
+      intent,
+      termsAccepted: true,
+      termsAcceptedNow: false,
+      localeFromPage: true,
+      codeVerifier: null,
+    });
+    return completeOAuth(
+      new NextRequest(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`, {
+        headers: { "x-forwarded-for": "2001:db8:0:1::1" },
+      }),
+      "DISCORD",
+    );
+  };
+
+  afterEach(() => {
+    resetOAuthProviderPauses();
+    resetRateLimit();
+  });
+
+  it("completeOAuth_provider429_pausesProviderWithoutCalling", async () => {
+    jest.mocked(fetchDiscordUser).mockRejectedValue(new OAuthProviderThrottledError("DISCORD_TOKEN_EXCHANGE_FAILED", 60_000));
+    await callback();
+    jest.mocked(fetchDiscordUser).mockClear();
+
+    const response = await callback();
+
+    expect(isOAuthProviderPaused("DISCORD")).toBe(true);
+    expect(fetchDiscordUser).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe("http://localhost:3000/connexion?error=unavailable&provider=discord");
+  });
+
+  it("completeOAuth_provider429_refundsFailureBuckets", async () => {
+    jest.mocked(fetchDiscordUser).mockRejectedValue(new OAuthProviderThrottledError("DISCORD_TOKEN_EXCHANGE_FAILED", 1_000));
+    await callback();
+
+    expect(isOAuthProviderPaused("DISCORD")).toBe(true);
+    expect(isOAuthProviderPaused("GOOGLE")).toBe(false);
+    for (let i = 0; i < OAUTH_CALLBACK_FAILED_NETWORK_RULE.limit; i += 1) {
+      expect(consumeRateLimit(OAUTH_CALLBACK_FAILED_NETWORK_RULE, "2001:db8:0:1::/64").allowed).toBe(true);
+    }
+  });
+
+  it("completeOAuth_linkWhilePaused_redirectsProfileOauthFailed", async () => {
+    jest.mocked(fetchDiscordUser).mockRejectedValue(new OAuthProviderThrottledError("DISCORD_TOKEN_EXCHANGE_FAILED", 60_000));
+    await callback();
+    jest.mocked(fetchDiscordUser).mockClear();
+
+    const response = await callback("LINK");
+
+    expect(fetchDiscordUser).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/profil?connection_error=OAUTH_FAILED&provider=discord",
+    );
   });
 });

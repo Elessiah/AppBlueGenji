@@ -141,6 +141,8 @@ export function loginErrorMessage(code: string | null | undefined, text: LoginTe
  * - `deleted` : compte dont le délai de réactivation est écoulé ;
  * - `suspended` : compte suspendu, l'exposé n'ayant pas voyagé (cookie expiré,
  *   page rechargée plus tard) — la phrase générique, qui dit comment contester ;
+ * - `reactivation_unavailable` : compte en cours de suppression, réactivation
+ *   impossible faute de `LOGIN_CODE_PEPPER` (aucune autre porte ne marcherait) ;
  * - `rate_limited` : trop de retours de connexion depuis ce réseau
  *   (`OAUTH_CALLBACK_RULE`) — attendre, ou une autre porte.
  */
@@ -156,6 +158,7 @@ const OAUTH_ERRORS: ReadonlySet<string> = new Set<OAuthErrorKind | "suspended">(
   "deleted",
   "suspended",
   "rate_limited",
+  "reactivation_unavailable",
 ]);
 
 /**

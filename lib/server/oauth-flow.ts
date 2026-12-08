@@ -77,7 +77,12 @@ import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { startedOnSitePage } from "@/lib/server/request-origin";
 import { forgetCertificationPromptsAround } from "@/lib/server/tournaments/certification-prompt";
 import { OAUTH_LINK_START_RULE, enforceRateLimit, reserveOAuthCallback } from "@/lib/server/api-guard";
-import { isOAuthCodeRejected } from "@/lib/server/oauth-errors";
+import {
+  isOAuthCodeRejected,
+  isOAuthProviderPaused,
+  OAuthProviderThrottledError,
+  pauseOAuthProvider,
+} from "@/lib/server/oauth-errors";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 
 /** Où retombe un rattachement, réussi ou non. */
@@ -337,10 +342,10 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   // rappel, fixée chez le fournisseur) ; sans cookie, le français.
   const locale = sealedReturnLocale(saved?.redirectTo);
   if (!code || !state) {
-    return linking ? linkFailure(base, provider, "LINK_CANCELLED", locale) : loginFailure(base, provider, "params", locale);
+    return callbackFailure(linking, base, provider, locale, ["LINK_CANCELLED", "params"]);
   }
   if (!saved || !oauthStateMatches(state, saved.state) || saved.provider !== provider) {
-    return linking ? linkFailure(base, provider, "LINK_STATE_MISMATCH", locale) : loginFailure(base, provider, "state", locale);
+    return callbackFailure(linking, base, provider, locale, ["LINK_STATE_MISMATCH", "state"]);
   }
   // Plafond réservé juste avant l'échange du code chez le fournisseur, seule
   // requête sortante de la route (`reserveOAuthCallback`) : le réseau
@@ -353,26 +358,50 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   // d'état n'est pas signé : un client qui fabrique le sien passe ce contrôle
   // et compte, comme un vrai retour — le plafond borne alors ses appels au
   // fournisseur. Le cookie est déjà consommé : un retour refusé ne se rejoue pas.
+  // Fournisseur qui étrangle le site (429 récent) : on ne l'appelle plus le
+  // temps de son `Retry-After`, sans rien compter (`oauth-errors.ts`).
+  if (isOAuthProviderPaused(provider)) {
+    return callbackFailure(linking, base, provider, locale, ["OAUTH_FAILED", "unavailable"]);
+  }
   const reservation = reserveOAuthCallback(req);
   if (reservation.refused) {
-    return linking ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
+    return callbackFailure(linking, base, provider, locale, [TOO_MANY_REQUESTS, "rate_limited"]);
   }
 
   let identity: OAuthIdentity;
   try {
     identity = await OAUTH_CLIENTS[provider].fetchIdentity(code, saved.codeVerifier);
   } catch (error) {
-    // Seul un code **refusé** par le fournisseur (4xx hors 429) compte comme
-    // un échec : configuration absente, panne (5xx), étranglement (429) ou
-    // erreur réseau ne disent rien d'un code forgé, et les compter fermait la
-    // connexion à toute une salle le temps d'une panne (`oauth-errors.ts`).
-    if (!isOAuthCodeRejected(error)) reservation.succeeded();
+    settleExchangeFailure(provider, reservation.succeeded, error);
     return identityFailure(base, provider, saved.intent, error, locale);
   }
   reservation.succeeded();
 
   if (saved.intent === "LINK") return completeLink(base, provider, identity, locale);
   return completeLogin(base, provider, identity, saved, locale);
+}
+
+/** Refus d'un retour : sur `/profil` pour un rattachement (`[codeRattachement, motifConnexion]`), sinon sur `/connexion`. */
+function callbackFailure(
+  linking: boolean,
+  base: string,
+  provider: OAuthProvider,
+  locale: Locale,
+  [linkCode, loginKind]: [string, string],
+): NextResponse {
+  return linking ? linkFailure(base, provider, linkCode, locale) : loginFailure(base, provider, loginKind, locale);
+}
+
+/**
+ * Échange du code en échec. Seul un code **refusé** par le fournisseur
+ * (`invalid_grant`) compte comme un échec : configuration absente ou refusée,
+ * panne (5xx), étranglement (429) ou erreur réseau ne disent rien d'un code
+ * forgé, et les compter fermait la connexion à toute une salle le temps d'une
+ * panne. Un 429 met en plus le fournisseur en pause (`oauth-errors.ts`).
+ */
+function settleExchangeFailure(provider: OAuthProvider, refund: () => void, error: unknown): void {
+  if (!isOAuthCodeRejected(error)) refund();
+  if (error instanceof OAuthProviderThrottledError) pauseOAuthProvider(provider, error.retryAfterMs);
 }
 
 /** Lecture de l'identité refusée par le fournisseur (ou configuration absente). */
@@ -491,7 +520,7 @@ async function completeLogin(
     // le journal, plutôt qu'un « échec de connexion » qui ferait réessayer.
     if ((error as Error).message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) {
       console.error("[auth] LOGIN_CODE_PEPPER absent ou trop court : réactivation de compte impossible — docs/ENVIRONMENT.md");
-      return loginFailure(base, provider, "not_configured", locale);
+      return loginFailure(base, provider, "reactivation_unavailable", locale);
     }
     return loginFailure(base, provider, "oauth", locale);
   }

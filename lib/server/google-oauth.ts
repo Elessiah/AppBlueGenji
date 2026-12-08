@@ -79,7 +79,7 @@ export async function fetchGoogleUser(code: string, codeVerifier: string | null 
   });
 
   if (!tokenResponse.ok) {
-    throw tokenExchangeFailure("GOOGLE", tokenResponse.status);
+    throw await tokenExchangeFailure("GOOGLE", tokenResponse);
   }
 
   const tokenJson = (await tokenResponse.json()) as { access_token?: string };

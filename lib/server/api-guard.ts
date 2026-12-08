@@ -615,6 +615,15 @@ export const STREAM_OPEN_RULE: RateLimitRule = {
 };
 
 /**
+ * Clés suivies au plus par seau de la mesure d'audience et du compteur de
+ * visites ({@link VISIT_REQUEST_RULE}). Ses seaux refusent
+ * une clé nouvelle quand ils sont pleins (jamais vidés : ce serait rendre ses
+ * plafonds à qui les sature) ; large, pour qu'il faille des dizaines de
+ * milliers de réseaux actifs dans la minute pour les remplir. Quelques Mo.
+ */
+export const AUDIENCE_MAX_KEYS = 50_000;
+
+/**
  * Enregistrement d'une visite, par réseau (`clientNetworkKey` : l'adresse
  * IPv4, le `/64` en IPv6 — jamais l'adresse IPv6 complète, que les textes
  * légaux ne déclarent pas).
@@ -628,15 +637,25 @@ export const VISIT_REQUEST_RULE: RateLimitRule = {
   name: "site-visits-request",
   limit: 60,
   windowMs: 60_000,
+  maxKeys: AUDIENCE_MAX_KEYS,
+  overflow: "refuse",
 };
 
 /**
- * Clés suivies au plus par seau de la mesure d'audience. Ses seaux refusent
- * une clé nouvelle quand ils sont pleins (jamais vidés : ce serait rendre ses
- * plafonds à qui les sature) ; large, pour qu'il faille des dizaines de
- * milliers de réseaux actifs dans la minute pour les remplir. Quelques Mo.
+ * Enregistrement d'une visite, par préfixe IPv6 `/48` (second étage de
+ * {@link VISIT_REQUEST_RULE}, comme la mesure d'audience). Un `/48` tient
+ * 65 536 `/64` : sans cet étage, un seul titulaire en ouvrait assez pour
+ * remplir le seau des `/64`. Les deux seaux **refusent** une clé nouvelle
+ * quand ils sont pleins au lieu d'oublier la plus ancienne — l'éviction
+ * rendait un plafond neuf au client qui l'avait atteint (revue PQ-2, cycle 5).
  */
-export const AUDIENCE_MAX_KEYS = 50_000;
+export const VISIT_REQUEST_WIDE_RULE: RateLimitRule = {
+  name: "site-visits-request-wide",
+  limit: 480,
+  windowMs: 60_000,
+  maxKeys: AUDIENCE_MAX_KEYS,
+  overflow: "refuse",
+};
 
 /**
  * Signalements de pages vues (`/api/audience`, registre T19), par réseau
@@ -1619,6 +1638,19 @@ export const DATA_EXPORT_ATTEMPT_RULE: RateLimitRule = {
   limit: 10,
   windowMs: 60 * 60_000,
 };
+
+/**
+ * Plafond de `POST /api/visits` : le réseau ({@link VISIT_REQUEST_RULE}), puis
+ * son `/48` en IPv6 ({@link VISIT_REQUEST_WIDE_RULE}), contrôlés tous puis
+ * décomptés tous : un `/48` plein ne crée aucune clé `/64`. `429` au-delà,
+ * rien sans adresse lisible (voir {@link enforceRateLimit}).
+ */
+export function throttleVisitRequest(req: Request): NextResponse | null {
+  const network = clientNetworkKey(requestClientIp(req));
+  if (network === null) return null;
+  const state = consumeAll(tiers(network, VISIT_REQUEST_RULE, VISIT_REQUEST_WIDE_RULE));
+  return state.allowed ? null : tooManyRequests(state.retryAfterMs);
+}
 
 /**
  * Plafond d'une route anonyme, par **réseau** (`clientNetworkKey` : une adresse
