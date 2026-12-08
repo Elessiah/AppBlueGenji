@@ -4,6 +4,10 @@ import { PRIVACY_CHANGES_EN } from "@/lib/shared/privacy-changes-en";
 import { PROCESSING_ACTIVITIES, PROCESSING_ACTIVITIES_EN } from "@/lib/shared/processing-register";
 import { readSource } from "../../helpers/read-source";
 
+/** Date de coupure de PQ-2 (mise en ligne le 8 décembre 2026), écrite en clair dans les textes. */
+const CUTOFF_FR = "9 décembre 2026";
+const CUTOFF_EN = "9 December 2026";
+
 /**
  * Revue PQ-2, cycle 1 : les textes disent ce que fait le code — déconnexion
  * jamais plafonnée, empreinte de session des gestes de sécurité, plafond
@@ -102,7 +106,7 @@ describe("/rgpd § journaux", () => {
     expect(source).toContain("l&apos;empreinte de la session qui agit");
     expect(source).toContain("vingt-quatre heures et\n          une minute pour le plafond quotidien des signalements");
     expect(source).toContain("un code Discord et le retour d&apos;une connexion par fournisseur (et,");
-    expect(source).toContain("avant le 9 décembre 2026, quand il était encore en base");
+    expect(source).toContain(`avant le ${CUTOFF_FR}, quand il était encore en base`);
   });
 
   it("rgpd_EN_logsParagraph_sessionHash24hNoLogoutCap", () => {
@@ -111,7 +115,7 @@ describe("/rgpd § journaux", () => {
     expect(source).toContain("the hash of the session acting");
     expect(source).toContain("twenty-four hours and\n          one minute for the daily cap on match issue reports");
     expect(source).toContain("sixteen for a Discord code and the return from a provider login (and,");
-    expect(source).toContain("before 9 December 2026, when it was still in the database");
+    expect(source).toContain(`before ${CUTOFF_EN}, when it was still in the database`);
   });
 });
 
@@ -186,11 +190,11 @@ describe("plafonds de connexion et de réactivation (revue de sécurité PQ-2)",
 
 describe("empreinte d'audience et sauvegardes d'avant le 9 décembre (revue de sécurité PQ-2)", () => {
   it("registerT19_hashCategory_backupCaveat_FR", () => {
-    expect(t19(PROCESSING_ACTIVITIES)).toContain("ne peut recalculer l'empreinte d'un visiteur, hors une copie de sauvegarde chiffrée faite avant le 9 décembre 2026");
+    expect(t19(PROCESSING_ACTIVITIES)).toContain(`ne peut recalculer l'empreinte d'un visiteur, hors une copie de sauvegarde chiffrée faite avant le ${CUTOFF_FR}`);
   });
 
   it("registerT19_hashCategory_backupCaveat_EN", () => {
-    expect(t19(PROCESSING_ACTIVITIES_EN)).toContain("can recompute a visitor's hash, apart from an encrypted backup copy made before 9 December 2026");
+    expect(t19(PROCESSING_ACTIVITIES_EN)).toContain(`can recompute a visitor's hash, apart from an encrypted backup copy made before ${CUTOFF_EN}`);
   });
 
   it("rgpd_FR_audience_backupCaveat", () => {
@@ -271,14 +275,14 @@ describe("revue juridique PQ-2 — cycle 1", () => {
 
   it("rgpd_FR_borrowedSuffix_deletionRequestedBefore", () => {
     const source = readSource("app/rgpd/page.tsx");
-    expect(source).toContain("six pour certains comptes dont la suppression a été demandée avant le 9 décembre 2026");
-    expect(source).not.toContain("comptes supprimés avant le 9 décembre 2026");
+    expect(source).toContain(`six pour certains comptes dont la suppression a été demandée avant le ${CUTOFF_FR}`);
+    expect(source).not.toContain(`comptes supprimés avant le ${CUTOFF_FR}`);
   });
 
   it("rgpd_EN_borrowedSuffix_deletionRequestedBefore", () => {
     const source = readSource("app/rgpd/RgpdEn.tsx");
-    expect(source).toContain("six for some accounts whose deletion was requested before 9 December 2026");
-    expect(source).not.toContain("accounts deleted before 9 December 2026");
+    expect(source).toContain(`six for some accounts whose deletion was requested before ${CUTOFF_EN}`);
+    expect(source).not.toContain(`accounts deleted before ${CUTOFF_EN}`);
   });
 });
 
