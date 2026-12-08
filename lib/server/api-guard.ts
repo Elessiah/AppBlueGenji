@@ -615,7 +615,49 @@ export const STREAM_OPEN_RULE: RateLimitRule = {
 };
 
 /**
- * Enregistrement d'une visite, par IP.
+ * Clés suivies au plus par seau de la mesure d'audience et du compteur de
+ * visites ({@link VISIT_REQUEST_RULE}). Ses seaux refusent
+ * une clé nouvelle quand ils sont pleins (jamais vidés : ce serait rendre ses
+ * plafonds à qui les sature). Quelques Mo. Les remplir reste à la portée d'un
+ * client décidé — cinquante mille adresses IPv4, ou une centaine de `/48`
+ * IPv6 qui ouvrent chacun des centaines de `/64` par minute : un envoi dont
+ * le seau est plein puise alors dans une réserve commune du site
+ * ({@link VISIT_REQUEST_OVERFLOW_RULE}, {@link AUDIENCE_REQUEST_OVERFLOW_RULE})
+ * au lieu d'être refusé, pour que les nouveaux venus restent comptés.
+ */
+export const AUDIENCE_MAX_KEYS = 50_000;
+
+/** Clé des plafonds communs à tout le site (réserves de débordement). */
+const SITE_WIDE_KEY = "site";
+
+/**
+ * Réserve commune des envois de `/api/visits` dont un seau par réseau est
+ * plein (revue PQ-2, cycle 6) : sans elle, remplir les seaux refusait tout
+ * visiteur nouveau. Bornée : celui qui remplit les seaux ne gagne au plus que
+ * cette réserve, et les insertions gardent leurs propres plafonds.
+ */
+export const VISIT_REQUEST_OVERFLOW_RULE: RateLimitRule = {
+  name: "site-visits-request-overflow",
+  limit: 1_200,
+  windowMs: 60_000,
+};
+
+/**
+ * Envois de `/api/visits` dont l'adresse est illisible ou n'est pas une
+ * adresse (proxy mal réglé : `TRUSTED_PROXY_HOPS`) : un seau commun à la
+ * taille du site. Sans lui, ces envois n'avaient aucun plafond ; par valeur
+ * d'en-tête, chaque valeur inventée aurait occupé une clé des seaux pleins.
+ */
+export const VISIT_REQUEST_UNKNOWN_RULE: RateLimitRule = {
+  name: "site-visits-request-unknown",
+  limit: 1_200,
+  windowMs: 60_000,
+};
+
+/**
+ * Enregistrement d'une visite, par réseau (`clientNetworkKey` : l'adresse
+ * IPv4, le `/64` en IPv6 — jamais l'adresse IPv6 complète, que les textes
+ * légaux ne déclarent pas).
  *
  * Plafond de **requêtes**, distinct du plafond d'**insertions** appliqué par
  * `site-visits-service` : celui-ci borne le travail fait avant même de savoir
@@ -626,15 +668,25 @@ export const VISIT_REQUEST_RULE: RateLimitRule = {
   name: "site-visits-request",
   limit: 60,
   windowMs: 60_000,
+  maxKeys: AUDIENCE_MAX_KEYS,
+  overflow: "refuse",
 };
 
 /**
- * Clés suivies au plus par seau de la mesure d'audience. Ses seaux refusent
- * une clé nouvelle quand ils sont pleins (jamais vidés : ce serait rendre ses
- * plafonds à qui les sature) ; large, pour qu'il faille des dizaines de
- * milliers de réseaux actifs dans la minute pour les remplir. Quelques Mo.
+ * Enregistrement d'une visite, par préfixe IPv6 `/48` (second étage de
+ * {@link VISIT_REQUEST_RULE}, comme la mesure d'audience). Un `/48` tient
+ * 65 536 `/64` : sans cet étage, un seul titulaire en ouvrait assez pour
+ * remplir le seau des `/64`. Les deux seaux **refusent** une clé nouvelle
+ * quand ils sont pleins au lieu d'oublier la plus ancienne — l'éviction
+ * rendait un plafond neuf au client qui l'avait atteint (revue PQ-2, cycle 5).
  */
-export const AUDIENCE_MAX_KEYS = 50_000;
+export const VISIT_REQUEST_WIDE_RULE: RateLimitRule = {
+  name: "site-visits-request-wide",
+  limit: 480,
+  windowMs: 60_000,
+  maxKeys: AUDIENCE_MAX_KEYS,
+  overflow: "refuse",
+};
 
 /**
  * Signalements de pages vues (`/api/audience`, registre T19), par réseau
@@ -656,6 +708,17 @@ export const AUDIENCE_REQUEST_RULE: RateLimitRule = {
   windowMs: 60_000,
   maxKeys: AUDIENCE_MAX_KEYS,
   overflow: "refuse",
+};
+
+/**
+ * Réserve commune des envois de `/api/audience` dont un seau par réseau est
+ * plein (comme {@link VISIT_REQUEST_OVERFLOW_RULE}) : les pages vues gardent
+ * ensuite leurs propres plafonds, réserve du site comprise.
+ */
+export const AUDIENCE_REQUEST_OVERFLOW_RULE: RateLimitRule = {
+  name: "audience-request-overflow",
+  limit: 1_200,
+  windowMs: 60_000,
 };
 
 /**
@@ -870,6 +933,22 @@ function consumeAll(limits: readonly (readonly [RateLimitRule, string])[]): { al
   return { allowed: true, retryAfterMs: 0 };
 }
 
+/**
+ * Plafonds d'un geste dont un seau **plein** (clé absente, aucune place) est
+ * remplacé par une réserve commune du site (`overflow`) : un seau rempli
+ * exprès ne ferme plus la porte aux nouveaux venus, et qui le remplit ne
+ * gagne que cette réserve, bornée. Une clé déjà suivie garde son plafond.
+ */
+function withOverflowReserve(
+  limits: readonly [RateLimitRule, string][],
+  overflow: RateLimitRule,
+): [RateLimitRule, string][] {
+  const withRoom = limits.filter(
+    ([rule, key]) => rateLimitWindowOf(rule, key) !== null || checkRateLimit(rule, key).allowed,
+  );
+  return withRoom.length === limits.length ? [...limits] : [...withRoom, [overflow, SITE_WIDE_KEY]];
+}
+
 /** Plafonds d'un réseau, puis de son `/48` s'il est en IPv6. */
 function tiers(network: string, perNetwork: RateLimitRule, perWide: RateLimitRule): [RateLimitRule, string][] {
   const wide = wideOf(network);
@@ -879,7 +958,8 @@ function tiers(network: string, perNetwork: RateLimitRule, perWide: RateLimitRul
 /** Plafond des envois de `/api/audience` (réseau, puis `/48` en IPv6) : `429` au-delà. */
 export function throttleAudienceRequest(ip: string | null): NextResponse | null {
   const network = audienceNetworkKey(ip);
-  const state = consumeAll(tiers(network, AUDIENCE_REQUEST_RULE, AUDIENCE_WIDE_REQUEST_RULE));
+  const limits = tiers(network, AUDIENCE_REQUEST_RULE, AUDIENCE_WIDE_REQUEST_RULE);
+  const state = consumeAll(withOverflowReserve(limits, AUDIENCE_REQUEST_OVERFLOW_RULE));
   if (state.allowed) return null;
   warnUnknownNetworkThrottled(network);
   return tooManyRequests(state.retryAfterMs);
@@ -1199,9 +1279,9 @@ export const DISCORD_CODE_TAG_SEARCH_KEY = "site";
  * (`MAX_DISCORD_CODE_ATTEMPTS`, réservé par un `UPDATE … WHERE attempts < ?`)
  * et le nombre de codes délivrables à un compte
  * (`MAX_DISCORD_CODES_PER_WINDOW`). Ce plafond-ci vit dans une `Map` d'un seul
- * processus dont le seau se vide entièrement dès qu'on lui fabrique dix mille
- * clés (`rate-limit.ts`, `bucket.clear()`) — et la clé est justement un
- * identifiant que l'appelant choisit. Il écarte le bruit ; il ne prouve rien.
+ * processus, dont un seau plein oublie ses plus anciennes fenêtres
+ * (`rate-limit.ts`, éviction) — et la clé est justement un identifiant que
+ * l'appelant choisit. Il écarte le bruit ; il ne prouve rien.
  *
  * **L'IP appelante est dans la clé, et ce n'est pas cosmétique.** Posé sur le
  * seul compte visé — l'axe de la demande de code —, ce plafond désignait la
@@ -1263,6 +1343,405 @@ export const DISCORD_VERIFY_CONFIRM_RULE: RateLimitRule = {
   limit: 10,
   windowMs: 15 * 60_000,
 };
+
+/**
+ * Retours d'une connexion OAuth (`GET /api/auth/{…}/callback`), par réseau
+ * ({@link clientNetworkKey} : l'adresse IPv4, le préfixe IPv6 `/64` — un
+ * foyer, un téléphone), **tous** comptés. Un retour échange un code auprès du
+ * fournisseur (requête sortante) : sans plafond, une boucle de retours forgés
+ * (le cookie d'état n'est pas signé) faisait appeler Google, Discord ou
+ * Blizzard sans fin, jusqu'à faire étrangler le site par le fournisseur. Six
+ * cents par quart d'heure : une salle de LAN (jusqu'à trois cents joueurs,
+ * chacun deux essais) derrière une seule adresse. Les **départs** ne sont pas
+ * plafonnés : un départ ne pose qu'un cookie et ne fait aucun appel sortant,
+ * et un seau par réseau laissait un seul client d'une adresse partagée (CGNAT
+ * mobile, réseau d'école) fermer la connexion à tous les autres.
+ */
+export const OAUTH_CALLBACK_RULE: RateLimitRule = {
+  name: "oauth-callback",
+  limit: 600,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours OAuth **en échec** (code refusé par le fournisseur) par préfixe IPv6
+ * `/56` ({@link loginCodeNetworkKey}) : un abonné qui tient un `/56` a 256
+ * `/64`, donc 256 seaux de {@link OAUTH_CALLBACK_RULE}. Un retour réussi est
+ * rendu à ce seau (réservé avant l'échange, rendu après) : les voisins d'un
+ * opérateur qui range un téléphone par `/64` dans un même `/56` ne se
+ * partagent que leurs échecs, et seul un client qui forge des retours en boucle
+ * peut le remplir — il ferme alors la connexion par fournisseur à son `/56` le
+ * temps de la fenêtre, le prix de la protection du fournisseur.
+ */
+export const OAUTH_CALLBACK_FAILED_RULE: RateLimitRule = {
+  name: "oauth-callback-failed",
+  limit: 600,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours OAuth en échec par préfixe IPv6 `/48` (256 `/56`), comme
+ * {@link OAUTH_CALLBACK_FAILED_RULE} : quatre `/56` pleins.
+ */
+export const OAUTH_CALLBACK_FAILED_WIDE_RULE: RateLimitRule = {
+  name: "oauth-callback-failed-wide",
+  limit: 2400,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours OAuth en échec par `/64` IPv6 (un foyer, un téléphone), en plus de
+ * {@link OAUTH_CALLBACK_RULE} : soixante, aucun humain n'en fait autant. Un
+ * seul `/64` qui forge des retours ne remplit donc qu'un dixième du seau de son
+ * `/56` ({@link OAUTH_CALLBACK_FAILED_RULE}) : chez un opérateur qui range un
+ * téléphone par `/64` dans un `/56` partagé, il faut dix abonnés hostiles pour
+ * fermer la connexion aux voisins (revue de sécurité PQ-2, cycle 3). Un `/56`
+ * entier, lui, ne remplit qu'un quart de son `/48`. Rien de tel en IPv4 : une
+ * adresse partagée ne se découpe pas, {@link OAUTH_CALLBACK_RULE} seul s'y
+ * applique.
+ */
+export const OAUTH_CALLBACK_FAILED_NETWORK_RULE: RateLimitRule = {
+  name: "oauth-callback-failed-network",
+  limit: 60,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Retours OAuth **tous** comptés par `/56` et par `/48` IPv6, au-dessus des
+ * seaux d'échecs : un retour réussi est rendu à ceux-ci, et un client qui
+ * enchaîne de vrais codes (son propre compte chez le fournisseur, autorisation
+ * déjà donnée) ne compterait nulle part au-delà de son `/64`. Trois mille et
+ * douze mille par quart d'heure : bien au-delà d'une soirée de tournoi.
+ */
+export const OAUTH_CALLBACK_SUBNET_RULE: RateLimitRule = {
+  name: "oauth-callback-subnet",
+  limit: 3000,
+  windowMs: 15 * 60_000,
+};
+
+/** Retours OAuth tous comptés par `/48` IPv6 (voir {@link OAUTH_CALLBACK_SUBNET_RULE}). */
+export const OAUTH_CALLBACK_SUBNET_WIDE_RULE: RateLimitRule = {
+  name: "oauth-callback-subnet-wide",
+  limit: 12_000,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Départs d'un **rattachement** OAuth (`GET /api/auth/{…}/start?intent=link`),
+ * par session (compte et empreinte de la session), comptés **après** la
+ * lecture de la session (il faut la session pour avoir la clé) : le plafond ne
+ * borne pas cette lecture — la même que celle de toute page connectée —, mais
+ * le nombre de rattachements qu'une session lance chez les fournisseurs.
+ * Soixante par quart d'heure, aucun humain n'en fait autant ; une autre
+ * session du compte, volée ou non, a son propre seau. Les départs d'une
+ * **connexion** ne sont pas plafonnés ({@link OAUTH_CALLBACK_RULE}).
+ */
+export const OAUTH_LINK_START_RULE: RateLimitRule = {
+  name: "oauth-link-start",
+  limit: 60,
+  windowMs: 15 * 60_000,
+};
+
+/** `/48` d'une clé `/56` de {@link loginCodeNetworkKey}, `null` pour une adresse IPv4. */
+function wideOfLoginNetwork(network: string): string | null {
+  if (!network.endsWith("::/56")) return null;
+  return `${network.slice(0, -"::/56".length).split(":").slice(0, 3).join(":")}::/48`;
+}
+
+/**
+ * Réseaux d'une adresse, du plus étroit au plus large : le réseau
+ * ({@link clientNetworkKey}), et en IPv6 son `/56` et son `/48` ; `null` sans
+ * adresse lisible.
+ */
+export function networkTiers(ip: string | null): { network: string; wider: [string, string] | null } | null {
+  const network = clientNetworkKey(ip);
+  if (network === null) return null;
+  const sub = loginCodeNetworkKey(ip);
+  const wide = sub === null ? null : wideOfLoginNetwork(sub);
+  return { network, wider: sub !== null && wide !== null ? [sub, wide] : null };
+}
+
+/** Réservation d'un retour OAuth : refus à servir, ou de quoi dire que l'échange a réussi. */
+export type OAuthCallbackReservation = { refused: NextResponse; succeeded: () => void } | { refused: null; succeeded: () => void };
+
+/**
+ * Plafond d'un retour OAuth, réservé **avant** l'échange du code en une
+ * instruction (contrôlés tous, puis décomptés tous) : le réseau
+ * ({@link OAUTH_CALLBACK_RULE}), et en IPv6 son `/56` et son `/48`
+ * ({@link OAUTH_CALLBACK_SUBNET_RULE}, {@link OAUTH_CALLBACK_SUBNET_WIDE_RULE}),
+ * tous comptés ; puis, en IPv6, les échecs du `/64`, du `/56` et du `/48`
+ * ({@link OAUTH_CALLBACK_FAILED_NETWORK_RULE}, {@link OAUTH_CALLBACK_FAILED_RULE},
+ * {@link OAUTH_CALLBACK_FAILED_WIDE_RULE}), rendus par `succeeded()` quand le
+ * fournisseur a accepté le code. Rien sans
+ * adresse lisible (voir {@link enforceRateLimit}).
+ */
+export function reserveOAuthCallback(req: Request): OAuthCallbackReservation {
+  const tiers = networkTiers(requestClientIp(req));
+  const none = { refused: null, succeeded: () => undefined };
+  if (tiers === null) return none;
+  const counted: [RateLimitRule, string][] = [[OAUTH_CALLBACK_RULE, tiers.network]];
+  const failures: [RateLimitRule, string][] = [];
+  if (tiers.wider) {
+    counted.push([OAUTH_CALLBACK_SUBNET_RULE, tiers.wider[0]], [OAUTH_CALLBACK_SUBNET_WIDE_RULE, tiers.wider[1]]);
+    failures.push(
+      [OAUTH_CALLBACK_FAILED_NETWORK_RULE, tiers.network],
+      [OAUTH_CALLBACK_FAILED_RULE, tiers.wider[0]],
+      [OAUTH_CALLBACK_FAILED_WIDE_RULE, tiers.wider[1]],
+    );
+  }
+  const state = consumeAll([...counted, ...failures]);
+  if (!state.allowed) return { refused: tooManyRequests(state.retryAfterMs), succeeded: () => undefined };
+  const failureTiers = failures.map(([rule, key]) => ({ rule, key, resetAt: rateLimitWindowOf(rule, key) ?? undefined }));
+  let settled = false;
+  return {
+    refused: null,
+    succeeded: () => {
+      if (settled) return;
+      settled = true;
+      for (const { rule, key, resetAt } of failureTiers) refundRateLimit(rule, key, Date.now(), resetAt);
+    },
+  };
+}
+
+/**
+ * Réactivation d'un compte en cours de suppression et « ne pas réactiver »
+ * (`POST`/`DELETE /api/auth/reactivate`), **par ticket** (son empreinte,
+ * `reactivationThrottleKey`) : un seau par réseau laissait un seul client
+ * d'une adresse partagée fermer l'écran aux autres le temps que leur ticket
+ * expire. Vingt par quart d'heure bornent un client qui rejoue le même ticket.
+ * Un cookie mal formé ou inventé n'a pas le sceau du site
+ * (`isAuthenticReactivationToken`) : refusé sans lire la base ni ouvrir de
+ * seau — seul un ticket émis par le site, donc une vraie connexion, en ouvre
+ * un, et l'éviction ne peut pas être forcée par des tickets inventés.
+ */
+export const ACCOUNT_REACTIVATE_RULE: RateLimitRule = {
+  name: "account-reactivate",
+  limit: 20,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Lecture publique des annonces mises en avant (`GET /api/recruitment/highlight`),
+ * par réseau. Aucune page ne l'appelle plus (la mise en page lit le service) ;
+ * la réponse est en cache public une minute. Soixante par minute, comme
+ * {@link BOT_READ_RULE}, ne bornent qu'une boucle.
+ */
+export const RECRUITMENT_HIGHLIGHT_RULE: RateLimitRule = {
+  name: "recruitment-highlight",
+  limit: 60,
+  windowMs: 60_000,
+};
+
+/**
+ * Fichiers téléversés (`GET /api/uploads/…` : avatars, logos, photos), par
+ * réseau : un **seau à jetons**, quinze cents d'avance puis quarante par seconde.
+ *
+ * Une page de tournoi affiche jusqu'à 64 logos et leurs joueurs ; l'optimiseur
+ * d'images (`/_next/image`) garde son résultat sur disque et ne relit le
+ * fichier qu'une fois par largeur (une seule qualité admise, `next.config.ts`)
+ * — sa lecture interne arrive sans adresse : n'importe quel client peut la
+ * provoquer, et ce seau ne la borne **pas** (seules les lectures directes le
+ * sont) ; un nom absent n'y coûte qu'une ouverture de fichier ratée, un nom
+ * présent un passage par largeur, puis le cache — et la réponse est en cache navigateur un an
+ * (`immutable`). Une salle de LAN qui ouvre ensemble l'annuaire et un plateau
+ * (quelques centaines d'images) tient dans la réserve ; quarante par seconde
+ * ensuite. Un refus porte `Retry-After` et `no-store` (jamais gardé par le
+ * navigateur) ; les images ont leur repli (initiale, logo par défaut). Ne borne qu'un parcours en boucle du disque.
+ */
+export const UPLOAD_READ_RULE: TokenBucketRule = {
+  name: "upload-read",
+  capacity: 1500,
+  refillMs: 25,
+};
+
+/**
+ * Aperçus des logos en quarantaine (`GET /api/admin/logo-quarantines/:id/image`),
+ * par compte de modération : un **seau à jetons** à part de
+ * {@link ACCOUNT_READ_RULE}, que la liste des signalements (une image par
+ * carte) épuisait avec les autres lectures du staff. Trois cents d'avance puis
+ * cinq par seconde (la réserve se remplit en une minute) : plusieurs
+ * rechargements d'une longue liste y tiennent ; ne borne qu'un parcours en
+ * boucle du disque.
+ */
+export const QUARANTINE_IMAGE_READ_RULE: TokenBucketRule = {
+  name: "quarantine-image-read",
+  capacity: 300,
+  refillMs: 200,
+};
+
+/**
+ * Lectures d'un compte connecté sans plafond propre (profil, sessions,
+ * connexions, invitations reçues, abonnement push, signalements qui le
+ * concernent, et les lectures du staff : contacts, seeding, listes de la
+ * vitrine, textes du site…), par compte. Aucune n'est relue à intervalle : une
+ * ouverture de page ou de fenêtre en fait une. La page de profil, la plus
+ * chargée, en lit six ; cent vingt par minute en laissent vingt chargements
+ * complets. Ne borne qu'un script qui boucle.
+ */
+export const ACCOUNT_READ_RULE: RateLimitRule = {
+  name: "account-read",
+  limit: 120,
+  windowMs: 60_000,
+};
+
+/**
+ * Écritures d'un compte sans plafond propre (rejoindre ou quitter une équipe,
+ * gérer ses membres, transférer la propriété, se dire prêt, déclarer forfait,
+ * langue, conditions, préférences…), par
+ * compte, **refus compris** (chaque appel prend une place). Une équipe se
+ * gère en quelques gestes, un match en demande un ou deux ; soixante en cinq
+ * minutes couvrent une soirée de tournoi pressée, et bornent une boucle de
+ * « rejoindre → quitter » (verrous, messages privés).
+ */
+export const ACCOUNT_WRITE_RULE: RateLimitRule = {
+  name: "account-write",
+  limit: 60,
+  windowMs: 5 * 60_000,
+};
+
+/**
+ * Gestes de sécurité d'un compte (fermer ses autres sessions, retirer un moyen
+ * de connexion, demander la suppression du compte), **par session** : la clé
+ * est le compte **et** l'empreinte de la session qui agit
+ * ({@link throttleAccountSecurity}). Sortis de {@link ACCOUNT_WRITE_RULE} : une
+ * session volée qui épuisait le seau commun du compte empêchait la victime de
+ * la fermer. Vingt par quart d'heure : ces gestes se font une fois.
+ */
+export const ACCOUNT_SECURITY_RULE: RateLimitRule = {
+  name: "account-security",
+  limit: 20,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Plafond **du compte** sur la demande de suppression, toutes sessions
+ * ensemble : le seau par session laisse sinon vingt demandes par session
+ * ouverte, et une demande de suppression est une transaction lourde. Cent par
+ * quart d'heure. **Jamais** pris pour fermer ses autres sessions ni retirer un
+ * moyen de connexion ({@link throttleAccountSecurity}) : une session volée qui
+ * rattache le compte de l'attaquant ouvre autant de sessions qu'elle veut, et
+ * cinq d'entre elles épuisaient ce seau commun, refusant à la victime le geste
+ * qui les ferme (revue de sécurité PQ-2).
+ */
+export const ACCOUNT_SECURITY_ACCOUNT_RULE: RateLimitRule = {
+  name: "account-security-account",
+  limit: 100,
+  windowMs: 15 * 60_000,
+};
+
+/**
+ * Plafond d'un geste de sécurité ({@link ACCOUNT_SECURITY_RULE}) pour la
+ * session `sessionTokenHash` de ce compte (`currentTokenHash()`, `""` sans
+ * cookie — le contournement de développement) : fermer ses autres sessions,
+ * retirer un moyen de connexion. **Seau de la session seule** : aucune autre
+ * session, si nombreuse soit-elle, ne peut refuser ce geste à la victime. Pas
+ * de plafond du compte, à dessein (revue de sécurité PQ-2, cycle 2) : il se
+ * remplirait par les sessions de l'attaquant ; le total reste borné par
+ * l'ouverture des sessions (retours OAuth, code Discord), et un geste sans
+ * objet (plus rien à retirer) ne coûte qu'une lecture.
+ */
+export function throttleAccountSecurity(userId: number, sessionTokenHash: string): NextResponse | null {
+  return enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
+}
+
+/**
+ * Plafond de la demande de suppression du compte : le seau de la session
+ * ({@link throttleAccountSecurity}), puis celui du compte
+ * ({@link ACCOUNT_SECURITY_ACCOUNT_RULE}). Une session volée peut retarder
+ * cette demande-là, jamais la fermeture des sessions qui la précède.
+ */
+export function throttleAccountDeletion(userId: number, sessionTokenHash: string): NextResponse | null {
+  const perSession = throttleAccountSecurity(userId, sessionTokenHash);
+  if (perSession) return perSession;
+  return enforceRateLimit(ACCOUNT_SECURITY_ACCOUNT_RULE, userId);
+}
+
+/**
+ * Écritures du staff sans plafond propre (routes `admin/*`, listes de la
+ * vitrine, textes du site, désignations de cast, d'arbitre et de production,
+ * pénalités, forfaits, invitations d'équipe…), par compte, **un seul seau**
+ * pour toutes, refus compris. Six cents en cinq minutes : une double
+ * élimination à 64 compte 126 manches, chacune lancée, saisie et validée
+ * (près de 400 gestes), plus les engagées fantômes et le seeding — tout un
+ * plateau saisi d'une traite tient dessous. Au-delà, c'est un client qui boucle
+ * ou une session volée qui martèle les écritures (rejeu, avancée de tour).
+ */
+export const STAFF_WRITE_RULE: RateLimitRule = {
+  name: "staff-write",
+  limit: 600,
+  windowMs: 5 * 60_000,
+};
+
+/**
+ * Export complet des données d'un compte (`GET /api/profile/export`, droit
+ * d'accès RGPD), par compte. L'export relit tout ce qui touche au compte
+ * (matchs, équipes, journaux) : la lecture la plus lourde qu'un compte puisse
+ * commander. Trois par heure laissent réessayer un téléchargement raté ; le
+ * droit d'accès n'en demande pas plus (une réponse par demande).
+ */
+export const DATA_EXPORT_RULE: RateLimitRule = {
+  name: "profile-data-export",
+  limit: 3,
+  windowMs: 60 * 60_000,
+};
+
+/**
+ * Tentatives d'export, par compte, **jamais rendues** : {@link DATA_EXPORT_RULE}
+ * rend sa place quand l'export échoue (une panne ne ferme pas le droit
+ * d'accès), ce qui laissait sans borne un script relançant un export que la
+ * base surchargée faisait échouer — après en avoir déjà fait presque toutes
+ * les lectures. Dix par heure : trois exports servis et sept pannes.
+ */
+export const DATA_EXPORT_ATTEMPT_RULE: RateLimitRule = {
+  name: "profile-data-export-attempt",
+  limit: 10,
+  windowMs: 60 * 60_000,
+};
+
+/**
+ * Plafond de `POST /api/visits` : le réseau ({@link VISIT_REQUEST_RULE}), puis
+ * son `/48` en IPv6 ({@link VISIT_REQUEST_WIDE_RULE}), contrôlés tous puis
+ * décomptés tous : un `/48` plein ne crée aucune clé `/64`. `429` au-delà.
+ * Seau plein de réseaux : la réserve commune ({@link VISIT_REQUEST_OVERFLOW_RULE}).
+ * Adresse illisible ou valeur qui n'en est pas une : un seau commun
+ * ({@link VISIT_REQUEST_UNKNOWN_RULE}), signalé dans les journaux une fois plein.
+ */
+export function throttleVisitRequest(req: Request): NextResponse | null {
+  const network = audienceNetworkKey(requestClientIp(req));
+  if (network === AUDIENCE_UNKNOWN_NETWORK) {
+    const state = consumeRateLimit(VISIT_REQUEST_UNKNOWN_RULE, SITE_WIDE_KEY);
+    if (state.allowed) return null;
+    warnUnknownVisitNetworkThrottled();
+    return tooManyRequests(state.retryAfterMs);
+  }
+  const limits = tiers(network, VISIT_REQUEST_RULE, VISIT_REQUEST_WIDE_RULE);
+  const state = consumeAll(withOverflowReserve(limits, VISIT_REQUEST_OVERFLOW_RULE));
+  return state.allowed ? null : tooManyRequests(state.retryAfterMs);
+}
+
+/** Dernier avertissement « adresse illisible » du compteur de visites. */
+let lastUnknownVisitWarnAt = Number.NEGATIVE_INFINITY;
+
+/** Signale, au plus une fois par {@link AUDIENCE_UNKNOWN_WARN_INTERVAL_MS}, des visites refusées faute d'adresse lisible. */
+function warnUnknownVisitNetworkThrottled(now: number = Date.now()): void {
+  if (now - lastUnknownVisitWarnAt < AUDIENCE_UNKNOWN_WARN_INTERVAL_MS) return;
+  lastUnknownVisitWarnAt = now;
+  console.warn("[site-visits] Adresse client illisible : plafond commun atteint, visites écartées (vérifier TRUSTED_PROXY_HOPS).");
+}
+
+/** Remet à zéro l'avertissement « adresse illisible » du compteur de visites (tests). */
+export function resetUnknownVisitWarning(): void {
+  lastUnknownVisitWarnAt = Number.NEGATIVE_INFINITY;
+}
+
+/**
+ * Plafond d'une route anonyme, par **réseau** (`clientNetworkKey` : une adresse
+ * IPv4, un préfixe IPv6 `/64`) : `429` au-delà, rien sans adresse lisible
+ * (voir {@link enforceRateLimit}).
+ */
+export function throttleNetwork(rule: RateLimitRule, req: Request): NextResponse | null {
+  return enforceRateLimit(rule, clientNetworkKey(requestClientIp(req)));
+}
 
 /**
  * Applique un plafond. Renvoie la réponse 429 à retourner tel quel, ou `null`

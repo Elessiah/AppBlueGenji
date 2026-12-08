@@ -41,10 +41,14 @@ export default function CreateTournamentPage() {
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
-      .then(async (r) =>
-        r.ok ? ((await r.json()) as { user?: { isAdmin?: boolean; roles?: PlatformRole[] } }) : null,
-      )
+      .then(async (r) => {
+        // 429 : plafond de lecture atteint, pas un refus de droits. Le formulaire
+        // reste ouvert, la création est de toute façon contrôlée par le serveur.
+        if (r.status === 429) return "throttled" as const;
+        return r.ok ? ((await r.json()) as { user?: { isAdmin?: boolean; roles?: PlatformRole[] } }) : null;
+      })
       .then((p) => {
+        if (p === "throttled") return;
         if (!can(p?.user, "tournaments")) {
           showError(t("create.forbidden"));
           router.replace("/tournois");

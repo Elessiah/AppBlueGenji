@@ -5,6 +5,7 @@ import { publishStaffAction } from "@/lib/server/staff-audit";
 import { setRefereeObjection, type RefereeObjectionResult } from "@/lib/server/tournaments/referee-objection";
 import { isPositiveId, launchFailure } from "@/lib/server/tournaments/match-launch-routes";
 import { can } from "@/lib/shared/permissions";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Retient ou lève l'opposition d'un arbitre (`docs/features/MATCH_REFEREE.md`).
@@ -36,6 +37,8 @@ function objectionLogLine(upheld: boolean, result: RefereeObjectionResult): stri
 export async function PUT(req: Request, context: { params: Promise<{ userId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   // Décimal strict : `Number()` accepterait « 1e1 » ou « 0x9 ». Quinze chiffres

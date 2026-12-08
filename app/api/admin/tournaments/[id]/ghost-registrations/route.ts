@@ -7,6 +7,7 @@ import { parseGhostBatch, registrationErrorTeamId } from "@/lib/shared/ghost-reg
 import { can } from "@/lib/shared/permissions";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { announceStaffTournamentAction } from "@/lib/server/tournaments/staff-action-logs";
+import { ACCOUNT_READ_RULE, enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 function readTournamentId(raw: string): number | null {
   const tournamentId = Number(raw);
@@ -23,6 +24,8 @@ function readTournamentId(raw: string): number | null {
 export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;
@@ -47,6 +50,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

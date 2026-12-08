@@ -8,6 +8,7 @@ import { toDiskUploadPath, toServedUploadUrl } from "@/lib/shared/uploads";
 import { IMAGE_CROP_FIELD, IMAGE_CROP_INVALID, parseImageCropField } from "@/lib/shared/image-crop";
 import { readImageUploadForm } from "@/lib/server/request-body";
 import { failureReason } from "@/lib/server/failure-reason";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Le ménage du fichier orphelin : un **résidu**, jamais un échec.
@@ -78,6 +79,8 @@ export async function POST(req: Request) {
 export async function DELETE() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   // **La base d'abord, le fichier ensuite.** L'ordre inverse effaçait l'image
   // avant l'écriture qui la déréférence : `updateUserAvatar` peut échouer (la

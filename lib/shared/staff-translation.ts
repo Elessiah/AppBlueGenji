@@ -73,13 +73,18 @@ export function checkEnglish(value: unknown, frPresent: boolean, max: number, co
   return { ok: true, value: en };
 }
 
+/** Refus du plafond d'écritures staff (429), en français comme toute l'administration. */
+export const STAFF_TOO_MANY_REQUESTS_MESSAGE = "Trop de modifications coup sur coup. Patiente quelques minutes avant de réessayer.";
+
 /**
  * Phrase (staff, en français — l'administration n'est pas traduite, D4) d'un
- * refus d'anglais, reprise de l'éditeur des textes de la vitrine ; `null` pour
- * tout autre code.
+ * refus d'anglais, reprise de l'éditeur des textes de la vitrine — ou du
+ * plafond d'écritures staff (`STAFF_WRITE_RULE`, 429), commun à tous les
+ * éditeurs qui s'appuient sur ce repli ; `null` pour tout autre code.
  */
 export function englishErrorMessage(code: string | null | undefined): string | null {
   if (!code) return null;
+  if (code === "TOO_MANY_REQUESTS") return STAFF_TOO_MANY_REQUESTS_MESSAGE;
   if (code.endsWith("_EN_REQUIRED")) return SITE_COPY_ERROR_MESSAGES.COPY_EN_EMPTY;
   if (code.endsWith("_EN_TOO_LONG")) return SITE_COPY_ERROR_MESSAGES.COPY_EN_TOO_LONG;
   return null;

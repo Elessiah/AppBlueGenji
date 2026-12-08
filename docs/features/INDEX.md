@@ -86,6 +86,7 @@ Une ligne par document de `docs/features/`, rangée par domaine. Lire le documen
 ## Authentification et comptes
 
 - `AUTH_SYSTEM.md` — Sessions (cookies `__Host-` en production), portes d'entrée sans mot de passe, code Discord (8 caractères, HMAC, plafond du site, réponse uniforme), PKCE, secrets, provenance des écritures.
+- `RATE_LIMITS.md` — Plafonds de débit : seau borné (éviction de la plus ancienne fenêtre), clés réseau (/64) ou compte, 429 `TOO_MANY_REQUESTS` + `Retry-After`, chaque nombre justifié.
 - `OAUTH_PROVIDERS.md` — OAuth Google / Discord / Blizzard, une seule mécanique ; rattachement depuis le profil ; pastille « BattleTag vérifié » de la fiche.
 - `BATTLETAG_ORIGIN.md` — Origine du BattleTag (`overwatch_battletag_typed`) : un BattleTag tapé gardé sous un Battle.net muet, jamais vérifié, champ ouvert.
 - `DISCORD_VERIFICATION.md` — Certification du tag Discord, visibilité du tag.

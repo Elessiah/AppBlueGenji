@@ -481,12 +481,20 @@ function RgpdFr({
           T17</Link>).
           Le site garde aussi, en mémoire seulement, jamais en base ni dans un journal, l&apos;adresse IP
           de qui appelle ses routes ouvertes sans compte ou avant la connexion (données de la page
-          d&apos;accueil, page du bot et son direct, rapports de sécurité du navigateur, signalement sans
-          compte, code de connexion Discord, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
+          d&apos;accueil et des pages de l&apos;association, des bénévoles et du recrutement, page du bot et son direct, rapports de sécurité du navigateur, signalement sans
+          compte, code de connexion Discord, retour d&apos;une connexion par Google, Discord ou Battle.net — pour ce
+          retour, ses réseaux IPv6 /64, /56 et /48 —, compteur de visites — pour ce compteur, ses réseaux IPv6 /64, /56 et /48 —, mise en avant des annonces de recrutement, images publiées, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
           IPv6 /64 et /48 et un condensé court du navigateur), pour en plafonner les requêtes : deux minutes au plus
           après sa dernière requête, trente et une minutes pour un signalement sans compte, seize pour
-          un code Discord (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
+          un code Discord et le retour d&apos;une connexion par fournisseur (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
           plus par période de {LOGIN_CODE_TARGET_WINDOW_HOURS} heures, sans compter les renvois d&apos;un code par qui l&apos;a demandé, {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} au plus par demande, ce réseau et une empreinte de chaque tag ou identifiant Discord demandé et du jeton rendu, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande), et en outre tant que le direct de la page du bot reste ouvert (même
+          registre, T17). Il plafonne de même les gestes de chaque compte connecté (dont l&apos;export
+          de ses données, trois par heure), avec l&apos;identifiant du compte gardé en mémoire seulement
+          — et, pour fermer ses autres sessions, rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un ou demander la
+          suppression du compte, l&apos;empreinte de la session qui agit, pour qu&apos;une session volée ne
+          puisse pas empêcher ces gestes ; pour la réactivation d&apos;un compte en cours de suppression,
+          l&apos;empreinte de son ticket, seize minutes au plus —, une heure et une minute au plus (une minute et demie au plus après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération), vingt-quatre heures et
+          une minute pour le plafond quotidien des signalements d&apos;un problème de match (même
           registre, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, fontSize: 13, color: "var(--ink-dim)", fontFamily: "var(--font-mono)", letterSpacing: "0.03em" }}>
@@ -596,7 +604,7 @@ function RgpdFr({
           la suppression du compte. En revanche, tout ce qui désigne la personne est effacé
           (tags Discord et de jeu, comptes de connexion, avatar, majorité, rôles — seule réserve,
           les codes de replay décrits ci-dessus) et le pseudo
-          est remplacé par un <strong>pseudo d'emprunt</strong> tiré au hasard (un nom suivi de six caractères aléatoires, par exemple « AlphaFX-7f3k2q » — une forme qui signale un compte supprimé, sans rien dire de la personne) : le palmarès
+          est remplacé par un <strong>pseudo d'emprunt</strong> tiré au hasard (un nom suivi de dix caractères aléatoires — six pour certains comptes dont la suppression a été demandée avant le 10 décembre 2026 —, par exemple « AlphaFX-7f3k2q9x1m » — une forme qui signale un compte supprimé, sans rien dire de la personne) : le palmarès
           subsiste sous ce faux nom, et la fiche du joueur, gardée seulement s&apos;il a joué au moins un
           match, indique que le compte a été supprimé ; sans match joué, la fiche disparaît (page
           introuvable) et les liens qui y menaient deviennent du texte simple au fil de la navigation (une page déjà ouverte garde le sien jusqu&apos;à son rechargement). Pour cela, la page soumet au site les noms qu&apos;elle affiche ; contre qui voudrait deviner quels comptes sont dans ce cas, le site retient, en mémoire seulement et au plus 24 heures, une empreinte jamais écrite des noms erronés soumis pour un tel compte : passé quatre, son lien demeure, vers la page introuvable, jusqu&apos;à la fin de ce délai.
@@ -700,7 +708,8 @@ function RgpdFr({
               <strong>__Host-bg_reactivation</strong> — cookie httpOnly, sameSite=lax, déposé{" "}
               <strong>seulement</strong> quand vous vous reconnectez à un compte dont la suppression est
               demandée, et supprimé quand vous réactivez le compte ou choisissez de ne pas le réactiver ; sinon il expire de lui-même. Il dure{" "}
-              {REACTIVATION_TICKET_MINUTES} minutes au plus et ne contient qu&apos;un jeton aléatoire à usage unique, dont nos serveurs
+              {REACTIVATION_TICKET_MINUTES} minutes au plus et ne contient qu&apos;un jeton aléatoire à usage unique, suivi de son sceau
+              (HMAC-SHA-256 sous une clé du serveur, qui fait refuser un jeton inventé), dont nos serveurs
               ne gardent que l&apos;empreinte (SHA-256).
             </li>
             <li>
@@ -893,11 +902,11 @@ function RgpdFr({
           </p>
           <p>
             <strong>Ce qui est enregistré.</strong> Le serveur calcule une empreinte
-            (SHA-256) mêlée à un secret qu&apos;il est seul à détenir : elle est dérivée de
+            (HMAC-SHA-256, sous une clé dérivée d&apos;un secret qu&apos;il est seul à détenir) : elle est dérivée de
             votre compte si vous êtes connecté, sinon de votre adresse IP et de votre
             navigateur (user-agent). Il enregistre cette empreinte, la page, la date et un
             indicateur « visiteur connecté » (oui ou non). Votre adresse IP, votre navigateur
-            et l&apos;identifiant de votre compte ne sont jamais enregistrés tels quels.
+            et l&apos;identifiant de votre compte ne sont jamais enregistrés tels quels ; pour plafonner le nombre de visites comptées, l&apos;adresse IP (ou ses réseaux IPv6 /64, /56 et /48) est gardée en mémoire seulement, deux minutes au plus (registre, T17).
           </p>
           <p>
             <strong>Une donnée pseudonymisée, pas anonyme.</strong> Sans le secret, personne
@@ -965,12 +974,11 @@ function RgpdFr({
           <p>
             <strong>Ce qui est enregistré.</strong> Le serveur calcule une empreinte du jour
             (HMAC-SHA256) de votre adresse IP (réduite à son réseau /64 en IPv6) et de votre navigateur, avec un sel aléatoire tiré pour la
-            journée (heure de Paris), gardé en base le temps de la journée et effacé le lendemain, dès
-            la journée comptée (à partir de 1 h 15) : passé ce moment, plus personne, l&apos;association
-            comprise, ne peut recalculer votre empreinte (hors une copie de sauvegarde chiffrée faite
-            entre-temps, qui peut contenir le sel et vos pages vues de la journée,{" "}
-            {BACKUP_RETENTION_DAYS} jours au plus), et vous n&apos;êtes reconnu que le temps
-            d&apos;une journée. Il enregistre cette empreinte avec
+            journée (heure de Paris), gardé en mémoire seulement (jamais en base ni dans un journal) et oublié le lendemain, dès la journée comptée (à partir de 1 h 15),
+            ou plus tôt si le site redémarre : passé ce moment, plus personne, l&apos;association
+            comprise, ne peut recalculer votre empreinte (hors une copie de sauvegarde chiffrée faite avant le 10 décembre
+            2026, quand le sel était encore en base, {BACKUP_RETENTION_DAYS} jours au plus), et vous n&apos;êtes reconnu que le temps
+            d&apos;une journée au plus. Il enregistre cette empreinte avec
             le type de page, sa langue, la date et l&apos;heure, la classe d&apos;appareil, le temps
             passé et une famille de provenance (accès direct, moteur de recherche, Discord, réseau
             social, plateforme vidéo, autre site) ; jamais l&apos;adresse précise de la page, ni le
@@ -992,10 +1000,11 @@ function RgpdFr({
             <strong>Durée de conservation.</strong> Les pages vues détaillées sont effacées au bout de{" "}
             <strong>{AUDIENCE_RAW_RETENTION_MONTHS} mois</strong> (hors les copies de sauvegarde
             chiffrées, {BACKUP_RETENTION_DAYS} jours au plus). Les chiffres agrégés par jour, sans
-            empreinte, sont gardés sans limite : ils ne concernent plus personne. Le sel du jour est
-            effacé de la base le lendemain, dès la journée comptée (à partir de 1 h 15, heure de
-            Paris) ; il n&apos;est écrit dans aucun journal, mais une copie de sauvegarde chiffrée faite
-            entre-temps peut le contenir ({BACKUP_RETENTION_DAYS} jours au plus). Votre
+            empreinte, sont gardés sans limite : ils ne concernent plus personne. Le sel du jour
+            n&apos;est gardé qu&apos;en mémoire, jamais en base ni dans un journal, et n&apos;entre plus dans les copies de
+            sauvegarde (celles faites avant le 10 décembre 2026, quand il était encore en base, peuvent
+            le contenir avec vos pages vues de ce jour-là, {BACKUP_RETENTION_DAYS} jours au plus) ; il est oublié le lendemain, dès la journée comptée (à partir de 1 h 15, heure
+            de Paris), ou plus tôt si le site redémarre. Votre
             adresse IP (et, en IPv6, ses réseaux /64 et /48) et un condensé court de votre navigateur ne
             sont gardés qu&apos;en mémoire, pour plafonner les envois de chaque réseau : deux minutes au
             plus après votre dernière requête.

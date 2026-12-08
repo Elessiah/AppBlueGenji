@@ -63,6 +63,15 @@ beforeEach(() => {
 });
 
 describe("storeImageBuffer — recadrage manuel", () => {
+  it("storeImageBuffer_anyKind_names128BitRandomFile", async () => {
+    // Audit PQ m12 : 16 octets du CSPRNG, soit 32 chiffres hexadécimaux.
+    const input = await (await halves(100, 100)).png().toBuffer();
+
+    const rel = await storeImageBuffer(input, "image/png", "avatar", 1);
+
+    expect(rel).toMatch(/\/1-[0-9a-f]{32}\.webp$/);
+  });
+
   it("sans recadrage, le gabarit « cover » garde le centre, comme avant l'outil", async () => {
     const input = await (await halves(400, 100)).png().toBuffer();
     const rel = await storeImageBuffer(input, "image/png", "avatar", 1);

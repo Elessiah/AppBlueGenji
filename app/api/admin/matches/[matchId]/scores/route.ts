@@ -7,10 +7,13 @@ import { serviceErrorCode } from "@/lib/server/failure-reason";
 import { parseAdminScoreBody } from "@/lib/shared/admin-score-body";
 import { MAP_LIST_ERROR_CODES } from "@/lib/shared/match-maps";
 import { announceStaffMatchAction } from "@/lib/server/tournaments/staff-action-logs";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 export async function PATCH(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { matchId } = await context.params;

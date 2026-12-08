@@ -22,6 +22,7 @@
  * quand elle sert, par le bot). La réponse d'`identify` porte l'identifiant, le
  * pseudo et l'avatar, ce qui est exactement ce que le compte du site retient.
  */
+import { tokenExchangeFailure } from "@/lib/server/oauth-errors";
 
 const AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
 const TOKEN_URL = "https://discord.com/api/oauth2/token";
@@ -133,7 +134,7 @@ export async function fetchDiscordUser(code: string, codeVerifier: string | null
     cache: "no-store",
   });
 
-  if (!tokenResponse.ok) throw new Error("DISCORD_TOKEN_EXCHANGE_FAILED");
+  if (!tokenResponse.ok) throw await tokenExchangeFailure("DISCORD", tokenResponse);
 
   const tokenJson = (await tokenResponse.json()) as { access_token?: string };
   if (!tokenJson.access_token) throw new Error("DISCORD_ACCESS_TOKEN_MISSING");

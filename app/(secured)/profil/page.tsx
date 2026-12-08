@@ -53,6 +53,7 @@ import { SelfRolesSection } from "./_components/SelfRolesField";
 import { PlanningGuestNotice } from "./_components/PlanningGuestNotice";
 import { DiscordVerificationDialog } from "./DiscordVerificationDialog";
 import { useCertifyRequest } from "./useCertifyRequest";
+import { useDataExport } from "./useDataExport";
 import { certifiedFromProfileEvent } from "@/lib/shared/discord-certify-prompt";
 import { ConnectedAppsSection, type IdentityContext } from "./ConnectedAppsSection";
 import { PushNotificationsPanel } from "@/components/notifications/PushNotificationsPanel";
@@ -235,6 +236,30 @@ function TagRemovalBody({ verified, dms }: Readonly<{ verified: boolean; dms: bo
       {verified && dms ? <p>{t("discord.removalBodyDms")}</p> : null}
       <p>{t(verified ? "discord.removalBody2" : "discord.removalBody2Unverified")}</p>
     </>
+  );
+}
+
+/**
+ * « Exporter mes données » : téléchargement par `fetch` (`useDataExport`), un
+ * refus (trois exports par heure au plus) s'annonce par toast.
+ */
+function DataExportButton({
+  className,
+  onError,
+  onSuccess,
+}: Readonly<{ className: string; onError: (message: string) => void; onSuccess: (message: string) => void }>) {
+  const text = useProfileText();
+  const { exporting, start } = useDataExport(onError, text, onSuccess);
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => void start()}
+      aria-disabled={exporting || undefined}
+      aria-busy={exporting || undefined}
+    >
+      {text.t(exporting ? "account.exporting" : "account.export")}
+    </button>
   );
 }
 
@@ -1322,9 +1347,7 @@ export default function ProfilePage() {
       <ProfileSection section={sectionById.compte} className={s.dangerSection}>
         <div className={s.accountActions}>
           <div className={s.accountActionsLeft}>
-            <a href="/api/profile/export" download className={`btn ghost ${s.accountButton}`}>
-              {t("account.export")}
-            </a>
+            <DataExportButton className={`btn ghost ${s.accountButton}`} onError={showError} onSuccess={showSuccess} />
             <button
               type="button"
               className={`btn ghost ${s.accountButton} ${s.deleteButton}`}

@@ -131,6 +131,8 @@ export function loginErrorMessage(code: string | null | undefined, text: LoginTe
  *
  * - `not_configured` : la variable d'environnement manque — rien à réessayer, la
  *   panne est chez nous et aucune patience ne la corrigera ;
+ * - `unavailable` : le fournisseur étrangle le site (429, pause de son
+ *   `Retry-After`) ou le départ a échoué — réessayer plus tard, ou une autre porte ;
  * - `params` : le rappel est arrivé sans code ni état (lien tronqué, ou
  *   consentement refusé chez le fournisseur) ;
  * - `state` : l'état a expiré (dix minutes) ou ne correspond pas — relancer est
@@ -140,7 +142,11 @@ export function loginErrorMessage(code: string | null | undefined, text: LoginTe
  * - `terms` : compte neuf sans les conditions d'utilisation acceptées ;
  * - `deleted` : compte dont le délai de réactivation est écoulé ;
  * - `suspended` : compte suspendu, l'exposé n'ayant pas voyagé (cookie expiré,
- *   page rechargée plus tard) — la phrase générique, qui dit comment contester.
+ *   page rechargée plus tard) — la phrase générique, qui dit comment contester ;
+ * - `reactivation_unavailable` : compte en cours de suppression, réactivation
+ *   impossible faute de `LOGIN_CODE_PEPPER` (aucune autre porte ne marcherait) ;
+ * - `rate_limited` : trop de retours de connexion depuis ce réseau
+ *   (`OAUTH_CALLBACK_RULE`) — attendre, ou une autre porte.
  */
 type OAuthErrorKind = Exclude<keyof LoginMessages["oauthErrors"], "providerFallback">;
 const OAUTH_ERRORS: ReadonlySet<string> = new Set<OAuthErrorKind | "suspended">([
@@ -153,6 +159,8 @@ const OAUTH_ERRORS: ReadonlySet<string> = new Set<OAuthErrorKind | "suspended">(
   "terms",
   "deleted",
   "suspended",
+  "rate_limited",
+  "reactivation_unavailable",
 ]);
 
 /**

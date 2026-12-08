@@ -4,6 +4,7 @@ import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-bo
 import { INVALID_MATCH_DM_PREFERENCE, recordMatchDmPreference } from "@/lib/server/users/match-dm-preference";
 import { ACCOUNT_DELETED_ERROR } from "@/lib/shared/account-deletion";
 import { failureReason } from "@/lib/server/failure-reason";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Messages privés Discord de match, depuis « Mon profil » :
@@ -14,6 +15,8 @@ import { failureReason } from "@/lib/server/failure-reason";
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   let enabled: unknown;
   try {

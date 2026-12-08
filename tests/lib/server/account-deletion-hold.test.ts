@@ -147,7 +147,7 @@ describe("holdAccountIdentity", () => {
     expect(mark.sql).toContain("SET pseudo = ?, avatar_url = NULL, is_deleted = 1, deletion_requested_at = ?");
     expect(mark.sql).toContain("WHERE id = ? AND is_deleted = 0");
     expect(mark.params[0]).toMatch(SUFFIXED_ANONYMOUS_PSEUDO);
-    expect(ANONYMOUS_PSEUDOS).toContain(String(mark.params[0]).slice(0, -7));
+    expect(ANONYMOUS_PSEUDOS).toContain(String(mark.params[0]).slice(0, -11));
     expect(mark.params.slice(1)).toEqual([REQUESTED, 7]);
     expect(syncSoloEntryIdentityOn).toHaveBeenCalledWith(expect.anything(), 7);
   });

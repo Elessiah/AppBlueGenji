@@ -373,26 +373,16 @@ describe("admitAudienceViews — cycle 3", () => {
 });
 
 describe("audienceVisitorKey — réseau", () => {
-  function mockSalt() {
-    jest.mocked(getDatabase).mockResolvedValue(
-      fakePool({ execute: jest.fn<SqlQuery>(async (sql: string) => (sql.includes("SELECT salt") ? [[{ salt: Buffer.alloc(32, 7) }]] : [{ affectedRows: 1 }])) }),
-    );
-  }
-
   it("audienceVisitorKey_twoAddressesOfOneSlash64_sameKey", async () => {
-    mockSalt();
+    const first = await audienceVisitorKey("2026-11-16", "2001:db8:1:2::a", "Firefox", NOW);
 
-    const first = await audienceVisitorKey("2026-11-16", "2001:db8:1:2::a", "Firefox");
-
-    expect(await audienceVisitorKey("2026-11-16", "2001:db8:1:2:ffff::b", "Firefox")).toBe(first);
+    expect(await audienceVisitorKey("2026-11-16", "2001:db8:1:2:ffff::b", "Firefox", NOW)).toBe(first);
   });
 
   it("audienceVisitorKey_ipv4WithPort_sameAsWithout", async () => {
-    mockSalt();
+    const bare = await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox", NOW);
 
-    const bare = await audienceVisitorKey("2026-11-16", "203.0.113.7", "Firefox");
-
-    expect(await audienceVisitorKey("2026-11-16", "203.0.113.7:51234", "Firefox")).toBe(bare);
+    expect(await audienceVisitorKey("2026-11-16", "203.0.113.7:51234", "Firefox", NOW)).toBe(bare);
   });
 });
 

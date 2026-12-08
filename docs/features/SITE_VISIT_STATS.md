@@ -79,11 +79,34 @@ visites. Le détail n'est plus gardé que 31 jours :
 
 ### Vie privée
 
-Seule une empreinte **SHA-256 salée** est stockée : ni IP ni user-agent ne
-touchent la base. Le sel vient de `VISIT_HASH_SALT`, à défaut du secret interne
-déjà partagé avec le bot, à défaut d'une constante (dev local). **Renseigner
-`VISIT_HASH_SALT` en production** : sans sel secret, une empreinte serait
-théoriquement rejouable depuis une IP connue.
+Seule une empreinte **HMAC-SHA-256** est stockée (clé dérivée par HKDF du sel,
+libellé `bg-site-visits:visitor-key:v1`) : ni IP ni user-agent ne
+touchent la base. Le sel vient de `VISIT_HASH_SALT` ; hors production seulement,
+à défaut, d'une constante (dev local). **En production, sans `VISIT_HASH_SALT`,
+aucune visite n'est comptée** (`visitHashSalt` rend `null`, signalé une fois au
+journal) : une empreinte sans sel secret serait rejouable depuis une IP connue.
+Le quota d'insertions (`VISIT_RATE_RULE`, 30 / min) est tenu par **réseau**
+(IPv4, ou `/64` en IPv6), pas par adresse brute, et en IPv6 aussi par `/56`
+(120 / min) et `/48` (480 / min) : un abonné tient 256 `/64`. La place est
+réservée avant l'insertion, en une instruction, et rendue si rien n'est inséré
+(fenêtre de session, panne). Sans adresse lisible (proxy sans
+`X-Forwarded-For`), un seau commun à la taille du site
+(`VISIT_UNKNOWN_RATE_RULE`, 300 / min) : celui d'un réseau perdait presque
+toutes les visites d'un soir de tournoi ; 300 bornent encore la croissance de
+la table face à un seul client (revue PQ-2, cycle 6).
+
+Le plafond de **requêtes** de `/api/visits` (`throttleVisitRequest`) suit le
+réseau (`VISIT_REQUEST_RULE`, 60 / min) puis, en IPv6, son `/48`
+(`VISIT_REQUEST_WIDE_RULE`, 480 / min) ; ses deux seaux (50 000 clés)
+**refusent** une clé nouvelle quand ils sont pleins plutôt que d'oublier la
+plus ancienne, qui rendait un plafond neuf au client qui l'avait atteint (revue
+de sécurité PQ-2, cycle 5). Un envoi dont le seau est plein (clé absente, aucune place)
+puise dans une réserve commune du site (`VISIT_REQUEST_OVERFLOW_RULE`,
+1 200 / min) au lieu d'être refusé : une centaine de `/48` suffisent à remplir
+les seaux, et les nouveaux venus restaient alors sans compte (cycle 6). Une
+adresse illisible, ou une valeur d'en-tête qui n'est pas une adresse, rejoint
+un seau commun (`VISIT_REQUEST_UNKNOWN_RULE`, 1 200 / min, signalé au journal
+une fois plein) : elle n'occupe aucune clé des seaux par réseau.
 
 L'IP transite en mémoire le temps de la requête — pour le hachage et le plafond
 de débit — et n'est écrite nulle part.
@@ -210,4 +233,4 @@ version antérieure de l'app continue d'alimenter le bot pendant un déploiement
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Fréquentation du site** (`lib/shared/site-visits.ts` pur + `lib/server/site-visits-service.ts`) : `<VisitTracker />` (layout racine) signale une visite par chargement de page à `/api/visits` ; une ligne `bg_site_visits` par visite, les chargements d'un même visiteur sur 30 min ne comptant que pour une. Ce détail n'est gardé que 31 jours (`SITE_VISIT_DETAIL_RETENTION_DAYS`) : les jours révolus sont repliés en compteurs (`bg_site_visit_days`) à chaque synchronisation, et chaque visiteur laisse une empreinte dans `bg_site_visitors` — les totaux se lisent là, sans relire l'historique. L'empreinte est datée de sa **dernière visite** (`last_seen_at`) et effacée par le même repli **25 mois** plus tard (`SITE_VISITOR_RETENTION_MONTHS`, citée par le registre T06 et `/rgpd`) : le « total » des visiteurs uniques est celui des 25 derniers mois. **Opposition** appliquée sans demande (`audienceOptOutReason`, pur, lu des deux côtés) : Global Privacy Control, Do Not Track, ou le cookie sans identifiant `bg_audience_optout` posé et retiré par le bouton de `/rgpd#audience` — `VisitTracker` n'envoie rien, et `/api/visits` relit `Sec-GPC` / `DNT` / le cookie **avant tout calcul** (ni session, ni empreinte, ni décompte du plafond), le serveur ne se fiant pas au navigateur. **Visiteurs uniques** = empreintes distinctes (compte connecté si connecté, sinon IP + user-agent), `identifiedVisitors` comptant celles marquées `authenticated` — **aucun** `user_id` n'est stocké. Seule une empreinte **SHA-256 salée** est stockée (`VISIT_HASH_SALT`) — jamais l'IP. L'identité venant d'en-têtes clients, deux garde-fous : l'IP retenue est celle **ajoutée par le proxy** (`X-Forwarded-For` lu depuis la droite sur `TRUSTED_PROXY_HOPS` relais, défaut 1), et un plafond de 30 **insertions** par IP et par minute borne la croissance de la table (un chargement absorbé par la fenêtre ne consomme pas de quota, pour ne pas sous-compter les sorties NAT partagées). L'app **pousse** l'instantané au bot par le canal interne existant (au plus toutes les 5 min, et seulement si une visite a été créée) ; le bot le sert à sa commande `/stats-site`. Voir `docs/features/SITE_VISIT_STATS.md`.
+- **Fréquentation du site** (`lib/shared/site-visits.ts` pur + `lib/server/site-visits-service.ts`) : `<VisitTracker />` (layout racine) signale une visite par chargement de page à `/api/visits` ; une ligne `bg_site_visits` par visite, les chargements d'un même visiteur sur 30 min ne comptant que pour une. Ce détail n'est gardé que 31 jours (`SITE_VISIT_DETAIL_RETENTION_DAYS`) : les jours révolus sont repliés en compteurs (`bg_site_visit_days`) à chaque synchronisation, et chaque visiteur laisse une empreinte dans `bg_site_visitors` — les totaux se lisent là, sans relire l'historique. L'empreinte est datée de sa **dernière visite** (`last_seen_at`) et effacée par le même repli **25 mois** plus tard (`SITE_VISITOR_RETENTION_MONTHS`, citée par le registre T06 et `/rgpd`) : le « total » des visiteurs uniques est celui des 25 derniers mois. **Opposition** appliquée sans demande (`audienceOptOutReason`, pur, lu des deux côtés) : Global Privacy Control, Do Not Track, ou le cookie sans identifiant `bg_audience_optout` posé et retiré par le bouton de `/rgpd#audience` — `VisitTracker` n'envoie rien, et `/api/visits` relit `Sec-GPC` / `DNT` / le cookie **avant tout calcul** (ni session, ni empreinte, ni décompte du plafond), le serveur ne se fiant pas au navigateur. **Visiteurs uniques** = empreintes distinctes (compte connecté si connecté, sinon IP + user-agent), `identifiedVisitors` comptant celles marquées `authenticated` — **aucun** `user_id` n'est stocké. Seule une empreinte **HMAC-SHA-256** est stockée (clé dérivée par HKDF de `VISIT_HASH_SALT`) — jamais l'IP. L'identité venant d'en-têtes clients, deux garde-fous : l'IP retenue est celle **ajoutée par le proxy** (`X-Forwarded-For` lu depuis la droite sur `TRUSTED_PROXY_HOPS` relais, défaut 1), et un plafond de 30 **insertions** par IP et par minute borne la croissance de la table (un chargement absorbé par la fenêtre ne consomme pas de quota, pour ne pas sous-compter les sorties NAT partagées). L'app **pousse** l'instantané au bot par le canal interne existant (au plus toutes les 5 min, et seulement si une visite a été créée) ; le bot le sert à sa commande `/stats-site`. Voir `docs/features/SITE_VISIT_STATS.md`.

@@ -5,6 +5,7 @@ import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { isContestOutcome } from "@/lib/shared/logo-quarantine";
 import { can } from "@/lib/shared/permissions";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Écrit l'issue de la contestation d'une image modérée (décision D22) :
@@ -19,6 +20,8 @@ import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

@@ -6,7 +6,7 @@
  * recherche données (`{ category, search, name? }`), dans la limite de
  * `GETI_ALERT_MAX_PER_USER`. Une réponse d'erreur ne porte qu'un code.
  */
-import { enforceRateLimit } from "@/lib/server/api-guard";
+import { ACCOUNT_READ_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
 import { failureReason } from "@/lib/server/failure-reason";
 import { GETI_ALERT_BODY_MAX_BYTES, GETI_ALERT_WRITE_RULE, getiAlertRefusalStatus } from "@/lib/server/geti/alert-route";
@@ -18,6 +18,8 @@ import { GETI_ALERT_ERRORS, GETI_ALERT_MAX_PER_USER } from "@/lib/shared/geti/al
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail(GETI_ALERT_ERRORS.unauthorized, 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   try {
     return ok({ alerts: await listGetiAlerts(user.id), max: GETI_ALERT_MAX_PER_USER });
   } catch (error) {

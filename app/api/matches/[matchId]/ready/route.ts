@@ -3,6 +3,7 @@ import { fail, ok } from "@/lib/server/http";
 import { setMatchReady } from "@/lib/server/tournaments/match-launch";
 import { launchFailure, parseMatchIdParam } from "@/lib/server/tournaments/match-launch-routes";
 import { readOptionalJsonObject } from "@/lib/server/request-body";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 const STATUSES: Readonly<Record<string, number>> = {
   MATCH_NOT_FOUND: 404,
@@ -27,6 +28,8 @@ const STATUSES: Readonly<Record<string, number>> = {
 export async function POST(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const matchId = parseMatchIdParam((await context.params).matchId);
   if (matchId === null) return fail("INVALID_MATCH_ID", 400);

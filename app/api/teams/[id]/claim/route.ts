@@ -3,7 +3,9 @@ import { fail, ok } from "@/lib/server/http";
 import { claimGhostTeam } from "@/lib/server/ghost-teams-service";
 import { getUserIdByPseudo } from "@/lib/server/users/roles";
 import { can } from "@/lib/shared/permissions";
-import { readJsonBody } from "@/lib/server/request-body";
+import { readJsonObject } from "@/lib/server/request-body";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
+import { failureReason } from "@/lib/server/failure-reason";
 
 /**
  * **Propose** une équipe fantôme à un joueur réel. Réservé à la permission
@@ -17,6 +19,9 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
+  // Geste du staff : seau du staff, pas celui des gestes de joueur.
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = Number(id);
@@ -24,11 +29,12 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return fail("INVALID_TEAM_ID", 400);
   }
 
-  try {
-    const body = (await readJsonBody(req)) as { pseudo?: string };
-    const pseudo = (body.pseudo ?? "").trim();
-    if (!pseudo) return fail("INVALID_PSEUDO", 400);
+  const read = await readJsonObject(req, "INVALID_BODY");
+  if ("refusal" in read) return fail(read.refusal, 400);
+  const pseudo = typeof read.body.pseudo === "string" ? read.body.pseudo.trim() : "";
+  if (!pseudo) return fail("INVALID_PSEUDO", 400);
 
+  try {
     const newOwnerId = await getUserIdByPseudo(pseudo);
     if (!newOwnerId) return fail("USER_NOT_FOUND", 404);
 
@@ -45,6 +51,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       return fail(message, 409);
     }
     if (message === "TEAM_ALREADY_DELETED") return fail(message, 409);
-    return fail(message || "TEAM_CLAIM_FAILED", 400);
+    // Jamais le message du pilote dans la réponse : un code seul.
+    console.error("[teams] proposition d'équipe fantôme impossible", failureReason(error));
+    return fail("TEAM_CLAIM_FAILED", 500);
   }
 }

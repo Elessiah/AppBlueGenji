@@ -18,6 +18,7 @@ import { invalidateStats } from "@/lib/server/stats-cache";
 import { type RestoredIdentity, restoreAccountIdentity } from "./account-deletion-hold";
 import { reactivationWindowOpenSql, windowFlag } from "./reactivation-window";
 import { failureReason } from "@/lib/server/failure-reason";
+import { deriveSubKey, loginCodePepper } from "@/lib/server/secrets";
 
 /*
  * Réactivation d'un compte dont la suppression est demandée (E4,
@@ -65,6 +66,66 @@ function hashTicket(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+/** Partie aléatoire d'un ticket : 32 octets (256 bits), en hexadécimal. */
+const TICKET_RANDOM_BYTES = 32;
+
+/** Forme d'un ticket : la partie aléatoire, puis son sceau HMAC-SHA-256 (64 + 64 caractères). */
+const TICKET_PATTERN = /^[0-9a-f]{128}$/;
+
+/**
+ * Sceau d'un ticket : HMAC-SHA-256 de sa partie aléatoire sous une sous-clé de
+ * `LOGIN_CODE_PEPPER` (HKDF, étiquette propre à cet usage). Un cookie inventé
+ * n'a pas de sceau valide : il est refusé **sans lire la base** et sans ouvrir
+ * de seau de plafond — rien ne se compte par réseau, et un voisin d'adresse
+ * partagée ne peut pas fermer l'écran à la victime (revue de sécurité PQ-2,
+ * cycle 3).
+ *
+ * @throws LOGIN_CODE_PEPPER_NOT_CONFIGURED en production sans le secret.
+ */
+function ticketSeal(random: string): string {
+  const key = deriveSubKey(loginCodePepper(), "bg-account-reactivation:ticket-seal:v1");
+  return crypto.createHmac("sha256", key).update(random).digest("hex");
+}
+
+/**
+ * Un nouveau jeton de ticket : 32 octets aléatoires et leur sceau.
+ *
+ * @throws LOGIN_CODE_PEPPER_NOT_CONFIGURED en production sans le secret.
+ */
+export function newReactivationToken(): string {
+  const random = crypto.randomBytes(TICKET_RANDOM_BYTES).toString("hex");
+  return `${random}${ticketSeal(random)}`;
+}
+
+/**
+ * Le jeton a la forme d'un ticket **et** un sceau valide (comparaison en temps
+ * constant). Seul un jeton émis par le site passe : tout autre est refusé sans
+ * lecture en base. Les tickets d'avant ce sceau (64 caractères, quinze minutes
+ * de vie) ne passent plus : leur titulaire se reconnecte. Sans le secret
+ * (production mal réglée), aucun ne passe — aucun n'a pu être émis.
+ */
+export function isAuthenticReactivationToken(token: string | undefined): token is string {
+  if (!token || !TICKET_PATTERN.test(token)) return false;
+  const random = token.slice(0, TICKET_RANDOM_BYTES * 2);
+  let seal: string;
+  try {
+    seal = ticketSeal(random);
+  } catch {
+    return false;
+  }
+  return crypto.timingSafeEqual(Buffer.from(seal, "hex"), Buffer.from(token.slice(TICKET_RANDOM_BYTES * 2), "hex"));
+}
+
+/**
+ * Clé de plafond d'un ticket de réactivation (`ACCOUNT_REACTIVATE_RULE`) : son
+ * empreinte, gardée en mémoire seulement. `null` pour un cookie absent, mal
+ * formé ou au sceau faux, que la réactivation refuse sans lire la base : seul
+ * un ticket émis par le site ouvre un seau.
+ */
+export function reactivationThrottleKey(token: string | undefined): string | null {
+  return isAuthenticReactivationToken(token) ? hashTicket(token) : null;
+}
+
 /** L'état de suppression d'un compte : `null` s'il est vivant, inconnu ou déjà supprimé définitivement. */
 export async function readPendingDeletion(userId: number): Promise<{ requestedAt: string; windowOpen: boolean } | null> {
   const db = await getDatabase();
@@ -100,7 +161,7 @@ export async function readPendingDeletion(userId: number): Promise<{ requestedAt
  */
 export async function createReactivationTicket(userId: number, event: ConnectionLogEvent): Promise<string> {
   const db = await getDatabase();
-  const token = crypto.randomBytes(32).toString("hex");
+  const token = newReactivationToken();
   await db.execute(`DELETE FROM bg_account_reactivation_tickets WHERE expires_at < NOW()`);
   await db.execute(
     `INSERT INTO bg_account_reactivation_tickets (token_hash, user_id, login_event, expires_at)
@@ -114,7 +175,7 @@ export async function createReactivationTicket(userId: number, event: Connection
 export async function peekReactivationTicket(
   token: string | undefined,
 ): Promise<{ userId: number; finalAt: string } | null> {
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  if (!isAuthenticReactivationToken(token)) return null;
   const db = await getDatabase();
   const [rows] = await db.execute<(RowDataPacket & { user_id: number; deletion_requested_at: StoredDate; window_open: unknown })[]>(
     `SELECT k.user_id, u.deletion_requested_at, ${reactivationWindowOpenSql("u.deletion_requested_at")} AS window_open
@@ -134,17 +195,19 @@ export async function peekReactivationTicket(
  * du même compte** — le titulaire vient de dire non, et un ticket resté dans
  * le cookie d'un autre poste (onglet fermé sans répondre) ne doit pas rester
  * utilisable jusqu'à son terme. Sans effet sur la demande, qui suit son cours.
- * Jeton absent, mal formé ou inconnu : rien.
+ * Jeton absent, mal formé, au sceau faux ou inconnu : rien. Rend `true` si
+ * un ticket a été trouvé.
  */
-export async function discardReactivationTicket(token: string | undefined): Promise<void> {
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return;
+export async function discardReactivationTicket(token: string | undefined): Promise<boolean> {
+  if (!isAuthenticReactivationToken(token)) return false;
   const db = await getDatabase();
   const [rows] = await db.execute<(RowDataPacket & { user_id: number })[]>(
     `SELECT user_id FROM bg_account_reactivation_tickets WHERE token_hash = ? LIMIT 1`,
     [hashTicket(token)],
   );
-  if (rows.length === 0) return;
+  if (rows.length === 0) return false;
   await db.execute(`DELETE FROM bg_account_reactivation_tickets WHERE user_id = ?`, [Number(rows[0].user_id)]);
+  return true;
 }
 
 /**
@@ -200,7 +263,7 @@ async function logReactivation(): Promise<void> {
 export async function reactivateAccount(
   token: string | undefined,
 ): Promise<{ userId: number; event: ConnectionLogEvent; pseudoChanged: boolean } | null> {
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  if (!isAuthenticReactivationToken(token)) return null;
   const db = await getDatabase();
   const tokenHash = hashTicket(token);
   // Le ticket se lit hors de la transaction : lu dedans, il y figerait

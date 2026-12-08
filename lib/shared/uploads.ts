@@ -75,3 +75,11 @@ export function isStoredUploadIn(url: string | null | undefined, folder: UploadF
 export function localUploadUrl(url: string | null | undefined): string | null {
   return toDiskUploadPath(url) === null ? null : (url as string);
 }
+
+/**
+ * Octets aléatoires d'un nom de fichier téléversé (`<propriétaire>-<hex>.webp`) :
+ * 128 bits tirés de `crypto.randomBytes`, hors de portée d'une devinette de
+ * masse (audit PQ m12). Le nom est la seule clé d'une image servie sans
+ * session. Les noms antérieurs (64 bits) restent servis tels quels.
+ */
+export const UPLOAD_NAME_RANDOM_BYTES = 16;

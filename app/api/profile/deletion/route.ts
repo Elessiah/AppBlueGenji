@@ -14,10 +14,13 @@
 import { getCurrentUser } from "@/lib/server/auth";
 import { fail, ok } from "@/lib/server/http";
 import { getAccountDeletionRequestPlan } from "@/lib/server/users/account-deletion-request";
+import { ACCOUNT_READ_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   // Le plan entier — mode **et** motif : la phrase de confirmation nomme ce qui
   // retient la ligne, et le mode seul ne le dit pas.
   return ok(await getAccountDeletionRequestPlan(user.id));

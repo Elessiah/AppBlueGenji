@@ -1,4 +1,6 @@
-﻿/**
+﻿import { tokenExchangeFailure } from "@/lib/server/oauth-errors";
+
+/**
  * Ce que l'`userinfo` de Google rend, et ce que le site en lit.
  *
  * **L'adresse n'y figure plus**, parce qu'elle n'est plus demandee : le scope
@@ -77,7 +79,7 @@ export async function fetchGoogleUser(code: string, codeVerifier: string | null 
   });
 
   if (!tokenResponse.ok) {
-    throw new Error("GOOGLE_TOKEN_EXCHANGE_FAILED");
+    throw await tokenExchangeFailure("GOOGLE", tokenResponse);
   }
 
   const tokenJson = (await tokenResponse.json()) as { access_token?: string };

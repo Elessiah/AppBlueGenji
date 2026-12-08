@@ -291,14 +291,17 @@ Un compte conservé l'est **sous un faux nom** : c'est le droit à l'oubli tel
 qu'un historique partagé le permet — les statistiques restent, plus rien ne
 remonte à la personne. Le faux nom est un nom tiré au hasard dans une liste de
 mille (`lib/shared/anonymous-pseudos.ts`, pur), **suivi d'un suffixe aléatoire**
-de six caractères base 36 (« AlphaFX-7f3k2q », `pickAnonymousPseudo`, aléa
-cryptographique `crypto.getRandomValues`) : `compte_supprime_412` portait
+de dix caractères base 36 (« AlphaFX-7f3k2q9x1m », `pickAnonymousPseudo`, aléa
+cryptographique `crypto.getRandomValues` tiré sans biais de modulo,
+`cryptoUniformIndex` — six caractères avant le lot PQ-2, audit m15 ; les
+pseudos déjà posés les gardent et restent reconnus par `SUFFIXED_ANONYMOUS_PSEUDO`) : `compte_supprime_412` portait
 l'identifiant du compte et se lisait comme une erreur dans un plateau, et le nom
 nu de la liste, publique, se devinait (décision D99, revue sécurité EF-65 : en
 essayant les mille noms pour un identifiant, on finissait par savoir s'il était
-celui d'un compte supprimé). Le suffixe donne plus de deux milliards de valeurs
-par nom ; le nom de la liste garde le pseudo lisible dans un plateau. Sa forme
-(« nom-6 caractères ») désigne un compte supprimé ou en attente pour qui la
+celui d'un compte supprimé). Le suffixe donne 36^10, plus de trois millions de
+milliards de valeurs par nom (≈ 52 bits ; six caractères n'en donnaient que
+deux milliards) ; le nom de la liste garde le pseudo lisible dans un plateau. Sa forme
+(« nom-10 caractères », ou 6 avant PQ-2) désigne un compte supprimé ou en attente pour qui la
 connaît, comme sa fiche le dit déjà : la suppression n'est pas un secret, et le
 changement de nom à la demande se voyait déjà avant D99. Ce qui reste caché,
 c'est la personne derrière, et quels identifiants n'ont plus de fiche.
@@ -338,7 +341,7 @@ c'est la personne derrière, et quels identifiants n'ont plus de fiche.
   `bg_privacy_change_notifications`).
 
 Le nom reste lisible, et c'est voulu : un plateau l'affiche sans contexte. Sa
-forme (« nom-6 caractères », D99) trahit la suppression pour qui la connaît —
+forme (« nom-10 caractères », 6 avant PQ-2, D99) trahit la suppression pour qui la connaît —
 `/rgpd` le dit, la suppression n'est pas un secret, l'identité derrière l'est ;
 c'est **la fiche** qui l'annonce à tous.
 
@@ -883,7 +886,7 @@ forfaité (`registrations`, « un joueur ») : le forfait d'une suppression pass
 
 **E4 — réactivation.** Se reconnecter dans les trente jours n'ouvre pas de
 session : `createSession` (porte unique de toutes les connexions) pose un ticket
-`__Host-bg_reactivation` en production (`reactivationCookieName`, nom nu en développement ; jeton aléatoire, empreinte SHA-256 dans
+`__Host-bg_reactivation` en production (`reactivationCookieName`, nom nu en développement ; jeton de 32 octets aléatoires suivis de leur sceau HMAC-SHA-256 sous une sous-clé de `LOGIN_CODE_PEPPER` — un cookie inventé est refusé sans lire la base, `isAuthenticReactivationToken` ; empreinte SHA-256 dans
 `bg_account_reactivation_tickets`, quinze minutes) et lève
 `AccountPendingDeletionError` ; le rappel OAuth et le code Discord renvoient vers
 `/connexion/reactivation`, qui dit ce qui n'est pas rendu. La connexion Discord

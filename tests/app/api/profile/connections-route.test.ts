@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 jest.mock("@/lib/server/auth");
 jest.mock("@/lib/server/account-identities");
 
-import { getCurrentUser, revokeOtherSessions } from "@/lib/server/auth";
+import { currentTokenHash, getCurrentUser, revokeOtherSessions } from "@/lib/server/auth";
+import { ACCOUNT_WRITE_RULE } from "@/lib/server/api-guard";
+import { consumeRateLimit, resetRateLimit } from "@/lib/server/rate-limit";
 import { listAccountConnections, unlinkOAuthIdentity } from "@/lib/server/account-identities";
 import { GET } from "@/app/api/profile/connections/route";
 import { DELETE } from "@/app/api/profile/connections/[provider]/route";
@@ -24,6 +26,8 @@ const params = (provider: string) => ({ params: Promise.resolve({ provider }) })
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetRateLimit();
+  jest.mocked(currentTokenHash).mockResolvedValue("victim-session");
   jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 7 }));
   jest.mocked(listAccountConnections).mockResolvedValue([]);
   jest.mocked(unlinkOAuthIdentity).mockResolvedValue(undefined);
@@ -177,5 +181,16 @@ describe("connexions — erreurs du service réduites à un code", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "CONCURRENT_UPDATE_RETRY" });
+  });
+});
+
+describe("DELETE /api/profile/connections/[provider] — hors du seau commun (revue PQ-2)", () => {
+  it("connectionsDelete_accountWriteExhausted_stillUnlinks", async () => {
+    for (let i = 0; i < ACCOUNT_WRITE_RULE.limit; i += 1) consumeRateLimit(ACCOUNT_WRITE_RULE, "7");
+
+    const response = await DELETE(new Request("http://localhost/api/profile/connections/discord", { method: "DELETE" }), params("discord"));
+
+    expect(response.status).toBe(200);
+    expect(unlinkOAuthIdentity).toHaveBeenCalledWith(7, "DISCORD");
   });
 });

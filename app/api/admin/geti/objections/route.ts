@@ -1,3 +1,4 @@
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser, type AuthUser } from "@/lib/server/auth";
 import { getDatabase } from "@/lib/server/database";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
@@ -14,6 +15,8 @@ const INVALID_OBJECTION = "INVALID_GETI_OBJECTION";
 async function staffObjection(req: Request): Promise<{ refusal: Response } | { user: AuthUser; objection: GetiObjection }> {
   const user = await getCurrentUser();
   if (!user) return { refusal: fail("UNAUTHORIZED", 401) };
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return { refusal: rateRefused };
   if (!can(user, "moderation")) return { refusal: fail("FORBIDDEN", 403) };
   const read = await readJsonBodyOrFallback(req, null);
   if ("refusal" in read) return { refusal: read.refusal };

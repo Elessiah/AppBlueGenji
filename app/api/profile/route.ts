@@ -1,4 +1,4 @@
-﻿import { type AuthUser, clearSession, expireSessionCookies, getCurrentUser } from "@/lib/server/auth";
+﻿import { type AuthUser, clearSession, currentTokenHash, expireSessionCookies, getCurrentUser } from "@/lib/server/auth";
 import { failureReason } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
 import { requestAccountDeletion } from "@/lib/server/users/account-deletion-request";
@@ -10,6 +10,7 @@ import { DISCORD_TAG_LOCKED } from "@/lib/shared/discord-tag-lock";
 import { isProfileInputError } from "@/lib/shared/profile-input-errors";
 import { readJsonBody, readOptionalJsonObject } from "@/lib/server/request-body";
 import type { FullProfileResponse } from "@/lib/shared/types";
+import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit, throttleAccountDeletion } from "@/lib/server/api-guard";
 
 /** Les refus de `requestAccountDeletion` qui sortent tels quels : ils ont un sens pour l'écran. */
 const ACCOUNT_DELETION_REFUSALS: ReadonlySet<string> = new Set([
@@ -37,6 +38,8 @@ function withSessionPreferences(profile: FullProfileResponse, user: AuthUser): F
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const profile = await getFullProfile({ id: user.id }, user.id);
   if (!profile) return fail("PROFILE_NOT_FOUND", 404);
@@ -47,6 +50,8 @@ export async function GET() {
 export async function PATCH(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   try {
     const body = (await readJsonBody(req)) as {
@@ -97,6 +102,10 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  // Par session, puis par compte (transaction lourde) : une session volée peut
+  // retarder la demande, jamais la fermeture des sessions qui la précède.
+  const rateRefused = throttleAccountDeletion(user.id, await currentTokenHash());
+  if (rateRefused) return rateRefused;
 
   // Le motif que la confirmation a annoncé (`confirmedReason`) : comparé à ce
   // que la demande ferait, il refuse un sort que la modale n'a pas décrit.

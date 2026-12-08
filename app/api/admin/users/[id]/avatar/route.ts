@@ -8,6 +8,7 @@ import { removeUserAvatarAsModerator } from "@/lib/server/users/avatar";
 import { ANONYMOUS_PLAYER_LABEL } from "@/lib/shared/log-privacy";
 import { can } from "@/lib/shared/permissions";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Retire l'avatar d'un joueur, pour la modération (permission `moderation`) —
@@ -26,6 +27,8 @@ import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

@@ -29,7 +29,6 @@ type InstrumentationModule = typeof import("@/instrumentation");
 
 const SALT = Buffer.alloc(32, 7);
 const NOON = new Date("2026-11-16T12:00:00Z");
-const NEXT_NOON = new Date("2026-11-17T12:00:00Z");
 
 /** Base vide au sel `SALT` ; `failOn` fait échouer les requêtes qui le contiennent. */
 function database(failOn: readonly string[] = [], rollableDays: readonly string[] = []): SqlMock {
@@ -83,20 +82,6 @@ describe("sharedAudienceState", () => {
 });
 
 describe("journal de l'entretien", () => {
-  it("runMaintenance_saltDeleteFailsOnTwoDays_logsEachDay", async () => {
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockDb(database(["DELETE FROM bg_audience_salts"]));
-
-    await expect(runMaintenance(NOON)).rejects.toThrow("db down");
-    await expect(runMaintenance(NOON)).rejects.toThrow("db down");
-    await expect(runMaintenance(NEXT_NOON)).rejects.toThrow("db down");
-
-    expect(errorSpy.mock.calls.map(([message]) => message)).toEqual([
-      "[audience] Sels jusqu'au 2026-11-15 non effacés.",
-      "[audience] Sels jusqu'au 2026-11-16 non effacés.",
-    ]);
-  });
-
   it("runMaintenance_stepRejectsWithNull_logsAndRejects", async () => {
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
     const execute = jest.fn<SqlQuery>(async (sql: string) => {
@@ -120,7 +105,7 @@ describe("journal de l'entretien", () => {
       get: () => {
         throw new TypeError("broken state");
       },
-    } as unknown as Map<"rollup" | "salts" | "purge", string>;
+    } as unknown as Map<"rollup" | "purge", string>;
 
     try {
       maintainAudience(NOON);

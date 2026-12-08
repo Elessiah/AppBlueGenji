@@ -503,6 +503,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournoi introuvable.",
       "TOURNAMENT_FINISHED": "Le tournoi est terminé : l'option ne peut plus être modifiée.",
       "INVALID_REFEREE_SCHEDULING": "Valeur invalide pour la planification par l'arbitrage.",
+      "TOO_MANY_REQUESTS": "Trop de demandes coup sur coup. Patiente quelques minutes avant de réessayer.",
       "fallback": "La planification n'a pas pu être modifiée. Réessaie dans un instant."
     }
   },

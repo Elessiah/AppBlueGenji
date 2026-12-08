@@ -414,7 +414,7 @@ describe("deleteOwnAccount — l'anonymisation sous un pseudo d'emprunt", () => 
   const anonymization = (queries: Query[]) =>
     queries.find((q) => q.sql.startsWith("UPDATE bg_users SET pseudo = ?"))!;
 
-  /** Aléa cryptographique figé à 0 : le tirage rend « AlphaFX-000000 », puis le compteur. */
+  /** Aléa cryptographique figé à 0 : le tirage rend « AlphaFX-0000000000 », puis le compteur. */
   const zeroRandom = () =>
     jest.spyOn(globalThis.crypto, "getRandomValues").mockImplementation((array) => array);
 
@@ -425,7 +425,7 @@ describe("deleteOwnAccount — l'anonymisation sous un pseudo d'emprunt", () => 
 
     const update = anonymization(queries);
     expect(update.params[0]).toMatch(SUFFIXED_ANONYMOUS_PSEUDO);
-    expect(ANONYMOUS_PSEUDOS).toContain(String(update.params[0]).slice(0, -7));
+    expect(ANONYMOUS_PSEUDOS).toContain(String(update.params[0]).slice(0, -11));
     // [pseudo, DEFAULT_LOCALE (langue remise au défaut, lot 9-3), id]
     expect(update.params[2]).toBe(7);
     expect(update.sql).not.toContain("compte_supprime_");
@@ -489,19 +489,19 @@ describe("deleteOwnAccount — l'anonymisation sous un pseudo d'emprunt", () => 
     // qui le refuse — la course qu'une suppression simultanée ouvre.
     const { queries } = fakeDb(
       { ...EMPTY, played: 1 },
-      { duplicatePseudos: ["AlphaFX-000000"] },
+      { duplicatePseudos: ["AlphaFX-0000000000"] },
     );
-    // Premier tirage (nom + six caractères = sept aléas) à zéro, le suivant à 1/36.
+    // Premier tirage (nom + dix caractères = onze aléas) à zéro, le suivant à 1.
     let draws = 0;
     const random = jest.spyOn(globalThis.crypto, "getRandomValues").mockImplementation((array) => {
-      if (array instanceof Uint32Array) array[0] = draws++ < 7 ? 0 : Math.ceil(0x1_0000_0000 / 36);
+      if (array instanceof Uint32Array) array[0] = draws++ < 11 ? 0 : 1;
       return array;
     });
 
     await deleteOwnAccount(7);
 
     const writes = queries.filter((q) => q.sql.startsWith("UPDATE bg_users SET pseudo = ?"));
-    expect(writes.map((w) => w.params[0])).toEqual(["AlphaFX-000000", `${ANONYMOUS_PSEUDOS[27]}-111111`]);
+    expect(writes.map((w) => w.params[0])).toEqual(["AlphaFX-0000000000", `${ANONYMOUS_PSEUDOS[1]}-1111111111`]);
     random.mockRestore();
   });
 
@@ -511,7 +511,7 @@ describe("deleteOwnAccount — l'anonymisation sous un pseudo d'emprunt", () => 
     // les tentatives s'épuisent.
     const { connection } = fakeDb(
       { ...EMPTY, played: 1 },
-      { duplicatePseudos: Array.from({ length: 5 }, () => "AlphaFX-000000") },
+      { duplicatePseudos: Array.from({ length: 5 }, () => "AlphaFX-0000000000") },
     );
 
     await expect(deleteOwnAccount(7)).rejects.toThrow("Duplicate entry");

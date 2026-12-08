@@ -127,9 +127,14 @@ l'adresse *était* le logo.
 D'où le `?v=`, une empreinte FNV-1a 32 bits de l'URL stockée (`logoVersion`,
 courte et en base 36). Aucune propriété cryptographique n'est demandée : deux URL
 différentes doivent seulement donner deux adresses différentes, et une collision
-se paierait d'un logo périmé pendant une journée, jamais d'une fuite. **La route
-ignore ce paramètre** — ce sont l'optimiseur et le navigateur qui le lisent, tous
-deux mettant en cache par URL.
+se paierait d'un logo périmé pendant une journée, jamais d'une fuite. L'optimiseur
+et le navigateur le lisent, tous deux mettant en cache par URL ; **la route
+l'exige, seul et exact** (revue de sécurité PQ-2, cycles 2 et 3) : toute requête
+autre que `?v=<empreinte du logo actuel>` (adresse rognée) — `v` absent ou faux,
+paramètre en plus comme `?n=1` ou `?v=…&n=2` — est un 404 `no-store`. Acceptée,
+chaque valeur neuve faisait retélécharger le logo chez le tiers, le réencoder et
+écrire un fichier de cache de plus. L'optimiseur ne relaie d'ailleurs que les adresses de
+`images.localPatterns` (`next.config.ts`).
 
 ## Partenaires de secours
 

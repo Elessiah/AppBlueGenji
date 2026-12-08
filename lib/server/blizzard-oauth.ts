@@ -18,6 +18,7 @@
  * régional n'existe côté OAuth, et en inventer un donnerait une variable dont la
  * valeur ne changerait rien.
  */
+import { tokenExchangeFailure } from "@/lib/server/oauth-errors";
 
 const GLOBAL_OAUTH_BASE = "https://oauth.battle.net";
 const CHINA_OAUTH_BASE = "https://oauth.battlenet.com.cn";
@@ -94,7 +95,7 @@ export async function fetchBlizzardUser(code: string): Promise<BlizzardUserInfo>
     cache: "no-store",
   });
 
-  if (!tokenResponse.ok) throw new Error("BLIZZARD_TOKEN_EXCHANGE_FAILED");
+  if (!tokenResponse.ok) throw await tokenExchangeFailure("BLIZZARD", tokenResponse);
 
   const tokenJson = (await tokenResponse.json()) as { access_token?: string };
   if (!tokenJson.access_token) throw new Error("BLIZZARD_ACCESS_TOKEN_MISSING");

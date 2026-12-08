@@ -24,13 +24,12 @@ import { fakePool, type SqlMock, type SqlQuery } from "../../helpers/sql-double"
 /**
  * Cycle juridique 1 de `feature/stats-page` : le navigateur n'envoie que
  * l'adresse type du gabarit, les pages du personnel ne sont pas mesurées, le
- * sel d'un jour clos est effacé même si le repli échoue ou si une lecture
- * lente l'écrit après l'entretien, et l'entrée de l'historique suit les
+ * sel d'un jour clos est oublié même si le repli échoue (il ne vit plus qu'en
+ * mémoire, audit PQ m17), et l'entrée de l'historique suit les
  * constantes (`docs/features/AUDIENCE_MEASUREMENT.md`).
  */
 
 const NOW = new Date("2026-11-16T12:00:00Z");
-const SALT = Buffer.alloc(32, 7);
 const ENTRY_ID = "2026-11-statistiques-frequentation-detaillees";
 
 /** Une adresse réelle (avec identifiant) de chaque gabarit, et le gabarit attendu. */
@@ -66,7 +65,6 @@ function mockDb(execute: SqlMock) {
 function database(failOn: string | null = null): SqlMock {
   return jest.fn<SqlQuery>(async (sql: string) => {
     if (failOn !== null && sql.includes(failOn)) throw new Error("db down");
-    if (sql.includes("SELECT salt")) return [[{ salt: SALT }]];
     if (sql.startsWith("DELETE") || sql.startsWith("INSERT IGNORE")) return [{ affectedRows: 0 }];
     return [[]];
   });
@@ -169,10 +167,14 @@ describe("runMaintenance — sel et purge sans dépendre du repli", () => {
   it("runMaintenance_rollupFails_stillForgetsSaltsAndPurgesThenRejects", async () => {
     const execute = database("DATE_FORMAT(day");
     mockDb(execute);
+    const lateClock = new Date("2026-11-16T00:14:00Z");
+    const before = await dailySalt("2026-11-15", lateClock);
 
     await expect(runMaintenance(NOW)).rejects.toThrow("db down");
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")[0]?.[1]).toEqual(["2026-11-15"]);
+    // Le sel du 15 est oublié (mémoire seule, audit PQ m17) même si le repli a
+    // échoué : un signalement attardé n'en retrouve pas la valeur.
+    expect((await dailySalt("2026-11-15", lateClock)).equals(before)).toBe(false);
     expect(calls(execute, "DELETE FROM bg_audience_views")).toHaveLength(1);
   });
 
@@ -180,40 +182,33 @@ describe("runMaintenance — sel et purge sans dépendre du repli", () => {
     const execute = database("DELETE FROM bg_audience_views");
     mockDb(execute);
 
+    const before = await dailySalt("2026-11-15", new Date("2026-11-16T00:14:00Z"));
+
     await expect(runMaintenance(NOW)).rejects.toThrow("db down");
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")).toHaveLength(1);
+    expect(before).toHaveLength(32);
+    await expect(dailySalt("2026-11-15", new Date("2026-11-16T00:14:00Z"))).rejects.toThrow("audience day closed");
   });
 });
 
-describe("dailySalt — lecture finie après la clôture du jour", () => {
-  it("dailySalt_readFinishesAfterDayClosed_deletesThatSalt", async () => {
-    // Lecture commencée à 23 h à Paris le 1er janvier (jour ouvert), finie trois
-    // heures plus tard (le 1er est clos) : le sel tout juste écrit est effacé.
-    jest.useFakeTimers({ now: new Date("2026-01-01T22:00:00Z"), doNotFake: ["setImmediate"] });
-    const base = database();
-    const execute = jest.fn<SqlQuery>(async (sql: string, params?: unknown) => {
-      if (sql.startsWith("INSERT IGNORE")) jest.setSystemTime(new Date("2026-01-02T01:00:00Z"));
-      return base(sql, params);
-    });
-    mockDb(execute);
-
-    await dailySalt("2026-01-01", new Date("2026-01-01T22:00:00Z"));
-    await flushPromises();
-
-    expect(calls(execute, "INSERT IGNORE INTO bg_audience_salts")).toHaveLength(1);
-    expect(calls(execute, "DELETE FROM bg_audience_salts WHERE day <= ?").map(([, params]) => params)).toEqual([["2026-01-01"]]);
-    jest.useRealTimers();
-  });
-
-  it("dailySalt_openDay_neverDeletesSalt", async () => {
+describe("dailySalt — aucun sel en base (audit PQ m17)", () => {
+  it("dailySalt_openDay_neverTouchesDatabase", async () => {
     const execute = database();
     mockDb(execute);
 
     await dailySalt("2026-11-16", NOW);
     await flushPromises();
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")).toHaveLength(0);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("runMaintenance_anyPass_neverWritesOrDeletesSaltRows", async () => {
+    const execute = database();
+    mockDb(execute);
+
+    await runMaintenance(NOW);
+
+    expect(execute.mock.calls.filter(([sql]) => sql.includes("bg_audience_salts"))).toHaveLength(0);
   });
 });
 

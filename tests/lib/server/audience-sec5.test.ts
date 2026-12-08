@@ -86,7 +86,7 @@ describe("entretien borné", () => {
     await settle();
 
     expect(errorSpy).toHaveBeenCalledWith("[audience] Entretien interrompu.", expect.stringContaining("audience-service"));
-    expect(calls(execute, "DELETE FROM bg_audience_salts")).toHaveLength(1);
+    expect(calls(execute, "DELETE FROM bg_audience_views")).toHaveLength(1);
   });
 });
 

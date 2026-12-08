@@ -5,6 +5,10 @@ jest.mock("@/lib/server/users/account-reactivation", () => ({
   reactivationCookieName: () => "bg_reactivation",
   reactivateAccount: jest.fn(),
   discardReactivationTicket: jest.fn(),
+  // Seuls les deux tickets « émis par le site » ont une clé ; tout autre cookie
+  // (inventé, sans sceau) n'en a pas, comme `isAuthenticReactivationToken`.
+  reactivationThrottleKey: (token: string | undefined) =>
+    token === "a".repeat(128) || token === "b".repeat(128) ? `ticket:${token}` : null,
 }));
 jest.mock("next/headers", () => ({ cookies: jest.fn() }));
 
@@ -14,6 +18,8 @@ import { createSession } from "@/lib/server/auth";
 import { AccountSuspendedError } from "@/lib/server/account-suspensions";
 import { discardReactivationTicket, reactivateAccount } from "@/lib/server/users/account-reactivation";
 import { fakeCookieStore } from "../../../helpers/cookie-store";
+import { resetRateLimit } from "@/lib/server/rate-limit";
+import { ACCOUNT_REACTIVATE_RULE } from "@/lib/server/api-guard";
 
 /*
  * `POST /api/auth/reactivate` : le clic explicite qui relève une suppression
@@ -35,10 +41,11 @@ const CLEARED = ["bg_reactivation", "", expect.objectContaining({ maxAge: 0, pat
 
 beforeEach(() => {
   jest.clearAllMocks();
-  get.mockReturnValue({ value: "a".repeat(64) });
+  resetRateLimit();
+  get.mockReturnValue({ value: "a".repeat(128) });
   jest.mocked(cookies).mockResolvedValue(fakeCookieStore({ get, set }));
   jest.mocked(createSession).mockResolvedValue(undefined);
-  jest.mocked(discardReactivationTicket).mockResolvedValue(undefined);
+  jest.mocked(discardReactivationTicket).mockResolvedValue(true);
 });
 
 describe("POST /api/auth/reactivate", () => {
@@ -74,7 +81,7 @@ describe("POST /api/auth/reactivate", () => {
     const res = await reactivate();
 
     expect(res.status).toBe(200);
-    expect(reactivateAccount).toHaveBeenCalledWith("a".repeat(64));
+    expect(reactivateAccount).toHaveBeenCalledWith("a".repeat(128));
     expect(createSession).toHaveBeenCalledWith(7, "LOGIN_DISCORD");
     expect(set).toHaveBeenCalledWith("bg_reactivation", "", expect.objectContaining({ maxAge: 0, path: "/" }));
   });
@@ -171,7 +178,7 @@ describe("DELETE /api/auth/reactivate", () => {
     const res = await decline();
 
     expect(res.status).toBe(200);
-    expect(discardReactivationTicket).toHaveBeenCalledWith("a".repeat(64));
+    expect(discardReactivationTicket).toHaveBeenCalledWith("a".repeat(128));
     expect(set).toHaveBeenCalledWith(...CLEARED);
     // La demande de suppression n'est pas touchée.
     expect(reactivateAccount).not.toHaveBeenCalled();
@@ -195,5 +202,91 @@ describe("DELETE /api/auth/reactivate", () => {
     expect(res.status).toBe(200);
     expect(set).toHaveBeenCalledWith(...CLEARED);
     log.mockRestore();
+  });
+});
+
+describe("plafond par ticket (revue de sécurité PQ-2)", () => {
+  // Par ticket, plus par réseau : un voisin d'adresse partagée ne ferme plus
+  // l'écran de réactivation à la victime.
+  const OTHER_TICKET = { value: "b".repeat(128) };
+
+  it("POST_sameTicketOverLimit_429BeforeDatabase", async () => {
+    jest.mocked(reactivateAccount).mockResolvedValue(null);
+    for (let i = 0; i < ACCOUNT_REACTIVATE_RULE.limit; i += 1) await reactivate();
+    jest.mocked(reactivateAccount).mockClear();
+
+    const res = await reactivate();
+
+    expect(res.status).toBe(429);
+    expect(reactivateAccount).not.toHaveBeenCalled();
+  });
+
+  it("POST_otherTicketSameNetwork_notThrottled", async () => {
+    jest.mocked(reactivateAccount).mockResolvedValue(null);
+    for (let i = 0; i < ACCOUNT_REACTIVATE_RULE.limit; i += 1) await reactivate();
+    get.mockReturnValue(OTHER_TICKET);
+    jest.mocked(reactivateAccount).mockResolvedValue(REACTIVATED);
+
+    const res = await reactivate();
+
+    expect(res.status).toBe(200);
+  });
+
+  it("POST_noCookie_neverThrottled", async () => {
+    get.mockReturnValue(undefined);
+    jest.mocked(reactivateAccount).mockResolvedValue(null);
+    for (let i = 0; i < ACCOUNT_REACTIVATE_RULE.limit; i += 1) await reactivate();
+
+    const res = await reactivate();
+
+    expect(res.status).toBe(410);
+  });
+
+  it("DELETE_sameTicketOverLimit_429AndCookieKept", async () => {
+    for (let i = 0; i < ACCOUNT_REACTIVATE_RULE.limit; i += 1) await decline();
+    set.mockClear();
+
+    const res = await decline();
+
+    expect(res.status).toBe(429);
+    expect(set).not.toHaveBeenCalled();
+  });
+});
+
+describe("tickets inventés (revue de sécurité PQ-2, cycle 3)", () => {
+  // Un cookie sans le sceau du site n'ouvre aucun seau : un voisin d'adresse
+  // partagée qui en invente en boucle ne ferme pas l'écran au vrai titulaire.
+  const FROM_NETWORK = { "sec-fetch-site": "same-origin", "content-type": "application/json", "x-forwarded-for": "203.0.113.9" };
+
+  it("POST_inventedTicketsFromOneNetwork_neverThrottled", async () => {
+    get.mockReturnValue({ value: "c".repeat(128) });
+    jest.mocked(reactivateAccount).mockResolvedValue(null);
+    for (let i = 0; i < 100; i += 1) await reactivate(FROM_NETWORK);
+
+    const res = await reactivate(FROM_NETWORK);
+
+    expect(res.status).toBe(410);
+  });
+
+  it("POST_realTicketAfterInventedFlood_200", async () => {
+    get.mockReturnValue({ value: "c".repeat(128) });
+    jest.mocked(reactivateAccount).mockResolvedValue(null);
+    for (let i = 0; i < 100; i += 1) await reactivate(FROM_NETWORK);
+    get.mockReturnValue({ value: "a".repeat(128) });
+    jest.mocked(reactivateAccount).mockResolvedValue(REACTIVATED);
+
+    const res = await reactivate(FROM_NETWORK);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("DELETE_inventedTicketsFromOneNetwork_neverThrottled", async () => {
+    get.mockReturnValue({ value: "c".repeat(128) });
+    jest.mocked(discardReactivationTicket).mockResolvedValue(false);
+    for (let i = 0; i < 100; i += 1) await decline(FROM_NETWORK);
+
+    const res = await decline(FROM_NETWORK);
+
+    expect(res.status).toBe(200);
   });
 });

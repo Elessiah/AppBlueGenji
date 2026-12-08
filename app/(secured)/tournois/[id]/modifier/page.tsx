@@ -184,7 +184,9 @@ export default function EditTournamentPage() {
         ? ((await meResponse.json().catch(() => null)) as { user?: { isAdmin?: boolean; roles?: PlatformRole[] } } | null)
         : null;
       if (cancelled) return;
-      if (!can(me?.user, "tournaments")) {
+      // 429 : plafond de lecture atteint, pas un refus de droits ; le contrôle
+      // de la garde ci-dessous est de confort, `/edit` refuse côté serveur.
+      if (meResponse.status !== 429 && !can(me?.user, "tournaments")) {
         showError(t("edit.forbidden"));
         router.replace("/tournois");
         return;

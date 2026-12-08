@@ -143,6 +143,7 @@
     "PUSH_UNSUPPORTED": "This browser can't receive push notifications.",
     "INVALID_PUSH_TOPICS": "Unreadable notification settings.",
     "PUSH_LOAD_FAILED": "The notification settings couldn't be read.",
+    "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
     "fallback": "The notifications couldn't be set. Try again in a moment."
   }
 }

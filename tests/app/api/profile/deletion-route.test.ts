@@ -8,7 +8,9 @@ jest.mock("@/lib/server/users/profile-update");
 import { GET } from "@/app/api/profile/deletion/route";
 import { DELETE } from "@/app/api/profile/route";
 import { getCurrentUser } from "@/lib/server/auth";
-import { clearSession, expireSessionCookies } from "@/lib/server/auth";
+import { clearSession, currentTokenHash, expireSessionCookies } from "@/lib/server/auth";
+import { ACCOUNT_WRITE_RULE } from "@/lib/server/api-guard";
+import { consumeRateLimit, resetRateLimit } from "@/lib/server/rate-limit";
 import { requestAccountDeletion, getAccountDeletionRequestPlan } from "@/lib/server/users/account-deletion-request";
 import { authUser } from "../../../helpers/auth-user";
 
@@ -41,6 +43,8 @@ function deleteRequest(body?: unknown): Request {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetRateLimit();
+  jest.mocked(currentTokenHash).mockResolvedValue("victim-session");
   jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 7, roles: [] }));
   jest.mocked(clearSession).mockResolvedValue(undefined);
 });
@@ -172,6 +176,18 @@ describe("DELETE /api/profile — motif confirmé par la modale (EF-62)", () => 
 
     await DELETE(deleteRequest({ confirmedReason: "X" }));
 
+    expect(deleteMock).toHaveBeenCalledWith(7, {});
+  });
+});
+
+describe("DELETE /api/profile — hors du seau commun (revue PQ-2)", () => {
+  it("profileDelete_accountWriteExhausted_stillRequestsDeletion", async () => {
+    for (let i = 0; i < ACCOUNT_WRITE_RULE.limit; i += 1) consumeRateLimit(ACCOUNT_WRITE_RULE, "7");
+    deleteMock.mockResolvedValue({ mode: "ERASE", reason: null, finalAt: FINAL_AT });
+
+    const response = await DELETE(deleteRequest());
+
+    expect(response.status).toBe(200);
     expect(deleteMock).toHaveBeenCalledWith(7, {});
   });
 });

@@ -4,6 +4,7 @@ import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { setRoundSelfManaged } from "@/lib/server/tournaments/match-launch";
 import { isPositiveId, launchFailure, parseMatchIdParam } from "@/lib/server/tournaments/match-launch-routes";
 import { can } from "@/lib/shared/permissions";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 const STATUSES: Readonly<Record<string, number>> = {
   TOURNAMENT_NOT_FOUND: 404,
@@ -20,6 +21,8 @@ const BRACKETS = new Set(["UPPER", "LOWER", "GRAND", "THIRD_PLACE"]);
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const tournamentId = parseMatchIdParam((await context.params).id);

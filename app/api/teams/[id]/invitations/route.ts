@@ -6,6 +6,7 @@ import { inviteToTeam, listTeamPendingInvitations } from "@/lib/server/teams/inv
 import { inviteRolesFromBody } from "@/lib/server/team-invite-roles";
 import { readJsonBody } from "@/lib/server/request-body";
 import { can } from "@/lib/shared/permissions";
+import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Ce qui attend une réponse, vue gestion : les demandes (REQUEST) reçues et
@@ -14,6 +15,8 @@ import { can } from "@/lib/shared/permissions";
 export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = parseTeamId(id);
@@ -32,6 +35,8 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const teamId = parseTeamId(id);

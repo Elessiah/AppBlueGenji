@@ -143,6 +143,7 @@
     "PUSH_UNSUPPORTED": "Ce navigateur ne sait pas recevoir de notifications push.",
     "INVALID_PUSH_TOPICS": "Réglages de notifications illisibles.",
     "PUSH_LOAD_FAILED": "Les réglages de notifications n'ont pas pu être lus.",
+    "TOO_MANY_REQUESTS": "Trop de demandes coup sur coup. Patiente quelques minutes avant de réessayer.",
     "fallback": "Les notifications n'ont pas pu être réglées. Réessaie dans un instant."
   }
 }

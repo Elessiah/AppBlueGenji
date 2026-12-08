@@ -12,6 +12,8 @@ import {
   getDiscordClientId,
   getDiscordRedirectUri,
 } from "@/lib/server/discord-oauth";
+import { fetchGoogleUser } from "@/lib/server/google-oauth";
+import { isOAuthCodeRejected } from "@/lib/server/oauth-errors";
 
 /**
  * **Les deux nouveaux clients OAuth, et surtout ce qu'ils ne demandent pas.**
@@ -288,5 +290,67 @@ describe("Discord — PKCE", () => {
     await fetchDiscordUser("code", "verificateur");
 
     expect(String(fetchMock.mock.calls[0][1]?.body)).toContain("code_verifier=verificateur");
+  });
+});
+
+describe("échange du code — refus du code ou panne du fournisseur (revue de sécurité PQ-2, cycle 4)", () => {
+  /** Un échange de jeton qui répond `status`. */
+  const tokenAnswers = (status: number) => {
+    globalThis.fetch = jest.fn(async () => new Response("{}", { status })) as unknown as typeof fetch;
+  };
+  const rejection = async (call: Promise<unknown>) => {
+    const error = await call.then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    return { error, rejected: isOAuthCodeRejected(error) };
+  };
+
+  it("fetchDiscordUser_tokenExchange400_throwsCodeRejected", async () => {
+    process.env.DISCORD_AUTH_CLIENT_ID = "app";
+    process.env.DISCORD_CLIENT_SECRET = "secret";
+    process.env.DISCORD_REDIRECT_URI = "https://bluegenji.test/api/auth/discord/callback";
+    tokenAnswers(400);
+
+    const { error, rejected } = await rejection(fetchDiscordUser("code"));
+
+    expect((error as Error).message).toBe("DISCORD_TOKEN_EXCHANGE_FAILED");
+    expect(rejected).toBe(true);
+  });
+
+  it("fetchDiscordUser_tokenExchange503_throwsNotRejected", async () => {
+    process.env.DISCORD_AUTH_CLIENT_ID = "app";
+    process.env.DISCORD_CLIENT_SECRET = "secret";
+    process.env.DISCORD_REDIRECT_URI = "https://bluegenji.test/api/auth/discord/callback";
+    tokenAnswers(503);
+
+    const { error, rejected } = await rejection(fetchDiscordUser("code"));
+
+    expect((error as Error).message).toBe("DISCORD_TOKEN_EXCHANGE_FAILED");
+    expect(rejected).toBe(false);
+  });
+
+  it("fetchBlizzardUser_tokenExchange429_throwsNotRejected", async () => {
+    process.env.BLIZZARD_CLIENT_ID = "app";
+    process.env.BLIZZARD_CLIENT_SECRET = "secret";
+    process.env.BLIZZARD_REDIRECT_URI = "https://bluegenji.test/api/auth/blizzard/callback";
+    tokenAnswers(429);
+
+    const { error, rejected } = await rejection(fetchBlizzardUser("code"));
+
+    expect((error as Error).message).toBe("BLIZZARD_TOKEN_EXCHANGE_FAILED");
+    expect(rejected).toBe(false);
+  });
+
+  it("fetchGoogleUser_tokenExchange400_throwsCodeRejected", async () => {
+    process.env.GOOGLE_CLIENT_ID = "app";
+    process.env.GOOGLE_CLIENT_SECRET = "secret";
+    process.env.GOOGLE_REDIRECT_URI = "https://bluegenji.test/api/auth/google/callback";
+    tokenAnswers(400);
+
+    const { error, rejected } = await rejection(fetchGoogleUser("code"));
+
+    expect((error as Error).message).toBe("GOOGLE_TOKEN_EXCHANGE_FAILED");
+    expect(rejected).toBe(true);
   });
 });

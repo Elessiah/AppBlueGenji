@@ -3,6 +3,7 @@ import { fail, ok } from "@/lib/server/http";
 import { managesTeam, recordTermsAcceptance } from "@/lib/server/terms-acceptance";
 import { TERMS_VERSION, TERMS_VERSION_MISMATCH } from "@/lib/shared/terms-of-use";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Acceptation des conditions d'utilisation par un compte connecté — la fenêtre
@@ -17,6 +18,8 @@ import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const read = await readJsonBodyOrFallback(req, {});
   if ("refusal" in read) return read.refusal;

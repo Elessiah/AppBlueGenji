@@ -31,6 +31,7 @@ import {
 } from "@/lib/shared/privacy-changes";
 import { readJsonBody } from "@/lib/server/request-body";
 import { privacyChangeDetailsFor } from "@/lib/shared/privacy-changes-en";
+import { ACCOUNT_READ_RULE, ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /** Le détail ne change qu'avec un déploiement : cinq minutes, privé au navigateur. */
 const PRIVACY_DETAILS_CACHE_CONTROL = "private, max-age=300";
@@ -41,6 +42,8 @@ const ACCOUNT_DEPENDENT_CACHE_CONTROL = "private, no-store";
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const params = new URL(req.url).searchParams;
   const ids = (params.get("ids") ?? "").split(",").filter((id) => id.length > 0);
@@ -80,6 +83,8 @@ async function servableDetailIds(
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   let body: { changeIds?: unknown };
   try {

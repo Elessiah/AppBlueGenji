@@ -48,14 +48,14 @@ describe("GET /api/benevoles", () => {
 
   it("returns the public list without auth", async () => {
     jest.mocked(service.listBenevoles).mockResolvedValue([sampleBenevole]);
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ benevoles: [sampleBenevole] });
   });
 
   it("returns an empty array when no benevoles exist", async () => {
     jest.mocked(service.listBenevoles).mockResolvedValue([]);
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ benevoles: [] });
   });

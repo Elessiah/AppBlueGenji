@@ -10,6 +10,7 @@ import { can } from "@/lib/shared/permissions";
 import { toDiskUploadPath } from "@/lib/shared/uploads";
 import { discordInline } from "@/lib/shared/discord-text";
 import { failureReason, unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Retire le logo d'une équipe, pour la modération (permission `moderation`) :
@@ -27,6 +28,8 @@ import { failureReason, unexpectedFailureCode } from "@/lib/server/failure-reaso
 export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

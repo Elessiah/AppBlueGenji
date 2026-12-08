@@ -10,8 +10,10 @@ import {
   discardReactivationTicket,
   reactivateAccount,
   reactivationCookieName,
+  reactivationThrottleKey,
 } from "@/lib/server/users/account-reactivation";
 import { failureReason } from "@/lib/server/failure-reason";
+import { ACCOUNT_REACTIVATE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
@@ -42,9 +44,14 @@ function clearTicketCookie(cookieStore: CookieStore): void {
 export async function POST(req: Request) {
   const crossSite = rejectCrossSiteRequest(req, { requireJson: true });
   if (crossSite) return crossSite;
-
   const cookieStore = await cookies();
   const token = cookieStore.get(reactivationCookieName())?.value;
+  // Avant la lecture du ticket en base, **par ticket** (`ACCOUNT_REACTIVATE_RULE` :
+  // un seau par réseau laissait un voisin d'adresse partagée fermer l'écran à
+  // la victime le temps que son ticket expire). Un cookie sans le sceau du site
+  // n'a pas de clé : ni seau ni lecture en base (`reactivateAccount` le refuse).
+  const throttled = enforceRateLimit(ACCOUNT_REACTIVATE_RULE, reactivationThrottleKey(token));
+  if (throttled) return throttled;
   let reactivated: Awaited<ReturnType<typeof reactivateAccount>>;
   try {
     // Un compte suspendu se réactive aussi (décision du 2026-11-04) : la
@@ -81,9 +88,11 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const crossSite = rejectCrossSiteRequest(req, { requireJson: true });
   if (crossSite) return crossSite;
-
   const cookieStore = await cookies();
   const token = cookieStore.get(reactivationCookieName())?.value;
+  // Même seau que la réactivation : refusé, le cookie reste (l'écran le dit).
+  const throttled = enforceRateLimit(ACCOUNT_REACTIVATE_RULE, reactivationThrottleKey(token));
+  if (throttled) return throttled;
   clearTicketCookie(cookieStore);
   try {
     await discardReactivationTicket(token);

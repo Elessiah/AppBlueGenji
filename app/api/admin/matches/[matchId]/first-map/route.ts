@@ -4,6 +4,7 @@ import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { setMatchFirstMap } from "@/lib/server/tournaments/match-launch";
 import { launchFailure, parseMatchIdParam } from "@/lib/server/tournaments/match-launch-routes";
 import { can } from "@/lib/shared/permissions";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 const STATUSES: Readonly<Record<string, number>> = {
   INVALID_FIRST_MAP: 400,
@@ -23,6 +24,8 @@ const STATUSES: Readonly<Record<string, number>> = {
 export async function PUT(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const matchId = parseMatchIdParam((await context.params).matchId);

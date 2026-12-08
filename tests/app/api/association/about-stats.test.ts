@@ -44,7 +44,7 @@ describe("GET /api/association/about-stats", () => {
     const stats = [{ id: 1, value: "100%", valueEn: null, label: "Bénévole", labelEn: null }];
     jest.mocked(service.listAboutStats).mockResolvedValue(stats);
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ stats });
   });

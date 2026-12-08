@@ -103,7 +103,26 @@ function run(sql: string, params: unknown[], inTransaction: boolean): unknown {
   return result;
 }
 
+function readInvitationWithActingRoles(text: string, params: unknown[], members: State["members"]): unknown {
+  // Invitation lue avec les rôles de l'appelant dans son équipe, en une seule
+  // requête (pas d'oracle de temps, audit PQ m13) : (appelant, invitation).
+  if (/AS acting_roles_json(?:, \(SELECT t\.is_ghost = 1 AND t\.deleted_at IS NULL FROM bg_teams t WHERE t\.id = i\.team_id LIMIT 1\) AS team_is_live_ghost)? FROM bg_team_invitations i WHERE i\.id = \?/.test(text)) {
+    const [actingUserId, id] = params as number[];
+    const inv = state.invitations.find((i) => i.id === id);
+    if (!inv) return [[]];
+    const member = members.find((m) => m.team_id === inv.team_id && m.user_id === actingUserId);
+    // État fantôme de l'équipe lu dans la même requête (`cancelInvitation`,
+    // revue de sécurité PQ-2) : pas de seconde requête qui trahirait l'existence.
+    const team = state.teams[inv.team_id];
+    const liveGhost = team ? Number(team.is_ghost === 1 && team.deleted_at === null) : null;
+    return [[{ ...inv, acting_roles_json: member ? JSON.stringify(member.roles) : null, team_is_live_ghost: liveGhost }]];
+  }
+  return undefined;
+}
+
 function readMembers(text: string, params: unknown[], members: State["members"]): unknown {
+  const invitationWithRoles = readInvitationWithActingRoles(text, params, members);
+  if (invitationWithRoles !== undefined) return invitationWithRoles;
   if (/SELECT roles_json FROM bg_team_members/.test(text)) {
     const [teamId, userId] = params as number[];
     const row = members.find((m) => m.team_id === teamId && m.user_id === userId);
@@ -415,7 +434,7 @@ describe("arrivée du joueur — les rôles de l'invitation sont posés", () => 
     // L'invitation est lue en attente, puis acceptée (autre onglet) avant le refus.
     const execute = jest.fn(async (sql: unknown, params: unknown) => {
       const result = run(String(sql), (params ?? []) as unknown[], false);
-      if (/SELECT team_id, user_id, kind, status/.test(String(sql))) inv.status = "ACCEPTED";
+      if (/SELECT i\.team_id, i\.user_id, i\.kind, i\.status/.test(String(sql))) inv.status = "ACCEPTED";
       return result;
     });
     jest.mocked(getDatabase).mockResolvedValue(fakePool({ execute, getConnection: jest.fn(async () => connection) }));
@@ -609,7 +628,7 @@ describe("reprise d'une équipe fantôme — le joueur accepte", () => {
   it("sans la dérogation, personne ne retire une reprise : une fantôme n'a aucun gérant", async () => {
     const inv = claimInvite();
 
-    await expect(cancelInvitation(3, inv.id, false)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(3, inv.id, false)).rejects.toThrow("INVITATION_NOT_FOUND");
     expect(inv.status).toBe("PENDING");
   });
 
@@ -725,7 +744,7 @@ describe("cancelInvitation", () => {
 
   it("refuse au destinataire de « retirer » une invitation : il la décline", async () => {
     const inv = invite();
-    await expect(cancelInvitation(42, inv.id)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(42, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
     expect(inv.status).toBe("PENDING");
   });
 
@@ -737,12 +756,12 @@ describe("cancelInvitation", () => {
 
   it("refuse à la gestion de retirer la demande d'un joueur : elle la refuse", async () => {
     const inv = invite({ kind: "REQUEST" });
-    await expect(cancelInvitation(1, inv.id)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(1, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
   });
 
   it("refuse un inconnu", async () => {
     const inv = invite();
-    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("FORBIDDEN");
+    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
   });
 
   it("rend INVITATION_NOT_FOUND sur un identifiant inconnu", async () => {
@@ -768,6 +787,98 @@ describe("cancelInvitation", () => {
 
     await expect(cancelInvitation(1, inv.id)).rejects.toThrow("INVITATION_NOT_PENDING");
     expect(inv.status).toBe("ACCEPTED");
+  });
+});
+
+describe("invitations d'un autre — aucun oracle sur l'identifiant (audit PQ m13)", () => {
+  // Les identifiants se suivent : en lisant 404 / 409 / 403, un compte
+  // quelconque apprenait lesquels existent et lesquels attendent encore.
+  // Le droit se juge avant l'état, et ce qui n'est pas à l'appelant est
+  // introuvable, quel que soit son état.
+
+  it("respondToInvitation_foreignPendingInvite_throwsNotFound", async () => {
+    const inv = invite();
+
+    await expect(respondToInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+    expect(inv.status).toBe("PENDING");
+  });
+
+  it("respondToInvitation_foreignAnsweredInvite_throwsNotFoundNotNotPending", async () => {
+    const inv = invite({ status: "ACCEPTED" });
+
+    await expect(respondToInvitation(99, inv.id, false)).rejects.toThrow("INVITATION_NOT_FOUND");
+  });
+
+  it("respondToInvitation_foreignRequestNonManager_throwsNotFound", async () => {
+    const inv = invite({ kind: "REQUEST" });
+
+    await expect(respondToInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+    expect(inv.status).toBe("PENDING");
+  });
+
+  it("respondToInvitation_ownAnsweredInvite_throwsNotPending", async () => {
+    const inv = invite({ status: "DECLINED" });
+
+    await expect(respondToInvitation(42, inv.id, true)).rejects.toThrow("INVITATION_NOT_PENDING");
+  });
+
+  it("cancelInvitation_foreignAnsweredInvite_throwsNotFound", async () => {
+    const inv = invite({ status: "ACCEPTED" });
+
+    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
+  });
+
+  // Pas d'oracle de temps non plus : un refus coûte une seule requête, que
+  // l'identifiant soit une demande, une invitation ou absent (revue PQ-2).
+  const executeCalls = async () => jest.mocked((await getDatabase()).execute);
+
+  it("respondToInvitation_foreignRequest_singleQueryBeforeRefusal", async () => {
+    const inv = invite({ kind: "REQUEST" });
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(respondToInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_foreignInvite_singleQueryBeforeRefusal", async () => {
+    const inv = invite();
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(cancelInvitation(99, inv.id)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_staffForeignInviteNonGhost_singleQueryThenNotFound", async () => {
+    // Revue de sécurité PQ-2 : la dérogation du staff ne relit plus l'équipe
+    // à part — une requête de plus distinguait une invitation existante.
+    const inv = invite();
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(cancelInvitation(99, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_staffUnknownId_singleQueryThenNotFound", async () => {
+    const execute = await executeCalls();
+    execute.mockClear();
+
+    await expect(cancelInvitation(99, 12345, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelInvitation_staffDeletedGhost_notFound", async () => {
+    state.teams[9] = { deleted_at: new Date("2026-09-22T10:00:00Z"), is_ghost: 1, solo_user_id: null };
+    const inv = invite({ team_id: 9 });
+
+    await expect(cancelInvitation(3, inv.id, true)).rejects.toThrow("INVITATION_NOT_FOUND");
+    expect(inv.status).toBe("PENDING");
   });
 });
 

@@ -28,7 +28,7 @@ import { fakePool, type SqlMock, type SqlQuery } from "../../helpers/sql-double"
 
 /**
  * Cycle juridique 2 de `feature/stats-page` : l'envoi ne porte pas l'adresse
- * affichée en `Referer`, aucun sel neuf n'est tiré pour un jour clos, chaque
+ * affichée en `Referer`, aucun sel ne sert plus pour un jour clos, chaque
  * échec du nettoyage se journalise, l'entretien tourne aussi sans trafic, et
  * les textes suivent les constantes et les pages non mesurées
  * (`docs/features/AUDIENCE_MEASUREMENT.md`).
@@ -85,53 +85,29 @@ describe("AudienceBeacon — envoi", () => {
 });
 
 describe("dailySalt — jour clos", () => {
-  it("dailySalt_dayClosedAtCall_neverInsertsNewSalt", async () => {
+  it("dailySalt_saltDrawnBeforeClose_rejectedOnceClosed", async () => {
     const execute = database();
     mockDb(execute);
+    await dailySalt("2026-11-16", new Date("2026-11-16T12:00:00Z"));
 
-    // 2 h à Paris le 17 : le 16 est clos.
-    await expect(dailySalt("2026-11-16", new Date("2026-11-17T01:00:00Z"))).resolves.toEqual(SALT);
+    // 2 h à Paris le 17 : le 16 est clos, son sel gardé en mémoire ne sert plus.
+    await expect(dailySalt("2026-11-16", new Date("2026-11-17T01:00:00Z"))).rejects.toThrow("audience day closed");
 
-    expect(calls(execute, "INSERT IGNORE INTO bg_audience_salts")).toHaveLength(0);
-  });
-
-  it("dailySalt_dayClosedAndNoStoredSalt_rejects", async () => {
-    jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockDb(database(null));
-
-    await expect(dailySalt("2026-11-16", new Date("2026-11-17T01:00:00Z"))).rejects.toThrow("audience salt unreadable");
+    expect(execute).not.toHaveBeenCalled();
   });
 });
 
 describe("runMaintenance — repli raté", () => {
-  it("runMaintenance_rollupFails_lateRecordingWithoutSaltDropped", async () => {
+  it("runMaintenance_rollupFails_lateRecordingOfOpenDayKept", async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
-    jest.useFakeTimers({ now: new Date("2026-11-16T00:20:00Z"), doNotFake: ["setImmediate", "nextTick"] });
-    // Sel du 15 effacé par l'entretien raté : la base n'en a plus.
-    const execute = database(null, ["GROUP BY day"]);
-    const pool = fakePool({ execute });
-    mockDb(execute);
+    mockDb(database(null, ["GROUP BY day"]));
     await expect(runMaintenance(new Date("2026-11-16T00:20:00Z"))).rejects.toThrow("db down");
-    // Signalement commencé à 1 h 14 à Paris (le 15 ouvert ; page de 23 h 54 le 15), dont la base ne répond qu'à 1 h 21.
-    jest.setSystemTime(new Date("2026-11-16T00:14:00Z"));
-    jest.mocked(getDatabase).mockImplementation(async () => {
-      jest.setSystemTime(new Date("2026-11-16T00:21:00Z"));
-      return pool;
-    });
 
+    // Signalement de 1 h 14 à Paris (le 15 encore ouvert ; page de 23 h 54 le
+    // 15) : le sel ne vit qu'en mémoire, aucune lecture en base ne peut le perdre.
     const kept = await recordAudienceViews({ ip: "203.0.113.7", userAgent: "Firefox", views: [view({ ageMs: 80 * 60_000 })], now: new Date("2026-11-16T00:14:00Z") });
 
-    expect(kept).toBe(0);
-    expect(calls(execute, "INSERT IGNORE INTO bg_audience_salts")).toHaveLength(0);
-  });
-
-  it("runMaintenance_rollupAndSaltDeleteFail_logsSaltFailure", async () => {
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockDb(database(SALT, ["GROUP BY day", "DELETE FROM bg_audience_salts"]));
-
-    await expect(runMaintenance(new Date("2026-11-16T12:00:00Z"))).rejects.toThrow("db down");
-
-    expect(errorSpy).toHaveBeenCalledWith("[audience] Sels jusqu'au 2026-11-15 non effacés.", expect.anything());
+    expect(kept).toBe(1);
   });
 
   it("runMaintenance_purgeFails_logsAndRejects", async () => {
@@ -145,7 +121,7 @@ describe("runMaintenance — repli raté", () => {
 });
 
 describe("startAudienceMaintenanceClock", () => {
-  it("startAudienceMaintenanceClock_noTraffic_forgetsClosedSaltAfterInterval", async () => {
+  it("startAudienceMaintenanceClock_noTraffic_runsMaintenanceAfterInterval", async () => {
     jest.useFakeTimers({ now: new Date("2026-11-17T00:20:00Z") });
     const execute = database();
     mockDb(execute);
@@ -153,7 +129,7 @@ describe("startAudienceMaintenanceClock", () => {
     startAudienceMaintenanceClock();
     await jest.advanceTimersByTimeAsync(MAINTENANCE_INTERVAL_MS);
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")[0]?.[1]).toEqual(["2026-11-16"]);
+    expect(calls(execute, "DELETE FROM bg_audience_views")).toHaveLength(1);
   });
 
   it("startAudienceMaintenanceClock_calledTwice_singleInterval", async () => {
@@ -165,7 +141,7 @@ describe("startAudienceMaintenanceClock", () => {
     startAudienceMaintenanceClock();
     await jest.advanceTimersByTimeAsync(MAINTENANCE_INTERVAL_MS);
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")).toHaveLength(1);
+    expect(calls(execute, "DELETE FROM bg_audience_views")).toHaveLength(1);
   });
 });
 
@@ -179,7 +155,7 @@ describe("startAudienceMaintenanceClock — arrêt du serveur", () => {
     await stopAllPeriodicClocks();
     await jest.advanceTimersByTimeAsync(MAINTENANCE_INTERVAL_MS);
 
-    expect(calls(execute, "DELETE FROM bg_audience_salts")).toHaveLength(0);
+    expect(calls(execute, "DELETE FROM bg_audience_views")).toHaveLength(0);
   });
 
   it("maintainAudience_serverStopping_noMaintenance", async () => {

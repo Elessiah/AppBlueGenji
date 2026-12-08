@@ -66,7 +66,14 @@ affichées dans le tableau « Données collectées ») :
 ## 3. Export des données (droit à la portabilité, art. 20)
 
 - **Route** : `GET /api/profile/export` — réservée au **propriétaire** du compte
-  (`getCurrentUser`). N'exporte jamais les données d'un tiers.
+  (`getCurrentUser`). N'exporte jamais les données d'un tiers. Trois exports par
+  heure et par compte (`DATA_EXPORT_RULE`, `RATE_LIMITS.md`) : au-delà, 429
+  `TOO_MANY_REQUESTS` avec `Retry-After`.
+- **Bouton** (« Mon profil ») : un `<button>` qui télécharge par `fetch`
+  (`useDataExport`, `app/(secured)/profil/useDataExport.ts`) — plus un lien
+  `download`, dont l'échec (429 compris) ne se voyait pas : un refus s'annonce
+  par toast (`account.exportTooMany`, `account.exportFailed`, FR + EN), le nom
+  de fichier vient de `Content-Disposition`.
 - **Service** : `exportOwnData(userId)` dans `lib/server/users/data-export.ts`.
   Rassemble le compte et ses identifiants bruts (ID Discord et méthode de
   rattachement, tag et date de certification, identifiants Google et Blizzard,

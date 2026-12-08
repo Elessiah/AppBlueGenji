@@ -9,6 +9,7 @@ import {
   DISCORD_CODE_REQUEST_IP_RULE,
   DISCORD_CODE_VERIFY_RULE,
   LANDING_READ_RULE,
+  QUARANTINE_IMAGE_READ_RULE,
   REPORT_SUBMIT_RULE,
   SHARE_EMBED_RENDER_RULE,
   SPECTATOR_READ_RULE,
@@ -191,6 +192,11 @@ describe("durées déclarées au registre (T03, T17, T02, T11)", () => {
 
   it("la demande d'un code Discord se remet à zéro en seize minutes au plus", () => {
     expect(DISCORD_CODE_REQUEST_IP_RULE.windowMs + RATE_LIMIT_SWEEP_INTERVAL_MS).toBeLessThanOrEqual(16 * 60_000);
+  });
+
+  it("l'aperçu d'un logo en quarantaine s'oublie une minute et demie au plus après la dernière requête", () => {
+    expect(QUARANTINE_IMAGE_READ_RULE.capacity * QUARANTINE_IMAGE_READ_RULE.refillMs + RATE_LIMIT_SWEEP_INTERVAL_MS)
+      .toBeLessThanOrEqual(90_000);
   });
 
   it("la saisie d'un code Discord se remet à zéro en seize minutes au plus", () => {

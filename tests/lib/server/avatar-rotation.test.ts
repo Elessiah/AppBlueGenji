@@ -62,7 +62,7 @@ describe("rotatedAvatarTarget", () => {
     const target = rotatedAvatarTarget(OLD_URL, 42);
     expect(target).not.toBeNull();
     expect(target!.from).toBe(path.join(AVATARS, "42-aaaa.webp"));
-    expect(target!.url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{16}\.webp$/);
+    expect(target!.url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{32}\.webp$/);
     expect(target!.to).toBe(path.join(AVATARS, target!.url.split("/").pop()!));
     // Une ancienne forme `/uploads/…` est convertie : le vidage complet du cache
     // de l'optimiseur qu'elle impose ne se paie qu'une fois.
@@ -102,7 +102,7 @@ describe("rotateHiddenAvatarFile", () => {
   it("renomme le fichier puis écrit la nouvelle URL, bornée à l'ancienne", async () => {
     const execute = mockDb({ avatar_url: OLD_URL, visible_avatar: 0 });
     const url = await rotateHiddenAvatarFile(42);
-    expect(url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{16}\.webp$/);
+    expect(url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{32}\.webp$/);
     expect(renameMock).toHaveBeenCalledTimes(1);
     expect(renameMock.mock.calls[0][0]).toBe(path.join(AVATARS, "42-aaaa.webp"));
     const [sql, params] = execute.mock.calls[1];
@@ -261,7 +261,7 @@ describe("rotateHeldAvatarFile", () => {
 
     const url = await rotateHeldAvatarFile(42);
 
-    expect(url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{16}\.webp$/);
+    expect(url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{32}\.webp$/);
     expect(renameMock.mock.calls[0][0]).toBe(path.join(AVATARS, "42-aaaa.webp"));
     const [sql, params] = execute.mock.calls[1];
     expect(sql).toBe("UPDATE bg_account_deletion_holds SET avatar_url = ? WHERE user_id = ? AND avatar_url = ?");
@@ -284,7 +284,7 @@ describe("rotateHeldAvatarFile", () => {
 
     const url = await rotateHeldAvatarFile(42, { detachPurge: true });
 
-    expect(url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{16}\.webp$/);
+    expect(url).toMatch(/^\/api\/uploads\/avatars\/42-[0-9a-f]{32}\.webp$/);
     expect(readdirMock).toHaveBeenCalledWith(optimizedImageCacheDirectory());
   });
 

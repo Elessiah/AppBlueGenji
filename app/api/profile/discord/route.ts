@@ -15,12 +15,7 @@
  */
 import { getCurrentUser } from "@/lib/server/auth";
 import { normalizeDiscordCode } from "@/lib/shared/discord-code";
-import {
-  DISCORD_CODE_REQUEST_RULE,
-  DISCORD_VERIFY_CONFIRM_RULE,
-  DISCORD_VERIFY_TAG_RULE,
-  enforceRateLimit,
-} from "@/lib/server/api-guard";
+import { ACCOUNT_READ_RULE, DISCORD_CODE_REQUEST_RULE, DISCORD_VERIFY_CONFIRM_RULE, DISCORD_VERIFY_TAG_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
 import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 import { fail, ok } from "@/lib/server/http";
@@ -97,6 +92,8 @@ function statusFor(message: string): number {
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   return ok(await getDiscordAccountState(user.id));
 }
 

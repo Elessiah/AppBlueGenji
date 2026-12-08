@@ -383,9 +383,29 @@ export async function requestToJoinTeam(userId: number, teamId: number): Promise
 }
 
 /**
+ * Rôles de l'appelant dans l'équipe de l'invitation, lus **dans la même
+ * requête** que l'invitation (premier paramètre : l'appelant). Une lecture à
+ * part, faite seulement pour une demande (REQUEST), rendait ces identifiants
+ * plus lents à refuser que les absents : un oracle de temps sur leur existence.
+ */
+const ACTING_MEMBER_ROLES_SQL = `(SELECT m.roles_json FROM bg_team_members m
+       WHERE m.team_id = i.team_id AND m.user_id = ? AND m.left_at IS NULL LIMIT 1) AS acting_roles_json`;
+
+/** Vrai si les rôles lus par {@link ACTING_MEMBER_ROLES_SQL} donnent la gestion de l'équipe. */
+function actingMemberManages(rolesJson: unknown): boolean {
+  return rolesJson !== null && rolesJson !== undefined && hasTeamManagementRole(parseRoles(rolesJson));
+}
+
+/**
  * Répond à une invitation/demande en attente.
  * - INVITE : seul le joueur invité (user_id) peut répondre.
  * - REQUEST : seule la gestion de l'équipe peut répondre.
+ *
+ * **Le droit d'abord, l'état ensuite** : une invitation qui ne concerne pas
+ * l'appelant est `INVITATION_NOT_FOUND`, comme un identifiant absent — sans
+ * quoi un compte quelconque lisait, en parcourant les identifiants (suite
+ * croissante), lesquels existent et lesquels sont encore en attente
+ * (404 / 409 / 403, audit PQ m13).
  */
 export async function respondToInvitation(
   actingUserId: number,
@@ -401,23 +421,23 @@ export async function respondToInvitation(
       status: string;
       roles_json: unknown;
       created_by: number | null;
+      acting_roles_json: unknown;
     })[]
   >(
-    `SELECT team_id, user_id, kind, status, roles_json, created_by FROM bg_team_invitations WHERE id = ? LIMIT 1`,
-    [invitationId],
+    `SELECT i.team_id, i.user_id, i.kind, i.status, i.roles_json, i.created_by, ${ACTING_MEMBER_ROLES_SQL}
+     FROM bg_team_invitations i WHERE i.id = ? LIMIT 1`,
+    [actingUserId, invitationId],
   );
   if (rows.length === 0) throw new Error("INVITATION_NOT_FOUND");
   const inv = rows[0];
-  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
 
-  if (inv.kind === "INVITE") {
-    if (Number(inv.user_id) !== actingUserId) throw new Error("FORBIDDEN");
-  } else {
-    if (!(await userCanManageTeam(Number(inv.team_id), actingUserId))) throw new Error("FORBIDDEN");
-    // Faire entrer quelqu'un dans l'équipe est un geste de gestion ; refuser
-    // une demande ne l'est pas — on ne bloque pas un « non ».
-    if (accept) await assertTermsAccepted(actingUserId);
-  }
+  const concerned =
+    inv.kind === "INVITE" ? Number(inv.user_id) === actingUserId : actingMemberManages(inv.acting_roles_json);
+  if (!concerned) throw new Error("INVITATION_NOT_FOUND");
+  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
+  // Faire entrer quelqu'un dans l'équipe est un geste de gestion ; refuser
+  // une demande ne l'est pas — on ne bloque pas un « non ».
+  if (inv.kind === "REQUEST" && accept) await assertTermsAccepted(actingUserId);
 
   if (!accept) {
     // Conditionné à `PENDING`, comme l'acceptation et le retrait : un refus
@@ -558,26 +578,38 @@ export async function cancelInvitation(
 ): Promise<void> {
   const db = await getDatabase();
   const [rows] = await db.execute<
-    (RowDataPacket & { team_id: number; user_id: number; kind: "INVITE" | "REQUEST"; status: string })[]
+    (RowDataPacket & {
+      team_id: number;
+      user_id: number;
+      kind: "INVITE" | "REQUEST";
+      status: string;
+      acting_roles_json: unknown;
+      team_is_live_ghost: number | string | null;
+    })[]
   >(
-    `SELECT team_id, user_id, kind, status FROM bg_team_invitations WHERE id = ? LIMIT 1`,
-    [invitationId],
+    `SELECT i.team_id, i.user_id, i.kind, i.status, ${ACTING_MEMBER_ROLES_SQL},
+            (SELECT t.is_ghost = 1 AND t.deleted_at IS NULL FROM bg_teams t
+              WHERE t.id = i.team_id LIMIT 1) AS team_is_live_ghost
+     FROM bg_team_invitations i WHERE i.id = ? LIMIT 1`,
+    [actingUserId, invitationId],
   );
   if (rows.length === 0) throw new Error("INVITATION_NOT_FOUND");
   const inv = rows[0];
-  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
 
+  // Le droit d'abord (voir `respondToInvitation`) : une invitation d'un autre
+  // est introuvable, quel que soit son état. Les rôles de qui agit et l'état
+  // fantôme de l'équipe (`ghostAdminOverride`) sont lus **dans la même
+  // requête** : une requête de plus pour une invitation existante mais
+  // étrangère la distinguait, au chronomètre, d'un identifiant inexistant.
   if (inv.kind === "INVITE") {
-    const teamId = Number(inv.team_id);
-    if (
-      !(await userCanManageTeam(teamId, actingUserId)) &&
-      !(await ghostAdminOverride(teamId, viewerManagesGhostTeams))
-    ) {
-      throw new Error("FORBIDDEN");
+    const liveGhost = viewerManagesGhostTeams && Number(inv.team_is_live_ghost) === 1;
+    if (!actingMemberManages(inv.acting_roles_json) && !liveGhost) {
+      throw new Error("INVITATION_NOT_FOUND");
     }
   } else if (Number(inv.user_id) !== actingUserId) {
-    throw new Error("FORBIDDEN");
+    throw new Error("INVITATION_NOT_FOUND");
   }
+  if (inv.status !== "PENDING") throw new Error("INVITATION_NOT_PENDING");
 
   const [res] = await db.execute<ResultSetHeader>(
     `UPDATE bg_team_invitations

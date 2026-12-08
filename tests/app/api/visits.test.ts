@@ -11,6 +11,8 @@ import {
   syncSiteVisitStatsToBot,
 } from "@/lib/server/site-visits-service";
 import { authUser } from "../../helpers/auth-user";
+import { VISIT_REQUEST_RULE, VISIT_REQUEST_WIDE_RULE } from "@/lib/server/api-guard";
+import { resetRateLimit } from "@/lib/server/rate-limit";
 
 const member = authUser({ id: 42, isAdmin: false, roles: [] });
 
@@ -175,5 +177,53 @@ describe("POST /api/visits — opposition à la mesure", () => {
 
     expect(await res.json()).toEqual({ recorded: true });
     expect(recordSiteVisit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /api/visits — plafond par réseau (revue de sécurité PQ-2, cycle 4)", () => {
+  // Les textes légaux ne déclarent en mémoire que l'adresse IPv4 ou le /64
+  // IPv6 : le plafond de requêtes ne garde jamais l'adresse IPv6 complète.
+  const fromAddress = (ip: string) => visitReq({ path: "/" }, { "x-forwarded-for": ip });
+
+  beforeEach(() => {
+    jest.mocked(getCurrentUser).mockResolvedValue(null);
+    jest.mocked(recordSiteVisit).mockResolvedValue({ recorded: false });
+  });
+  afterEach(() => resetRateLimit());
+
+  it("POST_sameIpv6Slash64DifferentAddresses_sharesOneBucket", async () => {
+    for (let i = 0; i < VISIT_REQUEST_RULE.limit; i += 1) await POST(fromAddress(`2001:db8:0:1::${(i + 1).toString(16)}`));
+
+    const res = await POST(fromAddress("2001:db8:0:1:aaaa:bbbb:cccc:dddd"));
+
+    expect(res.status).toBe(429);
+  });
+
+  it("POST_slash48RotatingSlash64_cappedAtWideLimit", async () => {
+    // Un /48 tient 65 536 /64 : sans second étage, un seul titulaire remplissait
+    // le seau des /64 (revue de sécurité PQ-2, cycle 5).
+    for (let i = 0; i < VISIT_REQUEST_WIDE_RULE.limit; i += 1) await POST(fromAddress(`2001:db8:7:${(i + 1).toString(16)}::1`));
+
+    const refused = await POST(fromAddress("2001:db8:7:ffff::1"));
+    const otherWide = await POST(fromAddress("2001:db8:8:1::1"));
+
+    expect(refused.status).toBe(429);
+    expect(otherWide.status).toBe(200);
+  });
+
+  it("POST_ipv4_notSubjectToWideTier", async () => {
+    for (let i = 0; i < VISIT_REQUEST_RULE.limit; i += 1) await POST(fromAddress("203.0.113.9"));
+
+    const res = await POST(fromAddress("203.0.113.10"));
+
+    expect(res.status).toBe(200);
+  });
+
+  it("POST_differentSlash64_notThrottled", async () => {
+    for (let i = 0; i < VISIT_REQUEST_RULE.limit; i += 1) await POST(fromAddress(`2001:db8:0:1::${(i + 1).toString(16)}`));
+
+    const res = await POST(fromAddress("2001:db8:0:2::1"));
+
+    expect(res.status).toBe(200);
   });
 });

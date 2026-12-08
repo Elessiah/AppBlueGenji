@@ -147,7 +147,11 @@ même match en sonnant, sans quoi le lien du check-in passerait inaperçu.
 `lib/server/web-push.ts`, sur `node:crypto`, sans dépendance : VAPID (RFC 8292,
 jeton ES256 signé, `aud` = origine du service) et chiffrement `aes128gcm`
 (RFC 8291 : ECDH P-256, HKDF, AES-128-GCM, un enregistrement). Un test fait
-l'aller-retour complet en déchiffrant avec la clé du « navigateur ».
+l'aller-retour complet en déchiffrant avec la clé du « navigateur », et un
+second rejoue le vecteur de l'annexe A de la RFC 8291 à l'octet près (audit PQ
+m16) : un aller-retour seul ne verrait pas une erreur commise à l'identique des
+deux côtés. P-256 et AES-128-GCM sont imposés par la norme (les navigateurs
+n'acceptent rien d'autre) : aucune option post-quantique n'existe ici.
 
 - **404 / 410** : l'abonnement est mort, il est **supprimé**.
 - Les redirections ne sont pas suivies (`redirect: "manual"`).

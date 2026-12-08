@@ -4,6 +4,7 @@ import { hideTeamLogo, hideUserAvatarForReport } from "@/lib/server/logo-quarant
 import { can } from "@/lib/shared/permissions";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 const TEAM_ERRORS = new Set(["TEAM_NOT_TARGETED", "TEAM_HAS_NO_LOGO", "LOGO_CHANGED", "LOGO_NOT_MOVABLE", "LOGO_FILE_MISSING"]);
 const USER_ERRORS = new Set(["USER_NOT_TARGETED", "USER_HAS_NO_AVATAR", "AVATAR_CHANGED", "AVATAR_NOT_MOVABLE", "AVATAR_FILE_MISSING"]);
@@ -16,6 +17,8 @@ const USER_ERRORS = new Set(["USER_NOT_TARGETED", "USER_HAS_NO_AVATAR", "AVATAR_
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

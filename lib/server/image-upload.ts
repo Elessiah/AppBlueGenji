@@ -4,7 +4,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import sharp, { type ResizeOptions } from "sharp";
 import { IMAGE_BLOCKED, isBlockedImage } from "@/lib/server/blocked-images";
 import { cropRectToRegion, type CropRect, type ImageUploadKind } from "@/lib/shared/image-crop";
-import { IMAGE_UPLOAD_MAX_BYTES, IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/uploads";
+import { IMAGE_UPLOAD_MAX_BYTES, IMAGE_UPLOAD_MIME_TYPES, UPLOAD_NAME_RANDOM_BYTES } from "@/lib/shared/uploads";
 
 /** Gabarits de sortie ; la liste vit dans le module pur, que lit aussi la modale de recadrage. */
 export type UploadKind = ImageUploadKind;
@@ -222,7 +222,10 @@ export async function storeImageBuffer(
     throw new Error(IMAGE_BLOCKED);
   }
 
-  const hash = crypto.randomBytes(8).toString("hex");
+  // 128 bits tirés du CSPRNG (audit PQ m12) : le nom est la seule clé d'une
+  // image servie sans session — un avatar masqué par son titulaire reste lisible
+  // à qui connaît l'URL. Les noms plus courts déjà sur disque restent servis.
+  const hash = crypto.randomBytes(UPLOAD_NAME_RANDOM_BYTES).toString("hex");
   const filename = `${ownerId}-${hash}.webp`;
   const absPath = path.join(config.dir, filename);
   // Le dossier d'un gabarit ajouté après coup n'existe pas forcément sur un

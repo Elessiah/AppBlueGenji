@@ -25,8 +25,11 @@ import { sendBotLog } from "@/lib/server/bot-integration";
 import {
   createReactivationTicket,
   discardReactivationTicket,
+  isAuthenticReactivationToken,
+  newReactivationToken,
   peekReactivationTicket,
   reactivateAccount,
+  reactivationThrottleKey,
   readPendingDeletion,
   replayAccountReactivation,
 } from "@/lib/server/users/account-reactivation";
@@ -38,7 +41,9 @@ import { withWindowFlags } from "../../helpers/reactivation-window-double";
  * quinze minutes, servi une fois ; fenêtre de trente jours relue sous verrou.
  */
 
-const TOKEN = "a".repeat(64);
+const TOKEN = newReactivationToken();
+/** Bien formé (128 caractères hexadécimaux) mais sans le sceau du site. */
+const INVENTED = "a".repeat(128);
 const TOKEN_HASH = crypto.createHash("sha256").update(TOKEN).digest("hex");
 const RECENT = new Date(Date.now() - 2 * 24 * 3600 * 1000);
 const EXPIRED = new Date(Date.now() - 31 * 24 * 3600 * 1000);
@@ -139,7 +144,7 @@ describe("createReactivationTicket", () => {
 
     const token = await createReactivationTicket(7, "LOGIN_GOOGLE");
 
-    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(token).toMatch(/^[0-9a-f]{128}$/);
     const insert = execute.mock.calls.find(([sql]) => sql.includes("INSERT INTO bg_account_reactivation_tickets"));
     const params = insert?.[1] as unknown[];
     expect(params[0]).toBe(crypto.createHash("sha256").update(token).digest("hex"));
@@ -175,6 +180,24 @@ describe("discardReactivationTicket", () => {
     await discardReactivationTicket(TOKEN);
 
     expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("discardReactivationTicket_found_returnsTrue", async () => {
+    poolExecute([{ user_id: 7 }]);
+
+    expect(await discardReactivationTicket(TOKEN)).toBe(true);
+  });
+
+  it("discardReactivationTicket_unknown_returnsFalse", async () => {
+    poolExecute([]);
+
+    expect(await discardReactivationTicket(TOKEN)).toBe(false);
+  });
+
+  it("discardReactivationTicket_malformed_returnsFalse", async () => {
+    poolExecute([]);
+
+    expect(await discardReactivationTicket("pas-un-jeton")).toBe(false);
   });
 
   it("discardReactivationTicket_malformedToken_noQuery", async () => {
@@ -606,5 +629,102 @@ describe("replayAccountReactivation", () => {
     expect(connection.rollback).toHaveBeenCalled();
     const sqls = connection.execute.mock.calls.map(([sql]) => String(sql));
     expect(sqls).not.toContain("DELETE FROM bg_user_sessions WHERE user_id = ?");
+  });
+});
+
+describe("reactivationThrottleKey (revue de sécurité PQ-2)", () => {
+  it("reactivationThrottleKey_authenticToken_returnsSha256Hex", () => {
+    expect(reactivationThrottleKey(TOKEN)).toBe(TOKEN_HASH);
+  });
+
+  it("reactivationThrottleKey_missingToken_returnsNull", () => {
+    expect(reactivationThrottleKey(undefined)).toBeNull();
+  });
+
+  it("reactivationThrottleKey_shortToken_returnsNull", () => {
+    expect(reactivationThrottleKey(TOKEN.slice(1))).toBeNull();
+  });
+
+  it("reactivationThrottleKey_uppercaseToken_returnsNull", () => {
+    expect(reactivationThrottleKey(TOKEN.toUpperCase())).toBeNull();
+  });
+
+  // Revue de sécurité PQ-2, cycle 3 : un cookie inventé n'ouvre aucun seau.
+  it("reactivationThrottleKey_inventedToken_returnsNull", () => {
+    expect(reactivationThrottleKey(INVENTED)).toBeNull();
+  });
+});
+
+describe("tickets scellés (revue de sécurité PQ-2, cycle 3)", () => {
+  const PEPPER_A = "a1".repeat(32);
+  const PEPPER_B = "b2".repeat(32);
+
+  it("newReactivationToken_dev_returns128HexAuthentic", () => {
+    const token = newReactivationToken();
+
+    expect(token).toMatch(/^[0-9a-f]{128}$/);
+    expect(isAuthenticReactivationToken(token)).toBe(true);
+  });
+
+  it("isAuthenticReactivationToken_tamperedSeal_false", () => {
+    const last = TOKEN.endsWith("0") ? "1" : "0";
+
+    expect(isAuthenticReactivationToken(`${TOKEN.slice(0, -1)}${last}`)).toBe(false);
+  });
+
+  it("isAuthenticReactivationToken_tamperedRandomPart_false", () => {
+    const first = TOKEN.startsWith("0") ? "1" : "0";
+
+    expect(isAuthenticReactivationToken(`${first}${TOKEN.slice(1)}`)).toBe(false);
+  });
+
+  // Les tickets d'avant le sceau (64 caractères) ne passent plus.
+  it("isAuthenticReactivationToken_legacy64Hex_false", () => {
+    expect(isAuthenticReactivationToken("a".repeat(64))).toBe(false);
+  });
+
+  it("isAuthenticReactivationToken_otherPepper_false", () => {
+    jest.replaceProperty(process, "env", { ...process.env, LOGIN_CODE_PEPPER: PEPPER_A });
+    const token = newReactivationToken();
+    jest.replaceProperty(process, "env", { ...process.env, LOGIN_CODE_PEPPER: PEPPER_B });
+
+    expect(isAuthenticReactivationToken(token)).toBe(false);
+    jest.restoreAllMocks();
+  });
+
+  it("isAuthenticReactivationToken_productionWithoutPepper_false", () => {
+    const token = newReactivationToken();
+    jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "production", LOGIN_CODE_PEPPER: "" });
+
+    expect(isAuthenticReactivationToken(token)).toBe(false);
+    jest.restoreAllMocks();
+  });
+
+  it("newReactivationToken_productionWithoutPepper_throws", () => {
+    jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "production", LOGIN_CODE_PEPPER: "" });
+
+    expect(() => newReactivationToken()).toThrow("LOGIN_CODE_PEPPER_NOT_CONFIGURED");
+    jest.restoreAllMocks();
+  });
+
+  it("peekReactivationTicket_inventedWellFormed_nullWithoutQuery", async () => {
+    const execute = poolExecute([{ user_id: 7, deletion_requested_at: RECENT }]);
+
+    expect(await peekReactivationTicket(INVENTED)).toBeNull();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("discardReactivationTicket_inventedWellFormed_falseWithoutQuery", async () => {
+    const execute = poolExecute([{ user_id: 7 }]);
+
+    expect(await discardReactivationTicket(INVENTED)).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("reactivateAccount_inventedWellFormed_nullWithoutQuery", async () => {
+    const connection = transaction({ ticket: { user_id: 7, login_event: "LOGIN_DISCORD" } });
+
+    expect(await reactivateAccount(INVENTED)).toBeNull();
+    expect(connection.execute).not.toHaveBeenCalled();
   });
 });

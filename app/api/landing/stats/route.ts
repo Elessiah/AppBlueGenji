@@ -1,5 +1,5 @@
 import { ok } from "@/lib/server/http";
-import { enforceRateLimit, LANDING_READ_RULE, requestClientIp } from "@/lib/server/api-guard";
+import { LANDING_READ_RULE, throttleNetwork } from "@/lib/server/api-guard";
 import { getLandingStats } from "@/lib/server/landing-service";
 
 /**
@@ -11,7 +11,7 @@ import { getLandingStats } from "@/lib/server/landing-service";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const throttled = enforceRateLimit(LANDING_READ_RULE, requestClientIp(req));
+  const throttled = throttleNetwork(LANDING_READ_RULE, req);
   if (throttled) return throttled;
 
   const stats = await getLandingStats();

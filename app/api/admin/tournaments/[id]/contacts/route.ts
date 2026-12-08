@@ -3,6 +3,7 @@ import { fail, ok } from "@/lib/server/http";
 import { loadTournamentContacts, loadContactTournamentState } from "@/lib/server/tournaments/contacts";
 import { tournamentGrantsContactAccess } from "@/lib/shared/discord-identity";
 import { can } from "@/lib/shared/permissions";
+import { ACCOUNT_READ_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Contacts Discord des engagés d'un tournoi.
@@ -26,6 +27,8 @@ import { can } from "@/lib/shared/permissions";
 export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

@@ -5,6 +5,7 @@ import { checkEndurancePenalty } from "@/lib/shared/endurance-penalty";
 import { can } from "@/lib/shared/permissions";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { runOnceForBody } from "@/lib/server/idempotency";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Inflige une pénalité de points d'endurance à un engagé (mode « BlueGenji
@@ -17,6 +18,8 @@ import { runOnceForBody } from "@/lib/server/idempotency";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "tournaments")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

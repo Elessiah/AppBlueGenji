@@ -4,6 +4,7 @@ import { claimMatchProd, releaseMatchProd } from "@/lib/server/tournaments/match
 import { launchFailure, parseMatchIdParam } from "@/lib/server/tournaments/match-launch-routes";
 import { sessionHolds } from "@/lib/shared/player-view";
 import { can } from "@/lib/shared/permissions";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 const STATUSES: Readonly<Record<string, number>> = {
   NOT_PROD: 403,
@@ -26,6 +27,8 @@ const STATUSES: Readonly<Record<string, number>> = {
 export async function POST(_req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   // Incarnation sans `prod` (`ADMIN_ROLE_IMPERSONATION.md`) : aucun geste de prod sur cette session.
   if (!sessionHolds(user, "prod")) return fail("FORBIDDEN", 403);
 
@@ -44,6 +47,8 @@ export async function POST(_req: Request, context: { params: Promise<{ matchId: 
 export async function DELETE(_req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!sessionHolds(user, "prod")) return fail("FORBIDDEN", 403);
 
   const matchId = parseMatchIdParam((await context.params).matchId);

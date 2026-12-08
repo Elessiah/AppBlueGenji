@@ -23,7 +23,7 @@
  */
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { createSession, getCurrentUser } from "@/lib/server/auth";
+import { createSession, currentTokenHash, getCurrentUser } from "@/lib/server/auth";
 import { AccountDeletedError, AccountPendingDeletionError } from "@/lib/server/users/account-reactivation";
 import { REACTIVATION_PATH } from "@/lib/shared/account-deletion";
 import { AccountSuspendedError } from "@/lib/server/account-suspensions";
@@ -62,6 +62,9 @@ import {
   type OAuthProvider,
 } from "@/lib/shared/oauth-providers";
 import { isLinkRefusal } from "@/lib/shared/account-connections";
+
+/** Refus de débit d'un rattachement, rendu sur `/profil` (`connection_error`). */
+const TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
 import {
   DEFAULT_REDIRECT,
   loginDestination,
@@ -73,6 +76,14 @@ import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { startedOnSitePage } from "@/lib/server/request-origin";
 import { forgetCertificationPromptsAround } from "@/lib/server/tournaments/certification-prompt";
+import { OAUTH_LINK_START_RULE, enforceRateLimit, reserveOAuthCallback } from "@/lib/server/api-guard";
+import {
+  isOAuthCodeRejected,
+  isOAuthProviderPaused,
+  OAuthProviderThrottledError,
+  pauseOAuthProvider,
+} from "@/lib/server/oauth-errors";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 
 /** Où retombe un rattachement, réussi ou non. */
 const PROFILE_PATH = "/profil";
@@ -209,6 +220,45 @@ function linkFailure(base: string, provider: OAuthProvider, code: string, locale
 }
 
 /**
+ * Conditions cochées au départ, valables pour un départ prouvé sur une page du
+ * site seulement. La version **en vigueur**, pas un simple « oui » : un onglet
+ * de `/connexion` chargé avant une nouvelle version porte l'ancienne, qu'il a
+ * seule montrée — elle ne vaut pas acceptation de celle-ci. `termsAcceptedNow` :
+ * acceptée **dans la page**, pas relue du navigateur — seule celle-ci met à jour
+ * l'acceptation d'un compte existant (`settleTermsAfterLogin`).
+ */
+function startTerms(req: NextRequest, localeFromPage: boolean): { termsAccepted: boolean; termsAcceptedNow: boolean } {
+  const termsAccepted = localeFromPage && req.nextUrl.searchParams.get(OAUTH_TERMS_PARAM) === String(TERMS_VERSION);
+  const termsAcceptedNow = termsAccepted && req.nextUrl.searchParams.get(OAUTH_TERMS_NOW_PARAM) === "1";
+  return { termsAccepted, termsAcceptedNow };
+}
+
+/**
+ * Refus d'un départ, avant tout état posé : rattachement sans session ou
+ * au-delà de son plafond, fournisseur en pause (il étrangle le site,
+ * `oauth-errors.ts`) — inutile de promener le visiteur sur son écran de
+ * consentement pour lui annoncer au retour que la connexion est indisponible.
+ */
+async function refuseStart(
+  base: string,
+  provider: OAuthProvider,
+  intent: OAuthIntent,
+  locale: Locale,
+): Promise<NextResponse | null> {
+  if (intent === "LINK") {
+    const user = await getCurrentUser();
+    if (!user) return loginFailure(base, provider, "session", locale);
+    if (enforceRateLimit(OAUTH_LINK_START_RULE, `${user.id}:${(await currentTokenHash()) || "no-session"}`)) {
+      return linkFailure(base, provider, TOO_MANY_REQUESTS, locale);
+    }
+  }
+  if (isOAuthProviderPaused(provider)) {
+    return callbackFailure(intent === "LINK", base, provider, locale, ["OAUTH_FAILED", "unavailable"]);
+  }
+  return null;
+}
+
+/**
  * Départ : pose l'état et envoie le navigateur chez le fournisseur.
  *
  * `intent=link` **exige une session ici**, et non au retour. Les deux contrôles
@@ -232,19 +282,17 @@ export async function startOAuth(req: NextRequest, provider: OAuthProvider): Pro
   // ne choisit ni l'un ni l'autre. Sans preuve, la langue reste telle qu'elle
   // est, et une inscription se voit redemander les conditions (« terms »).
   const localeFromPage = startedOnSitePage(req);
-  // La version **en vigueur**, pas un simple « oui » : un onglet de
-  // `/connexion` chargé avant une nouvelle version porte l'ancienne, qu'il a
-  // seule montrée — elle ne vaut pas acceptation de celle-ci.
-  const termsAccepted =
-    localeFromPage && req.nextUrl.searchParams.get(OAUTH_TERMS_PARAM) === String(TERMS_VERSION);
-  // Acceptée **dans la page**, pas relue du navigateur : seule celle-ci met à
-  // jour l'acceptation d'un compte existant (`settleTermsAfterLogin`).
-  const termsAcceptedNow = termsAccepted && req.nextUrl.searchParams.get(OAUTH_TERMS_NOW_PARAM) === "1";
+  const { termsAccepted, termsAcceptedNow } = startTerms(req, localeFromPage);
 
-  if (intent === "LINK") {
-    const user = await getCurrentUser();
-    if (!user) return loginFailure(base, provider, "session", locale);
-  }
+  // Départ d'une connexion : aucun plafond (seul le retour en a un,
+  // `OAUTH_CALLBACK_RULE`) — il ne lit pas la base et ne fait aucun appel
+  // sortant, un cookie et une redirection comme une page, et un seau par
+  // réseau laissait un client d'une adresse partagée fermer la connexion à tous
+  // les autres. Un rattachement est plafonné par session, une fois la session
+  // lue (`OAUTH_LINK_START_RULE`, qu'aucune autre session ne peut épuiser) : le
+  // plafond borne les rattachements lancés, pas cette lecture.
+  const refused = await refuseStart(base, provider, intent, locale);
+  if (refused) return refused;
 
   const state = crypto.randomBytes(24).toString("hex");
   // PKCE (RFC 7636) : le vérificateur reste dans le cookie d'état, seule son
@@ -314,21 +362,66 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   // rappel, fixée chez le fournisseur) ; sans cookie, le français.
   const locale = sealedReturnLocale(saved?.redirectTo);
   if (!code || !state) {
-    return linking ? linkFailure(base, provider, "LINK_CANCELLED", locale) : loginFailure(base, provider, "params", locale);
+    return callbackFailure(linking, base, provider, locale, ["LINK_CANCELLED", "params"]);
   }
   if (!saved || !oauthStateMatches(state, saved.state) || saved.provider !== provider) {
-    return linking ? linkFailure(base, provider, "LINK_STATE_MISMATCH", locale) : loginFailure(base, provider, "state", locale);
+    return callbackFailure(linking, base, provider, locale, ["LINK_STATE_MISMATCH", "state"]);
+  }
+  // Plafond réservé juste avant l'échange du code chez le fournisseur, seule
+  // requête sortante de la route (`reserveOAuthCallback`) : le réseau
+  // (`OAUTH_CALLBACK_RULE`, IPv4 ou `/64`), et en IPv6 son `/56` et son `/48`
+  // sous un plafond large, puis les **échecs** du `/64`, du `/56` et du `/48`,
+  // rendus quand le fournisseur accepte le code — un `/56` partagé par des
+  // voisins (un `/64` par téléphone) ne se partage que ses échecs, et un seul
+  // `/64` n'en remplit qu'un dixième. **Après** l'état : un retour sans cookie d'état, ou dont l'état
+  // ne correspond pas, ne coûte rien (lien périmé, onglet rouvert). Le cookie
+  // d'état n'est pas signé : un client qui fabrique le sien passe ce contrôle
+  // et compte, comme un vrai retour — le plafond borne alors ses appels au
+  // fournisseur. Le cookie est déjà consommé : un retour refusé ne se rejoue pas.
+  // Fournisseur qui étrangle le site (429 récent) : on ne l'appelle plus le
+  // temps de son `Retry-After`, sans rien compter (`oauth-errors.ts`).
+  if (isOAuthProviderPaused(provider)) {
+    return callbackFailure(linking, base, provider, locale, ["OAUTH_FAILED", "unavailable"]);
+  }
+  const reservation = reserveOAuthCallback(req);
+  if (reservation.refused) {
+    return callbackFailure(linking, base, provider, locale, [TOO_MANY_REQUESTS, "rate_limited"]);
   }
 
   let identity: OAuthIdentity;
   try {
     identity = await OAUTH_CLIENTS[provider].fetchIdentity(code, saved.codeVerifier);
   } catch (error) {
+    settleExchangeFailure(provider, reservation.succeeded, error);
     return identityFailure(base, provider, saved.intent, error, locale);
   }
+  reservation.succeeded();
 
   if (saved.intent === "LINK") return completeLink(base, provider, identity, locale);
   return completeLogin(base, provider, identity, saved, locale);
+}
+
+/** Refus d'un retour : sur `/profil` pour un rattachement (`[codeRattachement, motifConnexion]`), sinon sur `/connexion`. */
+function callbackFailure(
+  linking: boolean,
+  base: string,
+  provider: OAuthProvider,
+  locale: Locale,
+  [linkCode, loginKind]: [string, string],
+): NextResponse {
+  return linking ? linkFailure(base, provider, linkCode, locale) : loginFailure(base, provider, loginKind, locale);
+}
+
+/**
+ * Échange du code en échec. Seul un code **refusé** par le fournisseur
+ * (`invalid_grant`) compte comme un échec : configuration absente ou refusée,
+ * panne (5xx), étranglement (429) ou erreur réseau ne disent rien d'un code
+ * forgé, et les compter fermait la connexion à toute une salle le temps d'une
+ * panne. Un 429 met en plus le fournisseur en pause (`oauth-errors.ts`).
+ */
+function settleExchangeFailure(provider: OAuthProvider, refund: () => void, error: unknown): void {
+  if (!isOAuthCodeRejected(error)) refund();
+  if (error instanceof OAuthProviderThrottledError) pauseOAuthProvider(provider, error.retryAfterMs);
 }
 
 /** Lecture de l'identité refusée par le fournisseur (ou configuration absente). */
@@ -343,6 +436,9 @@ function identityFailure(
   if (intent === "LINK") {
     return linkFailure(base, provider, missing ? "NOT_CONFIGURED" : "OAUTH_FAILED", locale);
   }
+  // Le fournisseur étrangle le site : même message que pendant la pause qui
+  // suit, pas « oauth » (qui accuse le navigateur).
+  if (error instanceof OAuthProviderThrottledError) return loginFailure(base, provider, "unavailable", locale);
   return loginFailure(base, provider, missing ? "not_configured" : "oauth", locale);
 }
 
@@ -440,6 +536,14 @@ async function completeLogin(
         maxAge: SUSPENSION_NOTICE_COOKIE_MAX_AGE_SECONDS,
       });
       return response;
+    }
+    // Poivre absent en production : le ticket de réactivation ne peut pas être
+    // scellé, et l'écran de réactivation ne s'ouvre pas. Dit tel quel (le
+    // bouton ne marchera pas tant que la configuration manque) et nommé dans
+    // le journal, plutôt qu'un « échec de connexion » qui ferait réessayer.
+    if ((error as Error).message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) {
+      console.error("[auth] LOGIN_CODE_PEPPER absent ou trop court : réactivation de compte impossible — docs/ENVIRONMENT.md");
+      return loginFailure(base, provider, "reactivation_unavailable", locale);
     }
     return loginFailure(base, provider, "oauth", locale);
   }

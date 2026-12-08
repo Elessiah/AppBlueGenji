@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/server/auth";
 import { fail, ok } from "@/lib/server/http";
 import { getConcernedReport } from "@/lib/server/content-reports";
+import { ACCOUNT_READ_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Un signalement, lu par une personne qu'il vise (joueur désigné, ou membre
@@ -13,6 +14,8 @@ import { getConcernedReport } from "@/lib/server/content-reports";
 export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
 
   const { id } = await context.params;
   const reportId = Number(id);

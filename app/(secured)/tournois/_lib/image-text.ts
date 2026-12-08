@@ -30,6 +30,7 @@ const IMAGE_ERROR_CODES = [
   "INVALID_IMAGE_FOCUS",
   "TOURNAMENT_IMAGE_MISSING",
   "TOURNAMENT_NOT_FOUND",
+  "TOO_MANY_REQUESTS",
 ] as const;
 
 /** Refus d'une image (`tournamentImageErrorMessage`), dans la langue du texte. */

@@ -11,6 +11,7 @@ import {
   RECRUITMENT_MODAL_OFF_VALUE,
 } from "@/lib/shared/recruitment";
 import { failureReason } from "@/lib/server/failure-reason";
+import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Repose le cookie du navigateur par `Set-Cookie`, quelle que soit l'issue :
@@ -62,6 +63,10 @@ export async function POST() {
   try {
     const user = await getCurrentUser();
     if (!user) return withOptOutCookie(ok({ account: false }));
+    // Écriture du compte plafonnée (`ACCOUNT_WRITE_RULE`) ; le cookie de ce
+    // navigateur est reposé quand même.
+    const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+    if (rateRefused) return withOptOutCookie(rateRefused);
     // Déjà posé (lu avec la session) : aucune écriture de plus sur la ligne du compte.
     if (user.recruitmentModalOff) return withOptOutCookie(ok({ account: true }));
     if (!(await recordRecruitmentModalOff(user.id))) return withOptOutCookie(fail(ACCOUNT_DELETED_ERROR, 409));
@@ -88,6 +93,8 @@ export async function DELETE() {
   try {
     const user = await getCurrentUser();
     if (!user) return fail("UNAUTHORIZED", 401);
+    const rateRefused = enforceRateLimit(ACCOUNT_WRITE_RULE, user.id);
+    if (rateRefused) return rateRefused;
     // Déjà réaffichée (lu avec la session) : seul le cookie d'ici est effacé.
     if (user.recruitmentModalBackOn) return withoutOptOutCookie(ok({ account: true }));
     if (!(await recordRecruitmentModalBackOn(user.id))) return fail(ACCOUNT_DELETED_ERROR, 409);

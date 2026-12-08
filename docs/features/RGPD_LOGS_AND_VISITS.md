@@ -12,9 +12,11 @@ visiteurs **uniques**, pas des personnes.
 - **La colonne `user_id` disparaît.** Seul reste `authenticated` (0/1) : « cette
   visite venait d'un compte connecté », sans dire lequel. `identifiedVisitors`
   se compte désormais sur les empreintes marquées connectées.
-- **L'empreinte** reste un SHA-256 de `sel:source` (`u:<id>` pour un compte,
-  `a:<ip>|<navigateur>` sinon) : même empreinte pour le même visiteur, d'où
-  l'unicité. **C'est le sel qui la rend irréversible**, pas le hachage : un
+- **L'empreinte** est un HMAC-SHA-256 de la source (`u:<id>` pour un compte,
+  `a:<ip>|<navigateur>` sinon) sous une sous-clé HKDF du sel
+  (`hashVisitorIdentity`, étiquette `VISITOR_KEY_LABEL` ; audit PQ m5 — c'était
+  un SHA-256 de `sel:source`) : même empreinte pour le même visiteur, d'où
+  l'unicité. **C'est la clé qui la rend irréversible**, pas le hachage : un
   identifiant de compte se devine en quelques milliers d'essais, une IPv4 en
   quatre milliards. Le sel (`VISIT_HASH_SALT`, sans repli : absent, rien n'est compté) est
   un secret du serveur, absent de la base **et de ses sauvegardes** : une table

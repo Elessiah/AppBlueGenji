@@ -16,6 +16,7 @@ import { can } from "@/lib/shared/permissions";
 import { castOverseer } from "@/lib/shared/live-trigger-owner";
 import type { AuthUser } from "@/lib/server/auth";
 import type { CastAccess } from "@/lib/server/tournaments/cast-settings";
+import { ACCOUNT_READ_RULE, enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /** Ses droits sur un mode d'antenne déjà posé (`lib/shared/live-trigger-owner.ts`). */
 function castAccess(user: AuthUser): CastAccess {
@@ -65,6 +66,8 @@ const STATUSES: Readonly<Record<string, number>> = {
 export async function POST(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   // Incarnation sans `live` (`ADMIN_ROLE_IMPERSONATION.md`) : aucun geste de cast sur cette session.
   if (!sessionHolds(user, "live")) return fail("FORBIDDEN", 403);
 
@@ -104,6 +107,8 @@ export async function POST(req: Request, context: { params: Promise<{ matchId: s
 export async function GET(_req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(ACCOUNT_READ_RULE, user.id);
+  if (rateRefused) return rateRefused;
   // Incarnation sans `live` (`ADMIN_ROLE_IMPERSONATION.md`) : aucun geste de cast sur cette session.
   if (!sessionHolds(user, "live")) return fail("FORBIDDEN", 403);
 
@@ -126,6 +131,8 @@ export async function GET(_req: Request, context: { params: Promise<{ matchId: s
 export async function PUT(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   // Incarnation sans `live` (`ADMIN_ROLE_IMPERSONATION.md`) : aucun geste de cast sur cette session.
   if (!sessionHolds(user, "live")) return fail("FORBIDDEN", 403);
 
@@ -154,6 +161,8 @@ export async function PUT(req: Request, context: { params: Promise<{ matchId: st
 export async function DELETE(req: Request, context: { params: Promise<{ matchId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   // Incarnation sans `live` (`ADMIN_ROLE_IMPERSONATION.md`) : aucun geste de cast sur cette session.
   if (!sessionHolds(user, "live")) return fail("FORBIDDEN", 403);
 

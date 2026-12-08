@@ -4,6 +4,7 @@ import { deleteTeamLogoForReport, deleteUserAvatarForReport } from "@/lib/server
 import { can } from "@/lib/shared/permissions";
 import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Supprime **sans délai** l'image (logo d'équipe ou avatar de joueur) d'une
@@ -15,6 +16,8 @@ import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

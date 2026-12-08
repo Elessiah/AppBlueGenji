@@ -6,8 +6,12 @@ import { createBenevole, findBenevole, listBenevoles } from "@/lib/server/benevo
 import { readJsonObject } from "@/lib/server/request-body";
 import { runOnceForBody } from "@/lib/server/idempotency";
 import { keptStoredUpload } from "@/lib/server/kept-stored-upload";
+import { enforceRateLimit, LANDING_READ_RULE, STAFF_WRITE_RULE, throttleNetwork } from "@/lib/server/api-guard";
 
-export async function GET() {
+export async function GET(req: Request) {
+  // Lecture publique de la vitrine, par réseau (`LANDING_READ_RULE`).
+  const throttled = throttleNetwork(LANDING_READ_RULE, req);
+  if (throttled) return throttled;
   const benevoles = await listBenevoles();
   return ok({ benevoles });
 }
@@ -15,6 +19,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "showcase")) return fail("FORBIDDEN", 403);
 
   // Corps illisible, trop lourd (413), non JSON (415), ou JSON qui n'est pas un objet.

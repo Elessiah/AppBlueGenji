@@ -82,6 +82,36 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   /**
+   * L'optimiseur d'images (`/_next/image`) n'accepte que la qualité que le
+   * site demande (75, celle par défaut de `<Image>`, aucune page n'en pose
+   * d'autre). Sans cette liste, Next 15 acceptait toute qualité de 1 à 100 :
+   * un client faisait réencoder cent fois chaque image et chaque largeur, des
+   * passages de `sharp` qu'aucun plafond ne bornait (la lecture interne d'un
+   * fichier téléversé arrive sans adresse, hors `UPLOAD_READ_RULE`).
+   *
+   * `localPatterns` : les seules adresses locales qu'il relaie. Sans elle, Next
+   * acceptait toute adresse du site, requête comprise — or la clé de son cache
+   * est l'adresse entière : `?n=1`, `?n=2`… faisaient réencoder la même image à
+   * chaque fois (un fichier de cache de plus chaque fois), et
+   * `url=/api/landing/…` faisait tourner une route publique par une lecture
+   * interne sans adresse, hors de tout plafond. Les fichiers téléversés et les
+   * images de `public/` se demandent **sans requête** ; le relais du logo d'un
+   * partenaire garde son `?v=`, que la route vérifie : seule la requête exacte
+   * `?v=<version du logo actuel>` est servie — `v` absent, faux, ou tout autre
+   * paramètre ajouté est un 404, jamais mis en cache.
+   */
+  images: {
+    qualities: [75],
+    localPatterns: [
+      { pathname: "/api/uploads/**", search: "" },
+      { pathname: "/uploads/**", search: "" },
+      { pathname: "/*.webp", search: "" },
+      { pathname: "/*.png", search: "" },
+      { pathname: "/api/landing/sponsors/*/logo" },
+    ],
+  },
+
+  /**
    * Le bouton « N » des outils de développement de Next occupait le coin
    * bas-gauche, **sous** le bouton d'accessibilité, et interceptait ses clics.
    * Sans effet en production, où l'indicateur n'existe pas.

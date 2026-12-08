@@ -15,7 +15,7 @@
  * l'historique : elle relisait toute la table, sept `COUNT(DISTINCT …)` à
  * chaque synchronisation.
  *
- * Vie privée : seule une empreinte SHA-256 salée est stockée
+ * Vie privée : seule une empreinte HMAC-SHA-256 est stockée
  * ({@link lib/shared/site-visits.visitorIdentitySource}) — jamais l'IP, ni le
  * user-agent, ni l'identifiant du compte. L'empreinte rend un visiteur unique
  * sans permettre de remonter à lui : le sel est un secret du serveur, absent de
@@ -27,8 +27,10 @@
  * Le résultat est poussé au bot Discord par le canal interne déjà existant
  * (`lib/server/bot-integration.ts`), qui le sert à la commande `/stats-site`.
  */
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { deriveSubKey } from "@/lib/server/secrets";
 import { failureReason } from "@/lib/server/failure-reason";
+import { networkTiers } from "@/lib/server/api-guard";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "./database";
 import { toIso } from "./serialization";
@@ -36,6 +38,8 @@ import { pushSiteVisitStats } from "./bot-integration";
 import {
   chargeRateLimit,
   checkRateLimit,
+  rateLimitWindowOf,
+  refundRateLimit,
   resetRateLimit,
   type RateLimitRule,
 } from "./rate-limit";
@@ -65,6 +69,44 @@ const VISIT_RATE_RULE: RateLimitRule = {
   windowMs: 60 * 1000,
   maxKeys: 10_000,
 };
+
+/**
+ * Le même plafond pour un préfixe IPv6 `/56` (un abonné à domicile : 256
+ * `/64`, donc 256 parts de {@link VISIT_RATE_RULE}) : cent vingt insertions par
+ * minute, quatre `/64` pleins.
+ */
+const VISIT_SUBSCRIBER_RATE_RULE: RateLimitRule = {
+  name: "site-visits-subscriber",
+  limit: 120,
+  windowMs: 60 * 1000,
+  maxKeys: 10_000,
+};
+
+/** Le même plafond pour un préfixe IPv6 `/48` (256 `/56`) : quatre `/56` pleins. */
+const VISIT_WIDE_RATE_RULE: RateLimitRule = {
+  name: "site-visits-wide",
+  limit: 480,
+  windowMs: 60 * 1000,
+  maxKeys: 10_000,
+};
+
+/**
+ * Insertions de tous les visiteurs dont l'adresse est illisible (proxy sans
+ * `X-Forwarded-For`, `next start` exposé) : un seau commun, à la taille du
+ * site et non d'un réseau — sous {@link VISIT_RATE_RULE} (trente par minute),
+ * un soir de tournoi perdait sans bruit presque toutes ses visites. Il borne
+ * encore la croissance de la table : trois cents insertions par minute (un
+ * visiteur réel en fait deux par heure), soit dix fois moins de lignes qu'un
+ * seuil de mille deux cents qu'un seul client remplissait (revue PQ-2, cycle 6).
+ */
+const VISIT_UNKNOWN_RATE_RULE: RateLimitRule = {
+  name: "site-visits-unknown",
+  limit: 300,
+  windowMs: 60 * 1000,
+};
+
+/** Clé du seau commun des adresses illisibles. */
+const UNKNOWN_VISIT_KEY = "unknown-ip";
 
 let lastBotSyncAt = 0;
 
@@ -109,45 +151,83 @@ export function visitHashSalt(env: NodeJS.ProcessEnv = process.env): string | nu
   return env.NODE_ENV === "production" ? null : "bg-site-visits";
 }
 
-function hashVisitorIdentity(salt: string, source: string): string {
-  return createHash("sha256").update(`${salt}:${source}`).digest("hex");
+/** Étiquette HKDF de la clé des empreintes ; la changer recommence tous les visiteurs uniques. */
+export const VISITOR_KEY_LABEL = "bg-site-visits:visitor-key:v1";
+
+let cachedKey: { salt: string; key: Buffer } | null = null;
+
+/** Sous-clé HKDF-SHA-256 (256 bits) de `VISIT_HASH_SALT`, dérivée une fois par valeur du secret. */
+function visitorKeyOf(salt: string): Buffer {
+  if (cachedKey?.salt !== salt) cachedKey = { salt, key: deriveSubKey(salt, VISITOR_KEY_LABEL) };
+  return cachedKey.key;
+}
+
+/**
+ * L'empreinte d'un visiteur : **HMAC-SHA-256** sous une sous-clé HKDF de
+ * `VISIT_HASH_SALT` (audit PQ m5), et non plus `SHA-256(sel:source)` — une
+ * construction maison qui n'était une fonction à clé que par convention. Le
+ * HMAC est la construction standard d'une empreinte à clé ; la sous-clé
+ * sépare cet usage de tout autre usage du même secret (`deriveSubKey`). Le
+ * passage a changé toutes les empreintes une fois : un visiteur revenu après le
+ * déploiement est compté comme nouveau.
+ */
+export function hashVisitorIdentity(salt: string, source: string): string {
+  return createHmac("sha256", visitorKeyOf(salt)).update(source).digest("hex");
 }
 
 let missingSaltReported = false;
 
-function rateLimitKey(ip: string | null | undefined): string {
-  return (ip ?? "").trim() || "unknown-ip";
+/**
+ * Seaux du quota d'insertions : le **réseau** du visiteur (l'adresse IPv4, le
+ * préfixe IPv6 `/64`), et en IPv6 son `/56` et son `/48` (`networkTiers`) —
+ * keyé par adresse brute, un client IPv6 tirait une adresse neuve de son `/64`
+ * à chaque visite ; par `/64` seul, un abonné tenait encore 256 parts. Sans
+ * adresse lisible, un seau commun à la taille du site ({@link VISIT_UNKNOWN_RATE_RULE}).
+ */
+function visitRateLimits(ip: string | null | undefined): [RateLimitRule, string][] {
+  const tiers = networkTiers(ip ?? null);
+  if (tiers === null) return [[VISIT_UNKNOWN_RATE_RULE, UNKNOWN_VISIT_KEY]];
+  const limits: [RateLimitRule, string][] = [[VISIT_RATE_RULE, tiers.network]];
+  if (tiers.wider) limits.push([VISIT_SUBSCRIBER_RATE_RULE, tiers.wider[0]], [VISIT_WIDE_RATE_RULE, tiers.wider[1]]);
+  return limits;
 }
 
 /**
- * Le quota de cette IP est-il déjà épuisé ?
+ * Réserve une insertion dans le quota du visiteur, **en une instruction**
+ * (contrôlés tous, puis décomptés tous) : rend de quoi la rendre, ou `null`
+ * si un seau est plein.
  *
  * Fenêtre fixe d'une minute, en mémoire du processus : volontairement
  * approximatif (plusieurs instances comptent chacune de leur côté), mais cela
  * borne la croissance de la table — ce qu'aucune déduplication par empreinte ne
  * peut faire, l'empreinte étant fournie par le client.
- */
-function isVisitRateExceeded(ip: string | null | undefined): boolean {
-  return !checkRateLimit(VISIT_RATE_RULE, rateLimitKey(ip)).allowed;
-}
-
-/**
- * Décompte une **ligne réellement insérée** du quota de l'IP.
  *
- * C'est l'insertion qu'on plafonne, pas la requête : un visiteur dont le
- * chargement est absorbé par la fenêtre de session ne consomme rien. Sans cette
- * nuance, plusieurs vrais visiteurs partageant une sortie NAT (école,
- * entreprise, réseau mobile) s'épuiseraient mutuellement leur quota et seraient
- * sous-comptés — alors que le client qui fabrique une empreinte neuve à chaque
- * requête, lui, insère à chaque fois et atteint donc le plafond tout de suite.
+ * C'est l'insertion qu'on plafonne, pas la requête : la place d'un chargement
+ * absorbé par la fenêtre de session est rendue. Sans cette nuance, plusieurs
+ * vrais visiteurs partageant une sortie NAT (école, entreprise, réseau mobile)
+ * s'épuiseraient mutuellement leur quota et seraient sous-comptés — alors que
+ * le client qui fabrique une empreinte neuve à chaque requête, lui, insère à
+ * chaque fois et atteint donc le plafond tout de suite. Réservée **avant**
+ * l'insertion : contrôlée avant puis décomptée après, une rafale de requêtes
+ * parallèles passait toute le contrôle.
  */
-function chargeVisitToRateLimit(ip: string | null | undefined): void {
-  chargeRateLimit(VISIT_RATE_RULE, rateLimitKey(ip));
+function reserveVisitInsert(ip: string | null | undefined): (() => void) | null {
+  const limits = visitRateLimits(ip);
+  if (!limits.every(([rule, key]) => checkRateLimit(rule, key).allowed)) return null;
+  const reserved = limits.map(([rule, key]) => {
+    chargeRateLimit(rule, key);
+    return { rule, key, resetAt: rateLimitWindowOf(rule, key) ?? undefined };
+  });
+  return () => {
+    for (const { rule, key, resetAt } of reserved) refundRateLimit(rule, key, Date.now(), resetAt);
+  };
 }
 
 /** Vide le limiteur de débit (tests). */
 export function resetVisitRateLimit(): void {
-  resetRateLimit(VISIT_RATE_RULE.name);
+  for (const rule of [VISIT_RATE_RULE, VISIT_SUBSCRIBER_RATE_RULE, VISIT_WIDE_RATE_RULE, VISIT_UNKNOWN_RATE_RULE]) {
+    resetRateLimit(rule.name);
+  }
 }
 
 function count(value: number | string | null | undefined): number {
@@ -203,11 +283,14 @@ export async function recordSiteVisit(input: {
 }): Promise<{ recorded: boolean }> {
   // L'empreinte étant dérivée d'en-têtes fournis par le client, la fenêtre de
   // session ne protège pas d'un client qui en change à chaque requête : le
-  // plafond d'insertions par IP, lui, tient.
-  if (isVisitRateExceeded(input.ip)) return { recorded: false };
+  // plafond d'insertions par réseau, lui, tient. Réservé ici, rendu si rien
+  // n'est inséré.
+  const release = reserveVisitInsert(input.ip);
+  if (release === null) return { recorded: false };
 
   const salt = visitHashSalt();
   if (salt === null) {
+    release();
     if (!missingSaltReported) {
       missingSaltReported = true;
       console.error(
@@ -225,26 +308,33 @@ export async function recordSiteVisit(input: {
   const authenticated =
     typeof input.userId === "number" && Number.isInteger(input.userId) && input.userId > 0 ? 1 : 0;
 
-  const db = await getDatabase();
-  const [result] = await db.execute<ResultSetHeader>(
-    `INSERT INTO bg_site_visits (visitor_key, authenticated, path)
-     SELECT ?, ?, ?
-     FROM DUAL
-     WHERE NOT EXISTS (
-       SELECT 1 FROM (
-         SELECT 1 FROM bg_site_visits
-         WHERE visitor_key = ?
-           AND created_at > (NOW() - INTERVAL ? MINUTE)
-         LIMIT 1
-       ) AS recent
-     )`,
-    [visitorKey, authenticated, path, visitorKey, SITE_VISIT_WINDOW_MINUTES],
-  );
+  let result: ResultSetHeader;
+  try {
+    const db = await getDatabase();
+    [result] = await db.execute<ResultSetHeader>(
+      `INSERT INTO bg_site_visits (visitor_key, authenticated, path)
+       SELECT ?, ?, ?
+       FROM DUAL
+       WHERE NOT EXISTS (
+         SELECT 1 FROM (
+           SELECT 1 FROM bg_site_visits
+           WHERE visitor_key = ?
+             AND created_at > (NOW() - INTERVAL ? MINUTE)
+           LIMIT 1
+         ) AS recent
+       )`,
+      [visitorKey, authenticated, path, visitorKey, SITE_VISIT_WINDOW_MINUTES],
+    );
+  } catch (error) {
+    release();
+    throw error;
+  }
 
   const recorded = result.affectedRows > 0;
   if (recorded) {
-    chargeVisitToRateLimit(input.ip);
     await rememberVisitor(visitorKey, authenticated);
+  } else {
+    release();
   }
 
   return { recorded };

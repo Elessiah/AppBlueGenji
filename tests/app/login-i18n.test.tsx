@@ -431,7 +431,7 @@ describe("refus — codes traduits à l'affichage", () => {
   });
 
   it("chaque refus OAuth a son anglais, conseil de navigateur compris", () => {
-    for (const kind of ["not_configured", "unavailable", "params", "state", "oauth", "session", "terms", "deleted", "suspended"]) {
+    for (const kind of ["not_configured", "unavailable", "params", "state", "oauth", "session", "terms", "deleted", "suspended", "reactivation_unavailable"]) {
       for (const environment of ["BROWSER", "IOS_INSTALLED_APP", "IN_APP_BROWSER"] as const) {
         const en = oauthErrorMessage(kind, "discord", environment, EN_TEXT);
         expect(en).not.toBeNull();
@@ -450,6 +450,16 @@ describe("refus — codes traduits à l'affichage", () => {
     expect(loginErrorMessage("ACCOUNT_DELETED", EN_TEXT)).toBe(EN.errors.ACCOUNT_DELETED);
     expect(oauthErrorMessage("deleted", "google", "BROWSER")).toBe(FR.oauthErrors.deleted);
     expect(oauthErrorMessage("deleted", "google", "IN_APP_BROWSER", EN_TEXT)).toBe(EN.oauthErrors.deleted);
+  });
+
+  it("oauthErrorMessage_reactivationUnavailable_noOtherProviderAdvice", () => {
+    // Sans LOGIN_CODE_PEPPER, aucune porte ne réactive : ne pas renvoyer vers
+    // un autre moyen de connexion (revue de sécurité PQ-2, cycle 5).
+    expect(oauthErrorMessage("reactivation_unavailable", "google", "IN_APP_BROWSER")).toBe(FR.oauthErrors.reactivation_unavailable);
+    expect(oauthErrorMessage("reactivation_unavailable", "google", "BROWSER", EN_TEXT)).toBe(
+      EN.oauthErrors.reactivation_unavailable,
+    );
+    expect(EN.oauthErrors.reactivation_unavailable).not.toContain("another way");
   });
 
   it("le français reste celui d'avant le lot 6", () => {

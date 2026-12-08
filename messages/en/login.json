@@ -73,13 +73,15 @@
   "oauthErrors": {
     "providerFallback": "OAuth",
     "not_configured": "{provider} login unavailable: configuration missing. Try another way to log in.",
-    "unavailable": "{provider} login temporarily unavailable. Try again in a moment.",
+    "unavailable": "{provider} login temporarily unavailable. Try again in a few minutes or use another way to log in.",
     "params": "{provider} login interrupted. Start the login again from this page.",
     "state": "Login session expired or invalid. Start the login again.",
     "oauth": "{provider} login failed. Try again in a moment.",
     "session": "You need to be logged in to link an app. Log in, then try again.",
     "terms": "To create your account, accept the terms of use, then start the login again.",
-    "deleted": "This account has been deleted: its reactivation period is over, so it can no longer be reopened."
+    "deleted": "This account has been deleted: its reactivation period is over, so it can no longer be reopened.",
+    "rate_limited": "Too many {provider} logins from this network. Wait about fifteen minutes, or try another way to log in.",
+    "reactivation_unavailable": "Reactivating this account is temporarily unavailable. Try again later."
   },
   "suspension": {
     "title": "Account suspended",
@@ -172,6 +174,7 @@
     "missing": "No reactivation is waiting on this device. Log in: if your account's deletion was requested, you will be able to reactivate it.",
     "pseudoChanged": "Your previous username could not be given back: you now have another one, which you can change in My profile.",
     "declineFailed": "Your choice could not be recorded. Try again in a moment.",
+    "tooMany": "Too many attempts from this network. Wait about fifteen minutes, then try again.",
     "metaDescription": "Reactivate a BlueGenji Esport account whose deletion was requested, within {days} days of the request."
   }
 }

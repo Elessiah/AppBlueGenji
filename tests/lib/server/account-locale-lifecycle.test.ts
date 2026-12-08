@@ -258,7 +258,7 @@ describe("anonymizeAccount — pseudo d'emprunt", () => {
 
     const [pseudo] = writtenPseudos(execute);
     expect(pseudo).toMatch(SUFFIXED_ANONYMOUS_PSEUDO);
-    expect(ANONYMOUS_PSEUDOS).toContain(String(pseudo).slice(0, -7));
+    expect(ANONYMOUS_PSEUDOS).toContain(String(pseudo).slice(0, -11));
   });
 
   it("anonymizeAccount_notPending_noTakenPseudoPreRead", async () => {

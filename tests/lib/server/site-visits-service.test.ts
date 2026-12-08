@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
   emptySiteVisitStats,
+  hashVisitorIdentity,
+  VISITOR_KEY_LABEL,
   visitHashSalt,
   getSiteVisitStats,
   maintainSiteVisitRetention,
@@ -23,6 +25,8 @@ import {
   fakeConnection,
   fakePool,
 } from "../../helpers/sql-double";
+
+import { createHash, createHmac, hkdfSync } from "node:crypto";
 
 jest.mock("@/lib/server/database");
 jest.mock("@/lib/server/bot-integration");
@@ -358,17 +362,85 @@ describe("plafond de débit par IP", () => {
     });
   });
 
-  it("regroupe les requêtes sans IP sous une même clé plutôt que de les ignorer", async () => {
+  it("recordSiteVisit_ipv6RotationInsideSlash64_capped", async () => {
+    // Revue de sécurité PQ-2 : par adresse brute, un client IPv6 tirait une
+    // adresse neuve de son /64 à chaque visite et insérait sans borne.
     const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
     await mockDb(execute);
 
     const results: boolean[] = [];
-    for (let i = 0; i < 35; i += 1) {
-      const { recorded } = await recordSiteVisit({ ip: null, userAgent: `UA-${i}` });
+    for (let i = 0; i < 40; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: `2001:db8:0:1::${(i + 1).toString(16)}`, userAgent: `UA-${i}` });
       results.push(recorded);
     }
 
     expect(results.filter(Boolean)).toHaveLength(30);
+  });
+
+  it("recordSiteVisit_otherSlash64_ownQuota", async () => {
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+    for (let i = 0; i < 30; i += 1) {
+      await recordSiteVisit({ ip: "2001:db8:0:1::1", userAgent: `UA-${i}` });
+    }
+
+    await expect(recordSiteVisit({ ip: "2001:db8:0:2::1", userAgent: "UA" })).resolves.toEqual({ recorded: true });
+  });
+
+  it("recordSiteVisit_slash56RotatingSlash64_cappedAt120", async () => {
+    // Revue de sécurité PQ-2, cycle 2 : un abonné tient 256 /64 ; son /56 est
+    // plafonné à son tour (quatre /64 pleins).
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+
+    const results: boolean[] = [];
+    for (let i = 0; i < 200; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: `2001:db8:0:${(i % 256).toString(16)}::1`, userAgent: `UA-${i}` });
+      results.push(recorded);
+    }
+
+    expect(results.filter(Boolean)).toHaveLength(120);
+  });
+
+  it("recordSiteVisit_slash48RotatingSlash56_cappedAt480", async () => {
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+
+    const results: boolean[] = [];
+    for (let i = 0; i < 600; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: `2001:db8:0:${(i % 256).toString(16)}00::1`, userAgent: `UA-${i}` });
+      results.push(recorded);
+    }
+
+    expect(results.filter(Boolean)).toHaveLength(480);
+  });
+
+  it("recordSiteVisit_insertThrows_refundsAndRethrows", async () => {
+    const execute = jest.fn<SqlQuery>().mockRejectedValue(new Error("DB_DOWN"));
+    await mockDb(execute);
+    for (let i = 0; i < 40; i += 1) {
+      await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: `UA-${i}` })).rejects.toThrow("DB_DOWN");
+    }
+    execute.mockResolvedValue([{ affectedRows: 1 }]);
+
+    await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: "UA" })).resolves.toEqual({ recorded: true });
+  });
+
+  it("recordSiteVisit_unknownIp_sharedSiteWideBucketCappedAt300", async () => {
+    // Proxy sans en-tête : tous les visiteurs partagent un seau à la taille du
+    // site, pas celui d'un réseau (trente par minute perdaient un soir de
+    // tournoi presque toutes ses visites — revue de sécurité PQ-2, cycle 5),
+    // borné à trois cents pour la croissance de la table (cycle 6).
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+
+    const results: boolean[] = [];
+    for (let i = 0; i < 305; i += 1) {
+      const { recorded } = await recordSiteVisit({ ip: null, userAgent: `UA-${i}` });
+      results.push(recorded);
+    }
+
+    expect(results.filter(Boolean)).toHaveLength(300);
   });
 
   it("ne décompte que les insertions, pas les chargements absorbés par la fenêtre", async () => {
@@ -515,6 +587,20 @@ describe("recordSiteVisit — sans secret en production", () => {
       error.mockRestore();
     }
   });
+
+  it("recordSiteVisit_noSalt_refunds", async () => {
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([{ affectedRows: 1 }]);
+    await mockDb(execute);
+    resetVisitRateLimit();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const env = jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "production", VISIT_HASH_SALT: "" });
+    for (let i = 0; i < 40; i += 1) await recordSiteVisit({ ip: "203.0.113.7", userAgent: `UA-${i}` });
+    env.restore();
+
+    await expect(recordSiteVisit({ ip: "203.0.113.7", userAgent: "UA" })).resolves.toEqual({ recorded: true });
+    jest.restoreAllMocks();
+  });
+
 });
 
 describe("rollUpExpiredSiteVisits", () => {
@@ -671,5 +757,30 @@ describe("rollUpExpiredSiteVisits", () => {
     expect(connection.rollback).toHaveBeenCalledTimes(1);
     expect(connection.commit).not.toHaveBeenCalled();
     expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("hashVisitorIdentity (audit PQ m5)", () => {
+  const SALT = "a-visit-hash-salt-of-enough-length-000000";
+  const SOURCE = "ip:203.0.113.7|ua:Mozilla/5.0";
+
+  it("hashVisitorIdentity_anySource_isHmacSha256UnderHkdfSubKey", () => {
+    const key = Buffer.from(hkdfSync("sha256", Buffer.from(SALT), Buffer.alloc(0), Buffer.from(VISITOR_KEY_LABEL), 32));
+
+    expect(hashVisitorIdentity(SALT, SOURCE)).toBe(createHmac("sha256", key).update(SOURCE).digest("hex"));
+  });
+
+  it("hashVisitorIdentity_anySource_differsFromFormerSaltedSha256", () => {
+    const former = createHash("sha256").update(`${SALT}:${SOURCE}`).digest("hex");
+
+    expect(hashVisitorIdentity(SALT, SOURCE)).not.toBe(former);
+  });
+
+  it("hashVisitorIdentity_otherSalt_givesOtherFingerprint", () => {
+    expect(hashVisitorIdentity(SALT, SOURCE)).not.toBe(hashVisitorIdentity(`${SALT}-rotated`, SOURCE));
+  });
+
+  it("hashVisitorIdentity_sameSaltAndSource_isStable", () => {
+    expect(hashVisitorIdentity(SALT, SOURCE)).toBe(hashVisitorIdentity(SALT, SOURCE));
   });
 });

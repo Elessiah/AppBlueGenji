@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/server/auth";
-import { enforceRateLimit, requestClientIp, VISIT_REQUEST_RULE } from "@/lib/server/api-guard";
+import { requestClientIp, throttleVisitRequest } from "@/lib/server/api-guard";
 import { ok } from "@/lib/server/http";
 import {
   maintainSiteVisitRetention,
@@ -32,7 +32,9 @@ export async function POST(req: Request) {
   if (audienceOptOutFromHeaders(req.headers)) return ok({ recorded: false });
 
   const ip = requestClientIp(req);
-  const throttled = enforceRateLimit(VISIT_REQUEST_RULE, ip);
+  // Par réseau (IPv4, ou `/64` puis `/48` en IPv6), jamais par adresse IPv6
+  // complète : les textes légaux ne déclarent que ces réseaux en mémoire.
+  const throttled = throttleVisitRequest(req);
   if (throttled) return throttled;
 
   let path: unknown = "/";

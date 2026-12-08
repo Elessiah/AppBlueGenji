@@ -3,6 +3,7 @@ import { fail, ok } from "@/lib/server/http";
 import { purgeQuarantinedLogo } from "@/lib/server/logo-quarantine";
 import { can } from "@/lib/shared/permissions";
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
+import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
  * Supprime définitivement un logo en quarantaine, avant son échéance — la
@@ -11,6 +12,8 @@ import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 export async function DELETE(_: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return fail("UNAUTHORIZED", 401);
+  const rateRefused = enforceRateLimit(STAFF_WRITE_RULE, user.id);
+  if (rateRefused) return rateRefused;
   if (!can(user, "moderation")) return fail("FORBIDDEN", 403);
 
   const { id } = await context.params;

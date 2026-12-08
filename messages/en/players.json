@@ -86,6 +86,7 @@
     "PLAYER_LOAD_FAILED": "The player's profile couldn't be loaded.",
     "PLAYERS_LOAD_FAILED": "The player list couldn't be loaded.",
     "UNAUTHORIZED": "Your session has expired: log in again to continue.",
+    "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
     "fallback": "The operation failed."
   },
   "page": {
@@ -212,6 +213,7 @@
       "PLANNING_GUEST_NOT_STAFF": "Only a caster or a prod can be a guest: give them one of these roles first.",
       "CONCURRENT_UPDATE_RETRY": "Another change to this account went through at the same time: nothing was saved. Try again.",
       "PROFILE_RELOAD_FAILED": "The profile could not be reloaded: refresh the page.",
+      "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
       "fallback": "Saving the “Guest” setting failed."
     }
   }

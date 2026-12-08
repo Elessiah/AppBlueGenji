@@ -378,9 +378,15 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
   }
 }
 
-/** Empreinte stable du contenu, pour n'envoyer que ce qui a réellement changé. */
-function snapshotVersion(payloadJson: string): string {
-  return createHash("sha1").update(payloadJson).digest("base64url").slice(0, 16);
+/**
+ * Empreinte stable du contenu, pour n'envoyer que ce qui a réellement changé :
+ * SHA-256 (audit PQ m1 — jamais SHA-1 sur le site), 16 caractères base64url
+ * (96 bits) gardés — une collision ferait seulement taire une mise à jour, et
+ * 96 bits la rendent hors d'atteinte. Un client ouvert pendant un déploiement
+ * reçoit une version neuve, donc un instantané complet, une seule fois.
+ */
+export function snapshotVersion(payloadJson: string): string {
+  return createHash("sha256").update(payloadJson).digest("base64url").slice(0, 16);
 }
 
 /**

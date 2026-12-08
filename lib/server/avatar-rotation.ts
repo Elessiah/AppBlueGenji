@@ -4,7 +4,7 @@ import { copyFile, readdir, readFile, rename, rm, unlink } from "node:fs/promise
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "@/lib/server/database";
 import { isUploadReferenced } from "@/lib/server/stored-upload-cleanup";
-import { toDiskUploadPath, toServedUploadUrl } from "@/lib/shared/uploads";
+import { UPLOAD_NAME_RANDOM_BYTES, toDiskUploadPath, toServedUploadUrl } from "@/lib/shared/uploads";
 import { failureReason } from "@/lib/server/failure-reason";
 
 /**
@@ -334,7 +334,7 @@ export function rotatedAvatarTarget(
   if (!disk?.startsWith(AVATAR_DISK_PREFIX)) return null;
   const filename = disk.slice(AVATAR_DISK_PREFIX.length);
   if (!AVATAR_FILENAME.test(filename) || !Number.isSafeInteger(userId) || userId <= 0) return null;
-  const nextName = `${userId}-${crypto.randomBytes(8).toString("hex")}.webp`;
+  const nextName = `${userId}-${crypto.randomBytes(UPLOAD_NAME_RANDOM_BYTES).toString("hex")}.webp`;
   const dir = path.join(process.cwd(), "public", "uploads", "avatars");
   return {
     from: path.join(dir, filename),

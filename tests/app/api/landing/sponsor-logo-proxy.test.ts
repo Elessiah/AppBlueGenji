@@ -14,27 +14,30 @@ jest.mock("node:dns/promises", () => ({
 }));
 jest.mock("@/lib/server/sponsors-service");
 jest.mock("@/lib/server/api-guard", () => ({
-  enforceRateLimit: jest.fn(() => null),
-  requestClientIp: jest.fn(() => "203.0.113.9"),
+  throttleNetwork: jest.fn(() => null),
   LANDING_READ_RULE: { name: "landing-read", limit: 180, windowMs: 60_000 },
 }));
 
 import { NextResponse } from "next/server";
 import { GET } from "@/app/api/landing/sponsors/[id]/logo/route";
-import { enforceRateLimit } from "@/lib/server/api-guard";
+import { throttleNetwork } from "@/lib/server/api-guard";
 import { getSponsorLogoUrl } from "@/lib/server/sponsors-service";
+import { logoVersion } from "@/lib/shared/sponsor-logo";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-function req(id = "7") {
+/** Le logo de la plupart des cas : la requête porte son `?v=`, que la route exige. */
+const DEFAULT_LOGO = "https://cdn.example.com/logo.png";
+
+function req(id = "7", logoUrl = DEFAULT_LOGO) {
   return {
-    request: new Request(`http://localhost/api/landing/sponsors/${id}/logo`),
+    request: new Request(`http://localhost/api/landing/sponsors/${id}/logo?v=${logoVersion(logoUrl)}`),
     context: { params: Promise.resolve({ id }) },
   };
 }
 
-function call(id = "7") {
-  const { request, context } = req(id);
+function call(id = "7", logoUrl = DEFAULT_LOGO) {
+  const { request, context } = req(id, logoUrl);
   return GET(request, context);
 }
 
@@ -62,7 +65,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(enforceRateLimit).mockReturnValue(null);
+    jest.mocked(throttleNetwork).mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -98,7 +101,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
   ])("returns 404 without fetching for %s", async (_case, logoUrl) => {
     jest.mocked(getSponsorLogoUrl).mockResolvedValue(logoUrl);
     const fetchMock = mockFetch();
-    expect((await call()).status).toBe(404);
+    expect((await call("7", logoUrl)).status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -123,7 +126,7 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
   it("refuses an svg — it would run script on our origin", async () => {
     jest.mocked(getSponsorLogoUrl).mockResolvedValue("https://cdn.example.com/logo.svg");
     mockFetch(upstream(PNG, { headers: { "content-type": "image/svg+xml" } }));
-    expect((await call()).status).toBe(404);
+    expect((await call("7", "https://cdn.example.com/logo.svg")).status).toBe(404);
   });
 
   it("refuses an upstream error", async () => {
@@ -197,24 +200,87 @@ describe("GET /api/landing/sponsors/[id]/logo", () => {
     expect((await call()).status).toBe(404);
   });
 
-  it("ignores the `v` cache-busting parameter — it is read by the optimiser, not by us", async () => {
-    jest.mocked(getSponsorLogoUrl).mockResolvedValue("https://cdn.example.com/logo.png");
-    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
-
-    const res = await GET(
-      new Request("http://localhost/api/landing/sponsors/7/logo?v=zzz"),
-      { params: Promise.resolve({ id: "7" }) },
-    );
-    expect(res.status).toBe(200);
-  });
-
   it("returns the rate limiter's answer before touching the database", async () => {
     const tooMany = new NextResponse(null, { status: 429 });
-    jest.mocked(enforceRateLimit).mockReturnValue(tooMany);
+    jest.mocked(throttleNetwork).mockReturnValue(tooMany);
     const fetchMock = mockFetch();
 
     expect((await call()).status).toBe(429);
     expect(getSponsorLogoUrl).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/landing/sponsors/[id]/logo — ?v= exigé (revue de sécurité PQ-2, cycles 2 et 3)", () => {
+  const realFetch = global.fetch;
+  const LOGO = "https://cdn.example.com/logo.png";
+  const withSearch = (search: string) =>
+    GET(new Request(`http://localhost/api/landing/sponsors/7/logo${search}`), { params: Promise.resolve({ id: "7" }) });
+  const withVersion = (v: string) => withSearch(`?v=${v}`);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(throttleNetwork).mockReturnValue(null);
+    jest.mocked(getSponsorLogoUrl).mockResolvedValue(LOGO);
+  });
+
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it("GET_versionMismatch_404WithoutRemoteFetch", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withVersion("n1");
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("GET_matchingVersion_relaysLogo", async () => {
+    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withVersion(logoVersion(LOGO));
+
+    expect(res.status).toBe(200);
+  });
+
+  it("GET_versionOfTrimmedUrl_accepted", async () => {
+    jest.mocked(getSponsorLogoUrl).mockResolvedValue(`  ${LOGO}  `);
+    mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withVersion(logoVersion(LOGO));
+
+    expect(res.status).toBe(200);
+  });
+
+  // Cycle 3 : toute requête autre que `?v=<empreinte>` est un 404 — sinon
+  // chaque valeur neuve contournait le cache de l'optimiseur.
+  it("GET_noVersion_404WithoutRemoteFetch", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withSearch("");
+
+    expect(res.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("GET_otherParamWithoutVersion_404", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withSearch("?n=1");
+
+    expect(res.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("GET_matchingVersionPlusExtraParam_404", async () => {
+    const fetchMock = mockFetch(upstream(PNG, { headers: { "content-type": "image/png" } }));
+
+    const res = await withSearch(`?v=${logoVersion(LOGO)}&n=2`);
+
+    expect(res.status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
