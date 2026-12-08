@@ -31,6 +31,7 @@
  * (`docs/features/LEGAL_DATA_FILES.md`).
  */
 import { PLAYER_VIEW_MAX_HOURS } from "@/lib/shared/player-view";
+import { BOT_LOGIN_CODES_PER_RECIPIENT, LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_RESENDS_PER_REQUEST, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { ACCOUNT_DELETION_JOURNAL_RETENTION_DAYS, BACKUP_RETENTION_DAYS } from "@/lib/shared/account-deletion-journal";
 import { AUDIENCE_MAX_ENGAGED_MINUTES, AUDIENCE_MIN_VISITORS, AUDIENCE_PAGE_PATH, AUDIENCE_RAW_RETENTION_MONTHS } from "@/lib/shared/audience";
 import {
@@ -98,8 +99,14 @@ import { STAFF_MESSAGE_SENDS_PER_WINDOW, STAFF_MESSAGE_WINDOW_MINUTES } from "@/
 import { PLANNING_HISTORY_WEEKS, PLANNING_RETENTION_DAYS } from "@/lib/shared/planning";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
 
-/** Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification. */
-export const REGISTER_UPDATED_AT = "2026-12-08";
+/**
+ * Date de dernière mise à jour du registre (AAAA-MM-JJ). À avancer à chaque modification.
+ *
+ * PQ-1 (fiche T02) : jour de sa **mise en ligne** (déploiement de nuit, avant
+ * l'ouverture : le jour même) — à corriger au déploiement s'il tombe une autre
+ * nuit que celle du 9 décembre, pour que la page ne date ni d'avant ni d'après.
+ */
+export const REGISTER_UPDATED_AT = "2026-12-09";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et
@@ -541,8 +548,8 @@ const ACTIVITIES = registerActivities({
     subPurposes: [
       frEn("Connexion par Google, Discord ou Blizzard (OAuth)",
         "Login through Google, Discord or Blizzard (OAuth)"),
-      frEn("Connexion par code à six chiffres envoyé en message privé Discord par le bot",
-        "Login with a six-digit code sent by the bot by Discord direct message"),
+      frEn("Connexion par code à huit caractères envoyé en message privé Discord par le bot",
+        "Login with an eight-character code sent by the bot by Discord direct message"),
       frEn("Rattachement de plusieurs moyens de connexion à un même compte",
         "Linking several means of logging in to the same account"),
     ],
@@ -558,12 +565,12 @@ const ACTIVITIES = registerActivities({
         "Discord identifier and Discord username (login by code or by button), recorded without being certified — certification, which exposes it, is a separate action (T04)"),
       frEn("Porte de rattachement du compte Discord (bouton OAuth ou code en message privé)",
         "Way the Discord account was linked (OAuth button or code by direct message)"),
-      frEn("Code de connexion (conservé uniquement sous forme d'empreinte), nombre d'essais",
-        "Login code (kept only as a hash), number of attempts"),
+      frEn("Code de connexion (conservé uniquement sous forme d'empreinte, HMAC-SHA-256 sous un secret du serveur), nombre d'essais",
+        "Login code (kept only as a hash, HMAC-SHA-256 under a server secret), number of attempts"),
       frEn("Langue du compte déjà rattaché à ce compte Discord (T01), lue pour que le bot rédige le code dans cette langue",
         "Language of the account already linked to that Discord account (T01), read so that the bot writes the code in that language"),
-      frEn("Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur",
-        "IP address, in memory to limit attempts; that of a successful login is written to the connection data log (T14), for the host's legal obligation only"),
+      frEn(`Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur ; pour la demande de code, son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), en mémoire, pour limiter le nombre de demandes qu'un même réseau peut faire partir (le renvoi d'un code par qui l'a demandé, ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} fois au plus par demande, ne compte pas)`,
+        `IP address, in memory to limit attempts; that of a successful login is written to the connection data log (T14), for the host's legal obligation only; for the code request, its network (the IPv4 address, or the /56 prefix in IPv6) and for each request sent, a digest of the Discord tag or ID requested and of the challenge token returned (HMAC-SHA-256 under a key drawn when the site starts, which never leaves its memory), in memory, to limit how many requests a single network can send (a code resent to whoever requested it, at most ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request, does not count)`),
     ],
     sensitiveData: frEn("Aucune", "None"),
     retention: [
@@ -573,6 +580,8 @@ const ACTIVITIES = registerActivities({
         `Login codes: valid ${DISCORD_CODE_VALIDITY_MINUTES} minutes, purged one day after expiry, erased when the account is deleted`),
       frEn("Adresse IP des plafonds d'essais : en mémoire seulement, seize minutes au plus après sa dernière requête (T17)",
         "IP address of the attempt caps: in memory only, sixteen minutes at most after its last request (T17)"),
+      frEn(`Réseau d'une demande de code, empreintes des tags ou identifiants Discord demandés depuis lui et des jetons de défi rendus : en mémoire seulement, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande ; un redémarrage du site efface tout`,
+        `Network of a code request, digests of the Discord tags or IDs requested from it and of the challenge tokens returned: in memory only, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request; a restart of the site erases everything`),
     ],
     recipients: [
       frEn("Google, Discord et Blizzard, qui authentifient le joueur (responsables de leur propre traitement)",
@@ -586,10 +595,10 @@ const ACTIVITIES = registerActivities({
     ],
     security: [
       ...COMMON_SECURITY,
-      frEn("Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth",
-        "Anti-CSRF token and state sealed on the way out for each OAuth login"),
-      frEn("Cinq essais par code, cinq codes par quart d'heure et par compte, plafonds de débit par adresse IP",
-        "Five attempts per code, five codes per quarter of an hour and per account, rate limits per IP address"),
+      frEn("Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth, comparé en temps constant ; PKCE (S256) avec Google et Discord",
+        "Anti-CSRF token and state sealed on the way out for each OAuth login, compared in constant time; PKCE (S256) with Google and Discord"),
+      frEn(`Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP (par réseau pour la demande de code : l'adresse IPv4, ou le préfixe /56 en IPv6), ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au plus par réseau et par ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures (un renvoi par qui l'a demandé reprend sa place, ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} fois au plus par demande) ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non — sauf au plafond journalier du site : la demande qui l'atteint (un compte du serveur, ou un identifiant Discord numérique saisi tel quel, que le bot ne cherche pas) ferme la connexion par code aux suivantes — quelques secondes seulement pour un identifiant numérique dont le message privé échoue, sa demande étant alors effacée`,
+        `Five attempts per code, five codes per quarter of an hour and per account, a site-wide daily cap on the number of accounts sent a code (alert to the technical team, which only receives a count), rate limits per IP address (per network for the code request: the IPv4 address, or the /56 prefix in IPv6), at most ${MAX_LOGIN_CODE_TARGETS_PER_NETWORK} code requests per network every ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours (a resend by whoever requested it takes back its place, at most ${MAX_LOGIN_CODE_RESENDS_PER_REQUEST} times per request); the code request answers the same way, and in the same time, whether or not the account is on the server — except at the site's daily cap: the request that reaches it (an account on the server, or a numeric Discord ID entered as is, which the bot does not look up) closes login by code to the following ones — only for a few seconds for a numeric ID whose direct message fails, its request then being erased`),
       frEn("Seules les autorisations minimales sont demandées aux fournisseurs (ni adresse e-mail, ni liste de serveurs)",
         "Only the minimum permissions are requested from providers (neither email address nor server list)"),
     ],
@@ -1018,8 +1027,8 @@ const ACTIVITIES = registerActivities({
         "Exclusion of a user from the relay by moderation — valid for the whole network of partner servers (community moderation); only the association's staff reads the full list of exclusions and lifts an exclusion (/unban)"),
       frEn("Statistiques d'activité (commande /stats, qui ne montre à chacun que sa propre activité ; tableau de bord du bot)",
         "Activity statistics (/stats command, which shows each person only their own activity; the bot's dashboard)"),
-      frEn("Limitation des abus : délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, plafond des rappels récurrents, limite des lignes de journal d'un refus",
-        "Abuse prevention: delay between two /scrim and /recrute searches, quota on the staff's sends in the bot's name, cap on recurring reminders, limit on the log lines of a refusal"),
+      frEn("Limitation des abus : délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, quota des codes envoyés à un même compte Discord, plafond des rappels récurrents, limite des lignes de journal d'un refus",
+        "Abuse prevention: delay between two /scrim and /recrute searches, quota on the staff's sends in the bot's name, quota on the codes sent to a single Discord account, cap on recurring reminders, limit on the log lines of a refusal"),
       frEn("Confirmation des adhésions à l'association et rappels programmés sur ses serveurs",
         "Confirming memberships of the association and scheduled reminders on its servers"),
       frEn("Remise des messages du site : codes (rédigés par le bot dans la langue du compte que le site lui transmet), dates butoirs de planification et leurs rappels, horaires et rappels de match, avis de retrait d'un match (« Match retiré »), check-in d'un match en autogestion envoyé à ceux qui gèrent ses engagées (ou au joueur d'une entrée individuelle), annonce d'un nouveau match aux membres de ses deux équipes (ou au joueur d'une entrée individuelle), avis envoyé à la prod d'un match dont la place lui est donnée ou retirée et avis envoyé à un caster dont l'inscription est retirée par un autre que lui (ces messages de match aux seuls tags Discord certifiés), avis du planning des casts et arbitres (T20 : nouveaux créneaux, affectations, désistements, statut de caster autonome, place à pourvoir), messages du staff d'un tournoi à ses participants (signés « le staff du tournoi »), avis de modération (signalement désignant la personne, logo masqué, retiré, supprimé ou rétabli, avatar masqué, retiré ou rétabli, suspension du compte et sa levée), demandes d'adhésion à une équipe, invitations d'équipe, reprises d'équipe proposées, propriétés d'équipe transférées, alertes d'annonces GETI (T22, aux seuls tags Discord certifiés) et informations sur les données en message privé, sans conservation par le bot ; alertes d'arbitrage, signalements et journal d'activité du site (sans pseudo de joueur) publiés au salon de journal privé du staff, alertes d'arbitrage aussi envoyées aux membres du rôle d'arbitrage de chaque serveur qui en a défini un ; annonce des matchs diffusés publiée dans le salon #live du serveur de l'association, en un message par soirée modifié à chaque début et fin de match, avec une mention @everyone pour la chaîne officielle ou du seul rôle StreamViewer pour toute autre chaîne (noms d'équipe ou, en tournoi individuel, pseudo public BlueGenji des joueurs — traitement T16)",
@@ -1029,8 +1038,8 @@ const ACTIVITIES = registerActivities({
       frEn("Salons vocaux d'équipe des matchs, dans les tournois qui en ont l'option : création au nom de l'équipe et suppression ; pour savoir si un salon est vide, présence vocale des membres du serveur de l'association tenue en mémoire seulement (traitement T18, qui en donne les données et les durées)",
         "Team voice channels for matches, in tournaments with that option: creation named after the team and deletion; to know whether a channel is empty, voice presence of the members of the association's server held in memory only (processing activity T18, which gives its data and periods)"),
     ],
-    legalBasis: frEn("Intérêt légitime (faire fonctionner, modérer et mesurer le relais entre serveurs partenaires) ; les messages du site relèvent de la base de leur traitement d'origine ; les salons vocaux d'équipe relèvent de T18 ; la lecture des annonces de recrutement Overwatch transmises au site relève de T21 (intérêt légitime) ; la limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, plafond des rappels, limite des lignes de journal d'un refus) relève de l'intérêt légitime (sécurité du service, prévention des envois abusifs au nom du bot)",
-      "Legitimate interest (operating, moderating and measuring the relay between partner servers); the site's messages fall under the basis of their original processing; team voice channels fall under T18; reading the Overwatch recruitment posts passed to the site falls under T21 (legitimate interest); abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the bot's name, reminder cap, limit on the log lines of a refusal) falls under legitimate interest (security of the service, preventing abusive sends in the bot's name)"),
+    legalBasis: frEn("Intérêt légitime (faire fonctionner, modérer et mesurer le relais entre serveurs partenaires) ; les messages du site relèvent de la base de leur traitement d'origine ; les salons vocaux d'équipe relèvent de T18 ; la lecture des annonces de recrutement Overwatch transmises au site relève de T21 (intérêt légitime) ; la limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, quota des codes envoyés à un même compte Discord, plafond des rappels, limite des lignes de journal d'un refus) relève de l'intérêt légitime (sécurité du service, prévention des envois abusifs au nom du bot)",
+      "Legitimate interest (operating, moderating and measuring the relay between partner servers); the site's messages fall under the basis of their original processing; team voice channels fall under T18; reading the Overwatch recruitment posts passed to the site falls under T21 (legitimate interest); abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the bot's name, quota on the codes sent to a single Discord account, reminder cap, limit on the log lines of a refusal) falls under legitimate interest (security of the service, preventing abusive sends in the bot's name)"),
     dataSubjects: [
       frEn("Utilisateurs Discord des serveurs où le bot est installé",
         "Discord users of the servers where the bot is installed"),
@@ -1056,6 +1065,8 @@ const ACTIVITIES = registerActivities({
         "Memberships and scheduled reminders: identifier of the member or role targeted and of the author, message, date of the next sending (for a membership: its expiry date, hence membership status), frequency; membership certificate delivered by direct message without being kept; author and interval of the reminders also read again to limit each author to 5 recurring reminders (whatever their text and target), across all servers"),
       frEn("Quota des envois du staff (/adhesion-perimee, même avec son texte par défaut, tout envoi de /get-adhesion à un membre ou à un rôle, /adhesion-valide avec un texte personnalisé ou une pièce jointe, /contact-admin-server, /broadcast ; un envoi à un rôle, aux administrateurs d'un serveur ou à tous les salons partenaires compte pour un) : identifiant Discord de l'auteur et heure de ses envois et essais d'envoi, en mémoire seulement",
         "Staff sending quota (/adhesion-perimee, even with its default text, any /get-adhesion send to a member or role, /adhesion-valide with a custom text or an attached file, /contact-admin-server, /broadcast; a send to a role, to a server's admins or to every partner channel counts as one): the author's Discord ID and the time of their sends and send attempts, in memory only"),
+      frEn(`Quota des codes (au plus ${BOT_LOGIN_CODES_PER_RECIPIENT} par quart d'heure vers un même compte Discord) : identifiant Discord de qui reçoit un code et heure de chaque envoi, en mémoire seulement`,
+        `Code quota (at most ${BOT_LOGIN_CODES_PER_RECIPIENT} per quarter of an hour to a single Discord account): the Discord ID of whoever receives a code and the time of each send, in memory only`),
       frEn("Messages du site : identifiant ou pseudo Discord du destinataire, son pseudo BlueGenji (repris dans le bilan de remise rendu au site), le texte du message et, pour le seul code envoyé en message privé (connexion, certification ou changement du tag), la langue du compte du site rattaché à ce compte Discord (dans laquelle le bot rédige le code), transmis par le site et remis sans être enregistrés par le bot ; l'annonce #live, elle, reste publiée dans le salon (traitement T16)",
         "Site messages: the recipient's Discord ID or username, their BlueGenji username (returned in the delivery report sent back to the site), the message text and, for the code sent by direct message only (login, certification or change of the tag), the language of the site account linked to that Discord account (in which the bot writes the code), sent by the site and delivered without being stored by the bot; the #live announcement, however, stays posted in the channel (processing activity T16)"),
       frEn("Annonces de recrutement Overwatch des salons d'annonces du serveur de l'association : contenu et encarts du message, pseudo et identifiant Discord de son auteur, identifiants du message et du salon, dates — transmis au site (T21), tenus en mémoire seulement (lecture de l'historique, file d'envoi, cache de messages de Discord), jamais enregistrés par le bot",
@@ -1089,6 +1100,8 @@ const ACTIVITIES = registerActivities({
         "Member profile: in memory only, lost when the bot stops"),
       frEn("Quota des envois du staff : en mémoire seulement, jusqu'à une heure après le dernier envoi ou essai d'envoi de l'auteur, oublié au redémarrage du bot ; identifiant d'un compte refusé (limite des lignes du journal) : en mémoire seulement, une minute",
         "Staff sending quota: in memory only, until one hour after the author's last send or send attempt, forgotten when the bot restarts; ID of a refused account (limit on log lines): in memory only, one minute"),
+      frEn("Quota des codes : en mémoire seulement, jusqu'à quinze minutes après le dernier envoi au même compte Discord, oublié au redémarrage du bot",
+        "Code quota: in memory only, until fifteen minutes after the last send to the same Discord account, forgotten when the bot restarts"),
       frEn("Annonces de recrutement transmises au site (T21) : rien n'est enregistré par le bot ; un rattrapage (la lecture de l'historique des salons) les tient en mémoire le temps de ce rattrapage, avec l'identifiant des messages modifiés ou supprimés pendant ce temps et, pour chaque auteur lu, s'il est exclu du relais, sa file d'envoi le temps de les remettre au site, et le cache de messages de Discord garde jusqu'à 200 messages de chaque salon (les derniers reçus, ou relus un à un après la modification d'un message qu'il n'avait plus) (un redémarrage efface la file et le cache)",
         "Recruitment posts passed to the site (T21): nothing is recorded by the bot; a catch-up (the reading of the channels' history) holds them in memory for its duration, with the identifier of the messages edited or deleted meanwhile and, for each author read, whether they are excluded from the relay, its sending queue until they reach the site, and Discord's message cache keeps up to 200 messages of each channel (the latest received, or fetched again one by one after an edit of a message it no longer held) (a restart erases the queue and the cache)"),
       frEn("Commande /message-tournoi : rien n'est enregistré par le bot ; le panneau d'aperçu, visible de l'auteur seul, se ferme au plus tard dix minutes après la commande (cinq pour choisir, puis le temps de l'envoi)",
@@ -1356,8 +1369,8 @@ const ACTIVITIES = registerActivities({
         "Requests to join a team they manage, reports and moderation decisions concerning them, changes to the data policy"),
       frEn("Invitation d'une équipe, reprise d'une équipe fantôme proposée par le staff, propriété de son équipe qui lui est transférée (nom de l'équipe seul, avec les mêmes plafonds que le message privé, T03)",
         "A team's invitation, takeover of a ghost team offered by the staff, ownership of their team transferred to them (team name only, with the same caps as the direct message, T03)"),
-      frEn("Alertes d'arbitrage, litiges tranchés, résultats corrigés, abandons imposés à l'adversaire ou validations automatiques suspendues par un membre du staff qui joue le match, matchs planifiés, programme d'arbitrage et alertes de modération pour le staff qui détient ces rôles",
-        "Referee alerts, disputes settled, results corrected, opponents' withdrawals imposed or automatic confirmations paused by a staff member who plays in the match, scheduled matches, refereeing schedule and moderation alerts for the staff holding these roles"),
+      frEn("Alertes d'arbitrage, litiges tranchés, résultats corrigés, abandons imposés à l'adversaire ou validations automatiques suspendues par un membre du staff qui joue le match, matchs planifiés, programme d'arbitrage et alertes de modération pour le staff qui détient ces rôles ; alertes de volume des codes de connexion Discord (un nombre de comptes, aucun nom) pour l'équipe technique",
+        "Referee alerts, disputes settled, results corrected, opponents' withdrawals imposed or automatic confirmations paused by a staff member who plays in the match, scheduled matches, refereeing schedule and moderation alerts for the staff holding these roles; Discord login code volume alerts (a number of accounts, no name) for the technical team"),
       frEn("Retrait de son inscription de caster sur un match (par le staff ou d'office), avec le motif, pour le caster qui détient encore la permission de diffusion",
         "Removal of their caster registration for a match (by the staff or automatically), with the reason, for the caster who still holds the streaming permission"),
       frEn("Place de prod d'un match donnée ou retirée par un autre qu'elle (par le staff ou d'office), avec le motif, pour la prod qui détient encore la permission de prod",
@@ -1651,15 +1664,15 @@ const ACTIVITIES = registerActivities({
     dataCategories: [
       frEn(`${WEB_ACCESS_LOG_FIELDS.charAt(0).toUpperCase()}${WEB_ACCESS_LOG_FIELDS.slice(1)} (format de journal par défaut de nginx)`,
         `${WEB_ACCESS_LOG_FIELDS_EN.charAt(0).toUpperCase()}${WEB_ACCESS_LOG_FIELDS_EN.slice(1)} (nginx's default log format)`),
-      frEn("Adresse IP de qui appelle ces routes, en mémoire seulement, pour ces plafonds, à part du journal ci-dessus (ni en base ni dans un journal du site) ; pour l'envoi des statistiques de fréquentation détaillées (T19), aussi ses réseaux IPv6 /64 et /48 et un condensé court de son navigateur",
-        "IP address of whoever calls these routes, in memory only, for these caps, separate from the log above (neither in the database nor in a log of the site); for the submission of the detailed audience statistics (T19), also its IPv6 /64 and /48 networks and a short digest of their browser"),
+      frEn("Adresse IP de qui appelle ces routes, en mémoire seulement, pour ces plafonds, à part du journal ci-dessus (ni en base ni dans un journal du site) ; pour l'envoi des statistiques de fréquentation détaillées (T19), aussi ses réseaux IPv6 /64 et /48 et un condensé court de son navigateur ; pour la demande de code de connexion Discord, aussi son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site), pour la part de demandes de chaque réseau (T02)",
+        "IP address of whoever calls these routes, in memory only, for these caps, separate from the log above (neither in the database nor in a log of the site); for the submission of the detailed audience statistics (T19), also its IPv6 /64 and /48 networks and a short digest of their browser; for the Discord login code request, also its network (the IPv4 address, or the /56 prefix in IPv6) and, for each request sent, a digest of the Discord tag or ID requested and of the challenge token returned (HMAC-SHA-256 under a key drawn when the site starts), for each network's share of requests (T02)"),
     ],
     sensitiveData: frEn("Aucune", "None"),
     retention: [
       frEn(`${WEB_ACCESS_LOG_RETENTION_DAYS} jours au plus, par rotation automatique, puis suppression`,
         `${WEB_ACCESS_LOG_RETENTION_DAYS} days at most, by automatic rotation, then deletion`),
-      frEn("Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout",
-        "IP address of the in-memory caps (and, for T19, IPv6 networks and browser digest): two minutes at most after its last request; thirty-one minutes for a report without an account, sixteen for a Discord login code; for the bot page's live feed, also as long as the stream stays open; a restart of the site erases everything"),
+      frEn(`Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord (et, pour la part de demandes de code de chaque réseau, ${LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout`,
+        `IP address of the in-memory caps (and, for T19, IPv6 networks and browser digest): two minutes at most after its last request; thirty-one minutes for a report without an account, sixteen for a Discord login code (and, for each network's share of code requests, ${LOGIN_CODE_TARGET_WINDOW_HOURS} hours at most after the first request); for the bot page's live feed, also as long as the stream stays open; a restart of the site erases everything`),
     ],
     recipients: [
       frEn("Responsable technique de l'association, qui est aussi l'hébergeur du site",

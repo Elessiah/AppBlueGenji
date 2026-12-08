@@ -1,11 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { DISCORD_CODE_INPUT_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { createPortal } from "react-dom";
 import { useBackdropDismiss } from "@/lib/shared/hooks/useBackdropDismiss";
 import { useDialogBehavior } from "@/lib/shared/hooks/useDialogBehavior";
 import { CyberButton } from "@/components/cyber/CyberButton";
-import { useToast } from "@/components/ui/toast";
+import { LONG_TOAST_DURATION_MS, useToast } from "@/components/ui/toast";
 import { FieldErrorText } from "@/components/ui/field-error-text";
 import { DISCORD_VERIFICATION_FIELD_ERRORS } from "@/lib/shared/field-errors";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
@@ -44,7 +45,7 @@ export function DiscordBotHandleDialog({
   onClose: () => void;
   onUpdated: (tag: string) => void;
 }>) {
-  const { showError, showSuccess } = useToast();
+  const { showError, showInfo, showSuccess } = useToast();
   const text = useProfileText();
   const { t } = text;
   const [mounted, setMounted] = useState(false);
@@ -86,14 +87,16 @@ export function DiscordBotHandleDialog({
         error?: string;
         challenge?: string;
         expiresAt?: string;
+        deliveryUncertain?: boolean;
       };
       if (!response.ok) throw new Error(payload.error ?? "");
       setChallenge(payload.challenge ?? "");
-      showSuccess(
-        t("botHandle.codeSent", {
-          time: formatExpiryTime(payload.expiresAt, text.locale),
-        }),
-      );
+      // Envoi expiré côté site : le code a pu partir, le champ reste ouvert.
+      const sentText = t(payload.deliveryUncertain ? "botHandle.codeMaybeSent" : "botHandle.codeSent", {
+        time: formatExpiryTime(payload.expiresAt, text.locale),
+      });
+      if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });
+      else showSuccess(sentText);
     } catch (e) {
       refuse(e);
     } finally {
@@ -304,9 +307,11 @@ export function DiscordBotHandleDialog({
                   setCode(e.target.value);
                   fieldErrors.clear("code");
                 }}
-                inputMode="numeric"
                 autoComplete="one-time-code"
-                pattern="\d{6}"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={DISCORD_CODE_INPUT_MAX_LENGTH}
                 placeholder={t("botHandle.codePlaceholder")}
                 required
                 {...fieldErrors.aria("code", "discord-bot-code-help")}

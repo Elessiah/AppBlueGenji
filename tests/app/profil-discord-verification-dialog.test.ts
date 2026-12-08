@@ -77,3 +77,30 @@ describe("ce que le dialogue ne promet plus", () => {
     expect(dialog).not.toContain("la certification est immédiate");
   });
 });
+
+/**
+ * Envoi expiré côté site : le défi est gardé et rendu avec `deliveryUncertain`.
+ * Les deux dialogues ouvrent quand même le champ du code et disent « peut-être
+ * envoyé » (notification neutre), jamais « envoyé ».
+ */
+describe("envoi du code expiré côté site", () => {
+  const handleDialog = readFileSync(
+    join(process.cwd(), "app/(secured)/profil/DiscordBotHandleDialog.tsx"),
+    "utf8",
+  );
+  const enProfile = JSON.parse(readFileSync(join(process.cwd(), "messages/en/profile.json"), "utf8")) as typeof frProfile;
+
+  it("dialog_deliveryUncertain_showsMaybeSentAsInfo", () => {
+    expect(dialog).toContain('payload.deliveryUncertain ? "verify.codeMaybeSent" : "verify.codeSent"');
+    expect(dialog).toContain("if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });");
+    expect(handleDialog).toContain('payload.deliveryUncertain ? "botHandle.codeMaybeSent" : "botHandle.codeSent"');
+    expect(handleDialog).toContain("if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });");
+  });
+
+  it("messages_codeMaybeSent_presentInFrAndEnWithTime", () => {
+    for (const messages of [frProfile, enProfile]) {
+      expect(messages.verify.codeMaybeSent).toContain("{time}");
+      expect(messages.botHandle.codeMaybeSent).toContain("{time}");
+    }
+  });
+});

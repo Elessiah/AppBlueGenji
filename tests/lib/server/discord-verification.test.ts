@@ -23,7 +23,7 @@ import {
   startDiscordVerification,
 } from "@/lib/server/discord-verification";
 import { getDatabase } from "@/lib/server/database";
-import { resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
+import { BotDeliveryUnknownError, resolveDiscordUser, sendDiscordLoginCode } from "@/lib/server/bot-integration";
 import { accountLocaleForDiscordId } from "@/lib/server/users/account-locale";
 import {
   consumeDiscordLoginChallenge,
@@ -148,6 +148,7 @@ beforeEach(() => {
   createChallengeMock.mockResolvedValue({
     challengeId: 77,
     challengeToken: "t".repeat(32),
+    siteLoginAccountsToday: 0,
     code: "123456",
     expiresAt: new Date("2026-09-20T12:10:00Z"),
   });
@@ -267,6 +268,7 @@ describe("startDiscordVerification — le compte Google", () => {
       expiresAt: "2026-09-20T12:10:00.000Z",
     });
     expect(result).not.toHaveProperty("discordId");
+    expect(result).not.toHaveProperty("deliveryUncertain");
     expect(createChallengeMock).toHaveBeenCalledWith("900000000000000002", "keryan", "handle", "7:certify");
     // Tag pas encore prouvé : jamais la langue du demandeur (compte 7, "en"),
     // celle du compte qui porte déjà ce Discord — ici aucun, donc bilingue.
@@ -285,6 +287,24 @@ describe("startDiscordVerification — le compte Google", () => {
 
     await expect(startDiscordVerification(7, "keryan")).rejects.toThrow("DISCORD_DM_FAILED");
     expect(discardMock).toHaveBeenCalledWith(77);
+  });
+
+  it("startDiscordVerification_sendTimesOut_keepsChallengeAndFlagsDeliveryUncertain", async () => {
+    // Le bot a pu écrire le message privé puis répondre trop tard : effacer le
+    // défi ferait refuser le code reçu. Il reste, son jeton est rendu.
+    fakeDb({ ...GOOGLE_ACCOUNT });
+    resolveMock.mockResolvedValue("900000000000000002");
+    sendMock.mockRejectedValue(new BotDeliveryUnknownError());
+
+    const result = await startDiscordVerification(7, "keryan");
+
+    expect(result).toEqual({
+      status: "CODE_SENT",
+      challenge: CHALLENGE,
+      expiresAt: "2026-09-20T12:10:00.000Z",
+      deliveryUncertain: true,
+    });
+    expect(discardMock).not.toHaveBeenCalled();
   });
 
   /**
@@ -507,7 +527,7 @@ describe("startDiscordVerification — le garde d'avant-envoi", () => {
     const order: string[] = [];
     createChallengeMock.mockImplementation(async () => {
       order.push("défi");
-      return { challengeId: 77, challengeToken: "t".repeat(32), code: "123456", expiresAt: new Date() };
+      return { challengeId: 77, challengeToken: "t".repeat(32), code: "123456", expiresAt: new Date(), siteLoginAccountsToday: 0 };
     });
     sendMock.mockImplementation(async () => {
       order.push("envoi");

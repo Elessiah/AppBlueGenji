@@ -19,7 +19,7 @@ const DEFAULT_BOT_INTERNAL_HOST = "127.0.0.1";
 const DEFAULT_BOT_INTERNAL_PORT = "4400";
 
 const BOT_FETCH_TIMEOUT_MS = 1500; // degradation gracieuse : 1.5 s max
-const BOT_LOGIN_FETCH_TIMEOUT_MS = 3000; // login = action utilisateur, on tolère un peu moins
+export const BOT_LOGIN_FETCH_TIMEOUT_MS = 3000; // login = action utilisateur, on tolère un peu moins
 // Une distribution de messages privés enchaîne un appel Discord par
 // destinataire : la fenêtre des lectures (1,5 s) la couperait en plein envoi.
 const BOT_NOTIFY_FETCH_TIMEOUT_MS = 15_000;
@@ -221,6 +221,15 @@ export async function fetchBotStats(): Promise<BotStats> {
 }
 
 /**
+ * Vrai pour un identifiant Discord numérique (5 à 32 chiffres, espaces autour
+ * ignorés) : {@link resolveDiscordUser} le rend tel quel, **sans** recherche
+ * auprès du bot. Ne dépend que de la saisie, jamais d'un compte.
+ */
+export function isDiscordIdHandle(handle: string): boolean {
+  return /^\d{5,32}$/.test(handle.trim());
+}
+
+/**
  * Résout un identifiant Discord fourni par l'utilisateur en Discord ID numérique.
  * - Un ID numérique (5–32 chiffres) est renvoyé tel quel, sans solliciter le bot (option de repli).
  * - Un tag (`pseudo` ou legacy `pseudo#1234`) est résolu par le bot s'il partage un serveur
@@ -234,7 +243,7 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
   const trimmed = handle.trim();
 
   // Repli : ID numérique direct, sans balayer les serveurs du bot.
-  if (/^\d{5,32}$/.test(trimmed)) {
+  if (isDiscordIdHandle(trimmed)) {
     return trimmed;
   }
 
@@ -253,7 +262,14 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
       signal: AbortSignal.timeout(BOT_LOGIN_FETCH_TIMEOUT_MS),
     });
   } catch (error) {
-    throw new Error(resolveFailureCode(error));
+    // Connexion refusée ou coupée : bot arrêté, le contrôle « prêt » gardé est
+    // oublié — pour tout tag, la panne étant la même pour tous. Un délai dépassé
+    // côté site, lui, ne l'oublie pas : un bot lent tarde surtout sur un tag
+    // absent (balayage complet), et l'oubli trahirait ce tag par la durée (ou
+    // le refus) de la demande suivante.
+    const code = resolveFailureCode(error);
+    if (code === "BOT_INTERNAL_UNREACHABLE") resetBotReadyCache();
+    throw new Error(code);
   }
 
   if (response.ok) {
@@ -277,7 +293,128 @@ export async function resolveDiscordUser(handle: string): Promise<string> {
     throw new Error("BOT_RESOLVE_TIMEOUT");
   }
 
-  throw new Error(await safeReadError(response));
+  const upstream = await safeReadError(response);
+  // Quota de recherches du bot atteint (`BOT_RESOLVE_BUSY`, 503) : pour le
+  // joueur, la même issue qu'une recherche expirée — le bot est surchargé,
+  // le tag n'est pas dit introuvable.
+  if (upstream === "BOT_RESOLVE_BUSY") throw new Error("BOT_RESOLVE_TIMEOUT");
+  throw new Error(upstream);
+}
+
+/**
+ * Vérifie, **avant** de répondre à une demande de code de connexion, que le bot
+ * peut envoyer un message privé : joignable (`GET /internal/health`), et
+ * connecté à Discord.
+ *
+ * La demande de code répond pareil pour tout tag (D117) et ne résout le tag
+ * qu'après la réponse : sans ce contrôle, un bot arrêté laisserait dire « code
+ * envoyé » à un joueur qui ne recevra rien. Le contrôle ne dépend d'aucun
+ * compte — son échec se dit tel quel, il ne renseigne sur personne.
+ *
+ * Seul `checks.discord` compte : la latence ou la base du bot, que la route
+ * juge aussi, n'empêchent pas un message privé de partir (`?scope=discord`
+ * épargne au bot la lecture de sa base à chaque demande).
+ *
+ * @param now Instant de l'horloge monotone (`performance.now()`, tests).
+ * @throws BOT_INTERNAL_UNREACHABLE quand le bot ne répond pas dans le délai des
+ *   lectures, ou que son client Discord n'est pas prêt.
+ * @throws BOT_INTERNAL_UNAUTHORIZED quand le bot refuse le jeton interne.
+ */
+export async function assertBotReadyForLoginCode(now: number = performance.now()): Promise<void> {
+  // Un bot vu prêt l'est pour les quelques secondes qui suivent : une rafale de
+  // demandes ne fait pas autant de sondes (le bot de la Raspberry répond en
+  // dizaines de ms, sa file ne doit pas grossir de nos contrôles). Les appels
+  // simultanés partagent la même sonde ; un échec n'est **jamais** gardé.
+  // Horloge monotone (`performance.now()`) : un recul de l'horloge murale ne
+  // prolonge pas un « prêt » vu avant.
+  if (readyUntil > now) return;
+  await awaitReadyProbe();
+}
+
+/**
+ * Attend la sonde en cours (ou en lance une). Un oubli survenu pendant la
+ * sonde (`resetBotReadyCache` : un envoi a trouvé le bot injoignable) rend
+ * caduc son succès : qui l'attendait **resonde une fois** au lieu de lire
+ * « prêt » — et non un refus d'office, qu'une connexion coupée pour un seul
+ * membre (socket réutilisée fermée par le bot) infligerait aux demandes
+ * voisines, quel que soit leur tag. Un second oubli pendant la nouvelle sonde
+ * refuse (`BOT_INTERNAL_UNREACHABLE`).
+ */
+async function awaitReadyProbe(retried = false): Promise<void> {
+  const joinedGeneration = readyGeneration;
+  if (!inflightHealthCheck) {
+    // Une sonde partie avant un `resetBotReadyCache` ne remet pas le bot
+    // « prêt » et n'efface pas la sonde qui l'a remplacée.
+    const generation = readyGeneration;
+    const probe: Promise<void> = probeBotReadyForLoginCode().then(
+      () => {
+        if (generation === readyGeneration) readyUntil = performance.now() + BOT_READY_CACHE_MS;
+      },
+    ).finally(() => {
+      if (inflightHealthCheck === probe) inflightHealthCheck = null;
+    });
+    inflightHealthCheck = probe;
+  }
+  await inflightHealthCheck;
+  if (joinedGeneration === readyGeneration) return;
+  if (retried) throw new Error("BOT_INTERNAL_UNREACHABLE");
+  await awaitReadyProbe(true);
+}
+
+/** Durée pendant laquelle un bot vu prêt n'est pas resondé. */
+const BOT_READY_CACHE_MS = 5000;
+let readyUntil = 0;
+let inflightHealthCheck: Promise<void> | null = null;
+/** Avancée à chaque oubli : une sonde d'une génération passée ne compte plus. */
+let readyGeneration = 0;
+
+/**
+ * Oublie le dernier contrôle réussi, et rend caduque toute sonde en cours :
+ * appelé quand un envoi ou une recherche montre le bot injoignable ou figé,
+ * pour que la demande suivante le resonde au lieu de dire « envoyé ».
+ */
+export function resetBotReadyCache(): void {
+  readyGeneration += 1;
+  readyUntil = 0;
+  inflightHealthCheck = null;
+}
+
+async function probeBotReadyForLoginCode(): Promise<void> {
+  let response: Response;
+  try {
+    // `scope=discord` : le client seul, sans la sonde SQLite du bot — une base
+    // occupée (sauvegarde) ne ferme pas la connexion par code. Un bot plus
+    // ancien ignore le paramètre et rend la santé complète : même lecture.
+    response = await fetch(`${resolveBotInternalUrl()}/internal/health?scope=discord`, {
+      headers: getInternalHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(BOT_FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    throw new Error("BOT_INTERNAL_UNREACHABLE");
+  }
+  if (response.status === 401) throw new Error("BOT_INTERNAL_UNAUTHORIZED");
+  const payload = (await response.json().catch(() => null)) as { checks?: { discord?: unknown } } | null;
+  if (payload?.checks?.discord !== "ok") throw new Error("BOT_INTERNAL_UNREACHABLE");
+}
+
+/**
+ * L'envoi d'un code a **expiré** côté site, ou sa connexion a été coupée en
+ * route : le bot a pu écrire le message privé et répondre trop tard (ou
+ * tomber avant de répondre). Le code d'erreur reste
+ * `BOT_INTERNAL_UNREACHABLE` (les routes le traduisent comme avant) ; la classe
+ * dit seulement à l'appelant de **ne pas** effacer le défi — le joueur tient
+ * peut-être un code juste.
+ */
+export class BotDeliveryUnknownError extends Error {
+  /**
+   * @param timedOut `true` quand le site a cessé d'attendre (bot vivant mais
+   *   lent) ; `false` pour une connexion coupée en route (bot tombé).
+   */
+  constructor(readonly timedOut = false) {
+    super("BOT_INTERNAL_UNREACHABLE");
+    this.name = "BotDeliveryUnknownError";
+  }
 }
 
 /**
@@ -309,7 +446,13 @@ export async function sendDiscordLoginCode(
       cache: "no-store",
       signal: AbortSignal.timeout(BOT_LOGIN_FETCH_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    // Délai dépassé, ou connexion coupée en route (bot redémarré pendant
+    // l'envoi : `ECONNRESET`, socket fermée) : la requête est partie, le
+    // message privé peut-être aussi. Refus de connexion, hôte inconnu : rien
+    // n'est parti (`failedBeforeSending`).
+    if (isTimeoutError(error)) throw new BotDeliveryUnknownError(true);
+    if (!failedBeforeSending(error)) throw new BotDeliveryUnknownError(false);
     throw new Error("BOT_INTERNAL_UNREACHABLE");
   }
 
@@ -322,6 +465,13 @@ export async function sendDiscordLoginCode(
   const upstreamError = await safeReadError(response);
   if (upstreamError === "DISCORD_DM_FAILED") {
     throw new Error("DISCORD_DM_FAILED");
+  }
+  // Le message était parti vers Discord quand l'envoi a échoué sans refus net
+  // (délai, `5xx` réessayé par discord.js) : il a pu arriver. Comme un envoi
+  // expiré côté site, le défi reste — effacé, il ferait refuser le code reçu.
+  // Bot vivant : rien n'est oublié du contrôle « prêt » (`timedOut`).
+  if (upstreamError === "DISCORD_DM_UNCERTAIN") {
+    throw new BotDeliveryUnknownError(true);
   }
 
   throw new Error(upstreamError);

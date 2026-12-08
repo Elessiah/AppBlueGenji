@@ -314,7 +314,7 @@
   "verification": {
     "errors": {
       "INVALID_DISCORD_HANDLE": "Enter a Discord tag (a username, not a numeric ID): that's what will be verified.",
-      "INVALID_CODE": "The code must have 6 digits.",
+      "INVALID_CODE": "The code has 8 characters, letters and digits.",
       "CODE_INVALID_OR_EXPIRED": "Invalid or expired code. Start the verification again.",
       "INVALID_CHALLENGE": "Code request not found. Start the verification again.",
       "DISCORD_ID_MISMATCH": "This tag belongs to a different Discord account than the one linked to your BlueGenji account. Correct the tag, or contact the organizers.",
@@ -326,6 +326,7 @@
       "DISCORD_USER_NOT_FOUND": "Tag not found: the bot must share a server with you. Join the BlueGenji server, then try again.",
       "DISCORD_DM_FAILED": "Couldn't send you the code by direct message: open your DMs on a server you share with the bot (the BlueGenji server, for example), then try again.",
       "BOT_INTERNAL_UNREACHABLE": "Verification unavailable for now (bot unreachable). Try again later.",
+      "DISCORD_CODES_UNAVAILABLE": "Verification by code is unavailable for now. Try again later.",
       "BOT_INTERNAL_UNAUTHORIZED": "Verification unavailable (internal configuration). Report it to the organizers.",
       "BOT_RESOLVE_TIMEOUT": "The bot's search for your tag didn't finish in time: the tag may not be on any of its servers, or the bot is overloaded. Check your tag and join the BlueGenji server, then try again.",
       "TOO_MANY_CODE_REQUESTS": "Too many codes requested for this Discord account. Wait about fifteen minutes.",
@@ -344,6 +345,7 @@
       "DISCORD_ID_MISMATCH": "This username belongs to a different Discord account than the one linked to your BlueGenji account. Check the username: one Discord account isn't swapped for another.",
       "DISCORD_ALREADY_LINKED": "This Discord account is already linked to another account on the site. Contact the organizers if it really is yours.",
       "BOT_INTERNAL_UNREACHABLE": "Update unavailable for now (bot unreachable). Try again later.",
+      "DISCORD_CODES_UNAVAILABLE": "Update by code is unavailable for now. Try again later.",
       "BOT_INTERNAL_UNAUTHORIZED": "Update unavailable (internal configuration). Report it to the organizers.",
       "UNAUTHORIZED": "Log in again to update your username."
     },
@@ -478,9 +480,9 @@
     "tag": "Discord tag",
     "newTab": "(new tab)",
     "tagPlaceholder": "your_username",
-    "tagHelp": "The bot must share a server with you to find your account: <join>join the BlueGenji server</join> before verifying. You'll receive a six-digit code by direct message.",
+    "tagHelp": "The bot must share a server with you to find your account: <join>join the BlueGenji server</join> before verifying. You'll receive an 8-character code by direct message.",
     "code": "Code received by direct message",
-    "codePlaceholder": "123456",
+    "codePlaceholder": "7K3QX9MD",
     "codeHelp": "Five attempts, then the code is burned — request a new one if you make a mistake.",
     "cancel": "Cancel",
     "certifyThis": "Verify this tag",
@@ -491,13 +493,14 @@
     "certifyMine": "Verify my tag",
     "certified": "Discord tag verified.",
     "codeSent": "Code sent by Discord direct message (expires at {time}).",
+    "codeMaybeSent": "The bot answered late: the code may have been sent by Discord direct message (expires at {time}). Nothing received? Request a new code.",
     "bodyLabel": "Discord tag verification"
   },
   "botHandle": {
     "eyebrow": "DISCORD BOT · DIRECT-MESSAGE CODE",
     "titleLink": "Link Discord by code",
     "titleUpdate": "Update my Discord username",
-    "intro": "Enter your Discord username: the BlueGenji bot sends you a six-digit code by direct message, and the code proves this username is yours.",
+    "intro": "Enter your Discord username: the BlueGenji bot sends you an 8-character code by direct message, and the code proves this username is yours.",
     "introUpdate": "Only the username of the Discord account already linked is accepted.",
     "introOutro": "A username that changes loses its verification: you can restore it in one click with “Verify my tag”.",
     "matchDms": "Without verification, the bot sends you no match direct messages.",
@@ -505,7 +508,7 @@
     "handlePlaceholder": "your_username",
     "handleHelp": "The bot must share a server with you: <join>join the BlueGenji server</join> if you haven't already.",
     "code": "Code received by direct message",
-    "codePlaceholder": "123456",
+    "codePlaceholder": "7K3QX9MD",
     "codeHelp": "Five attempts, then the code is burned — request a new one if you make a mistake.",
     "cancel": "Cancel",
     "sending": "Sending…",
@@ -517,6 +520,7 @@
     "certifyForDms": "Verify your tag (Discord section): without verification, no match direct message reaches you.",
     "updated": "Discord username updated.",
     "codeSent": "Code sent by Discord direct message (expires at {time}).",
+    "codeMaybeSent": "The bot answered late: the code may have been sent by Discord direct message (expires at {time}). Nothing received? Request a new code.",
     "bodyLabel": "Discord username for the bot"
   },
   "audience": {

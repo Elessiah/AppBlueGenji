@@ -3,37 +3,9 @@
  * transverse — leur câblage et leurs textes, lus dans les sources.
  */
 import { describe, expect, it } from "@jest/globals";
-import { refusalNeedsServerInvite } from "@/app/connexion/_lib/login-errors";
-import frLogin from "@/messages/fr/login.json";
-import enLogin from "@/messages/en/login.json";
 import frReports from "@/messages/fr/reports.json";
 import enReports from "@/messages/en/reports.json";
 import { readSource } from "../helpers/read-source";
-
-describe("refusalNeedsServerInvite", () => {
-  it.each(["DISCORD_USER_NOT_FOUND", "DISCORD_DM_FAILED"])("%s affiche le lien d'invitation", (code) => {
-    expect(refusalNeedsServerInvite(code)).toBe(true);
-  });
-
-  it.each(["INVALID_CODE", "TOO_MANY_CODE_REQUESTS", "", null, undefined])("%p ne l'affiche pas", (code) => {
-    expect(refusalNeedsServerInvite(code)).toBe(false);
-  });
-
-  it("la phrase existe en français et en anglais, avec son lien", () => {
-    expect(frLogin.page.inviteAfterRefusal).toContain("<join>");
-    expect(enLogin.page.inviteAfterRefusal).toContain("<join>");
-    expect(readSource("app/connexion/_components/LoginForm.tsx")).toContain("inviteAfterRefusal &&");
-  });
-
-  it("le paragraphe s'annonce (région status montée d'avance) et le champ le cite", () => {
-    const form = readSource("app/connexion/_components/LoginForm.tsx");
-    const region = form.indexOf('role="status">');
-    expect(region).toBeGreaterThan(-1);
-    expect(form.indexOf("{inviteAfterRefusal && (", region)).toBeGreaterThan(region);
-    expect(form).toContain('<p id={LOGIN_INVITE_ID}');
-    expect(form).toContain('fieldErrors.aria("handle", "login-discord-handle-help", inviteAfterRefusal && LOGIN_INVITE_ID)');
-  });
-});
 
 describe("page d'un signalement : panne passagère", () => {
   const page = readSource("app/(secured)/signalements/[id]/page.tsx");

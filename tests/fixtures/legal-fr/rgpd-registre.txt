@@ -5,7 +5,7 @@ Le registre décrit les traitements de données personnelles du site et du bot D
 Il décrit aussi le portail de support (Spiceworks), la retransmission des matchs et les journaux techniques du serveur web. La gestion des adhésions à l'association ne relève pas du site : l'association la tient hors du site, et ce registre ne la décrit pas — pour toute question à son sujet, utilisez les moyens de contact de la politique de confidentialité.
 Télécharger le registre (tableur CSV)← Politique de confidentialité
 RESPONSABLE
-ActeursMIS À JOUR LE 08/12/2026
+ActeursMIS À JOUR LE 09/12/2026
 Responsable du traitement
 Bluegenji Esport — Association loi 1901, 4 impasse des Cyprès, 51210 Janvilliers, France
 Contact
@@ -75,7 +75,7 @@ Finalité principale
 Connecter un joueur à son compte sans mot de passe
 Sous-finalités
 Connexion par Google, Discord ou Blizzard (OAuth)
-Connexion par code à six chiffres envoyé en message privé Discord par le bot
+Connexion par code à huit caractères envoyé en message privé Discord par le bot
 Rattachement de plusieurs moyens de connexion à un même compte
 Base légale
 Exécution du service demandé par le joueur (contrat)
@@ -85,15 +85,16 @@ Données
 Identifiants techniques opaques Google, Discord et Blizzard
 Identifiant Discord et pseudo Discord (connexion par code ou par bouton), enregistré sans être certifié — la certification, qui l'expose, est un geste distinct (T04)
 Porte de rattachement du compte Discord (bouton OAuth ou code en message privé)
-Code de connexion (conservé uniquement sous forme d'empreinte), nombre d'essais
+Code de connexion (conservé uniquement sous forme d'empreinte, HMAC-SHA-256 sous un secret du serveur), nombre d'essais
 Langue du compte déjà rattaché à ce compte Discord (T01), lue pour que le bot rédige le code dans cette langue
-Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur
+Adresse IP, en mémoire pour limiter les essais ; celle d'une connexion réussie est écrite au journal des données de connexion (T14), pour la seule obligation légale de l'hébergeur ; pour la demande de code, son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site, qui ne quitte pas sa mémoire), en mémoire, pour limiter le nombre de demandes qu'un même réseau peut faire partir (le renvoi d'un code par qui l'a demandé, 3 fois au plus par demande, ne compte pas)
 Données sensibles
 Aucune
 Conservation
 Identifiants de connexion : durée du compte, ou jusqu'au détachement du fournisseur ; effacés à la suppression du compte (seul le journal des données de connexion, T14, lui survit, hors les copies de sauvegarde chiffrées, T09, 30 jours au plus)
 Codes de connexion : valables 10 minutes, purgés un jour après expiration, effacés à la suppression du compte
 Adresse IP des plafonds d'essais : en mémoire seulement, seize minutes au plus après sa dernière requête (T17)
+Réseau d'une demande de code, empreintes des tags ou identifiants Discord demandés depuis lui et des jetons de défi rendus : en mémoire seulement, 4 heures au plus après la première demande ; un redémarrage du site efface tout
 Destinataires
 Google, Discord et Blizzard, qui authentifient le joueur (responsables de leur propre traitement)
 Discord, qui achemine le message privé contenant le code
@@ -103,8 +104,8 @@ Sécurité
 Accès au serveur réservé au responsable technique (authentification par clé SSH, bannissement automatique des tentatives échouées)
 Chiffrement des échanges (HTTPS)
 Droits d'administration par rôle, limités à ce que chaque mission exige
-Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth
-Cinq essais par code, cinq codes par quart d'heure et par compte, plafonds de débit par adresse IP
+Jeton anti-CSRF et état scellé à l'aller pour chaque connexion OAuth, comparé en temps constant ; PKCE (S256) avec Google et Discord
+Cinq essais par code, cinq codes par quart d'heure et par compte, plafond journalier, sur tout le site, du nombre de comptes à qui un code est envoyé (alerte à l'équipe technique, qui ne reçoit qu'un nombre), plafonds de débit par adresse IP (par réseau pour la demande de code : l'adresse IPv4, ou le préfixe /56 en IPv6), 40 demandes de code au plus par réseau et par 4 heures (un renvoi par qui l'a demandé reprend sa place, 3 fois au plus par demande) ; la demande de code répond pareil, et dans le même délai, que le compte soit sur le serveur ou non — sauf au plafond journalier du site : la demande qui l'atteint (un compte du serveur, ou un identifiant Discord numérique saisi tel quel, que le bot ne cherche pas) ferme la connexion par code aux suivantes — quelques secondes seulement pour un identifiant numérique dont le message privé échoue, sa demande étant alors effacée
 Seules les autorisations minimales sont demandées aux fournisseurs (ni adresse e-mail, ni liste de serveurs)
 T03 Tournois, équipes et palmarès
 Finalité principale
@@ -361,13 +362,13 @@ Relais des annonces entre les salons des serveurs partenaires, répercussion des
 Lecture des annonces de recrutement Overwatch des salons d'annonces du serveur Discord de l'association (créées, modifiées, supprimées ; sauf celles d'un utilisateur exclu du relais — si l'exclusion ne peut être vérifiée sur le moment, l'annonce passe et le salon est relu toutes les cinq minutes jusqu'à ce qu'elle le soit) et transmission au site, qui les recopie (T21) ; le bot n'en enregistre rien (il ne les tient qu'en mémoire : la lecture de l'historique des salons, sa file d'envoi, et le cache de messages de Discord, jusqu'à 200 messages de chaque salon (les derniers reçus, ou relus un à un après la modification d'un message qu'il n'avait plus)) et n'écrit rien dans ces salons
 Exclusion d'un utilisateur du relais par la modération — valable pour tout le réseau de serveurs partenaires (modération communautaire) ; la liste complète des exclusions n'est lue, et une exclusion n'est levée (/unban), que par le staff de l'association
 Statistiques d'activité (commande /stats, qui ne montre à chacun que sa propre activité ; tableau de bord du bot)
-Limitation des abus : délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, plafond des rappels récurrents, limite des lignes de journal d'un refus
+Limitation des abus : délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, quota des codes envoyés à un même compte Discord, plafond des rappels récurrents, limite des lignes de journal d'un refus
 Confirmation des adhésions à l'association et rappels programmés sur ses serveurs
 Remise des messages du site : codes (rédigés par le bot dans la langue du compte que le site lui transmet), dates butoirs de planification et leurs rappels, horaires et rappels de match, avis de retrait d'un match (« Match retiré »), check-in d'un match en autogestion envoyé à ceux qui gèrent ses engagées (ou au joueur d'une entrée individuelle), annonce d'un nouveau match aux membres de ses deux équipes (ou au joueur d'une entrée individuelle), avis envoyé à la prod d'un match dont la place lui est donnée ou retirée et avis envoyé à un caster dont l'inscription est retirée par un autre que lui (ces messages de match aux seuls tags Discord certifiés), avis du planning des casts et arbitres (T20 : nouveaux créneaux, affectations, désistements, statut de caster autonome, place à pourvoir), messages du staff d'un tournoi à ses participants (signés « le staff du tournoi »), avis de modération (signalement désignant la personne, logo masqué, retiré, supprimé ou rétabli, avatar masqué, retiré ou rétabli, suspension du compte et sa levée), demandes d'adhésion à une équipe, invitations d'équipe, reprises d'équipe proposées, propriétés d'équipe transférées, alertes d'annonces GETI (T22, aux seuls tags Discord certifiés) et informations sur les données en message privé, sans conservation par le bot ; alertes d'arbitrage, signalements et journal d'activité du site (sans pseudo de joueur) publiés au salon de journal privé du staff, alertes d'arbitrage aussi envoyées aux membres du rôle d'arbitrage de chaque serveur qui en a défini un ; annonce des matchs diffusés publiée dans le salon #live du serveur de l'association, en un message par soirée modifié à chaque début et fin de match, avec une mention @everyone pour la chaîne officielle ou du seul rôle StreamViewer pour toute autre chaîne (noms d'équipe ou, en tournoi individuel, pseudo public BlueGenji des joueurs — traitement T16)
 Commande /message-tournoi : transmettre au site, pour qui la lance (le site refuse qui n'a pas de compte rattaché ayant la permission de gérer les tournois), son identifiant Discord, le tournoi visé, les catégories de destinataires et le texte, puis lui montrer, à lui seul, l'aperçu (nom du tournoi, message tel qu'il partira, nombres de destinataires) et le bilan compté de l'envoi (traitement T04)
 Salons vocaux d'équipe des matchs, dans les tournois qui en ont l'option : création au nom de l'équipe et suppression ; pour savoir si un salon est vide, présence vocale des membres du serveur de l'association tenue en mémoire seulement (traitement T18, qui en donne les données et les durées)
 Base légale
-Intérêt légitime (faire fonctionner, modérer et mesurer le relais entre serveurs partenaires) ; les messages du site relèvent de la base de leur traitement d'origine ; les salons vocaux d'équipe relèvent de T18 ; la lecture des annonces de recrutement Overwatch transmises au site relève de T21 (intérêt légitime) ; la limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, plafond des rappels, limite des lignes de journal d'un refus) relève de l'intérêt légitime (sécurité du service, prévention des envois abusifs au nom du bot)
+Intérêt légitime (faire fonctionner, modérer et mesurer le relais entre serveurs partenaires) ; les messages du site relèvent de la base de leur traitement d'origine ; les salons vocaux d'équipe relèvent de T18 ; la lecture des annonces de recrutement Overwatch transmises au site relève de T21 (intérêt légitime) ; la limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du bot, quota des codes envoyés à un même compte Discord, plafond des rappels, limite des lignes de journal d'un refus) relève de l'intérêt légitime (sécurité du service, prévention des envois abusifs au nom du bot)
 Personnes concernées
 Utilisateurs Discord des serveurs où le bot est installé
 Auteurs des annonces de recrutement que GETI Bot relaie depuis d'autres serveurs, et personnes que citent les annonces de recrutement transmises au site (T21)
@@ -381,6 +382,7 @@ Exclusions : identifiants de l'exclu et du modérateur, date ; identifiants et m
 Configuration : identifiants de serveurs, salons et rôles, invitation, identifiant de l'administrateur qui l'a posée
 Adhésions et rappels programmés : identifiant du membre ou du rôle visé et de l'auteur, message, date du prochain envoi (pour une adhésion : sa date de péremption, donc la qualité d'adhérent), fréquence ; attestation d'adhésion remise en message privé sans être conservée ; auteur et cadence des rappels relus aussi pour limiter chaque auteur à 5 rappels récurrents (quels que soient leur texte et leur cible), tous serveurs confondus
 Quota des envois du staff (/adhesion-perimee, même avec son texte par défaut, tout envoi de /get-adhesion à un membre ou à un rôle, /adhesion-valide avec un texte personnalisé ou une pièce jointe, /contact-admin-server, /broadcast ; un envoi à un rôle, aux administrateurs d'un serveur ou à tous les salons partenaires compte pour un) : identifiant Discord de l'auteur et heure de ses envois et essais d'envoi, en mémoire seulement
+Quota des codes (au plus 10 par quart d'heure vers un même compte Discord) : identifiant Discord de qui reçoit un code et heure de chaque envoi, en mémoire seulement
 Messages du site : identifiant ou pseudo Discord du destinataire, son pseudo BlueGenji (repris dans le bilan de remise rendu au site), le texte du message et, pour le seul code envoyé en message privé (connexion, certification ou changement du tag), la langue du compte du site rattaché à ce compte Discord (dans laquelle le bot rédige le code), transmis par le site et remis sans être enregistrés par le bot ; l'annonce #live, elle, reste publiée dans le salon (traitement T16)
 Annonces de recrutement Overwatch des salons d'annonces du serveur de l'association : contenu et encarts du message, pseudo et identifiant Discord de son auteur, identifiants du message et du salon, dates — transmis au site (T21), tenus en mémoire seulement (lecture de l'historique, file d'envoi, cache de messages de Discord), jamais enregistrés par le bot
 Commande /message-tournoi : identifiant Discord de l'auteur, tournoi (numéro tiré du lien), catégories choisies et texte, transmis au site sans être enregistrés par le bot ; aperçu (nom du tournoi, message tel qu'il partira, nombres de destinataires, jamais un nom) et bilan compté montrés à l'auteur seul, gardés en mémoire avec l'identifiant et le texte dix minutes au plus (cinq pour choisir, puis le temps de l'envoi)
@@ -399,6 +401,7 @@ Salon de journal privé du staff, et messages privés du bot au titulaire : 365 
 Journaux du serveur : selon leur rotation automatique
 Fiche de membre : en mémoire seulement, perdue à l'arrêt du bot
 Quota des envois du staff : en mémoire seulement, jusqu'à une heure après le dernier envoi ou essai d'envoi de l'auteur, oublié au redémarrage du bot ; identifiant d'un compte refusé (limite des lignes du journal) : en mémoire seulement, une minute
+Quota des codes : en mémoire seulement, jusqu'à quinze minutes après le dernier envoi au même compte Discord, oublié au redémarrage du bot
 Annonces de recrutement transmises au site (T21) : rien n'est enregistré par le bot ; un rattrapage (la lecture de l'historique des salons) les tient en mémoire le temps de ce rattrapage, avec l'identifiant des messages modifiés ou supprimés pendant ce temps et, pour chaque auteur lu, s'il est exclu du relais, sa file d'envoi le temps de les remettre au site, et le cache de messages de Discord garde jusqu'à 200 messages de chaque salon (les derniers reçus, ou relus un à un après la modification d'un message qu'il n'avait plus) (un redémarrage efface la file et le cache)
 Commande /message-tournoi : rien n'est enregistré par le bot ; le panneau d'aperçu, visible de l'auteur seul, se ferme au plus tard dix minutes après la commande (cinq pour choisir, puis le temps de l'envoi)
 Annonces #live : dans le salon tant qu'il existe, même après la suppression du compte du joueur, et supprimées sur demande de l'équipe, du joueur ou du caster concerné (traitement T16)
@@ -554,7 +557,7 @@ Check-in de ses matchs en autogestion, pour le propriétaire et les managers d'u
 Départ de ses matchs (et, pour un caster inscrit, du match qu'il caste), score à confirmer ou validé automatiquement faute de réponse, coup d'envoi d'un tournoi, nouveau match dont les deux adversaires viennent d'être connus, horaires de match (posés, changés ou retirés) et rappels de match, date butoir de planification d'un match (annonce, rappels, double forfait) pour ceux qui mènent ses engagées
 Demandes d'adhésion à une équipe qu'il gère, signalements et décisions de modération le concernant, changements de la politique de données
 Invitation d'une équipe, reprise d'une équipe fantôme proposée par le staff, propriété de son équipe qui lui est transférée (nom de l'équipe seul, avec les mêmes plafonds que le message privé, T03)
-Alertes d'arbitrage, litiges tranchés, résultats corrigés, abandons imposés à l'adversaire ou validations automatiques suspendues par un membre du staff qui joue le match, matchs planifiés, programme d'arbitrage et alertes de modération pour le staff qui détient ces rôles
+Alertes d'arbitrage, litiges tranchés, résultats corrigés, abandons imposés à l'adversaire ou validations automatiques suspendues par un membre du staff qui joue le match, matchs planifiés, programme d'arbitrage et alertes de modération pour le staff qui détient ces rôles ; alertes de volume des codes de connexion Discord (un nombre de comptes, aucun nom) pour l'équipe technique
 Retrait de son inscription de caster sur un match (par le staff ou d'office), avec le motif, pour le caster qui détient encore la permission de diffusion
 Place de prod d'un match donnée ou retirée par un autre qu'elle (par le staff ou d'office), avec le motif, pour la prod qui détient encore la permission de prod
 Retrait de son arbitrage d'un match (par le staff, match confié à un autre arbitre ou passé en autogestion, ou d'office), avec le motif, pour l'arbitre désigné qui détient encore la permission d'arbitrage
@@ -736,12 +739,12 @@ Personnes concernées
 Visiteurs du site
 Données
 Adresse IP, date et heure, page demandée, code de réponse, taille de la réponse, page d'origine et navigateur (format de journal par défaut de nginx)
-Adresse IP de qui appelle ces routes, en mémoire seulement, pour ces plafonds, à part du journal ci-dessus (ni en base ni dans un journal du site) ; pour l'envoi des statistiques de fréquentation détaillées (T19), aussi ses réseaux IPv6 /64 et /48 et un condensé court de son navigateur
+Adresse IP de qui appelle ces routes, en mémoire seulement, pour ces plafonds, à part du journal ci-dessus (ni en base ni dans un journal du site) ; pour l'envoi des statistiques de fréquentation détaillées (T19), aussi ses réseaux IPv6 /64 et /48 et un condensé court de son navigateur ; pour la demande de code de connexion Discord, aussi son réseau (l'adresse IPv4, ou le préfixe /56 en IPv6) et, pour chaque demande partie, une empreinte du tag ou identifiant Discord demandé et du jeton de défi rendu (HMAC-SHA-256 sous une clé tirée au démarrage du site), pour la part de demandes de chaque réseau (T02)
 Données sensibles
 Aucune
 Conservation
 14 jours au plus, par rotation automatique, puis suppression
-Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout
+Adresse IP des plafonds en mémoire (et, pour T19, réseaux IPv6 et condensé du navigateur) : deux minutes au plus après sa dernière requête ; trente et une minutes pour un signalement sans compte, seize pour un code de connexion Discord (et, pour la part de demandes de code de chaque réseau, 4 heures au plus après la première demande) ; pour le direct de la page du bot, en outre tant que le flux reste ouvert ; un redémarrage du site efface tout
 Destinataires
 Responsable technique de l'association, qui est aussi l'hébergeur du site
 Transferts hors UE

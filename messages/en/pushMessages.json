@@ -292,5 +292,11 @@
     "title": "New GETI post",
     "body": "It matches your alert “{alert}”.",
     "dm": "New GETI post matching your alert {alert}: {link}"
+  },
+  "loginCodeAlert": {
+    "titleThreshold": "Surge of login codes",
+    "bodyThreshold": "{count} accounts received a Discord login code in 24 h: possible mass-guessing attempt.",
+    "titlePaused": "Login by code closed",
+    "bodyPaused": "Cap of {count} accounts in 24 h reached: Discord login by code is closed until the rolling day clears. The other login buttons stay open."
   }
 }

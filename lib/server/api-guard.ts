@@ -391,6 +391,22 @@ export function clientNetworkKey(ip: string | null): string | null {
 }
 
 /**
+ * Identité de débit d'un réseau pour la **connexion par code Discord** : comme
+ * {@link clientNetworkKey}, mais un préfixe IPv6 `/56` au lieu de `/64`. Un
+ * abonné à domicile reçoit d'ordinaire un `/56` (256 `/64`) : regroupé par
+ * `/64`, un seul abonné tenait des centaines de parts de la route qui écrit à
+ * des joueurs, assez pour remplir seul le plafond du site. Une adresse IPv4
+ * reste telle quelle ; une valeur illisible est rendue telle quelle.
+ */
+export function loginCodeNetworkKey(ip: string | null): string | null {
+  const network = clientNetworkKey(ip);
+  if (network === null || !network.endsWith("::/64")) return network;
+  const groups = network.slice(0, -"::/64".length).split(":");
+  const fourth = Number.parseInt(groups[3], 16) & 0xff00;
+  return `${[...groups.slice(0, 3), fourth.toString(16)].join(":")}::/56`;
+}
+
+/**
  * Lectures de l'annuaire et des fiches, par utilisateur : `/api/players`,
  * `/api/teams` et la fiche de chacun.
  *
@@ -1120,7 +1136,59 @@ export const DISCORD_CODE_REQUEST_IP_RULE: RateLimitRule = {
   name: "discord-code-request-ip",
   limit: 120,
   windowMs: 15 * 60_000,
+  // Réseaux fabriqués en masse : saturer le seau n'oublie que la plus ancienne
+  // fenêtre (vider le rendait à tous, refuser fermait la porte à tous).
+  overflow: "evict",
 };
+
+/**
+ * Émissions de fond d'un code de connexion Discord **admises par réseau
+ * appelant** (`loginCodeNetworkKey` : une adresse IPv4, un préfixe IPv6 `/56`),
+ * sur une minute.
+ *
+ * La file d'émission est commune (`app/api/auth/discord/request/route.ts`) :
+ * sans part par appelant, une poignée d'adresses la remplissait et fermait la
+ * connexion par code à tous. La part se compte **dans le temps**, pas en
+ * tâches en vol : la durée d'une tâche dépend du tag (balayage complet pour un
+ * inconnu, réponse rapide pour un membre), et une part libérée à la fin des
+ * tâches disait, par l'instant où le refus cessait, si un tag était membre
+ * (D117). Douze par minute laissent servie une adresse partagée (salle de
+ * tournoi, école, NAT d'opérateur).
+ *
+ * Regroupé par `/56` en IPv6, et non par `/64` : un abonné à domicile reçoit
+ * un `/56`, qui lui valait 256 parts. Limite connue : un opérateur mobile qui
+ * range plusieurs appareils dans un même `/56` les fait partager cette part
+ * (et la part de demandes sur quatre heures) — ils gardent les boutons OAuth.
+ */
+export const DISCORD_CODE_ISSUE_NETWORK_RULE: RateLimitRule = {
+  name: "discord-code-issue-network",
+  limit: 12,
+  windowMs: 60_000,
+  overflow: "evict",
+};
+
+/**
+ * Demandes de code **par tag** (un identifiant numérique ne fait rien chercher
+ * au bot) admises sur tout le site, par minute, clé unique `site`.
+ *
+ * Chaque recherche par tag réserve d'un coup tous les serveurs BlueGenji sur
+ * le budget de passerelle du bot (soixante requêtes de membres par minute,
+ * soit trente recherches avec les deux serveurs de l'association) : au-delà,
+ * le bot refuse (`BOT_RESOLVE_BUSY`) **après** la réponse commune, et le
+ * joueur lisait « envoyé » sans rien recevoir. Plafonné ici **avant** la
+ * réponse, sous la capacité du bot (six places laissées aux certifications
+ * et changements de tag des comptes connectés), le refus se dit tel quel
+ * (`503 DISCORD_LOGIN_BUSY`) : il ne dépend d'aucun compte, seulement du
+ * nombre de demandes de la minute, et ne renseigne sur personne.
+ */
+export const DISCORD_CODE_TAG_SEARCH_RULE: RateLimitRule = {
+  name: "discord-code-tag-search",
+  limit: 24,
+  windowMs: 60_000,
+};
+
+/** Clé unique de {@link DISCORD_CODE_TAG_SEARCH_RULE} : un seul budget pour tout le site. */
+export const DISCORD_CODE_TAG_SEARCH_KEY = "site";
 
 /**
  * Vérifications d'un code de connexion Discord, **par couple (défi visé, IP

@@ -21,7 +21,7 @@ import { fakePool } from "../../../../helpers/sql-double";
 
 /** Routes `/api/internal/geti/*` : jeton, plafond, forme du corps, nombres seuls. */
 
-const TOKEN = "s".repeat(40);
+const TOKEN = "s".repeat(64);
 const savedToken = process.env.SITE_INTERNAL_TOKEN;
 const pool = fakePool({});
 
@@ -86,7 +86,7 @@ describe("POST /api/internal/geti/posts", () => {
   });
 
   it("POST_wrongToken_returns401", async () => {
-    const response = await callUpsert({ posts: [getiWirePost()] }, { token: "x".repeat(40) });
+    const response = await callUpsert({ posts: [getiWirePost()] }, { token: "x".repeat(64) });
 
     expect(response.status).toBe(401);
   });

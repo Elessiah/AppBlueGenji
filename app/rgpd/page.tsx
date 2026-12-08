@@ -110,6 +110,7 @@ import {
   GETI_ALERT_MAX_PER_USER,
 } from "@/lib/shared/geti/alerts";
 import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/ingest";
+import { LOGIN_CODE_TARGET_WINDOW_HOURS, MAX_LOGIN_CODE_RESENDS_PER_REQUEST, MAX_LOGIN_CODE_TARGETS_PER_NETWORK } from "@/lib/shared/discord-code";
 import { ExtraScopes } from "./ExtraScopes";
 import styles from "./page.module.css";
 
@@ -484,7 +485,8 @@ function RgpdFr({
           compte, code de connexion Discord, envoi des statistiques de fréquentation détaillées — pour cet envoi, aussi ses réseaux
           IPv6 /64 et /48 et un condensé court du navigateur), pour en plafonner les requêtes : deux minutes au plus
           après sa dernière requête, trente et une minutes pour un signalement sans compte, seize pour
-          un code Discord, et en outre tant que le direct de la page du bot reste ouvert (même
+          un code Discord (et, pour qu&apos;un même réseau — adresse IPv4, ou préfixe /56 en IPv6 — ne fasse partir que {MAX_LOGIN_CODE_TARGETS_PER_NETWORK} demandes de code au
+          plus par période de {LOGIN_CODE_TARGET_WINDOW_HOURS} heures, sans compter les renvois d&apos;un code par qui l&apos;a demandé, {MAX_LOGIN_CODE_RESENDS_PER_REQUEST} au plus par demande, ce réseau et une empreinte de chaque tag ou identifiant Discord demandé et du jeton rendu, {LOGIN_CODE_TARGET_WINDOW_HOURS} heures au plus après la première demande), et en outre tant que le direct de la page du bot reste ouvert (même
           registre, T17).
         </p>
         <p id="suppression-du-compte" style={{ marginTop: 8, fontSize: 13, color: "var(--ink-dim)", fontFamily: "var(--font-mono)", letterSpacing: "0.03em" }}>
@@ -705,7 +707,7 @@ function RgpdFr({
               <strong>__Host-bg_oauth</strong> — déposé <strong>le temps d&apos;une connexion</strong>{" "}
               par Google, Discord ou Blizzard, et supprimé dès le retour. Il dure dix minutes
               au plus et ne contient qu&apos;un jeton aléatoire à usage unique (protection
-              anti-CSRF), le nom du fournisseur, la page où vous ramener, l&apos;objet de la
+              anti-CSRF), pour Google et Discord un vérificateur PKCE aléatoire à usage unique, le nom du fournisseur, la page où vous ramener, l&apos;objet de la
               connexion (se connecter ou rattacher un compte), si vous avez accepté les conditions
               d&apos;utilisation (avec la version acceptée, et si vous venez de les accepter sur la page de
               connexion) et si la connexion a été lancée depuis une page du site (sans

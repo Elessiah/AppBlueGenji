@@ -49,4 +49,21 @@ describe("google-oauth helpers", () => {
 
     expect(() => buildGoogleAuthorizationUrl("state-token")).toThrow("Missing GOOGLE_CLIENT_ID");
   });
+
+  it("buildGoogleAuthorizationUrl_withChallenge_addsS256Params", () => {
+    process.env.GOOGLE_CLIENT_ID = "client-123";
+    process.env.GOOGLE_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
+
+    const url = new URL(buildGoogleAuthorizationUrl("state-token", "defi"));
+
+    expect(url.searchParams.get("code_challenge")).toBe("defi");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("buildGoogleAuthorizationUrl_withoutChallenge_omitsParams", () => {
+    process.env.GOOGLE_CLIENT_ID = "client-123";
+    process.env.GOOGLE_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
+
+    expect(buildGoogleAuthorizationUrl("state-token")).not.toContain("code_challenge");
+  });
 });

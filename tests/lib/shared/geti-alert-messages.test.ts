@@ -195,7 +195,7 @@ describe("privacy change « alertes d'annonces GETI » — cycle juridique 1", (
   });
 
   it("getiAlertPrivacyChange_position_isTheLastEntry", () => {
-    expect(PRIVACY_CHANGES.at(-2)?.id).toBe("2026-11-alertes-d-annonces-geti");
+    expect(PRIVACY_CHANGES.at(-3)?.id).toBe("2026-11-alertes-d-annonces-geti");
   });
 
   it("getiAlertPrivacyChange_maxAlerts_matchesTheConstantWrittenInLetters", () => {

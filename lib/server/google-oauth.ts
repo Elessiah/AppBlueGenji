@@ -38,7 +38,8 @@ export function getAppBaseUrl(fallback: string): string {
   return fallback;
 }
 
-export function buildGoogleAuthorizationUrl(state: string): string {
+/** URL d'autorisation ; `codeChallenge` : défi PKCE `S256`, ou `null`. */
+export function buildGoogleAuthorizationUrl(state: string, codeChallenge: string | null = null): string {
   const params = new URLSearchParams({
     client_id: requireGoogleEnv("GOOGLE_CLIENT_ID"),
     redirect_uri: getGoogleRedirectUri(),
@@ -49,11 +50,16 @@ export function buildGoogleAuthorizationUrl(state: string): string {
     prompt: "select_account",
     state,
   });
+  if (codeChallenge !== null) {
+    params.set("code_challenge", codeChallenge);
+    params.set("code_challenge_method", "S256");
+  }
 
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
 
-export async function fetchGoogleUser(code: string): Promise<GoogleUserInfo> {
+/** Échange du code ; `codeVerifier` : le vérificateur PKCE de l'aller, ou `null`. */
+export async function fetchGoogleUser(code: string, codeVerifier: string | null = null): Promise<GoogleUserInfo> {
   const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: {
@@ -65,6 +71,7 @@ export async function fetchGoogleUser(code: string): Promise<GoogleUserInfo> {
       client_secret: requireGoogleEnv("GOOGLE_CLIENT_SECRET"),
       redirect_uri: getGoogleRedirectUri(),
       grant_type: "authorization_code",
+      ...(codeVerifier === null ? {} : { code_verifier: codeVerifier }),
     }),
     cache: "no-store",
   });

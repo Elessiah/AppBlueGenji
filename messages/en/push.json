@@ -107,6 +107,10 @@
     "GETI_ALERT": {
       "label": "GETI post alerts",
       "description": "A new GETI post matches one of your alerts (“GETI posts” page). Also turns off the Discord direct message."
+    },
+    "LOGIN_CODE_ALERT": {
+      "label": "Login code alerts",
+      "description": "The number of accounts sent a Discord login code in 24 h becomes abnormal, or reaches the cap that closes login by code."
     }
   },
   "panel": {

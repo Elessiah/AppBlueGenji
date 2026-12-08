@@ -1,12 +1,13 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { DISCORD_CODE_INPUT_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { createPortal } from "react-dom";
 import { useBackdropDismiss } from "@/lib/shared/hooks/useBackdropDismiss";
 import { useDialogBehavior } from "@/lib/shared/hooks/useDialogBehavior";
 import { CyberButton } from "@/components/cyber/CyberButton";
 import { VerifiedBadge } from "@/components/discord-tag";
-import { useToast } from "@/components/ui/toast";
+import { LONG_TOAST_DURATION_MS, useToast } from "@/components/ui/toast";
 import { FieldErrorText } from "@/components/ui/field-error-text";
 import { DISCORD_VERIFICATION_FIELD_ERRORS } from "@/lib/shared/field-errors";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
@@ -68,7 +69,7 @@ export function DiscordVerificationDialog({
   onClose,
   onVerified,
 }: Readonly<DiscordVerificationDialogProps>) {
-  const { showError, showSuccess } = useToast();
+  const { showError, showInfo, showSuccess } = useToast();
   const text = useProfileText();
   const { t } = text;
   // Monté après l'hydratation : le portail vise `document.body`, qui n'existe
@@ -119,6 +120,7 @@ export function DiscordVerificationDialog({
         tag?: string;
         challenge?: string;
         expiresAt?: string;
+        deliveryUncertain?: boolean;
       };
       if (!response.ok) throw new Error(payload.error ?? "");
 
@@ -129,11 +131,12 @@ export function DiscordVerificationDialog({
       }
 
       setChallenge(payload.challenge ?? "");
-      showSuccess(
-        t("verify.codeSent", {
-          time: formatExpiryTime(payload.expiresAt, text.locale),
-        }),
-      );
+      // Envoi expiré côté site : le code a pu partir, le champ reste ouvert.
+      const sentText = t(payload.deliveryUncertain ? "verify.codeMaybeSent" : "verify.codeSent", {
+        time: formatExpiryTime(payload.expiresAt, text.locale),
+      });
+      if (payload.deliveryUncertain) showInfo(sentText, { durationMs: LONG_TOAST_DURATION_MS });
+      else showSuccess(sentText);
     } catch (e) {
       refuse(e);
     } finally {
@@ -315,9 +318,11 @@ export function DiscordVerificationDialog({
               setCode(e.target.value);
               fieldErrors.clear("code");
             }}
-            inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="\d{6}"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={DISCORD_CODE_INPUT_MAX_LENGTH}
             placeholder={t("verify.codePlaceholder")}
             required
             {...fieldErrors.aria("code", "discord-verify-code-help")}

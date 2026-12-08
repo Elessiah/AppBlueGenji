@@ -334,3 +334,31 @@ describe("takeTokenBucket — éviction sans tri", () => {
     expect(tokensLeft(rule, "b", 0)).toBe(3);
   });
 });
+
+describe("rate-limit — seau qui oublie (`overflow: \"evict\"`)", () => {
+  const EVICT: RateLimitRule = { name: "test-evict", limit: 2, windowMs: 60_000, maxKeys: 3, overflow: "evict" };
+
+  it("chargeRateLimit_evictBucketFull_admitsNewKey", () => {
+    for (const key of ["a", "b", "c"]) chargeRateLimit(EVICT, key, 0);
+
+    expect(chargeRateLimit(EVICT, "d", 10).allowed).toBe(true);
+  });
+
+  it("chargeRateLimit_evictBucketFull_forgetsOnlyOldest", () => {
+    chargeRateLimit(EVICT, "a", 0);
+    chargeRateLimit(EVICT, "b", 1);
+    chargeRateLimit(EVICT, "b", 1);
+    chargeRateLimit(EVICT, "c", 2);
+
+    chargeRateLimit(EVICT, "d", 10);
+
+    expect(checkRateLimit(EVICT, "a", 10).remaining).toBe(2);
+    expect(checkRateLimit(EVICT, "b", 10).allowed).toBe(false);
+  });
+
+  it("checkRateLimit_evictBucketFull_newKeyAllowed", () => {
+    for (const key of ["a", "b", "c"]) chargeRateLimit(EVICT, key, 0);
+
+    expect(checkRateLimit(EVICT, "d", 10).allowed).toBe(true);
+  });
+});

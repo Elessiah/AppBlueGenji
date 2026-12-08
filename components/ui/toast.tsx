@@ -68,6 +68,12 @@ export function withToast<T extends { message: string; type: ToastType; lang?: s
 /** Durée d'affichage d'une notification, décompte suspendu exclu. */
 export const TOAST_DURATION_MS = 5000;
 
+/**
+ * Durée d'une notification **longue** (plusieurs phrases, une marche à suivre) :
+ * cinq secondes ne suffisent pas à la lire, WCAG 2.2.1.
+ */
+export const LONG_TOAST_DURATION_MS = 15_000;
+
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 /**

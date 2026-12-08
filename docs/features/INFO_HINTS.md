@@ -111,7 +111,6 @@ après le libellé qu'elles expliquent, et se réécrivent **court**.
   toucher il restait collé après le second toucher.
 - Cible de 24 × 24 px (WCAG 2.5.8), anneau de focus `--blue-500`, texte 12 px
   `--ink-soft`, aucun ambre, aucune animation ni transition.
-- Un lien qui **sort** d'un refus ne reste pas derrière le « i » : après `DISCORD_USER_NOT_FOUND` / `DISCORD_DM_FAILED`, `/connexion` affiche sous le champ « Pas encore sur le serveur ? Rejoins… » (`page.inviteAfterRefusal`, `refusalNeedsServerInvite`), effacée à la saisie suivante.
 - Un lien est permis dans l'explication (`/connexion` : « rejoins le nôtre ») ;
   il suit le bouton dans l'ordre de tabulation.
 

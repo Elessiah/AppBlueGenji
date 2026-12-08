@@ -360,3 +360,10 @@ describe("clipPushText", () => {
     expect(clipPushText("abcdef", 4)).toBe("abc…");
   });
 });
+
+describe("PUSH_TOPICS — alertes de connexion par code", () => {
+  it("PUSH_TOPICS_loginCodeAlert_isDevAudience", () => {
+    // Un volume anormal de codes concerne l'équipe technique, pas l'arbitrage.
+    expect(PUSH_TOPICS.LOGIN_CODE_ALERT.audience).toBe("dev");
+  });
+});

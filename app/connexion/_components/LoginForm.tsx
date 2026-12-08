@@ -5,13 +5,13 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { LocaleLink, useLocaleHref, useLocaleRouter } from "@/components/i18n/locale-navigation";
 import { useLoginText } from "@/components/i18n/login-text";
 import { richNodes } from "@/components/i18n/shell-text";
-import { useToast } from "@/components/ui/toast";
+import { LONG_TOAST_DURATION_MS, useToast } from "@/components/ui/toast";
 import { CyberButton } from "@/components/cyber/CyberButton";
 import { CyberCard } from "@/components/cyber/CyberCard";
 import { RgpdConsentModal } from "@/components/cyber/RgpdConsentModal";
 import { DEFAULT_REDIRECT, loginDestination } from "@/lib/shared/safe-redirect";
 import { codeExpiryTime, suspendedLoginText } from "@/lib/shared/login-text";
-import { loginErrorMessage, oauthErrorMessage, refusalNeedsServerInvite } from "../_lib/login-errors";
+import { loginErrorMessage, oauthErrorMessage } from "../_lib/login-errors";
 import {
   detectLoginEnvironment,
   loginEnvironmentNotice,
@@ -26,14 +26,12 @@ import { TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { ACCOUNT_PENDING_DELETION_CODE, REACTIVATION_PATH } from "@/lib/shared/account-deletion";
 import { isCertifiableDiscordHandle } from "@/lib/shared/discord-identity";
 import { CodedError, LOGIN_FIELD_ERRORS, errorCode } from "@/lib/shared/field-errors";
+import { DISCORD_CODE_INPUT_MAX_LENGTH, DISCORD_HANDLE_MAX_LENGTH } from "@/lib/shared/discord-code";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
 import { FieldErrorText } from "@/components/ui/field-error-text";
 import { LOGIN_HELP_TEXT_STYLE } from "../_lib/login-styles";
 import { AudienceList, InfoHint, InfoHintRow } from "@/components/ui/info-hint";
 import { discordAudienceLines } from "@/lib/shared/identity-audience";
-
-/** Le paragraphe d'invitation au serveur, cité par le champ après un refus qui se lève en le rejoignant. */
-const LOGIN_INVITE_ID = "login-discord-invite-after-refusal";
 
 /**
  * Information d'entrée **lue** dans ce navigateur, à sa version. Ce n'est plus un
@@ -98,7 +96,7 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
   const localeHref = useLocaleHref();
   const text = useLoginText();
   const { t } = text;
-  const { showError, showSuccess } = useToast();
+  const { showError, showInfo } = useToast();
   const fieldErrors = useFieldErrors(LOGIN_FIELD_ERRORS, LOGIN_FIELD_IDS);
   // Destination d'après connexion. Toujours **filtrée** : la valeur vient de
   // l'URL, et une redirection ouverte est l'appât classique du hameçonnage
@@ -120,14 +118,16 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
   // doublée) liraient encore `loading` à faux. Les boutons restent focalisables
   // pendant l'envoi (`aria-disabled` + `aria-busy`, pas `disabled` natif).
   const inFlight = useRef(false);
+  // Dernier jeton de défi rendu, gardé même après « changer de compte » : une
+  // nouvelle demande pour le même tag le présente, et le renvoi reprend sa
+  // place dans la part du réseau au lieu d'en prendre une neuve.
+  const lastChallenge = useRef<string | null>(null);
   // Navigation qui n'aboutit pas (serveur lent, échec du chargement) : elle
   // est relancée en chargement complet au bout de ce délai, formulaire fermé.
   const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (releaseTimer.current) clearTimeout(releaseTimer.current);
   }, []);
-  /** Un refus du code qui se lève en rejoignant le serveur : le lien d'invitation s'affiche sous le champ. */
-  const [inviteAfterRefusal, setInviteAfterRefusal] = useState(false);
   // Exposé d'une suspension à afficher : retour OAuth (cookie relu par la
   // page) ou refus du code Discord (corps de la réponse).
   const [suspension, setSuspension] = useState<SuspensionNotice | null>(null);
@@ -252,13 +252,12 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
     if (inFlight.current) return;
     inFlight.current = true;
     fieldErrors.clear();
-    setInviteAfterRefusal(false);
     setLoading(true);
     try {
       const response = await fetch("/api/auth/discord/request", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ handle }),
+        body: JSON.stringify({ handle, previousChallenge: lastChallenge.current ?? undefined }),
       });
       const payload = (await response.json()) as {
         error?: string;
@@ -270,11 +269,15 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
         throw new CodedError(code, loginErrorMessage(code, text));
       }
       setChallenge(typeof payload.challenge === "string" ? payload.challenge : null);
+      if (typeof payload.challenge === "string") lastChallenge.current = payload.challenge;
       setRequested(true);
-      showSuccess(t("page.codeSent", { time: codeExpiryTime(text.locale, payload.expiresAt) }));
+      // Neutre, pas un succès : la réponse est la même pour tout tag (D117),
+      // rien ne dit qu'un code est réellement parti.
+      showInfo(t("page.codeSent", { time: codeExpiryTime(text.locale, payload.expiresAt) }), {
+        durationMs: LONG_TOAST_DURATION_MS,
+      });
     } catch (e) {
       fieldErrors.report(errorCode(e), (e as Error).message);
-      setInviteAfterRefusal(refusalNeedsServerInvite(errorCode(e)));
       showError((e as Error).message);
     } finally {
       inFlight.current = false;
@@ -434,33 +437,14 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
                   value={handle}
                   onChange={(e) => {
                     setHandle(e.target.value);
-                    setInviteAfterRefusal(false);
                     fieldErrors.clear("handle");
                   }}
                   placeholder={t("page.handlePlaceholder")}
                   required
-                  {...fieldErrors.aria("handle", "login-discord-handle-help", inviteAfterRefusal && LOGIN_INVITE_ID)}
+                  maxLength={DISCORD_HANDLE_MAX_LENGTH}
+                  {...fieldErrors.aria("handle", "login-discord-handle-help")}
                 />
                 <FieldErrorText fieldId={LOGIN_FIELD_IDS.handle} message={fieldErrors.message("handle")} />
-                {/* Le seul lien d'invitation était derrière le « i » : après un
-                    refus qui se lève en rejoignant le serveur, il se lit à découvert.
-                    La région `status` est toujours montée (une région live créée
-                    avec son contenu n'est pas annoncée) et le champ la cite. */}
-                <div /* NOSONAR S6819 — région live montée d'avance autour d'un paragraphe à lien ; `<output>` est une valeur de formulaire */ role="status">
-                  {inviteAfterRefusal && (
-                    <p id={LOGIN_INVITE_ID} style={{ ...LOGIN_HELP_TEXT_STYLE, margin: "6px 0 0" }}>
-                      {richNodes(
-                        text.rich("page.inviteAfterRefusal", {}, {
-                          join: (children) => (
-                            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
-                              {richNodes(children)}
-                            </a>
-                          ),
-                        }),
-                      )}
-                    </p>
-                  )}
-                </div>
               </div>
               <CyberButton
                 variant="ghost"
@@ -533,23 +517,44 @@ export function LoginForm({ suspensionNotice = null }: Readonly<{ suspensionNoti
                 )}
               </div>
               <div className="field">
-                <label htmlFor={LOGIN_FIELD_IDS.code}>{t("page.codeLabel")}</label>
+                <InfoHintRow>
+                  <label htmlFor={LOGIN_FIELD_IDS.code}>{t("page.codeLabel")}</label>
+                  {/* La réponse est la même que le tag soit trouvé ou non (D117) :
+                      le « i » dit quoi faire quand rien n'arrive. */}
+                  <InfoHint id="login-discord-code-help" subject={t("page.codeLabel")}>
+                    <p>
+                      {richNodes(
+                        text.rich("page.codeHelp", {}, {
+                          join: (children) => (
+                            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
+                              {richNodes(children)}
+                            </a>
+                          ),
+                        }),
+                      )}
+                    </p>
+                  </InfoHint>
+                </InfoHintRow>
                 <input
                   id={LOGIN_FIELD_IDS.code}
                   type="text"
                   name="code"
-                  inputMode="numeric"
+                  // Huit caractères base32 (`lib/shared/discord-code.ts`) : casse,
+                  // espaces et tirets tolérés, ramenés à la forme canonique au serveur.
                   autoComplete="one-time-code"
-                  maxLength={6}
-                  pattern="\d{6}"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={DISCORD_CODE_INPUT_MAX_LENGTH}
+                  placeholder={t("page.codePlaceholder")}
                   value={code}
                   onChange={(e) => {
                     setCode(e.target.value);
                     fieldErrors.clear("code");
                   }}
-                  {...fieldErrors.aria("code")}
+                  {...fieldErrors.aria("code", "login-discord-code-help")}
                   className="num"
-                  style={{ fontSize: 20, letterSpacing: "0.3em", textAlign: "center" }}
+                  style={{ fontSize: 20, letterSpacing: "0.2em", textAlign: "center", textTransform: "uppercase" }}
                   required
                 />
                 <FieldErrorText fieldId={LOGIN_FIELD_IDS.code} message={fieldErrors.message("code")} />

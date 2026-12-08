@@ -15,7 +15,7 @@ import {
 
 /** `POST /api/internal/tournament-message` : jeton, forme du corps, codes seuls, nombres seuls. */
 
-const TOKEN = "s".repeat(40);
+const TOKEN = "s".repeat(64);
 const saved = { token: process.env.SITE_INTERNAL_TOKEN, appUrl: process.env.APP_URL };
 const preview = {
   tournament: { id: 12, name: "Coupe" },

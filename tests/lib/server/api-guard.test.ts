@@ -6,6 +6,7 @@ import {
   TOURNAMENT_READ_RULE,
   VISIT_REQUEST_RULE,
   clientNetworkKey,
+  loginCodeNetworkKey,
   enforceRateLimit,
   refundRateToken,
   takeRateToken,
@@ -196,6 +197,34 @@ describe("plafonds des routes", () => {
     // Une fermeture libère aussitôt la place : sans ce seau, une boucle
     // ouverture/fermeture referait indéfiniment le travail le plus cher.
     expect(STREAM_OPEN_RULE.limit).toBeLessThan(TOURNAMENT_READ_RULE.limit);
+  });
+});
+
+describe("loginCodeNetworkKey", () => {
+  it("loginCodeNetworkKey_ipv4_unchanged", () => {
+    expect(loginCodeNetworkKey("203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("loginCodeNetworkKey_mappedIpv4_returnsIpv4", () => {
+    expect(loginCodeNetworkKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("loginCodeNetworkKey_twoSlash64InSameSlash56_sameKey", () => {
+    expect(loginCodeNetworkKey("2001:db8:1:200::1")).toBe("2001:db8:1:200::/56");
+    expect(loginCodeNetworkKey("2001:db8:1:2ff:abcd::9")).toBe("2001:db8:1:200::/56");
+  });
+
+  it("loginCodeNetworkKey_differentSlash56_differentKeys", () => {
+    expect(loginCodeNetworkKey("2001:db8:1:300::1")).toBe("2001:db8:1:300::/56");
+    expect(loginCodeNetworkKey("2001:db8:1:ff::1")).toBe("2001:db8:1:0::/56");
+  });
+
+  it("loginCodeNetworkKey_null_returnsNull", () => {
+    expect(loginCodeNetworkKey(null)).toBeNull();
+  });
+
+  it("loginCodeNetworkKey_unreadable_returnedAsIs", () => {
+    expect(loginCodeNetworkKey("not:an:address:::")).toBe(clientNetworkKey("not:an:address:::"));
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * Le cookie qui traverse un aller-retour OAuth.
  *
- * Il porte six choses, et chacune est là pour une raison distincte :
+ * Il porte sept choses, et chacune est là pour une raison distincte :
  *
  * - **`state`** — le jeton anti-CSRF. Le rappel n'est accepté que si le `state`
  *   de l'URL est celui du cookie : sans lui, n'importe qui pourrait faire
@@ -18,7 +18,9 @@
  *   par `safeRedirectPath` et **refiltrée au retour** : ce cookie n'est pas
  *   signé, il ne fait pas foi (voir `lib/shared/safe-redirect.ts`) ;
  * - **`termsAccepted`**, **`termsAcceptedNow`**, **`localeFromPage`** — décidés à l'aller, comme
- *   l'intention : lus dans l'URL du rappel, ils seraient choisis par l'appelant.
+ *   l'intention : lus dans l'URL du rappel, ils seraient choisis par l'appelant ;
+ * - **`codeVerifier`** — le vérificateur PKCE : seule son empreinte est partie
+ *   chez le fournisseur, et c'est lui qui rend le code échangeable.
  *
  * Un seul cookie, `bg_oauth` (`__Host-bg_oauth` en production), qui remplace l'ancien `bg_google_oauth` : trois
  * cookies auraient laissé traîner deux états périmés à chaque connexion, et
@@ -51,6 +53,12 @@ export type OAuthStatePayload = {
    * profil ».
    */
   localeFromPage: boolean;
+  /**
+   * Vérificateur PKCE (RFC 7636) de l'aller, renvoyé au fournisseur avec le
+   * code ; `null` pour un fournisseur sans PKCE (Battle.net) ou un cookie
+   * posé avant PKCE.
+   */
+  codeVerifier: string | null;
 };
 
 function baseCookieOptions() {
@@ -109,6 +117,10 @@ export async function consumeOAuthState(): Promise<OAuthStatePayload | null> {
       termsAccepted,
       termsAcceptedNow: termsAccepted && parsed.termsAcceptedNow === true,
       localeFromPage: parsed.localeFromPage === true,
+      codeVerifier:
+        typeof parsed.codeVerifier === "string" && /^[A-Za-z0-9._~-]{43,128}$/.test(parsed.codeVerifier)
+          ? parsed.codeVerifier
+          : null,
     };
   } catch {
     return null;

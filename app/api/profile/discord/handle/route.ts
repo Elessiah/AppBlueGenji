@@ -14,6 +14,7 @@
  * quota de qui fait sonner un téléphone.
  */
 import { getCurrentUser } from "@/lib/server/auth";
+import { normalizeDiscordCode } from "@/lib/shared/discord-code";
 import {
   DISCORD_CODE_REQUEST_RULE,
   DISCORD_VERIFY_CONFIRM_RULE,
@@ -21,6 +22,7 @@ import {
   enforceRateLimit,
 } from "@/lib/server/api-guard";
 import { serviceErrorCode } from "@/lib/server/failure-reason";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
 import { fail, ok } from "@/lib/server/http";
 import {
   confirmDiscordHandleUpdate,
@@ -28,6 +30,15 @@ import {
 } from "@/lib/server/discord-verification";
 import { readJsonBody } from "@/lib/server/request-body";
 import { isDiscordChallengeToken } from "@/lib/server/users/discord-challenges";
+
+/**
+ * Production sans `LOGIN_CODE_PEPPER` : aucun code ne se hache ni ne se
+ * vérifie. Rendu comme une indisponibilité (503), avec sa phrase, et non comme
+ * le nom brut d'une variable d'environnement en 500.
+ */
+function publicCodeError(code: string): string {
+  return code === LOGIN_CODE_PEPPER_NOT_CONFIGURED ? "DISCORD_CODES_UNAVAILABLE" : code;
+}
 
 /** Codes de refus et leur statut — les mêmes que la certification. */
 function discordHandleStatusFor(message: string): number {
@@ -51,6 +62,7 @@ function discordHandleStatusFor(message: string): number {
     case "DISCORD_DM_FAILED":
       return 502;
     case "BOT_INTERNAL_UNREACHABLE":
+    case "DISCORD_CODES_UNAVAILABLE":
       return 503;
     case "BOT_RESOLVE_TIMEOUT":
       return 504;
@@ -82,7 +94,7 @@ export async function POST(req: Request) {
     );
     return ok(result);
   } catch (error) {
-    const message = serviceErrorCode(error, "DISCORD_HANDLE_UPDATE_FAILED");
+    const message = publicCodeError(serviceErrorCode(error, "DISCORD_HANDLE_UPDATE_FAILED"));
     return fail(message, discordHandleStatusFor(message));
   }
 }
@@ -99,16 +111,16 @@ export async function PUT(req: Request) {
       challenge?: unknown;
       code?: unknown;
     };
-    const code = typeof body.code === "string" ? body.code.trim() : "";
+    const code = normalizeDiscordCode(body.code);
     if (!isDiscordChallengeToken(body.challenge))
       return fail("INVALID_CHALLENGE", 400);
-    if (!/^\d{6}$/.test(code)) return fail("INVALID_CODE", 400);
+    if (code === null) return fail("INVALID_CODE", 400);
 
     const result = await confirmDiscordHandleUpdate(user.id, body.challenge, code);
 
     return ok({ status: "UPDATED", ...result });
   } catch (error) {
-    const message = serviceErrorCode(error, "DISCORD_HANDLE_UPDATE_FAILED");
+    const message = publicCodeError(serviceErrorCode(error, "DISCORD_HANDLE_UPDATE_FAILED"));
     return fail(message, discordHandleStatusFor(message));
   }
 }

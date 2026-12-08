@@ -58,6 +58,18 @@ const LOGIN_ERRORS: Readonly<Record<LoginErrorCode, true>> = {
   // Plafond **journalier** : la borne qui tient la force brute lente du code.
   // Le bouton Discord (OAuth) n'y est pas soumis — c'est la sortie à nommer.
   TOO_MANY_CODE_REQUESTS_TODAY: true,
+  // Plafond **du site** sur les codes de connexion (devinette de masse) : la
+  // porte par code est fermée pour tous, les boutons OAuth restent ouverts.
+  DISCORD_LOGIN_CODES_PAUSED: true,
+  // Connexion par code indisponible côté serveur (poivre des codes absent en
+  // production) : rien que le joueur puisse corriger, les boutons OAuth restent.
+  DISCORD_LOGIN_UNAVAILABLE: true,
+  // File d'émission des codes pleine (rafale sur la route) : rien ne partirait,
+  // pour personne. Réessayer plus tard ou passer par OAuth.
+  DISCORD_LOGIN_BUSY: true,
+  // Part du réseau en demandes de code atteinte (`login-code-network-targets.ts`,
+  // quatre heures) : ne dépend que de ce que l'appelant a demandé. Le bouton Discord reste ouvert.
+  DISCORD_LOGIN_NETWORK_LIMIT: true,
   // Défi absent ou illisible : l'onglet est antérieur à la demande de code, ou
   // la page a été rechargée entre les deux étapes.
   INVALID_CHALLENGE: true,
@@ -86,18 +98,6 @@ const LOGIN_ERRORS: Readonly<Record<LoginErrorCode, true>> = {
 
 function isLoginErrorCode(code: string): code is LoginErrorCode {
   return Object.hasOwn(LOGIN_ERRORS, code);
-}
-
-/**
- * Refus qui se lèvent en rejoignant le serveur BlueGenji : le message privé du
- * code exige un serveur commun avec le bot. Le lien d'invitation n'est sinon
- * que derrière le « i » du champ — ces refus l'affichent à découvert sous le
- * champ (`page.inviteAfterRefusal`).
- */
-const SERVER_INVITE_REFUSALS: ReadonlySet<string> = new Set(["DISCORD_USER_NOT_FOUND", "DISCORD_DM_FAILED"]);
-
-export function refusalNeedsServerInvite(code: string | null | undefined): boolean {
-  return code !== null && code !== undefined && SERVER_INVITE_REFUSALS.has(code);
 }
 
 /**

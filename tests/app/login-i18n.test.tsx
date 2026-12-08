@@ -276,7 +276,7 @@ describe("formulaire — /en/connexion sans un mot de français", () => {
   it("premier écran : boutons, séparateur, champ, aide, retour à l'accueil anglais", () => {
     const html = render(<LoginForm />, "en");
     const text = visibleText(html);
-    for (const phrase of ["← Back to home", "Log in", "Continue with Discord", "Get a code →", "Discord tag or ID", "join ours"]) {
+    for (const phrase of ["← Back to home", "Log in", "Continue with Discord", "Get a code →", "Discord tag or ID", "the BlueGenji server"]) {
       expect(text).toContain(phrase);
     }
     // Retour à l'accueil anglais, départ OAuth qui emporte la langue.
@@ -289,7 +289,7 @@ describe("formulaire — /en/connexion sans un mot de français", () => {
     flags.flipFalseState = true;
     const html = render(<LoginForm />, "en");
     const text = visibleText(html);
-    for (const phrase of ["Discord account", "Code received by DM (6 digits)", "Site username", "← USE ANOTHER ACCOUNT", "Checking..."]) {
+    for (const phrase of ["Discord account", "Code received by DM (8 characters)", "Site username", "← USE ANOTHER ACCOUNT", "Checking..."]) {
       expect(text).toContain(phrase);
     }
     expectNoFrench(text);
@@ -298,7 +298,7 @@ describe("formulaire — /en/connexion sans un mot de français", () => {
   it("second écran en français : inchangé", () => {
     flags.flipFalseState = true;
     const text = visibleText(render(<LoginForm />, "fr"));
-    for (const phrase of ["Compte Discord", "Code reçu en DM (6 chiffres)", "(facultatif, première connexion)", "← CHANGER DE COMPTE"]) {
+    for (const phrase of ["Compte Discord", "Code reçu en DM (8 caractères)", "(facultatif, première connexion)", "← CHANGER DE COMPTE"]) {
       expect(text).toContain(phrase);
     }
   });

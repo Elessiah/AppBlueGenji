@@ -38,7 +38,7 @@ function expectAllParts(text: string | undefined, parts: readonly string[]): voi
 
 describe("historique des changements — prod d'un match", () => {
   it("prodEntry_beforePlanningPlacementEntry_datedWithRegisterForEveryone", () => {
-    expect(PRIVACY_CHANGES.at(-6)?.id).toBe(ENTRY_ID);
+    expect(PRIVACY_CHANGES.at(-7)?.id).toBe(ENTRY_ID);
     expect(frEntry().publishedAt).toBe("2026-11-21");
     expect(REGISTER_UPDATED_AT >= "2026-11-21").toBe(true);
     expect(frEntry().audience).toBeUndefined();

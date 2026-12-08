@@ -13,6 +13,9 @@ import { recordLoginLocale } from "@/lib/server/users/account-locale";
 import { isLocale } from "@/lib/shared/locales";
 import { TERMS_REQUIRED, TERMS_VERSION } from "@/lib/shared/terms-of-use";
 import { SMALL_JSON_BODY_MAX_BYTES, readJsonBody } from "@/lib/server/request-body";
+import { normalizeDiscordCode } from "@/lib/shared/discord-code";
+import { LOGIN_CODE_PEPPER_NOT_CONFIGURED } from "@/lib/server/secrets";
+import { DISCORD_CODE_VERIFY_FLOOR_MS, DISCORD_CODE_VERIFY_JITTER_MS, holdReplyUntil } from "@/lib/server/uniform-reply";
 
 export async function POST(req: Request) {
   // Avant tout : un formulaire d'un autre site posant le code **de
@@ -20,6 +23,7 @@ export async function POST(req: Request) {
   const crossSite = rejectCrossSiteRequest(req, { requireJson: true });
   if (crossSite) return crossSite;
 
+  const startedAt = Date.now();
   try {
     const body = (await readJsonBody(req, SMALL_JSON_BODY_MAX_BYTES)) as {
       challenge?: unknown;
@@ -34,13 +38,14 @@ export async function POST(req: Request) {
       locale?: unknown;
     };
     const challenge = body.challenge;
-    const code = typeof body.code === "string" ? body.code.trim() : "";
+    // Forme canonique : casse, espaces et tirets tolérés (`discord-code.ts`).
+    const code = normalizeDiscordCode(body.code);
 
     if (!isDiscordChallengeToken(challenge)) {
       return fail("INVALID_CHALLENGE", 400);
     }
 
-    if (!/^\d{6}$/.test(code)) {
+    if (code === null) {
       return fail("INVALID_CODE", 400);
     }
 
@@ -72,6 +77,10 @@ export async function POST(req: Request) {
     // le code juste.
     const proof = await consumeDiscordLoginChallenge(challenge, code, "login");
     if (!proof) {
+      // Un jeton sans ligne (tag inconnu, message privé refusé, compte plafonné)
+      // se refuse après une lecture ; un jeton avec ligne, après une réservation
+      // d'essai et un hachage de plus. Le même plancher les confond (D117).
+      await holdReplyUntil(startedAt, DISCORD_CODE_VERIFY_FLOOR_MS, DISCORD_CODE_VERIFY_JITTER_MS);
       return fail("CODE_INVALID_OR_EXPIRED", 401);
     }
 
@@ -114,6 +123,9 @@ function signInFailure(error: unknown) {
   // nouvelle version des conditions (`termsVersion` absent ou ancien) : le
   // refus (`TERMS_REQUIRED`) dit de recharger la page, qui les présente.
   if ((error as Error).message === TERMS_REQUIRED) return fail(TERMS_REQUIRED, 400);
+  // Production sans `LOGIN_CODE_PEPPER` : aucun code ne se vérifie. Le même
+  // refus que la demande, qui le dit déjà avant d'envoyer quoi que ce soit.
+  if ((error as Error).message === LOGIN_CODE_PEPPER_NOT_CONFIGURED) return fail("DISCORD_LOGIN_UNAVAILABLE", 503);
   // Compte suspendu : l'exposé de la décision part dans le corps, que la page
   // de connexion affiche — c'est le seul canal qui joigne un compte sans
   // Discord rattaché, et le lecteur vient de prouver en être le titulaire.

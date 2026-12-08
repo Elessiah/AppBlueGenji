@@ -113,7 +113,7 @@ dans le modèle de permissions.
 
 ## La preuve
 
-**C'est celle de la connexion, ni plus ni moins** : un code à six chiffres reçu
+**C'est celle de la connexion, ni plus ni moins** : un code à huit caractères reçu
 en message privé sur le compte revendiqué. `bg_discord_login_challenges` est
 réutilisée, avec ses deux bornes en base (cinq essais par code, cinq
 codes par quart d'heure, cf. `docs/AUTHORIZATION_RULES.md` §1.1). Un second
@@ -182,8 +182,12 @@ dépasse son délai lève désormais `BOT_RESOLVE_TIMEOUT` (504), distinct de
 causes possibles — tag absent des serveurs du bot, ou bot surchargé — sans en
 affirmer une, et renvoie au geste (vérifier le tag, rejoindre le serveur, ou
 passer par l'identifiant / le bouton Discord). L'**envoi du code** garde
-`BOT_INTERNAL_UNREACHABLE` : il suit une résolution réussie, le tag n'y est pour
-rien, et le message privé est peut-être parti.
+`BOT_INTERNAL_UNREACHABLE` quand la connexion au bot est refusée (rien n'est
+parti, le défi est effacé). Un envoi qui **expire** (`BotDeliveryUnknownError`)
+garde le défi : le message privé est peut-être parti, la route rend le jeton
+avec `deliveryUncertain: true` et le dialogue dit « peut-être envoyé »
+(`verify.codeMaybeSent` / `botHandle.codeMaybeSent`, notification neutre) — le
+champ du code reste ouvert, effacer le défi ferait refuser le code reçu.
 
 **La recherche du bot est bornée** (dépôt `blueGenjiBot`,
 `src/notifications/resolveHandle.ts`). Elle interroge les serveurs BlueGenji, puis

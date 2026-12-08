@@ -12,6 +12,7 @@
 import crypto from "node:crypto";
 import type { NextResponse } from "next/server";
 import { fail, type ApiError } from "@/lib/server/http";
+import { SECRET_MIN_LENGTH } from "@/lib/server/secrets";
 
 /** En-tête porté par le bot, le même nom que dans l'autre sens. */
 export const INTERNAL_TOKEN_HEADER = "x-internal-token";
@@ -35,11 +36,12 @@ export function internalTokenMatches(given: string, expected: string): boolean {
 }
 
 /**
- * Longueur minimale du jeton : la route est joignable derrière nginx comme
- * toute route `/api/` ; un secret court se devinerait. `openssl rand -hex 32`
- * en donne 64 caractères (`docs/ENVIRONMENT.md`).
+ * Longueur minimale du jeton : 64 caractères, soit 256 bits en hexadécimal
+ * (`openssl rand -hex 32`, `docs/ENVIRONMENT.md`) — la marge classique
+ * maximale exigée de tout secret (`lib/server/secrets.ts`). Plus court, la
+ * route reste fermée (503) et le démarrage le signale.
  */
-export const SITE_INTERNAL_TOKEN_MIN_LENGTH = 32;
+export const SITE_INTERNAL_TOKEN_MIN_LENGTH = SECRET_MIN_LENGTH;
 
 /** L'appel est passé par le mandataire public (nginx) : refusé, quel que soit le jeton. */
 export const INTERNAL_ROUTE_LOOPBACK_ONLY = "INTERNAL_ROUTE_LOOPBACK_ONLY";

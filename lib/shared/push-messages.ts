@@ -1219,6 +1219,27 @@ export function staffReportSaturatedPush(locale: Locale = DEFAULT_LOCALE): PushC
   };
 }
 
+/**
+ * Volume anormal de codes de connexion Discord sur le site
+ * (`discord-code-alert.ts`) : seuil d'alerte franchi, ou plafond atteint (la
+ * connexion par code est alors fermée). Aucun compte n'est nommé.
+ */
+export function loginCodeAlertPush(
+  input: { kind: "THRESHOLD" | "PAUSED"; count: number },
+  locale: Locale = DEFAULT_LOCALE,
+): PushContent {
+  const text = TEXT[locale];
+  const paused = input.kind === "PAUSED";
+  return {
+    title: paused ? text.t("loginCodeAlert.titlePaused") : text.t("loginCodeAlert.titleThreshold"),
+    body: paused
+      ? text.t("loginCodeAlert.bodyPaused", { count: input.count })
+      : text.t("loginCodeAlert.bodyThreshold", { count: input.count }),
+    url: "/",
+    tag: paused ? "login-code-paused" : "login-code-threshold",
+  };
+}
+
 /** Une entrée du planning en une ligne de push, sans pseudo (« Un match » en individuel). */
 function planningEntryText(entry: PlanningNoticeEntry, text: PushText): string {
   const tournament = shown(entry.tournamentName);

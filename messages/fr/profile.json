@@ -314,7 +314,7 @@
   "verification": {
     "errors": {
       "INVALID_DISCORD_HANDLE": "Renseigne un tag Discord (un pseudo, pas un identifiant numérique) : c'est lui qui sera certifié.",
-      "INVALID_CODE": "Le code doit contenir 6 chiffres.",
+      "INVALID_CODE": "Le code contient 8 caractères, lettres et chiffres.",
       "CODE_INVALID_OR_EXPIRED": "Code invalide ou expiré. Recommence la certification.",
       "INVALID_CHALLENGE": "Demande de code introuvable. Recommence la certification.",
       "DISCORD_ID_MISMATCH": "Ce tag appartient à un autre compte Discord que celui relié à ton compte BlueGenji. Corrige le tag, ou contacte l'organisation.",
@@ -326,6 +326,7 @@
       "DISCORD_USER_NOT_FOUND": "Tag introuvable : le bot doit partager un serveur avec toi. Rejoins le serveur BlueGenji, puis réessaie.",
       "DISCORD_DM_FAILED": "Impossible de t'envoyer le code en message privé : ouvre tes DM sur un serveur que tu partages avec le bot (le serveur BlueGenji, par exemple), puis réessaie.",
       "BOT_INTERNAL_UNREACHABLE": "Certification indisponible pour le moment (bot non joignable). Réessaie plus tard.",
+      "DISCORD_CODES_UNAVAILABLE": "La certification par code est indisponible pour le moment. Réessaie plus tard.",
       "BOT_INTERNAL_UNAUTHORIZED": "Certification indisponible (configuration interne). Signale-le à l'organisation.",
       "BOT_RESOLVE_TIMEOUT": "La recherche de ton tag par le bot n'a pas abouti à temps : le tag n'est peut-être sur aucun de ses serveurs, ou le bot est surchargé. Vérifie ton tag et rejoins le serveur BlueGenji, puis réessaie.",
       "TOO_MANY_CODE_REQUESTS": "Trop de codes demandés pour ce compte Discord. Attends une quinzaine de minutes.",
@@ -344,6 +345,7 @@
       "DISCORD_ID_MISMATCH": "Ce pseudo appartient à un autre compte Discord que celui lié à ton compte BlueGenji. Vérifie le pseudo : on ne remplace pas un compte Discord par un autre.",
       "DISCORD_ALREADY_LINKED": "Ce compte Discord est déjà lié à un autre compte du site. Contacte l'organisation si c'est bien le tien.",
       "BOT_INTERNAL_UNREACHABLE": "Mise à jour indisponible pour le moment (bot non joignable). Réessaie plus tard.",
+      "DISCORD_CODES_UNAVAILABLE": "La mise à jour par code est indisponible pour le moment. Réessaie plus tard.",
       "BOT_INTERNAL_UNAUTHORIZED": "Mise à jour indisponible (configuration interne). Signale-le à l'organisation.",
       "UNAUTHORIZED": "Reconnecte-toi pour mettre ton pseudo à jour."
     },
@@ -478,9 +480,9 @@
     "tag": "Tag Discord",
     "newTab": "(nouvel onglet)",
     "tagPlaceholder": "ton_pseudo",
-    "tagHelp": "Le bot doit partager un serveur avec toi pour retrouver ton compte : <join>rejoins le serveur BlueGenji</join> avant de certifier. Tu recevras un code à six chiffres en message privé.",
+    "tagHelp": "Le bot doit partager un serveur avec toi pour retrouver ton compte : <join>rejoins le serveur BlueGenji</join> avant de certifier. Tu recevras un code de 8 caractères en message privé.",
     "code": "Code reçu en message privé",
-    "codePlaceholder": "123456",
+    "codePlaceholder": "7K3QX9MD",
     "codeHelp": "Cinq essais, puis le code est brûlé — demande-en un nouveau si tu te trompes.",
     "cancel": "Annuler",
     "certifyThis": "Certifier ce tag",
@@ -491,13 +493,14 @@
     "certifyMine": "Certifier mon tag",
     "certified": "Tag Discord certifié.",
     "codeSent": "Code envoyé en message privé Discord (expiration : {time}).",
+    "codeMaybeSent": "Le bot a répondu en retard : le code est peut-être parti en message privé Discord (expiration : {time}). Rien reçu ? Demande un nouveau code.",
     "bodyLabel": "Certification du tag Discord"
   },
   "botHandle": {
     "eyebrow": "BOT DISCORD · CODE PAR MESSAGE PRIVÉ",
     "titleLink": "Lier Discord par code",
     "titleUpdate": "Mettre à jour mon pseudo Discord",
-    "intro": "Saisis ton pseudo Discord : le bot BlueGenji t'envoie un code à six chiffres en message privé, et le code prouve que ce pseudo est le tien.",
+    "intro": "Saisis ton pseudo Discord : le bot BlueGenji t'envoie un code de 8 caractères en message privé, et le code prouve que ce pseudo est le tien.",
     "introUpdate": "Seul le pseudo du compte Discord déjà lié est accepté.",
     "introOutro": "Un pseudo qui change perd sa certification : tu pourras la redonner d'un clic avec « Certifier mon tag ».",
     "matchDms": "Sans certification, le bot ne t'envoie aucun message privé de match.",
@@ -505,7 +508,7 @@
     "handlePlaceholder": "ton_pseudo",
     "handleHelp": "Le bot doit partager un serveur avec toi : <join>rejoins le serveur BlueGenji</join> si ce n'est pas déjà fait.",
     "code": "Code reçu en message privé",
-    "codePlaceholder": "123456",
+    "codePlaceholder": "7K3QX9MD",
     "codeHelp": "Cinq essais, puis le code est brûlé — demande-en un nouveau si tu te trompes.",
     "cancel": "Annuler",
     "sending": "Envoi…",
@@ -517,6 +520,7 @@
     "certifyForDms": "Certifie ton tag (section Discord) : sans certification, aucun message privé de match ne te parvient.",
     "updated": "Pseudo Discord mis à jour.",
     "codeSent": "Code envoyé en message privé Discord (expiration : {time}).",
+    "codeMaybeSent": "Le bot a répondu en retard : le code est peut-être parti en message privé Discord (expiration : {time}). Rien reçu ? Demande un nouveau code.",
     "bodyLabel": "Pseudo Discord du bot"
   },
   "audience": {

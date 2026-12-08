@@ -596,8 +596,8 @@ describe("politique du bot — pseudo solo dans #live et messages de match (RGPD
     // Retention of the #live post, as on the site (T16).
     expect(fr).toContain("**Annonces #live** (message de la soirée des matchs diffusés : noms d'équipe ou, en tournoi individuel, pseudo public BlueGenji des joueurs) : gardées dans le salon tant qu'il existe, même après la suppression du compte du joueur");
     expect(en).toContain("**#live announcements** (evening message of the streamed matches: team names or, in a solo tournament, the players' public BlueGenji username): kept in the channel as long as it exists, even after the player's account is deleted");
-    // PQ-BOT-1 : /ban-list réservée au staff de l'association (2026-12-08).
-    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
+    // PQ-1 : quota des codes tenu par le bot (2026-12-09).
+    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["9 décembre 2026", "9 December 2026"]);
   });
 });
 
@@ -1065,8 +1065,8 @@ describe("bot /unban reserved for the association's staff", () => {
   });
 
   it("gives the abuse-prevention limits their legal basis in the policy, the register and the change entry, FR and EN", () => {
-    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("La limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du Bot, plafond des rappels récurrents, limite des lignes de journal d'un refus) repose elle aussi sur son intérêt légitime");
-    expect(flatOf(PRIVACY_POLICY, "en")).toContain("Abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the Bot's name, cap on recurring reminders, limit on the log lines of a refusal) also rests on its legitimate interest");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("La limitation des abus (délai entre deux recherches /scrim et /recrute, quota des envois du staff au nom du Bot, quota des codes envoyés à un même compte Discord, plafond des rappels récurrents, limite des lignes de journal d'un refus) repose elle aussi sur son intérêt légitime");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("Abuse prevention (delay between two /scrim and /recrute searches, quota on the staff's sends in the Bot's name, quota on the codes sent to a single Discord account, cap on recurring reminders, limit on the log lines of a refusal) also rests on its legitimate interest");
     expect(t08Fr?.legalBasis).toContain("la limitation des abus (délai entre deux recherches /scrim et /recrute,");
     expect(t08En?.legalBasis).toContain("abuse prevention (delay between two /scrim and /recrute searches,");
     expect(change?.details?.join(" ")).toContain("Ces limites reposent sur l'intérêt légitime de l'association");

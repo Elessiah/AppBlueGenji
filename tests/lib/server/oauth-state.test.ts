@@ -61,6 +61,7 @@ describe("saveOAuthState", () => {
       termsAccepted: false,
       termsAcceptedNow: false,
       localeFromPage: true,
+      codeVerifier: null,
     }).then(() => {
       const [name, value, options] = store.set.mock.calls[0] as [
         string,
@@ -76,6 +77,7 @@ describe("saveOAuthState", () => {
         termsAccepted: false,
         termsAcceptedNow: false,
         localeFromPage: true,
+        codeVerifier: null,
       });
       expect(options.httpOnly).toBe(true);
       expect(options.sameSite).toBe("lax");
@@ -86,12 +88,12 @@ describe("saveOAuthState", () => {
   it("pose `secure` en production, et pas en développement", async () => {
     (process.env as Record<string, string | undefined>).NODE_ENV = "production";
     let store = fakeCookies();
-    await saveOAuthState({ provider: "GOOGLE", state: "a", redirectTo: "/", intent: "LOGIN", termsAccepted: false, termsAcceptedNow: false, localeFromPage: false });
+    await saveOAuthState({ provider: "GOOGLE", state: "a", redirectTo: "/", intent: "LOGIN", termsAccepted: false, termsAcceptedNow: false, localeFromPage: false, codeVerifier: null });
     expect((store.set.mock.calls[0][2] as Record<string, unknown>).secure).toBe(true);
 
     (process.env as Record<string, string | undefined>).NODE_ENV = "development";
     store = fakeCookies();
-    await saveOAuthState({ provider: "GOOGLE", state: "a", redirectTo: "/", intent: "LOGIN", termsAccepted: false, termsAcceptedNow: false, localeFromPage: false });
+    await saveOAuthState({ provider: "GOOGLE", state: "a", redirectTo: "/", intent: "LOGIN", termsAccepted: false, termsAcceptedNow: false, localeFromPage: false, codeVerifier: null });
     expect((store.set.mock.calls[0][2] as Record<string, unknown>).secure).toBe(false);
   });
 });
@@ -99,7 +101,7 @@ describe("saveOAuthState", () => {
 describe("conditions d'utilisation scellées à leur version", () => {
   it("scelle la version en vigueur avec l'acceptation, et la relit au retour", async () => {
     const store = fakeCookies();
-    await saveOAuthState({ provider: "GOOGLE", state: "a", redirectTo: "/", intent: "LOGIN", termsAccepted: true, termsAcceptedNow: true, localeFromPage: true });
+    await saveOAuthState({ provider: "GOOGLE", state: "a", redirectTo: "/", intent: "LOGIN", termsAccepted: true, termsAcceptedNow: true, localeFromPage: true, codeVerifier: null });
     const value = store.set.mock.calls[0][1] as string;
     expect(JSON.parse(Buffer.from(value, "base64url").toString("utf8"))).toEqual(expect.objectContaining({ termsVersion: TERMS_VERSION }));
     fakeCookies(value);
@@ -128,6 +130,7 @@ describe("consumeOAuthState", () => {
       termsAccepted: false,
       termsAcceptedNow: false,
       localeFromPage: false,
+      codeVerifier: null,
     });
     expect(store.set).toHaveBeenCalledWith(
       "bg_oauth",

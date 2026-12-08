@@ -708,6 +708,10 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     // (`docs/features/RANDOM_SEEDING.md`) : éteint partout au départ.
     `ALTER TABLE bg_tournaments ADD COLUMN random_seeding TINYINT(1) NOT NULL DEFAULT 0 AFTER manual_seeding`,
     `ALTER TABLE bg_tournaments ADD COLUMN random_seeding_drawn_at DATETIME NULL AFTER random_seeding`,
+    // Plafond du site des codes de connexion (`siteLoginCodesPaused`), lu à
+    // chaque demande anonyme : un index couvrant plutôt qu'un balayage.
+    `ALTER TABLE bg_discord_login_challenges
+       ADD INDEX idx_bg_challenges_purpose_created (purpose, created_at, discord_id)`,
   ];
 
   for (const change of RECENT_SCHEMA_CHANGES) await applySchemaChange(db, change);

@@ -3,6 +3,7 @@ import { discordInline } from "@/lib/shared/discord-text";
 import {
   contentReportPush,
   issueReportPush,
+  loginCodeAlertPush,
   matchReminderPush,
   matchScheduleClearedPush,
   matchScheduledStaffPush,
@@ -422,5 +423,19 @@ describe("matchStartPush — avertissement du forfait de lancement", () => {
     expect(matchStartPush(side, "LOBBY", "fr", "CASTER").body).not.toContain("forfait");
     expect(matchStartPush(side, "LOBBY", "en", "CASTER").body).not.toContain("forfeit");
     expect(matchStartPush(side, "LOBBY", "fr", "CASTER").body).toContain("Déclare-toi prêt.");
+  });
+});
+
+describe("loginCodeAlertPush", () => {
+  it("loginCodeAlertPush_threshold_rendersCountFrAndEn", () => {
+    expect(loginCodeAlertPush({ kind: "THRESHOLD", count: 137 }, "fr").body).toContain("137 comptes ont reçu un code de connexion Discord");
+    expect(loginCodeAlertPush({ kind: "THRESHOLD", count: 137 }, "en").body).toContain("137 accounts received a Discord login code");
+  });
+
+  it("loginCodeAlertPush_paused_usesPausedTag", () => {
+    const push = loginCodeAlertPush({ kind: "PAUSED", count: 300 }, "en");
+
+    expect(push.tag).toBe("login-code-paused");
+    expect(push.title).toBe("Login by code closed");
   });
 });

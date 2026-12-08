@@ -107,6 +107,10 @@
     "GETI_ALERT": {
       "label": "Alertes d'annonces GETI",
       "description": "Une nouvelle annonce GETI correspond à l'une de tes alertes (page « Annonces GETI »). Coupe aussi le message privé Discord."
+    },
+    "LOGIN_CODE_ALERT": {
+      "label": "Alertes de connexion par code",
+      "description": "Le nombre de comptes à qui un code de connexion Discord a été envoyé en 24 h devient anormal, ou atteint le plafond qui ferme la connexion par code."
     }
   },
   "panel": {
