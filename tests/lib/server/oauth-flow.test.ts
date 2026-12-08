@@ -936,9 +936,10 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
       "http://localhost:3000/connexion?error=rate_limited&provider=google",
     );
   });
-  it("completeOAuth_forgedCallbacksWithoutState_doNotConsumeQuota", async () => {
-    // Un retour sans cookie d'état valide ne coûte rien : il ne prend aucune
-    // place à la salle qui partage l'adresse (revue PQ-2).
+  it("completeOAuth_callbacksWithoutStateCookie_doNotConsumeQuota", async () => {
+    // Un retour sans cookie d'état ne coûte rien : il ne prend aucune place à
+    // la salle qui partage l'adresse (revue PQ-2). Un cookie fabriqué, lui,
+    // compte : voir le test suivant.
     jest.mocked(consumeOAuthState).mockResolvedValue(null);
     for (let i = 0; i < OAUTH_CALLBACK_RULE.limit; i += 1) {
       await completeOAuth(fromIp(`http://localhost:3000/api/auth/x/callback?code=abc&state=${STATE}`), "GOOGLE");
@@ -962,5 +963,32 @@ describe("aller-retour OAuth — quota par réseau (audit PQ m9)", () => {
 
     expect(fetchGoogleUser).toHaveBeenCalledTimes(1);
     expect(response.headers.get("location")).not.toContain("rate_limited");
+  });
+  it("completeOAuth_selfMadeStateCookie_countsLikeRealCallback", async () => {
+    // Le cookie d'état n'est pas signé : un retour dont l'état correspond
+    // compte, même fabriqué — c'est ce qui borne ses appels au fournisseur.
+    jest.mocked(consumeOAuthState).mockResolvedValue({
+      provider: "GOOGLE",
+      state: STATE,
+      redirectTo: "/",
+      intent: "LOGIN",
+      termsAccepted: false,
+      termsAcceptedNow: false,
+      localeFromPage: false,
+      codeVerifier: null,
+    });
+    jest.mocked(fetchGoogleUser).mockRejectedValue(new Error("invalid_grant"));
+    for (let i = 0; i < OAUTH_CALLBACK_RULE.limit; i += 1) {
+      await completeOAuth(fromIp(`http://localhost:3000/api/auth/x/callback?code=junk&state=${STATE}`), "GOOGLE");
+    }
+    jest.mocked(fetchGoogleUser).mockClear();
+
+    const response = await completeOAuth(
+      fromIp(`http://localhost:3000/api/auth/x/callback?code=junk&state=${STATE}`),
+      "GOOGLE",
+    );
+
+    expect(fetchGoogleUser).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toContain("rate_limited");
   });
 });

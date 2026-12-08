@@ -29,7 +29,7 @@ lue puis écrite après un `await`. Une clé épuisée se balaie en 30 s au plus
 | Règle | Clé | Plafond | Pourquoi ce nombre |
 | --- | --- | --- | --- |
 | `OAUTH_START_RULE` | réseau | 120 / 15 min | Même largeur que `DISCORD_CODE_REQUEST_IP_RULE` : une salle de LAN (40 joueurs × 2–3 essais) se connecte d'un coup derrière une adresse. |
-| `OAUTH_CALLBACK_RULE` | réseau | 120 / 15 min | Chaque retour suit un départ ; borne la boucle qui ferait appeler Google, Discord ou Blizzard sans fin. Compté **après** le contrôle de l'état : un retour forgé (sans cookie d'état valide) ne coûte rien et ne prend aucune place à la salle. |
+| `OAUTH_CALLBACK_RULE` | réseau | 120 / 15 min | Chaque retour suit un départ ; borne la boucle qui ferait appeler Google, Discord ou Blizzard sans fin. Compté **après** le contrôle de l'état : un retour sans cookie d'état ou à l'état discordant (lien périmé, onglet rouvert) ne coûte rien. Le cookie d'état n'étant pas signé, un client qui fabrique le sien compte comme un vrai retour. |
 | `ACCOUNT_REACTIVATE_RULE` | réseau | 20 / 15 min | Écran vu une fois après une connexion ; laisse une salle réessayer après une panne. Le ticket tient par ses 256 bits. |
 | `RECRUITMENT_HIGHLIGHT_RULE` | réseau | 60 / min | Réponse en cache public une minute, plus appelée par aucune page : ne borne qu'une boucle. |
 | `LANDING_READ_RULE` (étendue) | réseau | 180 / min | Pages de l'association, des bénévoles, du recrutement, textes du site : même plafond que l'accueil. |
@@ -38,7 +38,9 @@ lue puis écrite après un `await`. Une clé épuisée se balaie en 30 s au plus
 | `ACCOUNT_WRITE_RULE` | compte | 60 / 5 min | Une équipe se gère en quelques gestes, un match en demande un ou deux ; borne une boucle « rejoindre → quitter » (verrous, messages privés). |
 | `STAFF_WRITE_RULE` | compte | 600 / 5 min, un seul seau | Une double élimination à 64 compte 126 manches lancées, saisies et validées (≈ 400 gestes), plus fantômes et seeding : un plateau saisi d'une traite tient dessous. |
 | `ACCOUNT_SECURITY_RULE` | compte **et session** (`throttleAccountSecurity`) | 20 / 15 min | Fermer ses autres sessions, retirer un moyen de connexion, demander la suppression : hors du seau commun, qu'une session volée épuisait pour empêcher la victime de la fermer. Chaque session a son seau. |
-| `DATA_EXPORT_RULE` | compte | 3 / heure, réservé | La lecture la plus lourde qu'un compte puisse commander ; seul un export servi compte (`reserveRateLimit`, une panne rend sa place). |
+| `ACCOUNT_SECURITY_ACCOUNT_RULE` | compte (toutes sessions) | 100 / 15 min | Plafond du compte sur ces mêmes gestes, pris après celui de la session : sans lui, vingt gestes par session ouverte. Une session volée seule (vingt au plus) ne l'épuise jamais. |
+| `DATA_EXPORT_RULE` | compte | 3 / heure, réservé | La lecture la plus lourde qu'un compte puisse commander ; seul un export servi compte (`reserveRateLimit`, une panne rend sa place). Réponse d'échec : le seul code `EXPORT_FAILED` (500), la cause va au journal serveur. |
+| `DATA_EXPORT_ATTEMPT_RULE` | compte | 10 / heure, jamais rendu | Tentatives d'export : une panne rend sa place au quota des trois exports, pas à celui-ci, qui borne un script relançant un export que la base surchargée fait échouer. |
 
 **Déconnexion jamais plafonnée** : elle n'efface que la session de l'appelant
 (une suppression indexée, le coût de la lecture de session de toute route

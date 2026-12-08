@@ -1379,13 +1379,30 @@ export const ACCOUNT_SECURITY_RULE: RateLimitRule = {
 };
 
 /**
+ * Plafond **du compte** sur les mêmes gestes de sécurité, toutes sessions
+ * ensemble : le seau par session laisse sinon vingt gestes par session ouverte,
+ * et une demande de suppression est une transaction lourde. Cent par quart
+ * d'heure : il faut cinq sessions qui martèlent ensemble pour l'épuiser — une
+ * session volée seule (vingt au plus) n'en prive jamais la victime.
+ */
+export const ACCOUNT_SECURITY_ACCOUNT_RULE: RateLimitRule = {
+  name: "account-security-account",
+  limit: 100,
+  windowMs: 15 * 60_000,
+};
+
+/**
  * Plafond d'un geste de sécurité ({@link ACCOUNT_SECURITY_RULE}) pour la
  * session `sessionTokenHash` de ce compte (`currentTokenHash()`, `""` sans
  * cookie — le contournement de développement). Une autre session du même
- * compte a son propre seau : elle ne peut pas épuiser celui-ci.
+ * compte a son propre seau : elle ne peut pas épuiser celui-ci. Un geste
+ * admis par session compte aussi au plafond du compte
+ * ({@link ACCOUNT_SECURITY_ACCOUNT_RULE}).
  */
 export function throttleAccountSecurity(userId: number, sessionTokenHash: string): NextResponse | null {
-  return enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
+  const perSession = enforceRateLimit(ACCOUNT_SECURITY_RULE, `${userId}:${sessionTokenHash || "no-session"}`);
+  if (perSession) return perSession;
+  return enforceRateLimit(ACCOUNT_SECURITY_ACCOUNT_RULE, userId);
 }
 
 /**
@@ -1414,6 +1431,19 @@ export const STAFF_WRITE_RULE: RateLimitRule = {
 export const DATA_EXPORT_RULE: RateLimitRule = {
   name: "profile-data-export",
   limit: 3,
+  windowMs: 60 * 60_000,
+};
+
+/**
+ * Tentatives d'export, par compte, **jamais rendues** : {@link DATA_EXPORT_RULE}
+ * rend sa place quand l'export échoue (une panne ne ferme pas le droit
+ * d'accès), ce qui laissait sans borne un script relançant un export que la
+ * base surchargée faisait échouer — après en avoir déjà fait presque toutes
+ * les lectures. Dix par heure : trois exports servis et sept pannes.
+ */
+export const DATA_EXPORT_ATTEMPT_RULE: RateLimitRule = {
+  name: "profile-data-export-attempt",
+  limit: 10,
   windowMs: 60 * 60_000,
 };
 

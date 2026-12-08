@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import {
+  ACCOUNT_SECURITY_ACCOUNT_RULE,
   ACCOUNT_SECURITY_RULE,
   ACCOUNT_WRITE_RULE,
   LANDING_READ_RULE,
@@ -419,5 +420,49 @@ describe("throttleAccountSecurity (revue PQ-2)", () => {
     for (let i = 0; i < ACCOUNT_WRITE_RULE.limit; i += 1) enforceRateLimit(ACCOUNT_WRITE_RULE, 7);
 
     expect(throttleAccountSecurity(7, "hashA")).toBeNull();
+  });
+
+  // Plafond du compte, toutes sessions ensemble (revue PQ-2, cycle 2) : cinq
+  // sessions pleines l'épuisent, une session volée seule jamais.
+  it("throttleAccountSecurity_accountCeilingReachedAcrossSessions_returns429", () => {
+    exhaust("s1");
+    exhaust("s2");
+    exhaust("s3");
+    exhaust("s4");
+    exhaust("s5");
+
+    expect(ACCOUNT_SECURITY_ACCOUNT_RULE.limit).toBe(100);
+    expect(throttleAccountSecurity(7, "s6")?.status).toBe(429);
+  });
+
+  it("throttleAccountSecurity_oneLessThanCeiling_returnsNull", () => {
+    exhaust("s1");
+    exhaust("s2");
+    exhaust("s3");
+    exhaust("s4");
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountSecurity(7, "s5");
+
+    expect(throttleAccountSecurity(7, "s6")).toBeNull();
+  });
+
+  it("throttleAccountSecurity_sessionRefused_doesNotConsumeAccountCeiling", () => {
+    exhaust("s1");
+    for (let i = 0; i < 30; i += 1) throttleAccountSecurity(7, "s1");
+    exhaust("s2");
+    exhaust("s3");
+    exhaust("s4");
+    for (let i = 0; i < ACCOUNT_SECURITY_RULE.limit - 1; i += 1) throttleAccountSecurity(7, "s5");
+
+    expect(throttleAccountSecurity(7, "s5")).toBeNull();
+  });
+
+  it("throttleAccountSecurity_otherAccountCeiling_independent", () => {
+    exhaust("s1");
+    exhaust("s2");
+    exhaust("s3");
+    exhaust("s4");
+    exhaust("s5");
+
+    expect(throttleAccountSecurity(8, "s1")).toBeNull();
   });
 });

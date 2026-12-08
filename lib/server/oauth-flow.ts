@@ -351,9 +351,11 @@ export async function completeOAuth(req: NextRequest, provider: OAuthProvider): 
   }
   // Plafond par réseau (`OAUTH_CALLBACK_RULE`) juste avant l'échange du code
   // chez le fournisseur, seule requête sortante de la route — et **après**
-  // l'état : un retour forgé, sans cookie d'état valide, ne coûte rien et ne
-  // prend donc aucune place à la salle qui partage l'adresse. Le cookie d'état
-  // est déjà consommé : un retour refusé ne se rejoue pas.
+  // l'état : un retour sans cookie d'état, ou dont l'état ne correspond pas,
+  // ne coûte rien (lien périmé, onglet rouvert). Le cookie d'état n'est pas
+  // signé : un client qui fabrique le sien passe ce contrôle et compte, comme
+  // un vrai retour — le plafond borne alors ses appels au fournisseur. Le
+  // cookie est déjà consommé : un retour refusé ne se rejoue pas.
   if (throttleNetwork(OAUTH_CALLBACK_RULE, req)) {
     return linking ? linkFailure(base, provider, TOO_MANY_REQUESTS, locale) : loginFailure(base, provider, "rate_limited", locale);
   }

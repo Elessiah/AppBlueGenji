@@ -70,6 +70,9 @@ describe("GET /api/uploads/[...path]", () => {
   });
 
   it("GET_networkBucketDrained_returns429WithoutTouchingDisk", async () => {
+    // Horloge figée : sur une machine chargée, plus de `refillMs` entre la
+    // vidange et la route rendait un jeton, et le test passait à 200.
+    jest.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
     const from = { headers: { "x-forwarded-for": "203.0.113.7" } };
     for (let i = 0; i < UPLOAD_READ_RULE.capacity; i += 1) takeTokenBucket(UPLOAD_READ_RULE, "203.0.113.7");
 

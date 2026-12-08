@@ -9,8 +9,8 @@ import { exportOwnData } from "@/lib/server/users/data-export";
 import { emptyDeepStats } from "@/lib/shared/stats";
 import type { PersonalDataExport } from "@/lib/shared/types";
 import { authUser } from "../../../helpers/auth-user";
-import { DATA_EXPORT_RULE } from "@/lib/server/api-guard";
-import { resetRateLimit } from "@/lib/server/rate-limit";
+import { DATA_EXPORT_ATTEMPT_RULE, DATA_EXPORT_RULE } from "@/lib/server/api-guard";
+import { checkRateLimit, rateLimitIdentity, resetRateLimit } from "@/lib/server/rate-limit";
 
 const user = authUser({ id: 42 });
 
@@ -168,5 +168,50 @@ describe("GET /api/profile/export", () => {
     const res = await GET();
 
     expect(res.status).toBe(200);
+  });
+
+  // Revue PQ-2, cycle 2 : les tentatives ne se rendent jamais, et un échec ne
+  // renvoie qu'un code.
+  describe("failed attempts", () => {
+    beforeEach(() => {
+      jest.spyOn(console, "error").mockImplementation(() => undefined);
+      jest.mocked(getCurrentUser).mockResolvedValue(user);
+      jest.mocked(exportOwnData).mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:3306"));
+    });
+
+    it("profileExport_attemptsExhaustedByFailures_returns429WithoutBuildingExport", async () => {
+      for (let i = 0; i < DATA_EXPORT_ATTEMPT_RULE.limit; i += 1) await GET();
+      jest.mocked(exportOwnData).mockClear();
+
+      const res = await GET();
+
+      expect(DATA_EXPORT_ATTEMPT_RULE.limit).toBe(10);
+      expect(res.status).toBe(429);
+      expect(exportOwnData).not.toHaveBeenCalled();
+    });
+
+    it("profileExport_nineFailures_tenthAttemptServes", async () => {
+      for (let i = 0; i < DATA_EXPORT_ATTEMPT_RULE.limit - 1; i += 1) await GET();
+      jest.mocked(exportOwnData).mockResolvedValue(sampleExport());
+
+      const res = await GET();
+
+      expect(res.status).toBe(200);
+    });
+
+    it("profileExport_attemptRefusal_refundsExportSlot", async () => {
+      for (let i = 0; i < DATA_EXPORT_ATTEMPT_RULE.limit; i += 1) await GET();
+
+      await GET();
+
+      expect(checkRateLimit(DATA_EXPORT_RULE, rateLimitIdentity(42)).remaining).toBe(DATA_EXPORT_RULE.limit);
+    });
+
+    it("profileExport_driverError_returnsExportFailed500WithoutMessage", async () => {
+      const res = await GET();
+
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: "EXPORT_FAILED" });
+    });
   });
 });
