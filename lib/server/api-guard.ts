@@ -1267,15 +1267,15 @@ export const DISCORD_VERIFY_CONFIRM_RULE: RateLimitRule = {
 /**
  * Départs d'une connexion OAuth (`GET /api/auth/{google,discord,blizzard}/start`),
  * par réseau (`clientNetworkKey`). Chaque départ pose un cookie d'état et
- * renvoie vers le fournisseur ; cent vingt par quart d'heure, la même largeur
- * que {@link DISCORD_CODE_REQUEST_IP_RULE} et pour la même raison : une salle de
+ * renvoie vers le fournisseur ; six cents par quart d'heure : une salle de
  * tournoi en réseau local se connecte d'un coup derrière une seule adresse
- * (quarante joueurs, chacun deux ou trois essais). Borne un script qui boucle,
- * pas un humain.
+ * (jusqu'à trois cents joueurs pour un grand LAN, chacun deux essais — les cent
+ * vingt de {@link DISCORD_CODE_REQUEST_IP_RULE} sont un autre calcul : elle
+ * borne un appel sortant vers le bot). Borne un script qui boucle, pas un humain.
  */
 export const OAUTH_START_RULE: RateLimitRule = {
   name: "oauth-start",
-  limit: 120,
+  limit: 600,
   windowMs: 15 * 60_000,
 };
 
@@ -1284,11 +1284,11 @@ export const OAUTH_START_RULE: RateLimitRule = {
  * Un retour valide échange un code auprès du fournisseur (requête sortante) :
  * sans plafond, une boucle « départ → retour » faisait appeler Google, Discord
  * ou Blizzard sans fin, jusqu'à faire étrangler le site par le fournisseur.
- * Même largeur que les départs, dont chaque retour est la suite.
+ * Même largeur que les départs (six cents), dont chaque retour est la suite.
  */
 export const OAUTH_CALLBACK_RULE: RateLimitRule = {
   name: "oauth-callback",
-  limit: 120,
+  limit: 600,
   windowMs: 15 * 60_000,
 };
 
@@ -1323,7 +1323,8 @@ export const RECRUITMENT_HIGHLIGHT_RULE: RateLimitRule = {
  *
  * Une page de tournoi affiche jusqu'à 64 logos et leurs joueurs ; l'optimiseur
  * d'images (`/_next/image`) garde son résultat sur disque et ne relit le
- * fichier qu'une fois par taille, et la réponse est en cache navigateur un an
+ * fichier qu'une fois par taille — sa lecture interne, sans adresse, n'est
+ * **pas** plafonnée ici (seules les lectures directes le sont) — et la réponse est en cache navigateur un an
  * (`immutable`). Une salle de LAN qui ouvre ensemble l'annuaire et un plateau
  * (quelques centaines d'images) tient dans la réserve ; quarante par seconde
  * ensuite. Un refus porte `Retry-After` et `no-store` (jamais gardé par le

@@ -5,6 +5,7 @@ jest.mock("@/lib/server/tournaments/match-prod");
 
 import { DELETE as prodDelete, POST as prodPost } from "@/app/api/matches/[matchId]/prod/route";
 import { GET as panelGet, PUT as prodPut } from "@/app/api/admin/matches/[matchId]/prod/route";
+import { ACCOUNT_WRITE_RULE, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
 import {
   assignMatchProd,
@@ -144,6 +145,28 @@ describe("POST / DELETE /api/matches/[matchId]/prod", () => {
 
     expect((await prodDelete(jsonRequest("DELETE"), params("42"))).status).toBe(200);
     expect(releaseMatchProd).toHaveBeenCalledWith(42, prod);
+  });
+});
+
+describe("plafond des gestes de prod", () => {
+  it("POST_prodBeyondAccountWriteCap_staysOnStaffCap", async () => {
+    // Une prod qui se place sur beaucoup de matchs un jour de tournoi dépasse
+    // le plafond des gestes de joueur (60 / 5 min) sans être refusée.
+    expect(STAFF_WRITE_RULE.limit).toBeGreaterThan(ACCOUNT_WRITE_RULE.limit);
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 9_101, roles: ["PROD"] }));
+    jest.mocked(claimMatchProd).mockResolvedValue(undefined);
+    for (let call = 0; call < ACCOUNT_WRITE_RULE.limit + 5; call += 1) {
+      expect((await prodPost(jsonRequest("POST"), params("42"))).status).toBe(200);
+    }
+  });
+
+  it("POST_overStaffCap_returns429", async () => {
+    jest.mocked(getCurrentUser).mockResolvedValue(authUser({ id: 9_102, roles: ["PROD"] }));
+    jest.mocked(claimMatchProd).mockResolvedValue(undefined);
+    for (let call = 0; call < STAFF_WRITE_RULE.limit; call += 1) {
+      await prodPost(jsonRequest("POST"), params("42"));
+    }
+    expect((await prodPost(jsonRequest("POST"), params("42"))).status).toBe(429);
   });
 });
 

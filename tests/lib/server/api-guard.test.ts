@@ -4,6 +4,8 @@ import {
   ACCOUNT_SECURITY_RULE,
   ACCOUNT_WRITE_RULE,
   LANDING_READ_RULE,
+  OAUTH_CALLBACK_RULE,
+  OAUTH_START_RULE,
   MATCH_PROPOSALS_READ_RULE,
   STREAM_OPEN_RULE,
   TOURNAMENT_READ_RULE,
@@ -380,6 +382,26 @@ describe("throttleNetwork (audit PQ m9)", () => {
     throttleNetwork(NET, from("203.0.113.7"));
 
     expect(throttleNetwork(NET, from("198.51.100.4"))).toBeNull();
+  });
+});
+
+describe("connexion OAuth d'une grande salle de LAN (revue PQ-2, performance)", () => {
+  const lan = () => new Request("https://bluegenji.test/api/auth/google/start", { headers: { "x-forwarded-for": "203.0.113.50" } });
+
+  it("oauthStartAndCallback_threeHundredPlayersTwoTriesEach_neverRefused", () => {
+    // 300 joueurs derrière une adresse, deux essais chacun : 600 départs et
+    // 600 retours en un quart d'heure ; l'ancien plafond de 120 fermait la
+    // porte au 121e.
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      expect(throttleNetwork(OAUTH_START_RULE, lan())).toBeNull();
+      expect(throttleNetwork(OAUTH_CALLBACK_RULE, lan())).toBeNull();
+    }
+  });
+
+  it("oauthStart_loopPastTheCap_isRefused", () => {
+    for (let attempt = 0; attempt < OAUTH_START_RULE.limit; attempt += 1) throttleNetwork(OAUTH_START_RULE, lan());
+
+    expect(throttleNetwork(OAUTH_START_RULE, lan())?.status).toBe(429);
   });
 });
 

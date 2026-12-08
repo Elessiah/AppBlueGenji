@@ -33,8 +33,9 @@ export type RateLimitRule = {
   maxKeys?: number;
   /**
    * Seau plein de fenêtres actives : `"evict"` (défaut) oublie la plus
-   * ancienne fenêtre pour faire place — saturer le seau ne rend de plafond
-   * qu'aux clés de qui le sature, et ne ferme la porte à personne ;
+   * ancienne fenêtre pour faire place — saturer le seau ne ferme la porte à
+   * personne, mais rend un plafond neuf à la clé la plus ancienne, quelle
+   * qu'elle soit (limite acceptée : le plafond est une première ligne) ;
    * `"refuse"` refuse toute clé nouvelle jusqu'à ce qu'une fenêtre expire, à
    * choisir quand une clé nouvelle ne doit jamais passer avant une ancienne
    * (registre « déjà vu » de la mesure d'audience). Le seau n'est **jamais

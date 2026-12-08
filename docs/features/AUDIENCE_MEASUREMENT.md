@@ -24,7 +24,7 @@ toucher : T06 compte des arrivées, T19 des pages vues et du temps.
   neuf, et un visiteur revenu ensuite compte deux fois ce jour-là (un
   déploiement par nuit au plus, hors des heures de trafic). La table
   `bg_audience_salts` qui le gardait est effacée (`DROP TABLE IF EXISTS`,
-  `RECENT_SCHEMA_CHANGES`). Chaque entrée prend le sel de **son** jour, pas du
+  `RECENT_SCHEMA_CHANGES`) à la première requête du processus neuf : `pm2 restart` arrête l'ancien processus (mode fork) avant d'en lancer un autre, aucun ancien site ne lit la table à ce moment ; ne jamais passer à un rechargement à deux processus sans reporter cette suppression d'une version. Chaque entrée prend le sel de **son** jour, pas du
   jour de réception. Une fois le jour replié (75 min après minuit, au premier
   entretien), `forgetSalts` oublie son sel — **même si le repli échoue** (le
   repli lit l'empreinte gardée, jamais le sel), et la purge des 13 mois tourne
