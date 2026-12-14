@@ -6,6 +6,7 @@ import {
   loadTeamPlayers,
   playsMatchSql,
   teamPlayersSql,
+  type TeamPlayerRow,
 } from "@/lib/server/tournaments/match-players";
 import { fakeConnection, type SqlQuery } from "../../helpers/sql-double";
 
@@ -25,7 +26,7 @@ describe("match-players", () => {
   });
 
   it("loadMatchPlayerIds_twoEntrants_returnsMembersAndSoloUnion", async () => {
-    const execute = jest.fn<SqlQuery>().mockResolvedValue([[{ team_id: 10, user_id: 3 }, { team_id: 20, user_id: 4 }, { team_id: 20, user_id: null, solo_user_id: 3 }], []]);
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([[{ team_id: 10, user_id: 3, solo_user_id: null }, { team_id: 20, user_id: 4, solo_user_id: null }, { team_id: 20, user_id: null, solo_user_id: 3 }], []]);
 
     const players = await loadMatchPlayerIds(fakeConnection({ execute }), { team1_id: 10, team2_id: 20 });
 
@@ -53,9 +54,9 @@ describe("match-players", () => {
   it("loadTeamPlayers_rowsOfSeveralTeams_groupedByTeamDeduped", async () => {
     const execute = jest.fn<SqlQuery>().mockResolvedValue([
       [
-        { team_id: 10, user_id: 3 },
-        { team_id: 10, user_id: 3 },
-        { team_id: 20, user_id: 5 },
+        { team_id: 10, user_id: 3, solo_user_id: null },
+        { team_id: 10, user_id: 3, solo_user_id: null },
+        { team_id: 20, user_id: 5, solo_user_id: null },
       ],
       [],
     ]);
@@ -89,6 +90,14 @@ describe("match-players", () => {
 
   it("groupTeamPlayers_soloOnly_countsSoloHolder", () => {
     expect(groupTeamPlayers([{ team_id: 6, user_id: null, solo_user_id: 9 }])).toEqual(new Map([[6, new Set([9])]]));
+  });
+
+  // Une ligne incomplète (double de test, colonne non lue) n'ajoute jamais
+  // `NaN` aux destinataires.
+  it("groupTeamPlayers_rowMissingColumns_neverAddsNaN", () => {
+    const incomplete: TeamPlayerRow[] = JSON.parse('[{"team_id":8,"solo_user_id":3},{"team_id":8,"user_id":4}]');
+
+    expect(groupTeamPlayers(incomplete)).toEqual(new Map([[8, new Set([3, 4])]]));
   });
 
   it("groupTeamPlayers_duplicateRows_dedupesPerTeam", () => {

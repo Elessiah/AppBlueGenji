@@ -15,10 +15,10 @@ describe("loadEntryPlayers", () => {
       .mockResolvedValueOnce([[{ tournament_id: 20, team_id: 300 }, { tournament_id: 20, team_id: 400 }]])
       .mockResolvedValueOnce([
         [
-          { team_id: 100, user_id: 1 },
-          { team_id: 200, user_id: 2 },
-          { team_id: 300, user_id: 3 },
-          { team_id: 400, user_id: 4 },
+          { team_id: 100, user_id: 1, solo_user_id: null },
+          { team_id: 200, user_id: 2, solo_user_id: null },
+          { team_id: 300, user_id: 3, solo_user_id: null },
+          { team_id: 400, user_id: 4, solo_user_id: null },
         ],
       ]);
     const match = loadedEntry();

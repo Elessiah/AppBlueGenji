@@ -24,6 +24,7 @@ import {
   checkLaunchPartyEquivalence,
   checkTeamPlayersEquivalence,
   SEED_CHECK_DISCORD_ID,
+  seedPrefixLike,
 } from "@/lib/server/seed/sql-checks";
 
 const create = jest.mocked(createDiscordLoginChallenge);
@@ -101,6 +102,21 @@ describe("checkDiscordChallengeRules", () => {
 });
 
 /**
+ * `seedPrefixLike` : motif `LIKE … ESCAPE '!'` qui ne retient que les valeurs
+ * commençant exactement par le préfixe, sans barre oblique inverse (sans effet
+ * sous `NO_BACKSLASH_ESCAPES`).
+ */
+describe("seedPrefixLike", () => {
+  it("seedPrefixLike_plainPrefix_appendsWildcard", () => {
+    expect(seedPrefixLike("Test - ")).toBe("Test - %");
+  });
+
+  it("seedPrefixLike_likeMetacharacters_escapesEachWithBang", () => {
+    expect(seedPrefixLike("Te_s%t!")).toBe("Te!_s!%t!!%");
+  });
+});
+
+/**
  * `checkLaunchPartyEquivalence` : la forme réécrite des matchs du lecteur
  * (`EXISTS`) et sa forme d'origine (`IN (… UNION …)`) rendent les mêmes matchs
  * pour chaque compte du jeu de test, membres partis posés compris, dans une
@@ -127,7 +143,8 @@ describe("checkLaunchPartyEquivalence", () => {
       if (sql.includes("FROM bg_users u")) return [[{ id: DEPARTED }, { id: REJOINED }]];
       if (sql.startsWith("INSERT")) return [{ affectedRows: 3 }];
       if (sql.startsWith("SELECT id FROM bg_users")) return [world.users.map((id) => ({ id }))];
-      const userId = (params as number[])[0];
+      // Premier paramètre : le motif des tournois du jeu de test ; puis le compte.
+      const userId = (params as number[])[1];
       const ids = (sql.includes("UNION") ? world.reference[userId] : world.rewritten[userId]) ?? [];
       return [ids.map((id) => ({ id }))];
     });
@@ -165,12 +182,45 @@ describe("checkLaunchPartyEquivalence", () => {
 
     await checkLaunchPartyEquivalence(pool);
 
-    const sqls = connection.execute.mock.calls.map(([sql]) => sql);
-    expect(sqls).toContain("SELECT id FROM bg_users WHERE pseudo LIKE 'Test\\_%' ORDER BY id");
-    expect(sqls.filter((sql) => sql.includes("ORDER BY m.id") && sql.includes("bg_match_casters mc WHERE mc.match_id = m.id"))).toEqual([
-      expect.stringContaining("WHERE t.name LIKE 'Test -%' AND"),
-      expect.stringContaining("WHERE t.name LIKE 'Test -%' AND"),
+    const calls = connection.execute.mock.calls;
+    expect(calls.find(([sql]) => sql.startsWith("SELECT id FROM bg_users"))).toEqual([
+      "SELECT id FROM bg_users WHERE pseudo LIKE ? ESCAPE '!' ORDER BY id",
+      ["Test!_%"],
     ]);
+    const matchReads = calls.filter(([sql]) => sql.includes("ORDER BY m.id") && sql.includes("bg_match_casters mc WHERE mc.match_id = m.id"));
+    expect(matchReads.map(([sql]) => sql)).toEqual([
+      expect.stringContaining("WHERE t.name LIKE ? ESCAPE '!' AND"),
+      expect.stringContaining("WHERE t.name LIKE ? ESCAPE '!' AND"),
+    ]);
+    expect(matchReads.map(([, params]) => (params as unknown[])[0])).toEqual(["Test - %", "Test - %"]);
+    expect(calls.some(([sql]) => sql.includes("\\"))).toBe(false);
+  });
+
+  it("checkLaunchPartyEquivalence_noSeedAccount_throwsAndRollsBack", async () => {
+    const { connection, pool } = partyPool({ users: [], rewritten: {}, reference: {}, launchable: false });
+
+    await expect(checkLaunchPartyEquivalence(pool)).rejects.toThrow("aucun compte dans le jeu de test");
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  // Les comptes posés partis puis entrés sont libres : un état que
+  // l'application peut produire (une seule équipe active par compte).
+  it("checkLaunchPartyEquivalence_launchableMatch_stagesOnlyFreeSeedAccounts", async () => {
+    const { connection, pool } = partyPool({
+      users: [DEPARTED, REJOINED],
+      rewritten: { [REJOINED]: [900] },
+      reference: { [REJOINED]: [900] },
+    });
+
+    await checkLaunchPartyEquivalence(pool);
+
+    const strangers = connection.execute.mock.calls.find(([sql]) => sql.includes("FROM bg_users u"));
+    expect(strangers?.[0]).toContain("u.is_deleted = 0");
+    expect(strangers?.[0]).toContain("NOT EXISTS (SELECT 1 FROM bg_teams solo WHERE solo.solo_user_id = u.id)");
+    expect(strangers?.[0]).toContain("(tm.left_at IS NULL OR tm.team_id IN (?, ?))");
+    expect(strangers?.[1]).toEqual(["Test!_%", 70, 71, 900, 0]);
   });
 
   it("checkLaunchPartyEquivalence_launchableMatch_stagesDepartedAndRejoinedMembers", async () => {
@@ -219,8 +269,8 @@ describe("checkLaunchPartyEquivalence", () => {
     await checkLaunchPartyEquivalence(pool);
 
     const reads = connection.execute.mock.calls.filter(([sql]) => sql.includes("ORDER BY m.id") && sql.includes("mc.match_id = m.id"));
-    expect(reads.find(([sql]) => !sql.includes("UNION"))?.[1]).toEqual([8, 8, 8, 8]);
-    expect(reads.find(([sql]) => sql.includes("UNION"))?.[1]).toEqual([8, 8, 8, 8, 8, 8]);
+    expect(reads.find(([sql]) => !sql.includes("UNION"))?.[1]).toEqual(["Test - %", 8, 8, 8, 8]);
+    expect(reads.find(([sql]) => sql.includes("UNION"))?.[1]).toEqual(["Test - %", 8, 8, 8, 8, 8, 8]);
   });
 });
 
@@ -235,7 +285,7 @@ describe("checkTeamPlayersEquivalence", () => {
   const DEPARTED = 50;
   const REJOINED = 51;
 
-  type Row = { team_id: number; user_id: number | null; solo_user_id?: number | null };
+  type Row = { team_id: number; user_id: number | null; solo_user_id: number | null };
   type PlayersWorld = {
     teams: number[];
     rewritten: Row[];
@@ -348,7 +398,8 @@ describe("checkTeamPlayersEquivalence", () => {
     await checkTeamPlayersEquivalence(pool);
 
     const teamsRead = connection.execute.mock.calls.find(([sql]) => sql.includes("FROM bg_tournament_registrations r"));
-    expect(teamsRead?.[0]).toContain("WHERE t.name LIKE 'Test -%'");
+    expect(teamsRead?.[0]).toContain("WHERE t.name LIKE ? ESCAPE '!'");
+    expect(teamsRead?.[1]).toEqual(["Test - %"]);
     const forms = connection.execute.mock.calls.filter(([sql]) => sql.includes("bg_team_members") && !sql.startsWith("INSERT"));
     expect(forms.map(([, params]) => params)).toEqual([[1], [1, 1]]);
   });

@@ -544,9 +544,9 @@ describe("destinataires", () => {
   it("réunit membres actuels et joueur d'une entrée solo, par engagée", async () => {
     const query = jest.fn<SqlQuery>().mockResolvedValue([
       [
-        { team_id: 1, user_id: 10 },
-        { team_id: 1, user_id: 11 },
-        { team_id: 2, user_id: 20 },
+        { team_id: 1, user_id: 10, solo_user_id: null },
+        { team_id: 1, user_id: 11, solo_user_id: null },
+        { team_id: 2, user_id: 20, solo_user_id: null },
       ],
     ]);
     jest.mocked(getDatabase).mockResolvedValue(fakePool({ query }));

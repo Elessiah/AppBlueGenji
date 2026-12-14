@@ -442,9 +442,9 @@ describe("listViewerMatchLaunches — coût de l'interrogation", () => {
     expect(afterFlag).toHaveLength(1);
     expect(afterFlag[0]).toContain("t.name AS tournament_name");
     expect(afterFlag[0]).toContain(
-      "EXISTS (SELECT 1 FROM bg_team_members tm WHERE tm.user_id = ? AND tm.left_at IS NULL AND tm.team_id IN (m.team1_id, m.team2_id))",
+      "EXISTS (SELECT 1 FROM bg_team_members vptm WHERE vptm.user_id = ? AND vptm.left_at IS NULL AND vptm.team_id IN (m.team1_id, m.team2_id))",
     );
-    expect(afterFlag[0]).toContain("EXISTS (SELECT 1 FROM bg_teams st WHERE st.solo_user_id = ? AND st.id IN (m.team1_id, m.team2_id))");
+    expect(afterFlag[0]).toContain("EXISTS (SELECT 1 FROM bg_teams vpst WHERE vpst.solo_user_id = ? AND vpst.id IN (m.team1_id, m.team2_id))");
   });
 
   // DB_PERFORMANCE.md : la réunion dépendante (`IN (… UNION …)`) matérialisait

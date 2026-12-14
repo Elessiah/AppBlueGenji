@@ -53,7 +53,13 @@ Requête seule (A/B, 300 exécutions, 2 201 comptes comparés, 0 écart) : médi
   arbitres, fantômes, plus deux membres **partis** posés le temps du contrôle
   (l'un parti de l'équipe 1 d'un match lançable, l'autre parti de l'équipe 1
   puis entré dans l'équipe 2), dans une transaction annulée. Les paramètres
-  viennent de `viewerPartyParams` (un par `?` du texte).
+  viennent de `viewerPartyParams` (un par `?` du texte). La partie « joueur » est
+  `playsMatchSql` (`match-players.ts`), seule écriture de la règle.
+- **Portée des contrôles du seed** : comptes `Test_…` et tournois `Test - …`
+  seulement, par un motif lié `LIKE ? ESCAPE '!'` (`seedPrefixLike`, jamais de
+  barre oblique inverse, sans effet sous `NO_BACKSLASH_ESCAPES`) ; un contrôle
+  sans compte ni engagée de test échoue au lieu de passer à vide ; les comptes
+  posés partis sont **libres** (non supprimés, sans équipe active ni entrée solo).
 - **Équipe active de la barre de navigation** (`getRequestActiveTeam`,
   `lib/server/teams/roster.ts`) : `SiteShell` et `PublicHeader` la lisaient
   chacun, deux fois la même requête par rendu ; elle passe par `requestCache`.

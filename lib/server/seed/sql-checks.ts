@@ -14,6 +14,7 @@
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import { VIEWER_PARTY_SQL, viewerPartyParams } from "@/lib/server/tournaments/match-launch-info";
 import { groupTeamPlayers, teamPlayersSql, type TeamPlayerRow } from "@/lib/server/tournaments/match-players";
+import { SEED_TOURNAMENT_PREFIX } from "./cases";
 import {
   consumeDiscordLoginChallenge,
   createDiscordLoginChallenge,
@@ -84,21 +85,36 @@ const REFERENCE_VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WH
 
 type Executor = Pick<PoolConnection, "execute">;
 
-/**
- * Comptes du jeu de test : préfixe `Test_` exact (`_` échappé, sinon joker de
- * `LIKE`), jamais un compte de développement nommé « Tester… ».
- */
-const SEEDED_ACCOUNT_LIKE = String.raw`'Test\_%'`;
+/** Préfixe des comptes du jeu de test (`Test_…`). */
+const SEED_ACCOUNT_PREFIX = "Test_";
 
-/** Matchs des tournois du jeu de test (`Test - …`), seuls comparés. */
+/**
+ * Motif `LIKE` lié (avec `ESCAPE '!'`) qui ne retient que les valeurs
+ * commençant **exactement** par `prefix` : `_`, `%` et `!` y sont échappés par
+ * `!`, jamais par une barre oblique inverse (sans effet sous
+ * `NO_BACKSLASH_ESCAPES`). « Tester… » ou « Test -Scrim » n'y passent pas.
+ */
+export function seedPrefixLike(prefix: string): string {
+  return prefix.replace(/[!%_]/g, "!$&") + "%";
+}
+
+/** Clause des comptes du jeu de test, un paramètre : {@link SEEDED_ACCOUNT_PATTERN}. */
+const SEEDED_ACCOUNT_SQL = "pseudo LIKE ? ESCAPE '!'";
+const SEEDED_ACCOUNT_PATTERN = seedPrefixLike(SEED_ACCOUNT_PREFIX);
+
+/** Clause des tournois du jeu de test (alias `t`), un paramètre : {@link SEEDED_TOURNAMENT_PATTERN}. */
+const SEEDED_TOURNAMENT_SQL = "t.name LIKE ? ESCAPE '!'";
+const SEEDED_TOURNAMENT_PATTERN = seedPrefixLike(SEED_TOURNAMENT_PREFIX);
+
+/** Matchs des tournois du jeu de test (`Test - …`), seuls comparés ; premier paramètre : le motif. */
 const SEEDED_MATCHES_SQL = `SELECT m.id FROM bg_matches m JOIN bg_tournaments t ON t.id = m.tournament_id
-  WHERE t.name LIKE 'Test -%' AND`;
+  WHERE ${SEEDED_TOURNAMENT_SQL} AND`;
 
 /** Identifiants des matchs du jeu de test dont `userId` est partie, selon un prédicat. */
 async function partyMatchIds(connection: Executor, predicate: string, params: number[]): Promise<number[]> {
   const [rows] = await connection.execute<(RowDataPacket & { id: number })[]>(
     `${SEEDED_MATCHES_SQL} (${predicate}) ORDER BY m.id`,
-    params,
+    [SEEDED_TOURNAMENT_PATTERN, ...params],
   );
   return rows.map((row) => Number(row.id));
 }
@@ -111,8 +127,11 @@ type StagedMembers = { matchId: number; departed: number; rejoined: number };
  * matrice n'a pas : un compte **parti** de l'équipe 1 d'un match lançable, et
  * un compte parti de l'équipe 1 puis **entré** dans l'équipe 2. Sans eux, le
  * filtre `left_at IS NULL` ne serait jamais éprouvé sur la vraie base.
+ * Les deux comptes sont **libres** (non supprimés, sans équipe active ni entrée
+ * solo) : l'état posé reste un état que l'application peut produire (une seule
+ * équipe active par compte).
  *
- * @returns `null` si la matrice n'a ni match lançable ni deux comptes étrangers à ce match.
+ * @returns `null` si la matrice n'a ni match lançable ni deux comptes libres étrangers à ce match.
  */
 async function stageDepartedMembers(connection: Executor): Promise<StagedMembers | null> {
   const [matches] = await connection.execute<
@@ -123,23 +142,27 @@ async function stageDepartedMembers(connection: Executor): Promise<StagedMembers
        JOIN bg_tournaments t ON t.id = m.tournament_id
        JOIN bg_teams a ON a.id = m.team1_id
        JOIN bg_teams b ON b.id = m.team2_id
-      WHERE t.name LIKE 'Test -%'
+      WHERE ${SEEDED_TOURNAMENT_SQL}
         AND m.status IN ('READY', 'AWAITING_CONFIRMATION')
         AND a.solo_user_id IS NULL AND b.solo_user_id IS NULL
       ORDER BY m.id
       LIMIT 1`,
+    [SEEDED_TOURNAMENT_PATTERN],
   );
   const match = matches[0];
   if (!match) return null;
   const [strangers] = await connection.execute<(RowDataPacket & { id: number })[]>(
     `SELECT u.id FROM bg_users u
-      WHERE u.pseudo LIKE ${SEEDED_ACCOUNT_LIKE}
-        AND NOT EXISTS (SELECT 1 FROM bg_team_members tm WHERE tm.user_id = u.id AND tm.team_id IN (?, ?))
+      WHERE u.${SEEDED_ACCOUNT_SQL}
+        AND u.is_deleted = 0
+        AND NOT EXISTS (SELECT 1 FROM bg_teams solo WHERE solo.solo_user_id = u.id)
+        AND NOT EXISTS (SELECT 1 FROM bg_team_members tm
+                         WHERE tm.user_id = u.id AND (tm.left_at IS NULL OR tm.team_id IN (?, ?)))
         AND NOT EXISTS (SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = ? AND mc.user_id = u.id)
         AND u.id <> ?
       ORDER BY u.id
       LIMIT 2`,
-    [match.team1_id, match.team2_id, match.id, match.referee_user_id ?? 0],
+    [SEEDED_ACCOUNT_PATTERN, match.team1_id, match.team2_id, match.id, match.referee_user_id ?? 0],
   );
   if (strangers.length < 2) return null;
   const [departed, rejoined] = strangers.map((row) => Number(row.id));
@@ -180,8 +203,10 @@ export async function checkLaunchPartyEquivalence(db: Pool): Promise<{ users: nu
     await connection.beginTransaction();
     const staged = await stageDepartedMembers(connection);
     const [users] = await connection.execute<(RowDataPacket & { id: number })[]>(
-      `SELECT id FROM bg_users WHERE pseudo LIKE ${SEEDED_ACCOUNT_LIKE} ORDER BY id`,
+      `SELECT id FROM bg_users WHERE ${SEEDED_ACCOUNT_SQL} ORDER BY id`,
+      [SEEDED_ACCOUNT_PATTERN],
     );
+    if (users.length === 0) throw new Error("Contrôle SQL des matchs du lecteur : aucun compte dans le jeu de test");
     let parties = 0;
     for (const { id } of users) {
       const userId = Number(id);
@@ -242,8 +267,9 @@ export async function checkTeamPlayersEquivalence(db: Pool): Promise<{ teams: nu
     const [teams] = await connection.execute<(RowDataPacket & { team_id: number })[]>(
       `SELECT DISTINCT r.team_id FROM bg_tournament_registrations r
          JOIN bg_tournaments t ON t.id = r.tournament_id
-        WHERE t.name LIKE 'Test -%'
+        WHERE ${SEEDED_TOURNAMENT_SQL}
         ORDER BY r.team_id`,
+      [SEEDED_TOURNAMENT_PATTERN],
     );
     const ids = teams.map((row) => Number(row.team_id));
     if (ids.length === 0) throw new Error("Contrôle SQL des joueurs des engagées : aucune engagée dans le jeu de test");

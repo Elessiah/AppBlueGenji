@@ -71,7 +71,7 @@ beforeEach(() => {
     if (sql.includes("SELECT DISTINCT referee_user_id")) return [busyReferees.map((referee_user_id) => ({ referee_user_id })), []];
     if (sql.includes("FROM bg_matches")) return [match ? [match] : [], []];
     if (sql.includes("FROM bg_users")) return [users, []];
-    if (sql.includes("JOIN bg_team_members")) return [players.map((user_id) => ({ user_id })), []];
+    if (sql.includes("JOIN bg_team_members")) return [players.map((user_id) => ({ team_id: 1, user_id, solo_user_id: null })), []];
     throw new Error(`requête inattendue : ${sql}`);
   });
   jest.mocked(withConnection).mockImplementation((run) => run(fakeConnection({ execute })));

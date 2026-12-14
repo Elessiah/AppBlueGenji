@@ -72,6 +72,7 @@ import { discardBotLogs, flushBotLogs } from "./bot-logs";
 import { retryOnDeadlock } from "./deadlock-retry";
 import { isUnsettled, rollbackKeepingError } from "./lock-wait";
 import { cachedTournamentList } from "./list-cache";
+import { playsMatchSql } from "./match-players";
 import { publishMatchUpdatedEvent } from "./notifications";
 import { sessionHolds, type SessionRights } from "@/lib/shared/player-view";
 
@@ -210,15 +211,13 @@ export function anyTournamentRunning(): Promise<boolean> {
  * `uniq_bg_teams_solo_user`) plutôt qu'un `m.teamN_id IN (… UNION …)` par
  * côté : la réunion, dépendante, matérialisait une table temporaire par côté et
  * par match candidat, sur une route que chaque joueur connecté interroge toutes
- * les 8 à 60 s. Mêmes lignes, contrôlé sur la vraie base par le seed
+ * les 8 à 60 s. La partie « joueur » est celle de `playsMatchSql`
+ * (`./match-players`), seule écriture de la règle. Mêmes lignes, contrôlé sur la vraie base par le seed
  * (`checkLaunchPartyEquivalence`, `docs/features/DB_PERFORMANCE.md`).
  */
 export const VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = m.id AND mc.user_id = ?)
             OR m.referee_user_id = ?
-            OR EXISTS (SELECT 1 FROM bg_team_members tm
-                        WHERE tm.user_id = ? AND tm.left_at IS NULL AND tm.team_id IN (m.team1_id, m.team2_id))
-            OR EXISTS (SELECT 1 FROM bg_teams st
-                        WHERE st.solo_user_id = ? AND st.id IN (m.team1_id, m.team2_id))`;
+            OR ${playsMatchSql("?", "m.team1_id", "m.team2_id", "vp")}`;
 
 /** Nombre de `?` de {@link VIEWER_PARTY_SQL}. */
 const VIEWER_PARTY_PARAM_COUNT = VIEWER_PARTY_SQL.split("?").length - 1;

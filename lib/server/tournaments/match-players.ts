@@ -57,8 +57,8 @@ export function teamPlayersSql(count: number): string {
       WHERE t.id IN (${sqlPlaceholders(count)}) AND (t.solo_user_id IS NOT NULL OR tm.user_id IS NOT NULL)`;
 }
 
-/** Ligne de {@link teamPlayersSql}. */
-export type TeamPlayerRow = { team_id: number; user_id: number | null; solo_user_id?: number | null };
+/** Ligne de {@link teamPlayersSql} : les trois colonnes, toujours présentes. */
+export type TeamPlayerRow = { team_id: number; user_id: number | null; solo_user_id: number | null };
 
 /** Regroupe les lignes de {@link teamPlayersSql} par engagée, sans doublon. */
 export function groupTeamPlayers(rows: readonly TeamPlayerRow[]): Map<number, Set<number>> {
@@ -66,8 +66,9 @@ export function groupTeamPlayers(rows: readonly TeamPlayerRow[]): Map<number, Se
   for (const row of rows) {
     const teamId = Number(row.team_id);
     const players = out.get(teamId) ?? new Set<number>();
-    if (row.user_id !== null) players.add(Number(row.user_id));
-    if (row.solo_user_id !== null && row.solo_user_id !== undefined) players.add(Number(row.solo_user_id));
+    // `!= null` : une colonne absente (ligne incomplète) n'ajoute jamais `NaN`.
+    if (row.user_id != null) players.add(Number(row.user_id));
+    if (row.solo_user_id != null) players.add(Number(row.solo_user_id));
     out.set(teamId, players);
   }
   return out;
