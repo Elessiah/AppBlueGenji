@@ -2502,6 +2502,21 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
       "Le pseudo d'emprunt qui remplace celui d'un compte supprimé compte désormais dix caractères aléatoires après le nom, au lieu de six ; ceux déjà attribués ne changent pas. Aucune autre donnée n'est collectée, et aucune autre durée de conservation ne change.",
     ],
   },
+  {
+    id: "2026-12-purge-des-relais-du-bot",
+    publishedAt: "2026-12-15",
+    title: "Bot Discord : des traces de relais gardées trop longtemps sont effacées",
+    links: [
+      { href: "/rgpd/registre#t08", label: "Lire la fiche T08 du registre" },
+      { href: "/privacy-policy-bot", label: "Lire la politique de confidentialité du bot" },
+    ],
+    summary: "Le bot Discord gardait, au-delà des durées annoncées, deux sortes de lignes que plus rien ne rattachait. Il les efface désormais chaque nuit, et le stock existant part à la mise en ligne (les copies de sauvegarde chiffrées faites avant le gardent 30 jours au plus, et la copie non chiffrée de la base écrite avant une restauration jusqu'à la restauration réussie suivante, au plus tard la nuit qui suit ses 30 jours).",
+    details: [
+      "Annonces relayées nulle part (aucun salon partenaire servi) : le bot gardait sans limite l'identifiant du message et le service visé, que la purge à 7 jours n'atteignait pas. Ils ne sont plus enregistrés pour une annonce qui n'a été relayée nulle part, et ceux déjà gardés sont effacés.",
+      "Filtres de rang d'un salon pas encore relayé : quand le salon était supprimé, ou le bot retiré de son serveur, ils restaient en base. Ils partent désormais au départ du bot du serveur (un départ survenu pendant une interruption du bot ou une panne signalée par Discord est rattrapé à son redémarrage ou, au plus tard, au premier ménage de nuit sans panne qui suit), ou dans la nuit qui suit la suppression du salon — dans ces deux rattrapages, une erreur de Discord, ou plus de 1 000 salons à vérifier, reporte ce ménage aux nuits suivantes. Le filtre d'un salon qui existe toujours, et que le bot peut lire, reste jusqu'à ce que les administrateurs le changent : il peut précéder la mise en relais du salon.",
+      "Rien de nouveau n'est collecté, personne d'autre ne lit ces données, et les durées annoncées ne changent pas : elles sont maintenant tenues.",
+    ],
+  },
 ];
 
 /** Fuseau des dates de publication : celui de l'association. */
