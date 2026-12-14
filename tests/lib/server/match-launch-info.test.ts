@@ -100,6 +100,8 @@ type World = {
   runningWithLaunchPhase?: boolean;
   /** Requêtes reçues, dans l'ordre. */
   reads: string[];
+  /** Paramètres de chaque lecture, dans l'ordre de `reads`. */
+  readParams?: unknown[][];
   viewerMemberships: { team_id: number; roles_json: string }[];
   viewerSolo: { id: number }[];
   candidates: Candidate[];
@@ -187,6 +189,7 @@ function connectionFor(world: World): PoolConnection {
   const execute = async (rawSql: string, params: unknown[] = []) => {
     const sql = rawSql.replace(/\s+/g, " ").trim();
     world.reads.push(sql);
+    world.readParams?.push(params);
     if (sql.includes("AS running")) return [[{ running: Number(runningFlag(world, sql)) }], []];
     if (sql.startsWith("UPDATE") || sql.startsWith("DELETE")) {
       world.writes.push(sql);
@@ -438,8 +441,34 @@ describe("listViewerMatchLaunches — coût de l'interrogation", () => {
     const afterFlag = state.reads.filter((sql) => !sql.includes("AS running"));
     expect(afterFlag).toHaveLength(1);
     expect(afterFlag[0]).toContain("t.name AS tournament_name");
-    expect(afterFlag[0]).toContain("FROM bg_team_members tm WHERE tm.user_id = ? AND tm.left_at IS NULL");
-    expect(afterFlag[0]).toContain("SELECT st.id FROM bg_teams st WHERE st.solo_user_id = ?");
+    expect(afterFlag[0]).toContain(
+      "EXISTS (SELECT 1 FROM bg_team_members tm WHERE tm.user_id = ? AND tm.left_at IS NULL AND tm.team_id IN (m.team1_id, m.team2_id))",
+    );
+    expect(afterFlag[0]).toContain("EXISTS (SELECT 1 FROM bg_teams st WHERE st.solo_user_id = ? AND st.id IN (m.team1_id, m.team2_id))");
+  });
+
+  // DB_PERFORMANCE.md : la réunion dépendante (`IN (… UNION …)`) matérialisait
+  // une table temporaire par côté et par candidat sur une route interrogée
+  // toutes les 8 à 60 s.
+  it("listViewerMatchLaunches_viewerParty_readsWithoutUnionAndFourViewerParams", async () => {
+    state.candidates = [];
+    state.readParams = [];
+
+    await listViewerMatchLaunches(viewer);
+
+    const index = state.reads.findIndex((sql) => sql.includes("t.name AS tournament_name"));
+    expect(state.reads[index]).not.toContain("UNION");
+    expect(state.readParams[index]).toEqual([VIEWER, VIEWER, VIEWER, VIEWER]);
+  });
+
+  it("loadViewerMatchContacts_oneMatch_readsMatchIdThenFourViewerParams", async () => {
+    state.readParams = [];
+
+    await loadViewerMatchContacts(viewer, 42);
+
+    const index = state.reads.findIndex((sql) => sql.includes("t.name AS tournament_name"));
+    expect(state.reads[index]).toContain("AND m.id = ?");
+    expect(state.readParams[index]).toEqual([42, VIEWER, VIEWER, VIEWER, VIEWER]);
   });
 });
 
@@ -1175,7 +1204,7 @@ describe("loadViewerMatchContacts — bouton « Contacts » d'une carte", () => 
 
     it("lit le match sans exiger d'en être partie", async () => {
       await loadViewerMatchContacts(referee, 42);
-      expect(state.reads.find((sql) => sql.includes("t.name AS tournament_name"))).toContain("AND (1 = 1 OR EXISTS ( SELECT 1 FROM bg_match_casters mc");
+      expect(state.reads.find((sql) => sql.includes("t.name AS tournament_name"))).toContain("AND (1 = 1 OR EXISTS (SELECT 1 FROM bg_match_casters mc");
       await loadViewerMatchContacts(viewer, 42);
       const last = state.reads.filter((sql) => sql.includes("t.name AS tournament_name")).at(-1);
       expect(last).not.toContain("1 = 1");

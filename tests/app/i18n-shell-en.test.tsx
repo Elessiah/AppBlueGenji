@@ -31,7 +31,7 @@ jest.mock("@/lib/server/request-locale", () => ({ requestLocale: async () => "en
 jest.mock("@/lib/server/auth", () => ({
   getCurrentUser: jest.fn(async () => null),
 }));
-jest.mock("@/lib/server/teams/roster", () => ({ getUserActiveTeam: jest.fn(async () => null) }));
+jest.mock("@/lib/server/teams/roster", () => ({ getRequestActiveTeam: jest.fn(async () => null) }));
 jest.mock("@/lib/server/contact-service", () => ({
   getContactInfo: jest.fn(async () => ({ email: "", discordTag: "", discordUrl: "" })),
 }));

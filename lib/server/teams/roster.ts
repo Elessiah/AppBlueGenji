@@ -1,5 +1,6 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "@/lib/server/database";
+import { requestCache } from "@/lib/server/request-cache";
 import { parseRoles } from "@/lib/server/serialization";
 import type { TeamRole } from "@/lib/shared/types";
 import { withoutInvisibles } from "@/lib/shared/visible-text";
@@ -302,6 +303,17 @@ export async function getUserActiveTeam(
     roles: parseRoles(rows[0].roles_json),
   };
 }
+
+/**
+ * {@link getUserActiveTeam} lue **une fois par rendu** (`requestCache`) : la
+ * barre de navigation (`SiteShell`, `PublicHeader`) et les autres lecteurs d'un
+ * même rendu serveur partagent la lecture au lieu d'en émettre une chacun
+ * (`docs/features/DB_PERFORMANCE.md`). Hors transaction seulement — un appelant
+ * qui tient une connexion passe par `getUserActiveTeam(userId, connection)`.
+ */
+export const getRequestActiveTeam: (userId: number) => ReturnType<typeof getUserActiveTeam> = requestCache(
+  (userId: number) => getUserActiveTeam(userId),
+);
 
 /**
  * Transfère la propriété (`OWNER`) à un autre membre en cours de l'équipe.

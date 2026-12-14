@@ -202,6 +202,25 @@ export function anyTournamentRunning(): Promise<boolean> {
 }
 
 /**
+ * Le lecteur est-il partie du match `m` : caster inscrit, arbitre désigné, ou
+ * joueur — l'une de ses équipes actuelles, ou son entrée solo, en est l'un des
+ * deux côtés. Quatre paramètres, tous l'identifiant du lecteur.
+ *
+ * Deux `EXISTS` indexés (`idx_bg_team_members_user_id`,
+ * `uniq_bg_teams_solo_user`) plutôt qu'un `m.teamN_id IN (… UNION …)` par
+ * côté : la réunion, dépendante, matérialisait une table temporaire par côté et
+ * par match candidat, sur une route que chaque joueur connecté interroge toutes
+ * les 8 à 60 s. Mêmes lignes, contrôlé sur la vraie base par le seed
+ * (`checkLaunchPartyEquivalence`, `docs/features/DB_PERFORMANCE.md`).
+ */
+export const VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = m.id AND mc.user_id = ?)
+            OR m.referee_user_id = ?
+            OR EXISTS (SELECT 1 FROM bg_team_members tm
+                        WHERE tm.user_id = ? AND tm.left_at IS NULL AND tm.team_id IN (m.team1_id, m.team2_id))
+            OR EXISTS (SELECT 1 FROM bg_teams st
+                        WHERE st.solo_user_id = ? AND st.id IN (m.team1_id, m.team2_id))`;
+
+/**
  * Matchs à présenter au lecteur : ceux d'une équipe qu'il représente (membre
  * en cours ou entrée solo) ou qu'il caste. Les équipes du lecteur sont lues
  * **dans** la requête : un lecteur qui n'a aucun match — le cas courant — ne
@@ -227,9 +246,6 @@ async function loadCandidates(
          AND t.match_launch_phase = 1
          AND (m.start_at IS NOT NULL OR t.referee_scheduling = 0)`
       : `AND m.id = ?`;
-  const viewerTeams = `(SELECT tm.team_id FROM bg_team_members tm
-                        WHERE tm.user_id = ? AND tm.left_at IS NULL
-                        UNION SELECT st.id FROM bg_teams st WHERE st.solo_user_id = ?)`;
   const [rows] = await connection.execute<(CandidateBaseRow & RowDataPacket)[]>(
     `SELECT
        m.id, m.tournament_id, t.state AS tournament_state, t.referee_scheduling, t.match_launch_phase,
@@ -249,15 +265,9 @@ async function loadCandidates(
        AND m.status IN ('READY', 'AWAITING_CONFIRMATION')
        AND m.team1_id IS NOT NULL AND m.team2_id IS NOT NULL
        ${scope}
-       AND (${referee && matchId !== null ? "1 = 1 OR " : ""}EXISTS (
-              SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = m.id AND mc.user_id = ?)
-            OR m.referee_user_id = ?
-            OR m.team1_id IN ${viewerTeams}
-            OR m.team2_id IN ${viewerTeams})
+       AND (${referee && matchId !== null ? "1 = 1 OR " : ""}${VIEWER_PARTY_SQL})
      ORDER BY m.start_at IS NULL, m.start_at, m.id`,
-    matchId === null
-      ? [userId, userId, userId, userId, userId, userId]
-      : [matchId, userId, userId, userId, userId, userId, userId],
+    matchId === null ? [userId, userId, userId, userId] : [matchId, userId, userId, userId, userId],
   );
   const casters = await loadCasterLinks(
     connection,

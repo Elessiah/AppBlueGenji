@@ -220,6 +220,7 @@ Une ligne par document de `docs/features/`, rangée par domaine. Lire le documen
 
 - `DEVDOC.md` — Documentation développeur `/devdoc` (permission `dev`, rôle `DEV`) : Markdown du site et du bot relus à chaud par liste blanche, arborescence, recherche, liens entre documents réécrits.
 - `MIGRATION_LOCK.md` — Migrations sous verrou nommé.
+- `DB_PERFORMANCE.md` — Performance des requêtes de la base : méthode de mesure (build de production, données ×10, `performance_schema`), avant/après par route, réécritures contrôlées par le seed, règles pour une nouvelle requête.
 - `VERSIONING.md` — Bump, tag et release automatiques à la fusion.
 - `NODE_RUNTIME.md` — Node.js 24 LTS partout (engines, `@types/node`, CI, serveur NodeSource) : où la version est fixée, test de cohérence, passage et retour arrière du serveur.
 - `CI.md` — CI GitHub Actions : jobs joués selon les fichiers modifiés, caches (node_modules, ESLint, Next, Jest, Chromium) remplis depuis `main`, tests répartis sur deux machines.

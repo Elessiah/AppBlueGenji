@@ -19,7 +19,7 @@ jest.mock("@/lib/server/auth", () => ({
   getCurrentUser: jest.fn(async () => ({ id: 3, pseudo: "Nova", avatarUrl: null })),
 }));
 jest.mock("@/lib/server/teams/roster", () => ({
-  getUserActiveTeam: jest.fn(async () => ({ teamId: 7, teamName: "Les Ours" })),
+  getRequestActiveTeam: jest.fn(async () => ({ teamId: 7, teamName: "Les Ours" })),
 }));
 jest.mock("@/lib/server/contact-service", () => ({
   getContactInfo: jest.fn(async () => ({ email: "", discordTag: "", discordUrl: "" })),

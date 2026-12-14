@@ -11,7 +11,8 @@
  * Un identifiant Discord fictif, propre au seed, porte les défis ; ses lignes
  * sont effacées avant et après. Un écart fait échouer le seed.
  */
-import type { Pool } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
+import { VIEWER_PARTY_SQL } from "@/lib/server/tournaments/match-launch-info";
 import {
   consumeDiscordLoginChallenge,
   createDiscordLoginChallenge,
@@ -66,4 +67,47 @@ export async function checkDiscordChallengeRules(db: Pool): Promise<void> {
   } finally {
     await clearCheckChallenges(db);
   }
+}
+
+/**
+ * Forme d'origine de « le lecteur est partie du match » (`VIEWER_PARTY_SQL`),
+ * gardée comme **référence** : un `IN (… UNION …)` par côté, que la réécriture
+ * en `EXISTS` remplace (`docs/features/DB_PERFORMANCE.md`). Six paramètres.
+ */
+const REFERENCE_VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = m.id AND mc.user_id = ?)
+  OR m.referee_user_id = ?
+  OR m.team1_id IN (SELECT tm.team_id FROM bg_team_members tm WHERE tm.user_id = ? AND tm.left_at IS NULL
+                    UNION SELECT st.id FROM bg_teams st WHERE st.solo_user_id = ?)
+  OR m.team2_id IN (SELECT tm.team_id FROM bg_team_members tm WHERE tm.user_id = ? AND tm.left_at IS NULL
+                    UNION SELECT st.id FROM bg_teams st WHERE st.solo_user_id = ?)`;
+
+/** Identifiants des matchs dont `userId` est partie, selon un prédicat. */
+async function partyMatchIds(db: Pool, predicate: string, userId: number, params: number): Promise<string> {
+  const [rows] = await db.execute<(RowDataPacket & { id: number })[]>(
+    `SELECT m.id FROM bg_matches m WHERE ${predicate} ORDER BY m.id`,
+    Array.from({ length: params }, () => userId),
+  );
+  return rows.map((row) => row.id).join(",");
+}
+
+/**
+ * Joue la forme réécrite et la forme d'origine sur **tous** les matchs de la
+ * base, pour chaque compte (membres actuels et partis, entrées solo, casters,
+ * arbitres, équipes fantômes) : les mêmes matchs, sans quoi le seed échoue.
+ *
+ * @returns le nombre de comptes comparés et de ceux qui sont partie d'au moins un match.
+ */
+export async function checkLaunchPartyEquivalence(db: Pool): Promise<{ users: number; parties: number }> {
+  const [users] = await db.execute<(RowDataPacket & { id: number })[]>(`SELECT id FROM bg_users ORDER BY id`);
+  let parties = 0;
+  for (const { id } of users) {
+    const rewritten = await partyMatchIds(db, `(${VIEWER_PARTY_SQL})`, id, 4);
+    const reference = await partyMatchIds(db, `(${REFERENCE_VIEWER_PARTY_SQL})`, id, 6);
+    if (rewritten !== reference) {
+      throw new Error(`Contrôle SQL des matchs du lecteur : écart pour le compte ${id} (réécrit [${rewritten}] ≠ origine [${reference}])`);
+    }
+    if (rewritten !== "") parties += 1;
+  }
+  console.log(`🔎 Contrôle SQL des matchs du lecteur : ${users.length} comptes, ${parties} partie d'un match, mêmes lignes`);
+  return { users: users.length, parties };
 }
