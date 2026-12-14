@@ -9,7 +9,7 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined, refresh: () => undefined }),
 }));
 jest.mock("@/lib/server/auth", () => ({ getCurrentUser: jest.fn() }));
-jest.mock("@/lib/server/teams/roster", () => ({ getUserActiveTeam: jest.fn() }));
+jest.mock("@/lib/server/teams/roster", () => ({ getRequestActiveTeam: jest.fn() }));
 jest.mock("@/lib/server/content-reports", () => ({ countOpenReports: jest.fn() }));
 // L'en-tête vitrine lit la session et la base : seule sa place compte ici.
 jest.mock("@/components/cyber/landing/PublicHeader", () => ({
@@ -21,7 +21,7 @@ jest.mock("@/components/cyber/landing/PublicFooter", () => ({
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { getCurrentUser } from "@/lib/server/auth";
-import { getUserActiveTeam } from "@/lib/server/teams/roster";
+import { getRequestActiveTeam } from "@/lib/server/teams/roster";
 import { countOpenReports } from "@/lib/server/content-reports";
 import { SessionPageShell } from "@/components/cyber/landing/SessionPageShell";
 import { SiteShell } from "@/components/site-shell";
@@ -43,7 +43,7 @@ const count = (html: string, re: RegExp) => html.match(re)?.length ?? 0;
 
 describe("SessionPageShell — en-tête selon la session", () => {
   beforeEach(() => {
-    jest.mocked(getUserActiveTeam).mockResolvedValue(null);
+    jest.mocked(getRequestActiveTeam).mockResolvedValue(null);
     jest.mocked(countOpenReports).mockResolvedValue(3);
   });
 
@@ -54,7 +54,7 @@ describe("SessionPageShell — en-tête selon la session", () => {
       '<header>en-tête vitrine</header><main style="position:relative;z-index:1"><h1>Classement</h1></main><footer>pied vitrine</footer>',
     );
     expect(html).not.toContain("Navigation principale");
-    expect(getUserActiveTeam).not.toHaveBeenCalled();
+    expect(getRequestActiveTeam).not.toHaveBeenCalled();
   });
 
   it("session illisible : retombe sur l'en-tête vitrine", async () => {
@@ -91,7 +91,7 @@ describe("SessionPageShell — en-tête selon la session", () => {
 describe("SiteShell — lectures en échec", () => {
   it("une équipe active illisible ne fait pas tomber la page", async () => {
     jest.mocked(getCurrentUser).mockResolvedValue(authUser());
-    jest.mocked(getUserActiveTeam).mockRejectedValue(new Error("pool"));
+    jest.mocked(getRequestActiveTeam).mockRejectedValue(new Error("pool"));
     expect(await render()).toContain("<h1>Classement</h1>");
   });
 });

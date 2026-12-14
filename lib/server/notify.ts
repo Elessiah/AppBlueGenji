@@ -30,6 +30,7 @@ import { failureReason } from "@/lib/server/failure-reason";
 import { isUnknownColumnError } from "@/lib/server/mysql-errors";
 import { parseRoles } from "@/lib/server/serialization";
 import { userSuspendedSql } from "@/lib/server/suspension-sql";
+import { groupTeamPlayers, teamPlayersSql, type TeamPlayerRow } from "@/lib/server/tournaments/match-players";
 import { canDeclareTeamReady } from "@/lib/shared/match-launch";
 import { hasTeamManagementRole } from "@/lib/shared/team-roles";
 import {
@@ -562,24 +563,13 @@ async function firstReadable<A, T>(
  * membre). Une fantôme n'a personne.
  */
 export async function loadEntrantPlayerIds(teamIds: readonly number[]): Promise<Map<number, number[]>> {
-  const byTeam = new Map<number, number[]>();
   const ids = [...new Set(teamIds)];
-  if (ids.length === 0) return byTeam;
+  if (ids.length === 0) return new Map();
+  // Même règle et même lecture que la fenêtre d'arbitrage et le planning
+  // (`teamPlayersSql`) : une jointure, sans table temporaire.
   const db = await getDatabase();
-  const placeholders = ids.map(() => "?").join(", ");
-  const [rows] = await db.query<(RowDataPacket & { team_id: number; user_id: number })[]>(
-    `SELECT tm.team_id, tm.user_id FROM bg_team_members tm
-      WHERE tm.team_id IN (${placeholders}) AND tm.left_at IS NULL
-     UNION
-     SELECT t.id AS team_id, t.solo_user_id AS user_id FROM bg_teams t
-      WHERE t.id IN (${placeholders}) AND t.solo_user_id IS NOT NULL`,
-    [...ids, ...ids],
-  );
-  for (const row of rows) {
-    const teamId = Number(row.team_id);
-    byTeam.set(teamId, [...(byTeam.get(teamId) ?? []), Number(row.user_id)]);
-  }
-  return byTeam;
+  const [rows] = await db.query<(RowDataPacket & TeamPlayerRow)[]>(teamPlayersSql(ids.length), ids);
+  return new Map([...groupTeamPlayers(rows)].map(([teamId, players]) => [teamId, [...players]]));
 }
 
 /**
