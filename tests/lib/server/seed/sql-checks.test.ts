@@ -5,7 +5,8 @@
  * Ici, les deux fonctions de défi sont simulées pour piloter chaque écart.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { fakePool, type SqlQuery } from "../../../helpers/sql-double";
+import { connectionMock, fakeConnection, fakePool, type SqlQuery } from "../../../helpers/sql-double";
+import { VIEWER_PARTY_SQL, viewerPartyParams } from "@/lib/server/tournaments/match-launch-info";
 
 jest.mock("@/lib/server/users/discord-challenges", () => ({
   createDiscordLoginChallenge: jest.fn(),
@@ -97,38 +98,123 @@ describe("checkDiscordChallengeRules", () => {
 /**
  * `checkLaunchPartyEquivalence` : la forme réécrite des matchs du lecteur
  * (`EXISTS`) et sa forme d'origine (`IN (… UNION …)`) rendent les mêmes matchs
- * pour chaque compte, sans quoi le seed échoue (`DB_PERFORMANCE.md`).
+ * pour chaque compte du jeu de test, membres partis posés compris, dans une
+ * transaction toujours annulée (`DB_PERFORMANCE.md`).
  */
 describe("checkLaunchPartyEquivalence", () => {
-  /** Matchs rendus par compte, pour la forme réécrite (`UNION` absent) et l'origine. */
-  function partyPool(rewritten: Record<number, number[]>, reference: Record<number, number[]>) {
-    const run = jest.fn<SqlQuery>(async (sql, params) => {
-      if (sql === "SELECT id FROM bg_users ORDER BY id") return [Object.keys(rewritten).map((id) => ({ id: Number(id) }))];
+  /** Match lançable posé (équipes 70 et 71) et les deux comptes étrangers rendus. */
+  const LAUNCHABLE = { id: 900, team1_id: 70, team2_id: 71, referee_user_id: null };
+  const DEPARTED = 50;
+  const REJOINED = 51;
+
+  type PartyWorld = {
+    users: number[];
+    rewritten: Record<number, number[]>;
+    reference: Record<number, number[]>;
+    launchable?: boolean;
+  };
+
+  /** Connexion de transaction qui rend, par compte, les matchs de chaque forme (`UNION` = origine). */
+  function partyPool(world: PartyWorld) {
+    const connection = connectionMock();
+    connection.execute.mockImplementation(async (sql, params) => {
+      if (sql.includes("m.referee_user_id\n")) return [world.launchable === false ? [] : [LAUNCHABLE]];
+      if (sql.includes("FROM bg_users u")) return [[{ id: DEPARTED }, { id: REJOINED }]];
+      if (sql.startsWith("INSERT")) return [{ affectedRows: 3 }];
+      if (sql.startsWith("SELECT id FROM bg_users")) return [world.users.map((id) => ({ id }))];
       const userId = (params as number[])[0];
-      const ids = sql.includes("UNION") ? reference[userId] : rewritten[userId];
+      const ids = (sql.includes("UNION") ? world.reference[userId] : world.rewritten[userId]) ?? [];
       return [ids.map((id) => ({ id }))];
     });
-    return { run, pool: fakePool({ execute: run }) };
+    const getConnection = jest.fn(async () => fakeConnection(connection));
+    return { connection, pool: fakePool({ getConnection }) };
   }
 
-  it("checkLaunchPartyEquivalence_sameMatches_resolvesWithCounts", async () => {
-    const { pool } = partyPool({ 1: [4, 9], 2: [] }, { 1: [4, 9], 2: [] });
+  it("viewerPartyParams_anyUser_returnsTheUserForEveryPlaceholder", () => {
+    expect(viewerPartyParams(8)).toEqual([8, 8, 8, 8]);
+    expect(VIEWER_PARTY_SQL.split("?")).toHaveLength(5);
+  });
+
+  it("checkLaunchPartyEquivalence_sameMatches_resolvesWithCountsAndRollsBack", async () => {
+    const { connection, pool } = partyPool({ users: [1, 2], rewritten: { 1: [4, 9] }, reference: { 1: [4, 9] }, launchable: false });
 
     await expect(checkLaunchPartyEquivalence(pool)).resolves.toEqual({ users: 2, parties: 1 });
+
+    expect(connection.beginTransaction).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
   });
 
-  it("checkLaunchPartyEquivalence_differentMatches_throwsNamingTheAccount", async () => {
-    const { pool } = partyPool({ 1: [4], 2: [5] }, { 1: [4], 2: [5, 6] });
+  it("checkLaunchPartyEquivalence_differentMatches_throwsNamingTheAccountAndRollsBack", async () => {
+    const { connection, pool } = partyPool({ users: [1, 2], rewritten: { 1: [4], 2: [5] }, reference: { 1: [4], 2: [5, 6] }, launchable: false });
 
     await expect(checkLaunchPartyEquivalence(pool)).rejects.toThrow("écart pour le compte 2 (réécrit [5] ≠ origine [5,6])");
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
   });
 
-  it("checkLaunchPartyEquivalence_eachForm_passesTheAccountForEveryPlaceholder", async () => {
-    const { run, pool } = partyPool({ 8: [] }, { 8: [] });
+  it("checkLaunchPartyEquivalence_scope_readsOnlySeedAccountsAndSeedTournaments", async () => {
+    const { connection, pool } = partyPool({ users: [1], rewritten: {}, reference: {}, launchable: false });
 
     await checkLaunchPartyEquivalence(pool);
 
-    expect(run.mock.calls.filter(([sql]) => !sql.includes("UNION") && sql.includes("bg_matches"))[0][1]).toEqual([8, 8, 8, 8]);
-    expect(run.mock.calls.filter(([sql]) => sql.includes("UNION"))[0][1]).toEqual([8, 8, 8, 8, 8, 8]);
+    const sqls = connection.execute.mock.calls.map(([sql]) => sql);
+    expect(sqls).toContain("SELECT id FROM bg_users WHERE pseudo LIKE 'Test%' ORDER BY id");
+    expect(sqls.filter((sql) => sql.includes("ORDER BY m.id") && sql.includes("bg_match_casters mc WHERE mc.match_id = m.id"))).toEqual([
+      expect.stringContaining("WHERE t.name LIKE 'Test -%' AND"),
+      expect.stringContaining("WHERE t.name LIKE 'Test -%' AND"),
+    ]);
+  });
+
+  it("checkLaunchPartyEquivalence_launchableMatch_stagesDepartedAndRejoinedMembers", async () => {
+    const { connection, pool } = partyPool({
+      users: [DEPARTED, REJOINED],
+      rewritten: { [REJOINED]: [900] },
+      reference: { [REJOINED]: [900] },
+    });
+
+    await expect(checkLaunchPartyEquivalence(pool)).resolves.toEqual({ users: 2, parties: 1 });
+
+    const insert = connection.execute.mock.calls.find(([sql]) => sql.startsWith("INSERT"));
+    expect(insert?.[1]).toEqual([70, DEPARTED, 70, REJOINED, 71, REJOINED]);
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+  });
+
+  it("checkLaunchPartyEquivalence_departedMemberStillParty_throws", async () => {
+    const { pool } = partyPool({
+      users: [DEPARTED, REJOINED],
+      rewritten: { [DEPARTED]: [900], [REJOINED]: [900] },
+      reference: { [DEPARTED]: [900], [REJOINED]: [900] },
+    });
+
+    await expect(checkLaunchPartyEquivalence(pool)).rejects.toThrow(`le compte ${DEPARTED}, parti, reste partie du match 900`);
+  });
+
+  it("checkLaunchPartyEquivalence_rejoinedMemberNotParty_throws", async () => {
+    const { pool } = partyPool({ users: [DEPARTED, REJOINED], rewritten: {}, reference: {} });
+
+    await expect(checkLaunchPartyEquivalence(pool)).rejects.toThrow(
+      `le compte ${REJOINED}, entré chez l'adversaire, n'est pas partie du match 900`,
+    );
+  });
+
+  it("checkLaunchPartyEquivalence_noLaunchableMatch_skipsStagingAndStillCompares", async () => {
+    const { connection, pool } = partyPool({ users: [1], rewritten: { 1: [3] }, reference: { 1: [3] }, launchable: false });
+
+    await expect(checkLaunchPartyEquivalence(pool)).resolves.toEqual({ users: 1, parties: 1 });
+
+    expect(connection.execute.mock.calls.some(([sql]) => sql.startsWith("INSERT"))).toBe(false);
+  });
+
+  it("checkLaunchPartyEquivalence_eachForm_passesTheAccountForEveryPlaceholder", async () => {
+    const { connection, pool } = partyPool({ users: [8], rewritten: {}, reference: {}, launchable: false });
+
+    await checkLaunchPartyEquivalence(pool);
+
+    const reads = connection.execute.mock.calls.filter(([sql]) => sql.includes("ORDER BY m.id") && sql.includes("mc.match_id = m.id"));
+    expect(reads.find(([sql]) => !sql.includes("UNION"))?.[1]).toEqual([8, 8, 8, 8]);
+    expect(reads.find(([sql]) => sql.includes("UNION"))?.[1]).toEqual([8, 8, 8, 8, 8, 8]);
   });
 });

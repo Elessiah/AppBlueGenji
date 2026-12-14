@@ -48,8 +48,12 @@ Requête seule (A/B, 300 exécutions, 2 201 comptes comparés, 0 écart) : médi
   `EXISTS` indexés (`idx_bg_team_members_user_id`, `uniq_bg_teams_solo_user`) sur
   `team_id IN (m.team1_id, m.team2_id)`. La réunion dépendante matérialisait une
   table temporaire par côté et par match candidat. Le seed rejoue les deux formes
-  pour chaque compte (`checkLaunchPartyEquivalence`) : membres actuels et partis,
-  entrées solo, casters, arbitres, fantômes.
+  pour chaque compte du jeu de test, sur les matchs de ses tournois
+  (`checkLaunchPartyEquivalence`) : membres actuels, entrées solo, casters,
+  arbitres, fantômes, plus deux membres **partis** posés le temps du contrôle
+  (l'un parti de l'équipe 1 d'un match lançable, l'autre parti de l'équipe 1
+  puis entré dans l'équipe 2), dans une transaction annulée. Les paramètres
+  viennent de `viewerPartyParams` (un par `?` du texte).
 - **Équipe active de la barre de navigation** (`getRequestActiveTeam`,
   `lib/server/teams/roster.ts`) : `SiteShell` et `PublicHeader` la lisaient
   chacun, deux fois la même requête par rendu ; elle passe par `requestCache`.
@@ -64,10 +68,23 @@ Requête seule (A/B, 300 exécutions, 2 201 comptes comparés, 0 écart) : médi
   appel) remplace une lecture par tournoi ; route non sondée.
 - **Insertion des visites** (`site-visits-service.ts`) : table dérivée voulue
   (`INSERT … SELECT … WHERE NOT EXISTS`), une ligne.
-- **Production** (`Created_tmp_tables` ≈ 69 % des requêtes, 0,43 requête/s) : la
-  part principale venait des sondages de lancement réécrits ci-dessus ; le reste
-  (réunion de « Mes tournois », sauvegardes `mysqldump`) n'a pas été vérifié sur
-  la production.
+- **Production** (`Created_tmp_tables` ≈ 69 % des requêtes, 0,43 requête/s) :
+  **non expliqué**, et pas par les sondages de lancement — leur lecture ne part
+  que si un tournoi `RUNNING` a la phase de lancement (`hasRunningTournament`),
+  rare en production. Mesuré en local (MySQL 8, `status_by_thread` et
+  `prepared_statements_instances` des seules connexions du site) : au repos, les
+  **horloges de fond** (forfaits de lancement toutes les 30 s ; confirmations
+  d'office, nouvelles entrées du planning, dates butoir, audience chaque minute,
+  chacune entre `GET_LOCK` et `RELEASE_LOCK`) font l'essentiel des requêtes — de
+  l'ordre de 0,3 requête/s à vide, l'essentiel des 0,43 de la production —, mais
+  moins de 4 % d'entre elles créent une table temporaire sous MySQL ; un sondage
+  de lancement en crée 0. L'écart tient donc au moteur (MariaDB matérialise
+  davantage : `UNION ALL`, sous-requêtes `IN`/`EXISTS` converties, insertion qui
+  relit sa propre table) et ne se tranche qu'en rejouant ces requêtes sur
+  MariaDB 11.8 (`SHOW SESSION STATUS LIKE 'Created_tmp%'` avant et après
+  chacune). Seule source sûre aux deux moteurs : l'insertion d'une visite
+  (`site-visits-service.ts`, table dérivée `recent`), une table temporaire par
+  visite comptée — gardée, voir plus haut.
 
 ## Règles pour une nouvelle requête
 

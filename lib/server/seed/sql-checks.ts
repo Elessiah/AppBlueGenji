@@ -11,8 +11,8 @@
  * Un identifiant Discord fictif, propre au seed, porte les défis ; ses lignes
  * sont effacées avant et après. Un écart fait échouer le seed.
  */
-import type { Pool, RowDataPacket } from "mysql2/promise";
-import { VIEWER_PARTY_SQL } from "@/lib/server/tournaments/match-launch-info";
+import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
+import { VIEWER_PARTY_SQL, viewerPartyParams } from "@/lib/server/tournaments/match-launch-info";
 import {
   consumeDiscordLoginChallenge,
   createDiscordLoginChallenge,
@@ -81,33 +81,121 @@ const REFERENCE_VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WH
   OR m.team2_id IN (SELECT tm.team_id FROM bg_team_members tm WHERE tm.user_id = ? AND tm.left_at IS NULL
                     UNION SELECT st.id FROM bg_teams st WHERE st.solo_user_id = ?)`;
 
-/** Identifiants des matchs dont `userId` est partie, selon un prédicat. */
-async function partyMatchIds(db: Pool, predicate: string, userId: number, params: number): Promise<string> {
-  const [rows] = await db.execute<(RowDataPacket & { id: number })[]>(
-    `SELECT m.id FROM bg_matches m WHERE ${predicate} ORDER BY m.id`,
-    Array.from({ length: params }, () => userId),
+type Executor = Pick<PoolConnection, "execute">;
+
+/** Matchs des tournois du jeu de test (`Test - …`), seuls comparés. */
+const SEEDED_MATCHES_SQL = `SELECT m.id FROM bg_matches m JOIN bg_tournaments t ON t.id = m.tournament_id
+  WHERE t.name LIKE 'Test -%' AND`;
+
+/** Identifiants des matchs du jeu de test dont `userId` est partie, selon un prédicat. */
+async function partyMatchIds(connection: Executor, predicate: string, params: number[]): Promise<number[]> {
+  const [rows] = await connection.execute<(RowDataPacket & { id: number })[]>(
+    `${SEEDED_MATCHES_SQL} (${predicate}) ORDER BY m.id`,
+    params,
   );
-  return rows.map((row) => row.id).join(",");
+  return rows.map((row) => Number(row.id));
+}
+
+/** Comptes posés par {@link stageDepartedMembers} sur un match lançable. */
+type StagedMembers = { matchId: number; departed: number; rejoined: number };
+
+/**
+ * Pose, dans la transaction du contrôle (annulée ensuite), les cas que la
+ * matrice n'a pas : un compte **parti** de l'équipe 1 d'un match lançable, et
+ * un compte parti de l'équipe 1 puis **entré** dans l'équipe 2. Sans eux, le
+ * filtre `left_at IS NULL` ne serait jamais éprouvé sur la vraie base.
+ *
+ * @returns `null` si la matrice n'a ni match lançable ni deux comptes étrangers à ce match.
+ */
+async function stageDepartedMembers(connection: Executor): Promise<StagedMembers | null> {
+  const [matches] = await connection.execute<
+    (RowDataPacket & { id: number; team1_id: number; team2_id: number; referee_user_id: number | null })[]
+  >(
+    `SELECT m.id, m.team1_id, m.team2_id, m.referee_user_id
+       FROM bg_matches m
+       JOIN bg_tournaments t ON t.id = m.tournament_id
+       JOIN bg_teams a ON a.id = m.team1_id
+       JOIN bg_teams b ON b.id = m.team2_id
+      WHERE t.name LIKE 'Test -%'
+        AND m.status IN ('READY', 'AWAITING_CONFIRMATION')
+        AND a.solo_user_id IS NULL AND b.solo_user_id IS NULL
+      ORDER BY m.id
+      LIMIT 1`,
+  );
+  const match = matches[0];
+  if (!match) return null;
+  const [strangers] = await connection.execute<(RowDataPacket & { id: number })[]>(
+    `SELECT u.id FROM bg_users u
+      WHERE u.pseudo LIKE 'Test%'
+        AND NOT EXISTS (SELECT 1 FROM bg_team_members tm WHERE tm.user_id = u.id AND tm.team_id IN (?, ?))
+        AND NOT EXISTS (SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = ? AND mc.user_id = u.id)
+        AND u.id <> ?
+      ORDER BY u.id
+      LIMIT 2`,
+    [match.team1_id, match.team2_id, match.id, match.referee_user_id ?? 0],
+  );
+  if (strangers.length < 2) return null;
+  const [departed, rejoined] = strangers.map((row) => Number(row.id));
+  await connection.execute(
+    `INSERT INTO bg_team_members (team_id, user_id, roles_json, joined_at, left_at)
+     VALUES (?, ?, '["DPS"]', '2020-01-01 00:00:00', NOW()),
+            (?, ?, '["DPS"]', '2020-01-01 00:00:00', NOW()),
+            (?, ?, '["DPS"]', NOW(), NULL)`,
+    [match.team1_id, departed, match.team1_id, rejoined, match.team2_id, rejoined],
+  );
+  return { matchId: Number(match.id), departed, rejoined };
+}
+
+/** Lève si un compte posé n'a pas le verdict attendu sur le match posé. */
+function assertStaged(staged: StagedMembers, userId: number, ids: number[]): void {
+  const party = ids.includes(staged.matchId);
+  if (userId === staged.departed && party) {
+    throw new Error(`Contrôle SQL des matchs du lecteur : le compte ${userId}, parti, reste partie du match ${staged.matchId}`);
+  }
+  if (userId === staged.rejoined && !party) {
+    throw new Error(`Contrôle SQL des matchs du lecteur : le compte ${userId}, entré chez l'adversaire, n'est pas partie du match ${staged.matchId}`);
+  }
 }
 
 /**
- * Joue la forme réécrite et la forme d'origine sur **tous** les matchs de la
- * base, pour chaque compte (membres actuels et partis, entrées solo, casters,
- * arbitres, équipes fantômes) : les mêmes matchs, sans quoi le seed échoue.
+ * Joue la forme réécrite et la forme d'origine sur les matchs du jeu de test,
+ * pour chaque compte `Test…` (membres actuels, entrées solo, casters, arbitres,
+ * équipes fantômes, compte supprimé), plus deux membres **partis** posés pour
+ * l'occasion ({@link stageDepartedMembers}) : les mêmes matchs, et le bon
+ * verdict pour les partis, sans quoi le seed échoue. Tout se joue dans une
+ * transaction **annulée** : la matrice n'en garde rien.
  *
  * @returns le nombre de comptes comparés et de ceux qui sont partie d'au moins un match.
  */
 export async function checkLaunchPartyEquivalence(db: Pool): Promise<{ users: number; parties: number }> {
-  const [users] = await db.execute<(RowDataPacket & { id: number })[]>(`SELECT id FROM bg_users ORDER BY id`);
-  let parties = 0;
-  for (const { id } of users) {
-    const rewritten = await partyMatchIds(db, `(${VIEWER_PARTY_SQL})`, id, 4);
-    const reference = await partyMatchIds(db, `(${REFERENCE_VIEWER_PARTY_SQL})`, id, 6);
-    if (rewritten !== reference) {
-      throw new Error(`Contrôle SQL des matchs du lecteur : écart pour le compte ${id} (réécrit [${rewritten}] ≠ origine [${reference}])`);
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const staged = await stageDepartedMembers(connection);
+    const [users] = await connection.execute<(RowDataPacket & { id: number })[]>(
+      `SELECT id FROM bg_users WHERE pseudo LIKE 'Test%' ORDER BY id`,
+    );
+    let parties = 0;
+    for (const { id } of users) {
+      const userId = Number(id);
+      const rewritten = await partyMatchIds(connection, VIEWER_PARTY_SQL, viewerPartyParams(userId));
+      const reference = await partyMatchIds(connection, REFERENCE_VIEWER_PARTY_SQL, Array.from({ length: 6 }, () => userId));
+      if (rewritten.join(",") !== reference.join(",")) {
+        throw new Error(
+          `Contrôle SQL des matchs du lecteur : écart pour le compte ${userId} (réécrit [${rewritten.join(",")}] ≠ origine [${reference.join(",")}])`,
+        );
+      }
+      if (staged) assertStaged(staged, userId, rewritten);
+      if (rewritten.length > 0) parties += 1;
     }
-    if (rewritten !== "") parties += 1;
+    const stagedNote = staged ? ", membres partis éprouvés" : ", aucun match lançable pour éprouver les membres partis";
+    console.log(`🔎 Contrôle SQL des matchs du lecteur : ${users.length} comptes, ${parties} partie d'un match, mêmes lignes${stagedNote}`);
+    return { users: users.length, parties };
+  } finally {
+    try {
+      await connection.rollback();
+    } finally {
+      connection.release();
+    }
   }
-  console.log(`🔎 Contrôle SQL des matchs du lecteur : ${users.length} comptes, ${parties} partie d'un match, mêmes lignes`);
-  return { users: users.length, parties };
 }

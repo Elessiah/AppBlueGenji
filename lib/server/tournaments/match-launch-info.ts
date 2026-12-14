@@ -220,6 +220,18 @@ export const VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WHERE
             OR EXISTS (SELECT 1 FROM bg_teams st
                         WHERE st.solo_user_id = ? AND st.id IN (m.team1_id, m.team2_id))`;
 
+/** Nombre de `?` de {@link VIEWER_PARTY_SQL}. */
+const VIEWER_PARTY_PARAM_COUNT = VIEWER_PARTY_SQL.split("?").length - 1;
+
+/**
+ * Paramètres de {@link VIEWER_PARTY_SQL} : l'identifiant du lecteur pour
+ * chacun de ses `?`, compté sur le texte même — une clause ajoutée ne laisse
+ * pas un appelant en retard d'un paramètre.
+ */
+export function viewerPartyParams(userId: number): number[] {
+  return Array.from({ length: VIEWER_PARTY_PARAM_COUNT }, () => userId);
+}
+
 /**
  * Matchs à présenter au lecteur : ceux d'une équipe qu'il représente (membre
  * en cours ou entrée solo) ou qu'il caste. Les équipes du lecteur sont lues
@@ -267,7 +279,7 @@ async function loadCandidates(
        ${scope}
        AND (${referee && matchId !== null ? "1 = 1 OR " : ""}${VIEWER_PARTY_SQL})
      ORDER BY m.start_at IS NULL, m.start_at, m.id`,
-    matchId === null ? [userId, userId, userId, userId] : [matchId, userId, userId, userId, userId],
+    matchId === null ? viewerPartyParams(userId) : [matchId, ...viewerPartyParams(userId)],
   );
   const casters = await loadCasterLinks(
     connection,
