@@ -54,10 +54,10 @@ describe("entrée 2026-12-purge-des-relais-du-bot", () => {
 
   it("register_t08Retention_saysWhenRankFilterOfUnrelayedChannelGoes", () => {
     expect(t08Retention(PROCESSING_ACTIVITIES)).toContain(
-      "un filtre de rang posé sur un salon pas encore relayé part au départ du bot (rattrapé à son redémarrage s'il était interrompu ou, si Discord signale alors une panne, au premier ménage de nuit qui suit sa fin), ou dans la nuit qui suit la suppression du salon",
+      "un filtre de rang posé sur un salon pas encore relayé part au départ du bot (pour un départ pendant une interruption du bot ou une panne signalée par Discord, à son redémarrage ou, au plus tard, au premier ménage de nuit sans panne qui suit), ou dans la nuit qui suit la suppression du salon",
     );
     expect(t08Retention(PROCESSING_ACTIVITIES_EN)).toContain(
-      "a rank filter set on a channel not yet relayed goes when the bot leaves (caught up at its restart if it was down or, if Discord then reports an outage, at the first nightly clean-up after it ends), or during the night after the channel is deleted",
+      "a rank filter set on a channel not yet relayed goes when the bot leaves (for a departure while the bot was down or during an outage reported by Discord, at its restart or, at the latest, at the first nightly clean-up without an outage that follows), or during the night after the channel is deleted",
     );
   });
 
@@ -67,9 +67,9 @@ describe("entrée 2026-12-purge-des-relais-du-bot", () => {
   });
 
   it("privacyChange_relayPurge_rankFilterDetailCatchUpAndExistingChannelKept", () => {
-    expect(entryFr?.details[1]).toContain("un départ survenu pendant une interruption du bot est rattrapé à son redémarrage");
+    expect(entryFr?.details[1]).toContain("un départ survenu pendant une interruption du bot ou une panne signalée par Discord est rattrapé à son redémarrage ou, au plus tard, au premier ménage de nuit sans panne qui suit");
     expect(entryFr?.details[1]).toContain("Le filtre d'un salon qui existe toujours reste jusqu'à ce que les administrateurs le changent");
-    expect(entryEn?.details[1]).toContain("a departure while the bot was down is caught up when it restarts");
+    expect(entryEn?.details[1]).toContain("a departure while the bot was down or during an outage reported by Discord is caught up when it restarts or, at the latest, at the first nightly clean-up without an outage that follows");
     expect(entryEn?.details[1]).toContain("The filter of a channel that still exists stays until the administrators change it");
   });
 });
@@ -83,7 +83,7 @@ describe("politique de confidentialité du bot — purge des relais", () => {
   });
 
   it("botPrivacyPolicy_configuration_statesRankFilterRule", () => {
-    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot (pour un départ survenu pendant une interruption, à son redémarrage ou, si Discord signale alors une panne, au premier ménage de nuit qui suit sa fin), ou dans la nuit qui suit la suppression du salon.");
-    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves (for a departure while the Bot is down, when it restarts or, if Discord then reports an outage, at the first nightly clean-up after it ends), or during the night after the channel is deleted.");
+    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot (pour un départ survenu pendant une interruption du Bot ou une panne signalée par Discord, à son redémarrage ou, au plus tard, au premier ménage de nuit sans panne qui suit), ou dans la nuit qui suit la suppression du salon.");
+    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves (for a departure while the Bot is down or during an outage reported by Discord, when it restarts or, at the latest, at the first nightly clean-up without an outage that follows), or during the night after the channel is deleted.");
   });
 });
