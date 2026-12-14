@@ -244,9 +244,12 @@ function referenceTeamPlayersSql(count: number): string {
      SELECT id AS team_id, solo_user_id AS user_id FROM bg_teams WHERE solo_user_id IS NOT NULL AND id IN (${placeholders})`;
 }
 
+/** Ordre de texte stable, le même pour les deux lectures comparées. */
+const byText = (a: string, b: string): number => a.localeCompare(b);
+
 /** Paires `équipe:compte` triées, pour comparer deux lectures. */
 function playerPairs(byTeam: Map<number, Set<number>>): string[] {
-  return [...byTeam].flatMap(([teamId, players]) => [...players].map((userId) => `${teamId}:${userId}`)).sort();
+  return [...byTeam].flatMap(([teamId, players]) => [...players].map((userId) => `${teamId}:${userId}`)).sort(byText);
 }
 
 /**
@@ -279,7 +282,7 @@ export async function checkTeamPlayersEquivalence(db: Pool): Promise<{ teams: nu
       [...ids, ...ids],
     );
     const rewritten = playerPairs(groupTeamPlayers(rewrittenRows));
-    const reference = [...new Set(referenceRows.map((row) => `${Number(row.team_id)}:${Number(row.user_id)}`))].sort();
+    const reference = [...new Set(referenceRows.map((row) => `${Number(row.team_id)}:${Number(row.user_id)}`))].sort(byText);
     if (rewritten.join(",") !== reference.join(",")) {
       const missing = reference.filter((pair) => !rewritten.includes(pair));
       const extra = rewritten.filter((pair) => !reference.includes(pair));
