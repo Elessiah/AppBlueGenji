@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { AuthUser } from "@/lib/server/auth";
-import { getUserActiveTeam } from "@/lib/server/teams/roster";
+import { getRequestActiveTeam } from "@/lib/server/teams/roster";
 import { countOpenReports } from "@/lib/server/content-reports";
 import { can } from "@/lib/shared/permissions";
 import { playerViewMenuMode } from "@/lib/shared/player-view";
@@ -26,7 +26,7 @@ export async function SiteShell({
 }: Readonly<{ user: AuthUser; children: ReactNode; mainClassName?: string; mainStyle?: CSSProperties }>) {
   // Ni l'équipe active ni le compteur ne doivent faire tomber la page : une
   // lecture ratée masque le raccourci d'équipe ou affiche le compteur à zéro.
-  const activeTeam = await getUserActiveTeam(user.id).catch(() => null);
+  const activeTeam = await getRequestActiveTeam(user.id).catch(() => null);
   const openReports = can(user, "moderation") ? await countOpenReports().catch(() => 0) : null;
 
   return (

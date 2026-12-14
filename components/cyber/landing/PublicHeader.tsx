@@ -5,7 +5,7 @@ import Image from "next/image";
 import { AccountMenu } from "@/components/account-menu";
 import { CyberButton } from "@/components/cyber";
 import { getCurrentUser } from "@/lib/server/auth";
-import { getUserActiveTeam } from "@/lib/server/teams/roster";
+import { getRequestActiveTeam } from "@/lib/server/teams/roster";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { languageSwitcherLabel } from "@/lib/server/i18n-labels";
 import { PATHNAME_HEADER, SEARCH_HEADER } from "@/lib/shared/csp";
@@ -51,7 +51,7 @@ export async function PublicHeader() {
   const user = await getCurrentUser().catch(() => null);
   // L'équipe n'alimente qu'une entrée du menu du compte : une lecture ratée
   // la retire, elle ne fait pas tomber l'en-tête.
-  const team = user ? await getUserActiveTeam(user.id).catch(() => null) : null;
+  const team = user ? await getRequestActiveTeam(user.id).catch(() => null) : null;
   const activeTeam = team ? { teamId: team.teamId, teamName: team.teamName } : null;
   const switcherLabel = await languageSwitcherLabel();
   const t = await getTranslations("shell.header");

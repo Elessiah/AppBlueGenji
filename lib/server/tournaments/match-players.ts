@@ -40,29 +40,52 @@ export async function loadMatchPlayerIds(
 }
 
 /**
+ * Lecture de {@link loadTeamPlayers}, une ligne par engagée et membre actif :
+ * `user_id` (membre en cours) et `solo_user_id` (titulaire d'une entrée solo),
+ * l'un ou l'autre nul. Une **jointure** depuis `bg_teams` plutôt que
+ * `membres UNION solos` : la réunion dédoublonnée matérialisait une table
+ * temporaire à chaque appel (MySQL comme MariaDB) — un appel par manche
+ * notifiée, en rafale le jour d'un tournoi (`docs/features/DB_PERFORMANCE.md`).
+ * Chaque membre a sa ligne d'équipe (clé étrangère en cascade) : aucun n'est
+ * perdu, et l'appelant dédoublonne comme le faisait `UNION`. Le seed compare
+ * les deux formes sur la vraie base (`checkTeamPlayersEquivalence`).
+ */
+export function teamPlayersSql(count: number): string {
+  return `SELECT t.id AS team_id, t.solo_user_id, tm.user_id
+       FROM bg_teams t
+       LEFT JOIN bg_team_members tm ON tm.team_id = t.id AND ${activeMemberSql("tm")}
+      WHERE t.id IN (${sqlPlaceholders(count)}) AND (t.solo_user_id IS NOT NULL OR tm.user_id IS NOT NULL)`;
+}
+
+/** Ligne de {@link teamPlayersSql} : les trois colonnes, toujours présentes. */
+export type TeamPlayerRow = { team_id: number; user_id: number | null; solo_user_id: number | null };
+
+/** Regroupe les lignes de {@link teamPlayersSql} par engagée, sans doublon. */
+export function groupTeamPlayers(rows: readonly TeamPlayerRow[]): Map<number, Set<number>> {
+  const out = new Map<number, Set<number>>();
+  for (const row of rows) {
+    const teamId = Number(row.team_id);
+    const players = out.get(teamId) ?? new Set<number>();
+    // `!= null` : une colonne absente (ligne incomplète) n'ajoute jamais `NaN`.
+    if (row.user_id != null) players.add(Number(row.user_id));
+    if (row.solo_user_id != null) players.add(Number(row.solo_user_id));
+    out.set(teamId, players);
+  }
+  return out;
+}
+
+/**
  * Comptes qui jouent pour chaque engagée (`teamId` → comptes) : membres
  * actifs, ou titulaire de l'entrée solo. La même règle, en une lecture pour
- * autant d'engagées qu'il faut (le planning, `planning/players.ts`).
+ * autant d'engagées qu'il faut (le planning, `planning/players.ts` ; les
+ * notifications, `loadEntrantPlayerIds`).
  */
 export async function loadTeamPlayers(
   connection: Pick<PoolConnection, "execute">,
   teamIds: readonly number[],
 ): Promise<Map<number, Set<number>>> {
   const ids = [...new Set(teamIds)];
-  const out = new Map<number, Set<number>>();
-  if (ids.length === 0) return out;
-  const placeholders = sqlPlaceholders(ids.length);
-  const [rows] = await connection.execute<(RowDataPacket & { team_id: number; user_id: number })[]>(
-    `SELECT tm.team_id, tm.user_id FROM bg_team_members tm WHERE ${activeMemberSql("tm")} AND tm.team_id IN (${placeholders})
-     UNION
-     SELECT id AS team_id, solo_user_id AS user_id FROM bg_teams WHERE solo_user_id IS NOT NULL AND id IN (${placeholders})`,
-    [...ids, ...ids],
-  );
-  for (const row of rows) {
-    const teamId = Number(row.team_id);
-    const players = out.get(teamId) ?? new Set<number>();
-    players.add(Number(row.user_id));
-    out.set(teamId, players);
-  }
-  return out;
+  if (ids.length === 0) return new Map();
+  const [rows] = await connection.execute<(RowDataPacket & TeamPlayerRow)[]>(teamPlayersSql(ids.length), ids);
+  return groupTeamPlayers(rows);
 }
