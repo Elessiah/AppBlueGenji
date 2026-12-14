@@ -71,7 +71,7 @@ beforeEach(() => {
     if (sql.includes("SELECT DISTINCT referee_user_id")) return [busyReferees.map((referee_user_id) => ({ referee_user_id })), []];
     if (sql.includes("FROM bg_matches")) return [match ? [match] : [], []];
     if (sql.includes("FROM bg_users")) return [users, []];
-    if (sql.includes("FROM bg_team_members")) return [players.map((user_id) => ({ user_id })), []];
+    if (sql.includes("JOIN bg_team_members")) return [players.map((user_id) => ({ user_id })), []];
     throw new Error(`requête inattendue : ${sql}`);
   });
   jest.mocked(withConnection).mockImplementation((run) => run(fakeConnection({ execute })));
@@ -135,8 +135,8 @@ describe("loadRefereePanel", () => {
     players = [3];
     const panel = await loadRefereePanel(42, VIEWER);
     expect(panel?.candidates).toEqual([{ userId: 4, pseudo: "Libre" }]);
-    const playersCall = execute.mock.calls.find(([sql]) => sql.includes("FROM bg_team_members"));
-    expect(playersCall?.[1]).toEqual([10, 11, 10, 11]);
+    const playersCall = execute.mock.calls.find(([sql]) => sql.includes("JOIN bg_team_members"));
+    expect(playersCall?.[1]).toEqual([10, 11]);
   });
 
   it("l'arbitre qui joue désormais le match, avant le départ, ne peut plus arbitrer — comme dans l'instantané", async () => {
@@ -166,7 +166,7 @@ describe("loadRefereePanel", () => {
     match = { ...match, team1_id: null, team2_id: null };
     users = [staffUser(4, "Libre")];
     await loadRefereePanel(42, VIEWER);
-    expect(execute.mock.calls.some(([sql]) => sql.includes("FROM bg_team_members"))).toBe(false);
+    expect(execute.mock.calls.some(([sql]) => sql.includes("JOIN bg_team_members"))).toBe(false);
   });
 
   it("loadRefereePanel_objectedStaff_listedInObjectionsNotCandidates_stillObjectable", async () => {

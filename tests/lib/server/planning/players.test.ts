@@ -33,7 +33,7 @@ describe("loadEntryPlayers", () => {
       ]),
     );
     expect(execute.mock.calls[0][1]).toEqual([20]);
-    expect(execute.mock.calls[1][1]).toEqual([100, 200, 300, 400, 100, 200, 300, 400]);
+    expect(execute.mock.calls[1][1]).toEqual([100, 200, 300, 400]);
   });
 
   it("loadEntryPlayers_noTeams_noQuery", async () => {

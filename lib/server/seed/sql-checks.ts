@@ -13,6 +13,7 @@
  */
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import { VIEWER_PARTY_SQL, viewerPartyParams } from "@/lib/server/tournaments/match-launch-info";
+import { groupTeamPlayers, teamPlayersSql, type TeamPlayerRow } from "@/lib/server/tournaments/match-players";
 import {
   consumeDiscordLoginChallenge,
   createDiscordLoginChallenge,
@@ -83,6 +84,12 @@ const REFERENCE_VIEWER_PARTY_SQL = `EXISTS (SELECT 1 FROM bg_match_casters mc WH
 
 type Executor = Pick<PoolConnection, "execute">;
 
+/**
+ * Comptes du jeu de test : préfixe `Test_` exact (`_` échappé, sinon joker de
+ * `LIKE`), jamais un compte de développement nommé « Tester… ».
+ */
+const SEEDED_ACCOUNT_LIKE = String.raw`'Test\_%'`;
+
 /** Matchs des tournois du jeu de test (`Test - …`), seuls comparés. */
 const SEEDED_MATCHES_SQL = `SELECT m.id FROM bg_matches m JOIN bg_tournaments t ON t.id = m.tournament_id
   WHERE t.name LIKE 'Test -%' AND`;
@@ -126,7 +133,7 @@ async function stageDepartedMembers(connection: Executor): Promise<StagedMembers
   if (!match) return null;
   const [strangers] = await connection.execute<(RowDataPacket & { id: number })[]>(
     `SELECT u.id FROM bg_users u
-      WHERE u.pseudo LIKE 'Test%'
+      WHERE u.pseudo LIKE ${SEEDED_ACCOUNT_LIKE}
         AND NOT EXISTS (SELECT 1 FROM bg_team_members tm WHERE tm.user_id = u.id AND tm.team_id IN (?, ?))
         AND NOT EXISTS (SELECT 1 FROM bg_match_casters mc WHERE mc.match_id = ? AND mc.user_id = u.id)
         AND u.id <> ?
@@ -173,7 +180,7 @@ export async function checkLaunchPartyEquivalence(db: Pool): Promise<{ users: nu
     await connection.beginTransaction();
     const staged = await stageDepartedMembers(connection);
     const [users] = await connection.execute<(RowDataPacket & { id: number })[]>(
-      `SELECT id FROM bg_users WHERE pseudo LIKE 'Test%' ORDER BY id`,
+      `SELECT id FROM bg_users WHERE pseudo LIKE ${SEEDED_ACCOUNT_LIKE} ORDER BY id`,
     );
     let parties = 0;
     for (const { id } of users) {
@@ -191,6 +198,87 @@ export async function checkLaunchPartyEquivalence(db: Pool): Promise<{ users: nu
     const stagedNote = staged ? ", membres partis éprouvés" : ", aucun match lançable pour éprouver les membres partis";
     console.log(`🔎 Contrôle SQL des matchs du lecteur : ${users.length} comptes, ${parties} partie d'un match, mêmes lignes${stagedNote}`);
     return { users: users.length, parties };
+  } finally {
+    try {
+      await connection.rollback();
+    } finally {
+      connection.release();
+    }
+  }
+}
+
+/**
+ * Forme d'origine de la lecture des joueurs d'une engagée (`teamPlayersSql`),
+ * gardée comme **référence** : `membres UNION solos`, que la jointure remplace
+ * (`docs/features/DB_PERFORMANCE.md`). Paramètres : les identifiants, deux fois.
+ */
+function referenceTeamPlayersSql(count: number): string {
+  const placeholders = Array.from({ length: count }, () => "?").join(", ");
+  return `SELECT tm.team_id, tm.user_id FROM bg_team_members tm WHERE tm.left_at IS NULL AND tm.team_id IN (${placeholders})
+     UNION
+     SELECT id AS team_id, solo_user_id AS user_id FROM bg_teams WHERE solo_user_id IS NOT NULL AND id IN (${placeholders})`;
+}
+
+/** Paires `équipe:compte` triées, pour comparer deux lectures. */
+function playerPairs(byTeam: Map<number, Set<number>>): string[] {
+  return [...byTeam].flatMap(([teamId, players]) => [...players].map((userId) => `${teamId}:${userId}`)).sort();
+}
+
+/**
+ * Joue la lecture réécrite des joueurs des engagées (`teamPlayersSql`, une
+ * jointure) et sa forme d'origine (`UNION`) sur **toutes** les engagées des
+ * tournois du jeu de test — équipes, entrées solo, fantômes, comptes supprimés —
+ * plus les deux membres partis posés par {@link stageDepartedMembers} : les
+ * mêmes paires, et aucun parti compté, sans quoi le seed échoue. Transaction
+ * **annulée**.
+ *
+ * @returns le nombre d'engagées comparées et de paires lues.
+ */
+export async function checkTeamPlayersEquivalence(db: Pool): Promise<{ teams: number; pairs: number }> {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const staged = await stageDepartedMembers(connection);
+    const [teams] = await connection.execute<(RowDataPacket & { team_id: number })[]>(
+      `SELECT DISTINCT r.team_id FROM bg_tournament_registrations r
+         JOIN bg_tournaments t ON t.id = r.tournament_id
+        WHERE t.name LIKE 'Test -%'
+        ORDER BY r.team_id`,
+    );
+    const ids = teams.map((row) => Number(row.team_id));
+    if (ids.length === 0) throw new Error("Contrôle SQL des joueurs des engagées : aucune engagée dans le jeu de test");
+    const [rewrittenRows] = await connection.execute<(RowDataPacket & TeamPlayerRow)[]>(teamPlayersSql(ids.length), ids);
+    const [referenceRows] = await connection.execute<(RowDataPacket & { team_id: number; user_id: number })[]>(
+      referenceTeamPlayersSql(ids.length),
+      [...ids, ...ids],
+    );
+    const rewritten = playerPairs(groupTeamPlayers(rewrittenRows));
+    const reference = [...new Set(referenceRows.map((row) => `${Number(row.team_id)}:${Number(row.user_id)}`))].sort();
+    if (rewritten.join(",") !== reference.join(",")) {
+      const missing = reference.filter((pair) => !rewritten.includes(pair));
+      const extra = rewritten.filter((pair) => !reference.includes(pair));
+      throw new Error(
+        `Contrôle SQL des joueurs des engagées : écart (manquants [${missing.join(",")}], en trop [${extra.join(",")}])`,
+      );
+    }
+    if (staged) {
+      const [match] = await connection.execute<(RowDataPacket & { team1_id: number; team2_id: number })[]>(
+        "SELECT team1_id, team2_id FROM bg_matches WHERE id = ?",
+        [staged.matchId],
+      );
+      const [[team1Rows], [team2Rows]] = await Promise.all([
+        connection.execute<(RowDataPacket & TeamPlayerRow)[]>(teamPlayersSql(1), [match[0].team1_id]),
+        connection.execute<(RowDataPacket & TeamPlayerRow)[]>(teamPlayersSql(1), [match[0].team2_id]),
+      ]);
+      const team1 = groupTeamPlayers(team1Rows).get(Number(match[0].team1_id)) ?? new Set<number>();
+      const team2 = groupTeamPlayers(team2Rows).get(Number(match[0].team2_id)) ?? new Set<number>();
+      if (team1.has(staged.departed) || team1.has(staged.rejoined) || !team2.has(staged.rejoined)) {
+        throw new Error("Contrôle SQL des joueurs des engagées : un membre parti est compté, ou un membre entré ne l'est pas");
+      }
+    }
+    const stagedNote = staged ? ", membres partis éprouvés" : ", aucun match lançable pour éprouver les membres partis";
+    console.log(`🔎 Contrôle SQL des joueurs des engagées : ${ids.length} engagées, ${rewritten.length} paires, mêmes lignes${stagedNote}`);
+    return { teams: ids.length, pairs: rewritten.length };
   } finally {
     try {
       await connection.rollback();

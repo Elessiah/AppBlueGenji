@@ -19,7 +19,12 @@ import {
   type DiscordChallenge,
   type DiscordLoginProof,
 } from "@/lib/server/users/discord-challenges";
-import { checkDiscordChallengeRules, checkLaunchPartyEquivalence, SEED_CHECK_DISCORD_ID } from "@/lib/server/seed/sql-checks";
+import {
+  checkDiscordChallengeRules,
+  checkLaunchPartyEquivalence,
+  checkTeamPlayersEquivalence,
+  SEED_CHECK_DISCORD_ID,
+} from "@/lib/server/seed/sql-checks";
 
 const create = jest.mocked(createDiscordLoginChallenge);
 const consume = jest.mocked(consumeDiscordLoginChallenge);
@@ -161,7 +166,7 @@ describe("checkLaunchPartyEquivalence", () => {
     await checkLaunchPartyEquivalence(pool);
 
     const sqls = connection.execute.mock.calls.map(([sql]) => sql);
-    expect(sqls).toContain("SELECT id FROM bg_users WHERE pseudo LIKE 'Test%' ORDER BY id");
+    expect(sqls).toContain("SELECT id FROM bg_users WHERE pseudo LIKE 'Test\\_%' ORDER BY id");
     expect(sqls.filter((sql) => sql.includes("ORDER BY m.id") && sql.includes("bg_match_casters mc WHERE mc.match_id = m.id"))).toEqual([
       expect.stringContaining("WHERE t.name LIKE 'Test -%' AND"),
       expect.stringContaining("WHERE t.name LIKE 'Test -%' AND"),
@@ -216,5 +221,135 @@ describe("checkLaunchPartyEquivalence", () => {
     const reads = connection.execute.mock.calls.filter(([sql]) => sql.includes("ORDER BY m.id") && sql.includes("mc.match_id = m.id"));
     expect(reads.find(([sql]) => !sql.includes("UNION"))?.[1]).toEqual([8, 8, 8, 8]);
     expect(reads.find(([sql]) => sql.includes("UNION"))?.[1]).toEqual([8, 8, 8, 8, 8, 8]);
+  });
+});
+
+/**
+ * `checkTeamPlayersEquivalence` : la jointure des joueurs d'une engagée
+ * (`teamPlayersSql`) et sa forme d'origine (`UNION`) rendent les mêmes paires
+ * sur les engagées du jeu de test, membres partis posés compris, dans une
+ * transaction toujours annulée (`DB_PERFORMANCE.md`).
+ */
+describe("checkTeamPlayersEquivalence", () => {
+  const LAUNCHABLE = { id: 900, team1_id: 70, team2_id: 71, referee_user_id: null };
+  const DEPARTED = 50;
+  const REJOINED = 51;
+
+  type Row = { team_id: number; user_id: number | null; solo_user_id?: number | null };
+  type PlayersWorld = {
+    teams: number[];
+    rewritten: Row[];
+    reference: { team_id: number; user_id: number }[];
+    launchable?: boolean;
+    team1?: Row[];
+    team2?: Row[];
+  };
+
+  /** Connexion de transaction : engagées du jeu de test, puis chaque forme (`UNION` = origine). */
+  function playersPool(world: PlayersWorld) {
+    const connection = connectionMock();
+    connection.execute.mockImplementation(async (sql, params) => {
+      if (sql.includes("m.referee_user_id\n")) return [world.launchable === false ? [] : [LAUNCHABLE]];
+      if (sql.includes("FROM bg_users u")) return [[{ id: DEPARTED }, { id: REJOINED }]];
+      if (sql.startsWith("INSERT")) return [{ affectedRows: 3 }];
+      if (sql.includes("FROM bg_tournament_registrations r")) return [world.teams.map((team_id) => ({ team_id }))];
+      if (sql.startsWith("SELECT team1_id, team2_id FROM bg_matches")) return [[{ team1_id: 70, team2_id: 71 }]];
+      if (sql.includes("UNION")) return [world.reference];
+      const ids = params as number[];
+      if (ids.length === 1 && ids[0] === 70) return [world.team1 ?? []];
+      if (ids.length === 1 && ids[0] === 71) return [world.team2 ?? [{ team_id: 71, user_id: REJOINED, solo_user_id: null }]];
+      return [world.rewritten];
+    });
+    const getConnection = jest.fn(async () => fakeConnection(connection));
+    return { connection, pool: fakePool({ getConnection }) };
+  }
+
+  it("checkTeamPlayersEquivalence_samePairs_resolvesWithCountsAndRollsBack", async () => {
+    const { connection, pool } = playersPool({
+      teams: [1, 2],
+      rewritten: [
+        { team_id: 1, user_id: 10, solo_user_id: null },
+        { team_id: 2, user_id: null, solo_user_id: 20 },
+      ],
+      reference: [
+        { team_id: 1, user_id: 10 },
+        { team_id: 2, user_id: 20 },
+      ],
+      launchable: false,
+    });
+
+    await expect(checkTeamPlayersEquivalence(pool)).resolves.toEqual({ teams: 2, pairs: 2 });
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("checkTeamPlayersEquivalence_differentPairs_throwsListingMissingAndExtraAndRollsBack", async () => {
+    const { connection, pool } = playersPool({
+      teams: [1],
+      rewritten: [{ team_id: 1, user_id: 11, solo_user_id: null }],
+      reference: [{ team_id: 1, user_id: 10 }],
+      launchable: false,
+    });
+
+    await expect(checkTeamPlayersEquivalence(pool)).rejects.toThrow("écart (manquants [1:10], en trop [1:11])");
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("checkTeamPlayersEquivalence_noSeedTeams_throwsAndReleases", async () => {
+    const { connection, pool } = playersPool({ teams: [], rewritten: [], reference: [], launchable: false });
+
+    await expect(checkTeamPlayersEquivalence(pool)).rejects.toThrow("aucune engagée dans le jeu de test");
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("checkTeamPlayersEquivalence_departedMemberCounted_throws", async () => {
+    const { pool } = playersPool({
+      teams: [70, 71],
+      rewritten: [],
+      reference: [],
+      team1: [{ team_id: 70, user_id: DEPARTED, solo_user_id: null }],
+    });
+
+    await expect(checkTeamPlayersEquivalence(pool)).rejects.toThrow("un membre parti est compté");
+  });
+
+  it("checkTeamPlayersEquivalence_rejoinedMemberMissingFromTeam2_throws", async () => {
+    const { pool } = playersPool({ teams: [70, 71], rewritten: [], reference: [], team2: [] });
+
+    await expect(checkTeamPlayersEquivalence(pool)).rejects.toThrow("ou un membre entré ne l'est pas");
+  });
+
+  it("checkTeamPlayersEquivalence_launchableMatch_stagesMembersAndPasses", async () => {
+    const { connection, pool } = playersPool({ teams: [70, 71], rewritten: [], reference: [] });
+
+    await expect(checkTeamPlayersEquivalence(pool)).resolves.toEqual({ teams: 2, pairs: 0 });
+
+    const insert = connection.execute.mock.calls.find(([sql]) => sql.startsWith("INSERT"));
+    expect(insert?.[1]).toEqual([70, DEPARTED, 70, REJOINED, 71, REJOINED]);
+  });
+
+  it("checkTeamPlayersEquivalence_noLaunchableMatch_skipsStagingAndStillCompares", async () => {
+    const { connection, pool } = playersPool({ teams: [1], rewritten: [], reference: [], launchable: false });
+
+    await expect(checkTeamPlayersEquivalence(pool)).resolves.toEqual({ teams: 1, pairs: 0 });
+
+    expect(connection.execute.mock.calls.some(([sql]) => sql.startsWith("INSERT"))).toBe(false);
+  });
+
+  it("checkTeamPlayersEquivalence_scope_readsOnlyTeamsOfSeedTournaments", async () => {
+    const { connection, pool } = playersPool({ teams: [1], rewritten: [], reference: [], launchable: false });
+
+    await checkTeamPlayersEquivalence(pool);
+
+    const teamsRead = connection.execute.mock.calls.find(([sql]) => sql.includes("FROM bg_tournament_registrations r"));
+    expect(teamsRead?.[0]).toContain("WHERE t.name LIKE 'Test -%'");
+    const forms = connection.execute.mock.calls.filter(([sql]) => sql.includes("bg_team_members") && !sql.startsWith("INSERT"));
+    expect(forms.map(([, params]) => params)).toEqual([[1], [1, 1]]);
   });
 });

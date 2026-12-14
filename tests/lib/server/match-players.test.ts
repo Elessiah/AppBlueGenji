@@ -1,5 +1,12 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { activeMemberSql, loadMatchPlayerIds, loadTeamPlayers, playsMatchSql } from "@/lib/server/tournaments/match-players";
+import {
+  activeMemberSql,
+  groupTeamPlayers,
+  loadMatchPlayerIds,
+  loadTeamPlayers,
+  playsMatchSql,
+  teamPlayersSql,
+} from "@/lib/server/tournaments/match-players";
 import { fakeConnection, type SqlQuery } from "../../helpers/sql-double";
 
 /** Règle « qui joue ce match » partagée par le verrou, l'instantané et la fenêtre « Arbitrage » (EF-31). */
@@ -18,12 +25,12 @@ describe("match-players", () => {
   });
 
   it("loadMatchPlayerIds_twoEntrants_returnsMembersAndSoloUnion", async () => {
-    const execute = jest.fn<SqlQuery>().mockResolvedValue([[{ user_id: 3 }, { user_id: 4 }, { user_id: 3 }], []]);
+    const execute = jest.fn<SqlQuery>().mockResolvedValue([[{ team_id: 10, user_id: 3 }, { team_id: 20, user_id: 4 }, { team_id: 20, user_id: null, solo_user_id: 3 }], []]);
 
     const players = await loadMatchPlayerIds(fakeConnection({ execute }), { team1_id: 10, team2_id: 20 });
 
     expect([...players]).toEqual([3, 4]);
-    expect(execute.mock.calls[0][1]).toEqual([10, 20, 10, 20]);
+    expect(execute.mock.calls[0][1]).toEqual([10, 20]);
     expect(execute.mock.calls[0][0]).toContain("tm.left_at IS NULL");
   });
 
@@ -32,7 +39,7 @@ describe("match-players", () => {
 
     await loadMatchPlayerIds(fakeConnection({ execute }), { team1_id: 10, team2_id: null });
 
-    expect(execute.mock.calls[0][1]).toEqual([10, 10]);
+    expect(execute.mock.calls[0][1]).toEqual([10]);
   });
 
   it("loadMatchPlayerIds_noEntrant_readsNothing", async () => {
@@ -56,7 +63,7 @@ describe("match-players", () => {
     const players = await loadTeamPlayers(fakeConnection({ execute }), [10, 20, 10]);
 
     expect(players).toEqual(new Map([[10, new Set([3])], [20, new Set([5])]]));
-    expect(execute.mock.calls[0][1]).toEqual([10, 20, 10, 20]);
+    expect(execute.mock.calls[0][1]).toEqual([10, 20]);
     expect(execute.mock.calls[0][0]).toContain("solo_user_id IS NOT NULL");
   });
 
@@ -66,5 +73,31 @@ describe("match-players", () => {
     await expect(loadTeamPlayers(fakeConnection({ execute }), [])).resolves.toEqual(new Map());
 
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("teamPlayersSql_count_joinsFromTeamsWithOnePlaceholderPerTeamAndNoUnion", () => {
+    const sql = teamPlayersSql(3);
+
+    expect(sql).toContain("IN (?, ?, ?)");
+    expect(sql).toContain("LEFT JOIN bg_team_members tm ON tm.team_id = t.id AND tm.left_at IS NULL");
+    expect(sql).not.toContain("UNION");
+  });
+
+  it("groupTeamPlayers_memberAndSoloOnSameRow_countsBoth", () => {
+    expect(groupTeamPlayers([{ team_id: 5, user_id: 1, solo_user_id: 2 }])).toEqual(new Map([[5, new Set([1, 2])]]));
+  });
+
+  it("groupTeamPlayers_soloOnly_countsSoloHolder", () => {
+    expect(groupTeamPlayers([{ team_id: 6, user_id: null, solo_user_id: 9 }])).toEqual(new Map([[6, new Set([9])]]));
+  });
+
+  it("groupTeamPlayers_duplicateRows_dedupesPerTeam", () => {
+    const players = groupTeamPlayers([
+      { team_id: 7, user_id: 1, solo_user_id: 4 },
+      { team_id: 7, user_id: 1, solo_user_id: 4 },
+      { team_id: 7, user_id: 2, solo_user_id: 4 },
+    ]);
+
+    expect(players).toEqual(new Map([[7, new Set([1, 4, 2])]]));
   });
 });

@@ -557,8 +557,33 @@ describe("destinataires", () => {
     expect(byTeam.get(2)).toEqual([20]);
     expect(query.mock.calls[0][0]).toMatch(/left_at IS NULL/);
     expect(query.mock.calls[0][0]).toMatch(/solo_user_id IS NOT NULL/);
-    expect(query.mock.calls[0][1]).toEqual([1, 2, 1, 2]);
+    expect(query.mock.calls[0][1]).toEqual([1, 2]);
     expect((await loadEntrantPlayerIds([])).size).toBe(0);
+  });
+
+  it("loadEntrantPlayerIds_soloAndMemberRows_returnsArraysPerTeamDeduped", async () => {
+    const query = jest.fn<SqlQuery>().mockResolvedValue([
+      [
+        { team_id: 1, user_id: 10, solo_user_id: null },
+        { team_id: 1, user_id: 10, solo_user_id: null },
+        { team_id: 3, user_id: null, solo_user_id: 30 },
+      ],
+    ]);
+    jest.mocked(getDatabase).mockResolvedValue(fakePool({ query }));
+
+    const byTeam = await loadEntrantPlayerIds([1, 3]);
+
+    expect(byTeam).toEqual(new Map([[1, [10]], [3, [30]]]));
+    expect(query.mock.calls[0][0]).not.toContain("UNION");
+  });
+
+  it("loadEntrantPlayerIds_noTeam_readsNothing", async () => {
+    const query = jest.fn<SqlQuery>();
+    jest.mocked(getDatabase).mockResolvedValue(fakePool({ query }));
+
+    expect(await loadEntrantPlayerIds([])).toEqual(new Map());
+
+    expect(query).not.toHaveBeenCalled();
   });
 });
 

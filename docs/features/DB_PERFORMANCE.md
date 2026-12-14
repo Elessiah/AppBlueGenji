@@ -59,6 +59,46 @@ Requête seule (A/B, 300 exécutions, 2 201 comptes comparés, 0 écart) : médi
   chacun, deux fois la même requête par rendu ; elle passe par `requestCache`.
   Les appelants qui tiennent une connexion de transaction gardent `getUserActiveTeam`.
 
+- **Joueurs des engagées** (`teamPlayersSql`, `lib/server/tournaments/match-players.ts`,
+  lu par `loadTeamPlayers` et `loadEntrantPlayerIds` de `lib/server/notify.ts`) :
+  `membres UNION solos` devient une jointure `bg_teams LEFT JOIN bg_team_members`
+  dédoublonnée en mémoire. La réunion dédoublonnée créait **une table temporaire
+  par appel**, sur les deux moteurs, et balayait `bg_team_members` dès une
+  quinzaine d'engagées. C'est la lecture des notifications de match (rappels,
+  nouvelles manches, forfaits de lancement, poussées) : **un appel par manche
+  notifiée**, en rafale le jour d'un tournoi (20 appels pour une passe de
+  forfaits de lancement qui en solde 7). Requête seule (300 exécutions) : 2
+  engagées, médiane 0,34 → 0,27 ms ; 16 engagées, 0,43 → 0,35 ms ; par appel
+  `Created_tmp_tables` 1 → 0, `Select_scan` 1–2 → 0, `Handler_read_rnd_next`
+  13–269 → 0. Chaque membre a sa ligne d'équipe (clé étrangère en cascade) :
+  aucune paire perdue. Le seed compare les deux formes sur toutes les engagées
+  des tournois de test, membres partis posés compris (`checkTeamPlayersEquivalence`).
+
+L'équipe active de la barre est bien lue deux fois sans le cache : remesuré
+(compteur temporaire sur `next dev`), `/equipes`, `/tournois`, `/classement`
+appellent `SiteShell` **et** `PublicHeader` dans la même requête, `/` deux fois
+`PublicHeader` ; une seule lecture avec `getRequestActiveTeam`.
+
+## Rafales de tables temporaires (cycle de performance)
+
+Mesuré par requête (`performance_schema`) sur la base gonflée (45 000 vues
+d'audience, 5 000 annonces GETI) :
+
+| Chemin | Requêtes | Tables temporaires (MySQL) |
+|---|---|---|
+| Entretien de l'audience (cumul de la nuit) | 367 | 0 |
+| Purges (planning, quotas, GETI, comptes à supprimer) | 3 à 16 chacune | 0 |
+| Instantané d'un tournoi, par format | 7 à 16 | 0 |
+| Contexte du lecteur | 1 | 0 |
+| Horloges au repos (une minute) | ~24 | 0 |
+| Passe de forfaits de lancement (7 manches soldées) | 349 | 31, dont **20** de la réunion ci-dessus (0 par appel après) |
+| Balayage des rappels | 55 | 4 (une requête de balayage, deux cumuls de visites) |
+
+Le démarrage (schéma, `information_schema`) en crée une dizaine par processus.
+Ce qui reste dépend du moteur : MariaDB matérialise davantage (`UNION ALL`,
+`information_schema`, `SHOW STATUS`) et ne se mesure qu'en rejouant ces
+chemins sur MariaDB 11.8.
+
 ## Examiné, laissé tel quel
 
 - **Index** : aucun ajouté. Les balayages relevés (`bg_matches` par statut, tournois

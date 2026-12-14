@@ -15,7 +15,7 @@ import { createGetiAlerts, createGetiPosts } from "./geti";
 import { applyMatchLaunchCases, applyNewMatchNoticeCases, applyTiebreakCases } from "./match-states";
 import { applyPlanningCases } from "./planning";
 import { applyMapPointTargetCases } from "./point-targets";
-import { checkDiscordChallengeRules, checkLaunchPartyEquivalence } from "./sql-checks";
+import { checkDiscordChallengeRules, checkLaunchPartyEquivalence, checkTeamPlayersEquivalence } from "./sql-checks";
 import {
   FICTIONAL_ABOUT_STATS,
   FICTIONAL_BUREAU,
@@ -149,6 +149,7 @@ async function seed(db: Pool): Promise<void> {
   // Requêtes que seule une base simulée exerçait : jouées ici sur la vraie.
   await checkDiscordChallengeRules(db);
   await checkLaunchPartyEquivalence(db);
+  await checkTeamPlayersEquivalence(db);
 
   const byState = (state: TournamentDef["state"]) =>
     TOURNAMENTS.filter((t) => t.state === state).length;
