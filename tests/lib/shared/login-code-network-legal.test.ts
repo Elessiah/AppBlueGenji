@@ -31,7 +31,7 @@ describe("part de demandes de code par réseau — textes légaux", () => {
 
   it("privacyChange_networkShare_followedByPq2AndDated", () => {
     // Suivie de l'entrée de PQ-2 (empreintes, sel et plafonds), un jour plus tard.
-    expect(PRIVACY_CHANGES.at(-2)?.id).toBe(ENTRY_ID);
+    expect(PRIVACY_CHANGES.at(-3)?.id).toBe(ENTRY_ID);
     expect(entryFr?.publishedAt).toBe("2026-12-09");
     expect(REGISTER_UPDATED_AT >= "2026-12-09").toBe(true);
     expect(entryFr).not.toHaveProperty("audience");

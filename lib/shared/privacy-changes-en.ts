@@ -1318,6 +1318,16 @@ export const PRIVACY_CHANGES_EN: Readonly<Record<string, PrivacyChangeTranslatio
       "The borrowed username that replaces that of a deleted account now has ten random characters after the name, instead of six; those already given do not change. No other data is collected, and no other retention period changes.",
     ],
   },
+  "2026-12-purge-des-relais-du-bot": {
+    linkLabels: ["Read record T08 of the register", "Read the bot's privacy policy"],
+    title: "Discord bot: relay traces kept too long are erased",
+    summary: "The Discord bot kept, beyond the announced periods, two kinds of rows nothing was attached to any more. It now erases them every night, and the existing stock goes when this is put online.",
+    details: [
+      "Announcements relayed nowhere (no partner channel served): the bot kept the message identifier and the targeted service with no time limit, out of reach of the 7-day purge. They are no longer recorded for an announcement relayed nowhere, and those already kept are erased.",
+      "Rank filters of a channel not yet relayed: when the channel was deleted, or the bot removed from its server, they stayed in the database. They now go when the bot leaves the server, or during the night after the channel is deleted.",
+      "Nothing new is collected, nobody else reads this data, and the announced periods do not change: they are now kept to.",
+    ],
+  },
 };
 
 /**

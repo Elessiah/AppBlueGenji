@@ -2501,6 +2501,20 @@ export const PRIVACY_CHANGES: readonly PrivacyChange[] = [
       "Plafonds de débit (T17) : le site plafonne aussi, en mémoire seulement, les requêtes de chaque adresse IP sur le retour d'une connexion par Google, Discord ou Battle.net (l'adresse IPv4, ou les réseaux /64, /56 et /48 en IPv6, seize minutes au plus), sur le comptage des visites (l'adresse IPv4, ou les réseaux /64, /56 et /48 en IPv6, deux minutes au plus), sur les données des pages de l'association, des bénévoles et du recrutement, la mise en avant des annonces de recrutement et les images publiées (l'adresse IPv4, ou le réseau /64 en IPv6, deux minutes au plus), les essais de réactivation d'un compte en cours de suppression, ticket par ticket (l'empreinte du ticket, seize minutes au plus ; un ticket inventé est refusé sans rien garder), et les gestes de chaque compte connecté, dont l'export de ses données, limité à trois par heure (l'identifiant du compte, une heure et une minute au plus — vingt-quatre heures et une minute pour le plafond quotidien des signalements de match, inchangé ; une minute et demie au plus après la dernière requête pour les aperçus des logos en quarantaine, réservés à la modération ; pour fermer ses autres sessions, rattacher un moyen de connexion en passant par la page de connexion de Google, Discord ou Battle.net, en retirer un ou demander la suppression du compte, aussi l'empreinte de la session qui agit, pour qu'une session volée ne puisse pas empêcher ces gestes, seize minutes au plus). Rien n'en est écrit en base ni dans un journal. Base légale : l'intérêt légitime de l'association à la sécurité et à la disponibilité du service.",
       "Le pseudo d'emprunt qui remplace celui d'un compte supprimé compte désormais dix caractères aléatoires après le nom, au lieu de six ; ceux déjà attribués ne changent pas. Aucune autre donnée n'est collectée, et aucune autre durée de conservation ne change.",
     ],
+  },  {
+    id: "2026-12-purge-des-relais-du-bot",
+    publishedAt: "2026-12-16",
+    title: "Bot Discord : des traces de relais gardées trop longtemps sont effacées",
+    links: [
+      { href: "/rgpd/registre#t08", label: "Lire la fiche T08 du registre" },
+      { href: "/privacy-policy-bot", label: "Lire la politique de confidentialité du bot" },
+    ],
+    summary: "Le bot Discord gardait, au-delà des durées annoncées, deux sortes de lignes que plus rien ne rattachait. Il les efface désormais chaque nuit, et le stock existant part à la mise en ligne.",
+    details: [
+      "Annonces relayées nulle part (aucun salon partenaire servi) : le bot gardait sans limite l'identifiant du message et le service visé, que la purge à 7 jours n'atteignait pas. Ils ne sont plus enregistrés pour une annonce qui n'a été relayée nulle part, et ceux déjà gardés sont effacés.",
+      "Filtres de rang d'un salon pas encore relayé : quand le salon était supprimé, ou le bot retiré de son serveur, ils restaient en base. Ils partent désormais au départ du bot du serveur, ou dans la nuit qui suit la suppression du salon.",
+      "Rien de nouveau n'est collecté, personne d'autre ne lit ces données, et les durées annoncées ne changent pas : elles sont maintenant tenues.",
+    ],
   },
 ];
 
