@@ -54,10 +54,10 @@ describe("entrée 2026-12-purge-des-relais-du-bot", () => {
 
   it("register_t08Retention_saysWhenRankFilterOfUnrelayedChannelGoes", () => {
     expect(t08Retention(PROCESSING_ACTIVITIES)).toContain(
-      "un filtre de rang posé sur un salon pas encore relayé part au départ du bot (rattrapé à son redémarrage s'il était interrompu), ou dans la nuit qui suit la suppression du salon",
+      "un filtre de rang posé sur un salon pas encore relayé part au départ du bot (rattrapé à son redémarrage s'il était interrompu ou, si Discord signale alors une panne, au premier ménage de nuit qui suit sa fin), ou dans la nuit qui suit la suppression du salon",
     );
     expect(t08Retention(PROCESSING_ACTIVITIES_EN)).toContain(
-      "a rank filter set on a channel not yet relayed goes when the bot leaves (caught up at its restart if it was down), or during the night after the channel is deleted",
+      "a rank filter set on a channel not yet relayed goes when the bot leaves (caught up at its restart if it was down or, if Discord then reports an outage, at the first nightly clean-up after it ends), or during the night after the channel is deleted",
     );
   });
 
@@ -83,7 +83,7 @@ describe("politique de confidentialité du bot — purge des relais", () => {
   });
 
   it("botPrivacyPolicy_configuration_statesRankFilterRule", () => {
-    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot, ou dans la nuit qui suit la suppression du salon.");
-    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves, or during the night after the channel is deleted.");
+    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot (pour un départ survenu pendant une interruption, à son redémarrage ou, si Discord signale alors une panne, au premier ménage de nuit qui suit sa fin), ou dans la nuit qui suit la suppression du salon.");
+    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves (for a departure while the Bot is down, when it restarts or, if Discord then reports an outage, at the first nightly clean-up after it ends), or during the night after the channel is deleted.");
   });
 });
