@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import { PRIVACY_CHANGES } from "@/lib/shared/privacy-changes";
 import { PRIVACY_CHANGES_EN } from "@/lib/shared/privacy-changes-en";
 import { PROCESSING_ACTIVITIES, PROCESSING_ACTIVITIES_EN, REGISTER_UPDATED_AT } from "@/lib/shared/processing-register";
+import { PRIVACY_POLICY } from "@/lib/shared/bot-legal-content";
 
 /**
  * DB-PERF-BOT : le bot efface ce qu'il gardait au-delà des durées annoncées
@@ -13,6 +14,8 @@ const entryFr = PRIVACY_CHANGES.find((change) => change.id === ID);
 const entryEn = PRIVACY_CHANGES_EN[ID];
 const t08Retention = (activities: typeof PROCESSING_ACTIVITIES) =>
   (activities.find((activity) => activity.ref === "T08")?.retention ?? []).join(" ");
+const policyFr = JSON.stringify(PRIVACY_POLICY.fr);
+const policyEn = JSON.stringify(PRIVACY_POLICY.en);
 
 describe("entrée 2026-12-purge-des-relais-du-bot", () => {
   it("privacyChange_relayPurge_isLastEntryDatedWithRegisterForAllAccounts", () => {
@@ -51,10 +54,36 @@ describe("entrée 2026-12-purge-des-relais-du-bot", () => {
 
   it("register_t08Retention_saysWhenRankFilterOfUnrelayedChannelGoes", () => {
     expect(t08Retention(PROCESSING_ACTIVITIES)).toContain(
-      "un filtre de rang posé sur un salon pas encore relayé part au départ du bot, ou dans la nuit qui suit la suppression du salon",
+      "un filtre de rang posé sur un salon pas encore relayé part au départ du bot (rattrapé à son redémarrage s'il était interrompu), ou dans la nuit qui suit la suppression du salon",
     );
     expect(t08Retention(PROCESSING_ACTIVITIES_EN)).toContain(
-      "a rank filter set on a channel not yet relayed goes when the bot leaves, or during the night after the channel is deleted",
+      "a rank filter set on a channel not yet relayed goes when the bot leaves (caught up at its restart if it was down), or during the night after the channel is deleted",
     );
+  });
+
+  it("privacyChange_relayPurge_summaryNamesBackupException", () => {
+    expect(entryFr?.summary).toContain("les copies de sauvegarde chiffrées faites avant le gardent 30 jours au plus");
+    expect(entryEn?.summary).toContain("the encrypted backup copies made before keep it for 30 days at most");
+  });
+
+  it("privacyChange_relayPurge_rankFilterDetailCatchUpAndExistingChannelKept", () => {
+    expect(entryFr?.details[1]).toContain("un départ survenu pendant une interruption du bot est rattrapé à son redémarrage");
+    expect(entryFr?.details[1]).toContain("Le filtre d'un salon qui existe toujours reste jusqu'à ce que les administrateurs le changent");
+    expect(entryEn?.details[1]).toContain("a departure while the bot was down is caught up when it restarts");
+    expect(entryEn?.details[1]).toContain("The filter of a channel that still exists stays until the administrators change it");
+  });
+});
+
+describe("politique de confidentialité du bot — purge des relais", () => {
+  it("botPrivacyPolicy_relayedAds_namesTargetedServiceAndNothingKeptWhenRelayedNowhere", () => {
+    expect(policyFr).toContain("Identifiant du message d'origine et de son auteur, date, service visé,");
+    expect(policyFr).toContain("Rien n'est gardé d'une annonce relayée nulle part.");
+    expect(policyEn).toContain("ID of the original message and of its author, date, targeted service,");
+    expect(policyEn).toContain("Nothing is kept of an advertisement relayed nowhere.");
+  });
+
+  it("botPrivacyPolicy_configuration_statesRankFilterRule", () => {
+    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot, ou dans la nuit qui suit la suppression du salon.");
+    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves, or during the night after the channel is deleted.");
   });
 });
