@@ -83,7 +83,21 @@ describe("politique de confidentialité du bot — purge des relais", () => {
   });
 
   it("botPrivacyPolicy_configuration_statesRankFilterRule", () => {
-    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot (pour un départ survenu pendant une interruption du Bot ou une panne signalée par Discord, à son redémarrage ou, au plus tard, au premier ménage de nuit sans panne qui suit), ou dans la nuit qui suit la suppression du salon.");
-    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves (for a departure while the Bot is down or during an outage reported by Discord, when it restarts or, at the latest, at the first nightly clean-up without an outage that follows), or during the night after the channel is deleted.");
+    expect(policyFr).toContain("Un filtre de rang posé sur un salon pas encore relayé part au départ du Bot (pour un départ survenu pendant une interruption du Bot ou une panne signalée par Discord, à son redémarrage ou, au plus tard, au premier ménage de nuit sans panne qui suit), ou dans la nuit qui suit la suppression du salon (une erreur de Discord, ou plus de 1 000 salons à vérifier, reporte ce ménage aux nuits suivantes).");
+    expect(policyEn).toContain("A rank filter set on a channel not yet relayed goes when the Bot leaves (for a departure while the Bot is down or during an outage reported by Discord, when it restarts or, at the latest, at the first nightly clean-up without an outage that follows), or during the night after the channel is deleted (a Discord error, or more than 1,000 channels to check, postpones this clean-up to the following nights).");
+  });
+});
+
+describe("filtres de rang — report du ménage de nuit (plafond de 1 000 relectures)", () => {
+  const POSTPONED_FR = "une erreur de Discord, ou plus de 1 000 salons à vérifier, reporte ce ménage aux nuits suivantes";
+  const POSTPONED_EN = "a Discord error, or more than 1,000 channels to check, postpones this clean-up to the following nights";
+
+  it("legal_rankFilterPostponementClause_presentInPolicyRegisterAndChangeEntry_FrEn", () => {
+    expect(policyFr).toContain(POSTPONED_FR);
+    expect(t08Retention(PROCESSING_ACTIVITIES)).toContain(POSTPONED_FR);
+    expect(entryFr?.details[1]).toContain(POSTPONED_FR);
+    expect(policyEn).toContain(POSTPONED_EN);
+    expect(t08Retention(PROCESSING_ACTIVITIES_EN)).toContain(POSTPONED_EN);
+    expect(entryEn?.details[1]).toContain(POSTPONED_EN);
   });
 });
