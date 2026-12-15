@@ -176,7 +176,9 @@ const LAST_UPDATED_EN = "8 December 2026";
 // Sauvegarde à la demande (/backup-now du bot, BACKUP-NOW) en plus des deux
 // sauvegardes de la semaine, la politique seule — sans entrée de
 // PRIVACY_CHANGES (ni ce qui est gardé ni la durée ne changent), datée du
-// lendemain de la mise en ligne prévue, comme `REGISTER_UPDATED_AT`.
+// lendemain de la mise en ligne prévue la journée du 15 décembre (déploiement
+// de la nuit du 15 au 16, 1 h – 5 h), comme `REGISTER_UPDATED_AT` — les
+// avancer ensemble si le déploiement glisse d'une nuit.
 const PRIVACY_LAST_UPDATED_FR = "16 décembre 2026";
 const PRIVACY_LAST_UPDATED_EN = "16 December 2026";
 

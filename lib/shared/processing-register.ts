@@ -111,8 +111,9 @@ import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/
  * trois mêmes mentions) : une sauvegarde faite la nuit d'un déploiement
  * retardé garderait le sel, et ces textes deviendraient faux.
  * BACKUP-NOW (fiche T09 : sauvegarde à la demande) : lendemain de sa mise en
- * ligne prévue le 15 décembre, comme `PRIVACY_LAST_UPDATED_*` de la politique
- * du bot — les avancer ensemble si le déploiement glisse.
+ * ligne prévue la journée du 15 décembre (déploiement de la nuit du 15 au 16,
+ * 1 h – 5 h, heure de Paris), comme PQ-2 et `PRIVACY_LAST_UPDATED_*` de la
+ * politique du bot — les avancer ensemble si le déploiement glisse d'une nuit.
  */
 export const REGISTER_UPDATED_AT = "2026-12-16";
 
