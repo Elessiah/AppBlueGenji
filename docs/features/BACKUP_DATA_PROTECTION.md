@@ -1,8 +1,8 @@
 # Sauvegardes et protection des données
 
 Les sauvegardes sont faites par le dépôt du bot (`blueGenjiBot/scripts/`,
-documentées dans `blueGenjiBot/doc/backup-onedrive.md` — nom historique, le
-contenu ne dépend d'aucun fournisseur). Ce document dit ce que
+documentées dans `blueGenjiBot/doc/backup-cloud.md`).
+Ce document dit ce que
 le **site** doit en savoir, et pourquoi elles sont réglées ainsi : chacune
 garde une copie de données personnelles, donc chacune est un traitement.
 
@@ -34,7 +34,7 @@ remote mène à OneDrive). Sur le Nextcloud de Hetzner (Storage Share), aucune
 option `rclone` n'y peut rien : **action requise en production** — désactiver
 les applications « Deleted files » et « Versions » du Nextcloud (ou leur
 rétention à zéro), et vider ce qu'elles ont déjà accumulé
-(`blueGenjiBot/doc/backup-onedrive.md`, « Suppression définitive »).
+(`blueGenjiBot/doc/backup-cloud.md`, « Suppression définitive »).
 
 ## Le problème que règle le journal
 
@@ -88,7 +88,7 @@ la base, le journal local est intact et rien ne manque.
 (« Reprise après perte de la machine »). Les étapes ci-dessous en sont la partie
 « suppressions de compte ».
 
-1. Restaurer le dump (`blueGenjiBot/doc/backup-onedrive.md`) **sans** remettre le
+1. Restaurer le dump (`blueGenjiBot/doc/backup-cloud.md`) **sans** remettre le
    site en service.
 2. Si la machine a été perdue, récupérer le journal sur le stockage distant,
    par le remote chiffré (`UPLOADS_RCLONE_REMOTE` de la configuration du bot) :
