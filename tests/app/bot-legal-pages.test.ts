@@ -710,8 +710,8 @@ describe("politique du bot — avis « Match retiré », AutoMod et bases (LEGAL
 describe("politique du bot — sauvegardes deux fois par semaine (BACKUP-SCHEDULE)", () => {
 
   it("dit dimanche et mardi soir, en français comme en anglais", () => {
-    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la base du Bot est sauvegardée deux fois par semaine (dimanche et mardi soir), et aussi quand le titulaire du Bot lance une sauvegarde à la demande, chiffrée,");
-    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the Bot's database is backed up twice a week (Sunday and Tuesday evenings), and also whenever the Bot's owner starts an on-demand backup, encrypted,");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la base du Bot est sauvegardée, chiffrée, deux fois par semaine (dimanche et mardi soir)");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the Bot's database is backed up, encrypted, twice a week (Sunday and Tuesday evenings)");
   });
 
   it("ne dit plus « chaque semaine » ni « weekly » pour les sauvegardes", () => {
@@ -722,8 +722,8 @@ describe("politique du bot — sauvegardes deux fois par semaine (BACKUP-SCHEDUL
 
 describe("politique du bot — sauvegarde à la demande (BACKUP-NOW)", () => {
   it("botPrivacyPolicy_onDemandBackup_statedWithUnchangedRetentionFrEn", () => {
-    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("et aussi quand le titulaire du Bot lance une sauvegarde à la demande, chiffrée, et chaque copie est supprimée définitivement au bout de 30 jours au plus.");
-    expect(flatOf(PRIVACY_POLICY, "en")).toContain("and also whenever the Bot's owner starts an on-demand backup, encrypted, and each copy is permanently deleted after 30 days at most.");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("(dimanche et mardi soir) et quand le titulaire du Bot lance une sauvegarde à la demande ; chaque copie est supprimée définitivement au bout de 30 jours au plus.");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("(Sunday and Tuesday evenings) and whenever the Bot's owner starts an on-demand backup; each copy is permanently deleted after 30 days at most.");
   });
 });
 
