@@ -173,8 +173,14 @@ const LAST_UPDATED_EN = "8 December 2026";
 // Purge des relais du bot (DB-PERF-BOT : service d'une annonce relayée nulle
 // part, filtres de rang d'un salon disparu) — datée comme l'entrée
 // `2026-12-purge-des-relais-du-bot` et `REGISTER_UPDATED_AT`.
-const PRIVACY_LAST_UPDATED_FR = "15 décembre 2026";
-const PRIVACY_LAST_UPDATED_EN = "15 December 2026";
+// Sauvegarde à la demande (/backup-now du bot, BACKUP-NOW) en plus des deux
+// sauvegardes de la semaine, la politique seule — sans entrée de
+// PRIVACY_CHANGES (ni ce qui est gardé ni la durée ne changent). Code fusionné
+// le 15 décembre, déployé la nuit du 15 au 16 (1 h – 5 h) : datée du jour de la
+// mise en ligne, le 16, comme `REGISTER_UPDATED_AT`. Déploiement glissé d'une
+// nuit : les deux passent au 17.
+const PRIVACY_LAST_UPDATED_FR = "16 décembre 2026";
+const PRIVACY_LAST_UPDATED_EN = "16 December 2026";
 
 const CONTACT_ITEMS_FR = [
   `Formulaire **« ${REPORT_FORM_NAME} »** en bas de chaque page du site (catégorie « RGPD » pour vos données)`,
@@ -578,8 +584,8 @@ export const PRIVACY_POLICY: BilingualDoc = inBothLanguages<LegalDoc>({
             // (`rclone delete --min-age`) est refaite **chaque heure** par
             // `blueGenjiBot/scripts/sync-uploads-onedrive.sh` (nom historique), et pas seulement
             // par la sauvegarde — même promesse que T09 et `/rgpd`.
-            frEn(`**Sauvegardes** : la base du Bot est sauvegardée deux fois par semaine (dimanche et mardi soir), chiffrée, et chaque copie est supprimée définitivement au bout de ${BACKUP_RETENTION_DAYS} jours au plus. Une restauration se fait depuis ces archives, déchiffrées sur la machine du Bot : la base ne transite plus par Discord ; la copie de la base précédente qu'elle laisse à côté est supprimée à la restauration réussie suivante, au plus tard dans la nuit qui suit ses ${BACKUP_RETENTION_DAYS} jours.`,
-              `**Backups**: the Bot's database is backed up twice a week (Sunday and Tuesday evenings), encrypted, and each copy is permanently deleted after ${BACKUP_RETENTION_DAYS} days at most. A restore is made from these archives, decrypted on the Bot's machine: the database no longer travels through Discord; the copy of the previous database it leaves alongside is deleted at the next successful restore, and at the latest during the night after it turns ${BACKUP_RETENTION_DAYS} days old.`),
+            frEn(`**Sauvegardes** : la base du Bot est sauvegardée, chiffrée, deux fois par semaine (dimanche et mardi soir) et quand le titulaire du Bot lance une sauvegarde à la demande ; chaque copie est supprimée définitivement au bout de ${BACKUP_RETENTION_DAYS} jours au plus. Une restauration se fait depuis ces archives, déchiffrées sur la machine du Bot : la base ne transite plus par Discord ; la copie de la base précédente qu'elle laisse à côté est supprimée à la restauration réussie suivante, au plus tard dans la nuit qui suit ses ${BACKUP_RETENTION_DAYS} jours.`,
+              `**Backups**: the Bot's database is backed up, encrypted, twice a week (Sunday and Tuesday evenings) and whenever the Bot's owner starts an on-demand backup; each copy is permanently deleted after ${BACKUP_RETENTION_DAYS} days at most. A restore is made from these archives, decrypted on the Bot's machine: the database no longer travels through Discord; the copy of the previous database it leaves alongside is deleted at the next successful restore, and at the latest during the night after it turns ${BACKUP_RETENTION_DAYS} days old.`),
           ],
         },
       ],

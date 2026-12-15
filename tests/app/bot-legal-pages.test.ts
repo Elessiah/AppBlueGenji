@@ -596,8 +596,8 @@ describe("politique du bot — pseudo solo dans #live et messages de match (RGPD
     // Retention of the #live post, as on the site (T16).
     expect(fr).toContain("**Annonces #live** (message de la soirée des matchs diffusés : noms d'équipe ou, en tournoi individuel, pseudo public BlueGenji des joueurs) : gardées dans le salon tant qu'il existe, même après la suppression du compte du joueur");
     expect(en).toContain("**#live announcements** (evening message of the streamed matches: team names or, in a solo tournament, the players' public BlueGenji username): kept in the channel as long as it exists, even after the player's account is deleted");
-    // DB-PERF-BOT : purge des relais du bot (2026-12-15).
-    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["15 décembre 2026", "15 December 2026"]);
+    // DB-PERF-BOT : purge des relais du bot (2026-12-15) ; BACKUP-NOW : sauvegarde à la demande (2026-12-16).
+    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["16 décembre 2026", "16 December 2026"]);
   });
 });
 
@@ -710,13 +710,20 @@ describe("politique du bot — avis « Match retiré », AutoMod et bases (LEGAL
 describe("politique du bot — sauvegardes deux fois par semaine (BACKUP-SCHEDULE)", () => {
 
   it("dit dimanche et mardi soir, en français comme en anglais", () => {
-    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la base du Bot est sauvegardée deux fois par semaine (dimanche et mardi soir), chiffrée,");
-    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the Bot's database is backed up twice a week (Sunday and Tuesday evenings), encrypted,");
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("la base du Bot est sauvegardée, chiffrée, deux fois par semaine (dimanche et mardi soir)");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("the Bot's database is backed up, encrypted, twice a week (Sunday and Tuesday evenings)");
   });
 
   it("ne dit plus « chaque semaine » ni « weekly » pour les sauvegardes", () => {
     expect(flatOf(PRIVACY_POLICY, "fr")).not.toContain("sauvegardée chaque semaine");
     expect(flatOf(PRIVACY_POLICY, "en")).not.toContain("backed up weekly");
+  });
+});
+
+describe("politique du bot — sauvegarde à la demande (BACKUP-NOW)", () => {
+  it("botPrivacyPolicy_onDemandBackup_statedWithUnchangedRetentionFrEn", () => {
+    expect(flatOf(PRIVACY_POLICY, "fr")).toContain("(dimanche et mardi soir) et quand le titulaire du Bot lance une sauvegarde à la demande ; chaque copie est supprimée définitivement au bout de 30 jours au plus.");
+    expect(flatOf(PRIVACY_POLICY, "en")).toContain("(Sunday and Tuesday evenings) and whenever the Bot's owner starts an on-demand backup; each copy is permanently deleted after 30 days at most.");
   });
 });
 

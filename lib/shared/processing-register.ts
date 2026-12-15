@@ -110,8 +110,12 @@ import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/
  * suffixe du pseudo d'emprunt, sel des sauvegardes) et dans `RgpdEn.tsx` (les
  * trois mêmes mentions) : une sauvegarde faite la nuit d'un déploiement
  * retardé garderait le sel, et ces textes deviendraient faux.
+ * BACKUP-NOW (fiche T09 : sauvegarde à la demande) : code fusionné le 15
+ * décembre, déployé la nuit du 15 au 16 (1 h – 5 h, heure de Paris) : le texte
+ * porte le jour de la mise en ligne, le 16, comme `PRIVACY_LAST_UPDATED_*` de
+ * la politique du bot. Déploiement glissé d'une nuit : les deux passent au 17.
  */
-export const REGISTER_UPDATED_AT = "2026-12-15";
+export const REGISTER_UPDATED_AT = "2026-12-16";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et
@@ -1154,8 +1158,8 @@ const ACTIVITIES = registerActivities({
     purpose: frEn("Reprendre l'activité après une panne, une corruption ou une erreur de manipulation",
       "Resuming activity after an outage, corruption or a handling error"),
     subPurposes: [
-      frEn("Archive deux fois par semaine (dimanche et mardi soir) des bases de données du site et du bot",
-        "Twice-weekly archive (Sunday and Tuesday evenings) of the site's and the bot's databases"),
+      frEn("Archive deux fois par semaine (dimanche et mardi soir), et à la demande du titulaire du bot, des bases de données du site et du bot",
+        "Twice-weekly archive (Sunday and Tuesday evenings), and on the bot owner's request, of the site's and the bot's databases"),
       frEn("Copie horaire des images téléversées (avatars, logos, photos)",
         "Hourly copy of uploaded images (avatars, logos, photos)"),
       frEn("Journal des suppressions de compte, rejoué après toute restauration",

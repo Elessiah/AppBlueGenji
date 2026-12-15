@@ -23,7 +23,8 @@ describe("entrée 2026-12-purge-des-relais-du-bot", () => {
   it("privacyChange_relayPurge_isLastEntryDatedWithRegisterForAllAccounts", () => {
     expect(PRIVACY_CHANGES.at(-1)?.id).toBe(ID);
     expect(entryFr?.publishedAt).toBe("2026-12-15");
-    expect(REGISTER_UPDATED_AT).toBe("2026-12-15");
+    // BACKUP-NOW (fiche T09) avance ensuite le registre au 16 décembre.
+    expect(REGISTER_UPDATED_AT >= "2026-12-15").toBe(true);
     expect(entryFr).not.toHaveProperty("audience");
     expect(entryFr).not.toHaveProperty("asksTermsAcceptance");
   });
