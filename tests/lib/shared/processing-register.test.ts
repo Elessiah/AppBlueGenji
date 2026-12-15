@@ -716,8 +716,8 @@ describe("sauvegardes (T09) : deux fois par semaine, dimanche et mardi (BACKUP-S
   const enT09 = () => PROCESSING_ACTIVITIES_EN.find((a) => a.ref === "T09")!;
 
   it("annonce l'archive des bases le dimanche et le mardi soir (FR et EN)", () => {
-    expect(byRef("T09").subPurposes[0]).toBe("Archive deux fois par semaine (dimanche et mardi soir) des bases de données du site et du bot");
-    expect(enT09().subPurposes[0]).toBe("Twice-weekly archive (Sunday and Tuesday evenings) of the site's and the bot's databases");
+    expect(byRef("T09").subPurposes[0]).toBe("Archive deux fois par semaine (dimanche et mardi soir), et à la demande du titulaire du bot, des bases de données du site et du bot");
+    expect(enT09().subPurposes[0]).toBe("Twice-weekly archive (Sunday and Tuesday evenings), and on the bot owner's request, of the site's and the bot's databases");
   });
 
   it("ne dit plus « hebdomadaire » ni « weekly » pour les sauvegardes, durée inchangée", () => {

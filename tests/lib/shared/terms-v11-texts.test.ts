@@ -270,7 +270,7 @@ describe("entrée PRIVACY_CHANGES de la version 11", () => {
 describe("documents du bot — D47 et reprise d'équipe", () => {
   it("botDocs_termsDated8PolicyDated16December2026FrAndEn", () => {
     expect([TERMS_OF_SERVICE.fr.lastUpdated, TERMS_OF_SERVICE.en.lastUpdated]).toEqual(["8 décembre 2026", "8 December 2026"]);
-    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["15 décembre 2026", "15 December 2026"]);
+    expect([PRIVACY_POLICY.fr.lastUpdated, PRIVACY_POLICY.en.lastUpdated]).toEqual(["16 décembre 2026", "16 December 2026"]);
   });
 
   // D4 (#595) : la reprise ne cite plus « un admin » — la politique du bot ne le dit plus.

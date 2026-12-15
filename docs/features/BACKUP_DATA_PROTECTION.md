@@ -10,7 +10,7 @@ garde une copie de données personnelles, donc chacune est un traitement.
 
 | Quoi | Comment | Durée |
 | --- | --- | --- |
-| Base MySQL du site (+ SQLite du bot) | Archive chiffrée (`age`) deux fois par semaine, dimanche et mardi à 23 h 49 (heure de Paris), déposée sur le stockage distant (Hetzner) | 30 jours (`BACKUP_RETENTION_DAYS`) |
+| Base MySQL du site (+ SQLite du bot) | Archive chiffrée (`age`) deux fois par semaine, dimanche et mardi à 23 h 49 (heure de Paris), et à la demande du titulaire du bot (`/backup-now`, qui remplace l'archive du jour), déposée sur le stockage distant (Hetzner) | 30 jours (`BACKUP_RETENTION_DAYS`) |
 | Images téléversées (`public/uploads`) | Miroir horaire chiffré (`rclone crypt`) | Tant que l'image existe sur le site, **plus une heure au plus** |
 | Journal des suppressions (`data/account-deletions.jsonl`) | Copié chiffré avec les images, chaque heure | 60 jours par ligne (`ACCOUNT_DELETION_JOURNAL_RETENTION_DAYS`) |
 

@@ -5,7 +5,7 @@ Le registre décrit les traitements de données personnelles du site et du bot D
 Il décrit aussi le portail de support (Spiceworks), la retransmission des matchs et les journaux techniques du serveur web. La gestion des adhésions à l'association ne relève pas du site : l'association la tient hors du site, et ce registre ne la décrit pas — pour toute question à son sujet, utilisez les moyens de contact de la politique de confidentialité.
 Télécharger le registre (tableur CSV)← Politique de confidentialité
 RESPONSABLE
-ActeursMIS À JOUR LE 15/12/2026
+ActeursMIS À JOUR LE 16/12/2026
 Responsable du traitement
 Bluegenji Esport — Association loi 1901, 4 impasse des Cyprès, 51210 Janvilliers, France
 Contact
@@ -430,7 +430,7 @@ T09 Sauvegardes
 Finalité principale
 Reprendre l'activité après une panne, une corruption ou une erreur de manipulation
 Sous-finalités
-Archive deux fois par semaine (dimanche et mardi soir) des bases de données du site et du bot
+Archive deux fois par semaine (dimanche et mardi soir), et à la demande du titulaire du bot, des bases de données du site et du bot
 Copie horaire des images téléversées (avatars, logos, photos)
 Journal des suppressions de compte, rejoué après toute restauration
 Base légale
