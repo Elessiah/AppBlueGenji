@@ -7,7 +7,7 @@ import type { RuleDiagram, RuleStatus } from "@/lib/shared/tournament-rules";
  * reconnaisse d'un écran à l'autre. Néons froids seulement (DESIGN_SYSTEM.md §
  * Palette « néon froid ») : aucun orange, ambre ni rouge.
  */
-export type RuleTone = "blue" | "violet" | "cyan" | "teal" | "pink";
+export type RuleTone = "blue" | "violet" | "cyan" | "pink";
 
 export const RULE_MODE_TONE: Record<RuleDiagram, RuleTone> = {
   SINGLE: "blue",

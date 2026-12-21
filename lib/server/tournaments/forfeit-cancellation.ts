@@ -10,7 +10,7 @@
  * dialogue de score s'il le faut. Le défaire ici aurait obligé à rouvrir une
  * manche que le tournoi a peut-être déjà dépassée.
  *
- * Rien n'est recalculé à la main : les trois moteurs relisent les abandons
+ * Rien n'est recalculé à la main : les deux moteurs relisent les abandons
  * depuis le statut stocké, si bien qu'effacer le statut suffit à rendre
  * victoires, capital et rang à ce que les matchs disent.
  */
@@ -79,8 +79,8 @@ async function resolveEngine(
 
 /**
  * Rejoue le classement : il rend à l'équipe ce que ses matchs lui donnent — y
- * compris une élimination par capital épuisé, que l'abandon masquait. En multi-phases, `reconcilePhases` rejoue lui-même le moteur de la
- * phase, avec la cible de qualifiées que lui seul connaît : un appel direct
+ * compris une élimination par capital épuisé, que l'abandon masquait. En
+ * multi-phases, `reconcilePhases` rejoue lui-même le moteur de la phase, avec la cible de qualifiées que lui seul connaît : un appel direct
  * couperait jusqu'à une seule équipe.
  */
 async function replayStandings(

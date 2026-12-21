@@ -327,7 +327,7 @@
     },
     "BG_SURVIE": {
       "label": "Tournoi annuel",
-      "tagline": "Un capital d'endurance qui fond à chaque map perdue, puis un arbre à huit. Personne n'est coupé : on sort quand son capital est vide.",
+      "tagline": "Un capital d'endurance qui fond à chaque map perdue, puis un arbre à huit. À zéro, l'équipe sort.",
       "facts": [
         {
           "label": "Capital",
@@ -348,7 +348,7 @@
       ],
       "principles": [
         "Chaque équipe démarre avec un capital d'endurance : une map gagnée le fait monter, une map perdue le fait descendre.",
-        "Tomber à zéro élimine immédiatement — personne n'est éliminé par une coupe, seulement par ses propres résultats.",
+        "Tomber à zéro élimine immédiatement, quelle que soit la place au classement.",
         "Quand il ne reste que huit équipes — ou au bout du nombre de manches annoncé, si le tournoi en fixe un —, la phase qualificative s'arrête et laisse place à un arbre à élimination directe."
       ],
       "diagramCaption": "L'endurance monte et descend à chaque map ; à zéro l'équipe sort. Les huit dernières se rencontrent selon un tableau fixe.",

@@ -289,7 +289,7 @@ async function bracketDependentsHaveInput(
  * fait compter partout de la même façon — bilan de maps des fiches, affichage
  * de la manche, barème d'endurance — sans que chaque lecteur ait à redécouvrir
  * la règle. Le chiffre lui-même vit dans `repository.ts`, partagé avec les
- * abandons des trois modes qui en connaissent un.
+ * abandons des deux modes qui en connaissent un.
  */
 async function forfeitScores(
   connection: PoolConnection,

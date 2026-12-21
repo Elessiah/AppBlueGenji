@@ -340,8 +340,7 @@ export async function finalizeTournamentIfDone(
   tournamentId: number,
 ): Promise<void> {
   // La Ronde suisse pilote elle-même sa clôture et son classement final via
-  // `reconcileSwiss`
-  // — ne pas les finaliser ici, sinon le classement générique par victoires
+  // `reconcileSwiss` — ne pas la finaliser ici, sinon le classement générique par victoires
   // écraserait le résultat. En suisse, une ronde terminée ne clôt d'ailleurs
   // rien tant que le compte de rondes prévues n'est pas atteint.
   // Le mode MULTI est, lui, orchestré par `reconcilePhases` : c'est la phase
@@ -354,11 +353,7 @@ export async function finalizeTournamentIfDone(
     [tournamentId],
   );
   const format = formatRows[0]?.format;
-  if (
-    format === "SWISS" ||
-    format === "MULTI" ||
-    format === "BG_SURVIE"
-  ) {
+  if (format === "SWISS" || format === "MULTI" || format === "BG_SURVIE") {
     return;
   }
 

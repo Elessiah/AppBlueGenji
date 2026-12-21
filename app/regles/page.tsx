@@ -23,8 +23,7 @@ import styles from "./page.module.css";
 import tones from "./tones.module.css";
 
 /**
- * La description ne citait que quatre modes sur les six que le registre expose
- * depuis : « Tournoi annuel » et le multi-phases y manquaient, alors que ce
+ * La description ne citait pas tous les modes que le registre expose : « Tournoi annuel » et le multi-phases y manquaient, alors que ce
  * sont justement les deux qui n'existent nulle part ailleurs et qu'on cherche
  * par leur nom. Une description qui n'annonce pas ce que la page contient prive
  * la page des recherches qu'elle mérite.

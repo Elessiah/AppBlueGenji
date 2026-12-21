@@ -72,7 +72,7 @@ const NOW = Date.parse("2026-08-10T12:00:00.000Z");
 describe("en-tête de tournoi — libellés", () => {
   it("nomme chaque format une seule fois, sans retomber sur « Double élim. »", () => {
     // Régression : l'en-tête portait deux pastilles de format, dont une issue
-    // d'un `switch` sans cas `BG_SURVIE` — un tournoi Tournoi annuel
+    // d'un `switch` sans cas `BG_SURVIE` — un Tournoi annuel
     // s'annonçait « Double élim. » à côté de son vrai mode.
     const formats: TournamentFormat[] = [
       "SINGLE",

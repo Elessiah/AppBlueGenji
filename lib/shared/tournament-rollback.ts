@@ -37,7 +37,7 @@
  *   la grande finale : chaque stade ne contient que des rencontres qui ne
  *   dépendent pas les unes des autres.
  * · **Un classement** — aucun lien : l'index *est* le numéro de manche. Les
- *   trois modes à classement appareillent depuis un classement, jamais par des
+ *   deux modes à classement appareillent depuis un classement, jamais par des
  *   liens de plateau ; l'arbre final du Tournoi annuel non plus, et ses
  *   tours sont numérotés à partir de `PLAYOFF_ROUND_OFFSET`, si bien qu'ils se
  *   rangent d'eux-mêmes après les manches qualificatives.

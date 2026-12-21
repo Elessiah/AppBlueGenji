@@ -7,9 +7,8 @@
  * déduisent pas des matchs, et l'entretien qui suit.
  *
  * **Le moteur n'a presque rien à apprendre.** On ne défait ni classement, ni
- * élimination, ni qualification : les trois modes à classement *rejouent* tout
- * depuis l'historique des matchs (`replaySwiss`,
- * `replayEndurance`), et un stade effacé disparaît donc du rejeu comme s'il
+ * élimination, ni qualification : les deux modes à classement *rejouent* tout
+ * depuis l'historique des matchs (`replaySwiss`, `replayEndurance`), et un stade effacé disparaît donc du rejeu comme s'il
  * n'avait jamais été joué. Il suffit d'effacer les saisies puis d'appeler la
  * réconciliation ordinaire, celle-là même qu'une correction de score déclenche.
  * Aucun mode n'a de branche « retour en arrière ».

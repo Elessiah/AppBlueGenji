@@ -169,8 +169,9 @@ s'appliquent que si **aucun tournoi ni aucune phase** n'est encore à ce format
 (`survivalLeftoverUnused`) : resserrer l'`ENUM` viderait sinon leur `format`. Un
 `ALTER` par table, d'un bloc : tout part, ou rien. S'il en reste, rien n'est
 touché, et le filet ci-dessous le signale à chaque démarrage (colonne qui devait
-partir) ; une fois ces tournois supprimés, le démarrage suivant
-joue la migration.
+partir) ; une fois ces tournois supprimés, le démarrage suivant joue la
+migration. Le moteur ne connaît plus ce format : contrôle à faire **avant** le
+déploiement, et retour arrière, dans `docs/DEPLOYMENT.md` § Base de données.
 
 `bg_matches.launched_at` n'est **pas** dans la liste, et c'est volontaire : son
 ajout s'accompagne d'un **remplissage** (les matchs déjà jouables au déploiement

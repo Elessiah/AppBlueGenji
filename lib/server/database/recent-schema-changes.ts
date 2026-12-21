@@ -258,7 +258,7 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     `ALTER TABLE bg_recruitment_ads ADD COLUMN title_en VARCHAR(140) NULL AFTER title`,
     `ALTER TABLE bg_recruitment_ads ADD COLUMN roles_en VARCHAR(200) NULL AFTER roles`,
     `ALTER TABLE bg_recruitment_ads ADD COLUMN body_en TEXT NULL AFTER body`,
-    // BlueGenji Survie — sortie « hors course » anticipée devenue une option,
+    // Tournoi annuel — sortie « hors course » anticipée devenue une option,
     // décochée par défaut : le défaut 0 l'éteint sur tout tournoi existant,
     // sans autre migration. Décision de l'utilisateur (2026-10-12) : aucune
     // équipe n'était encore « hors course » en production au déploiement.

@@ -77,7 +77,7 @@ export function localizedCommonRules(messages: RulesMessages): RuleSection[] {
  * appliqués par le moteur, et la règle de seeding.
  *
  * La règle de seeding est écrite une fois (`rules.seedingRule`) et citée par
- * trois modes (`{seedingRule}`) ; elle dérive de {@link RANKING_BASE_POINTS}.
+ * deux modes (`{seedingRule}`) ; elle dérive de {@link RANKING_BASE_POINTS}.
  * Les pages annonçaient autrefois « victoire = 3 points, défaite = 1 point » —
  * l'ancien barème de la carte d'annuaire, retiré du code par la PR #88 sans que
  * le texte suive. Deux phrases copiées dérivent ; une source unique, non.

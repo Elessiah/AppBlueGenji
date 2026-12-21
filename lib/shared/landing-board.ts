@@ -133,8 +133,8 @@ export function boardActionKey(card: BoardCard, now: number = Date.now()): Board
  * — même règle que les cartes d'inscription de `/tournois`
  * (`RegistrationCard.tsx`), où « Complet » se lit déjà séparément sur la
  * pastille d'état (`boardStateLabel`). « Voir le bracket » seulement sur un
- * tournoi lancé dont le plateau est un arbre (la Suisse ou
- * Tournoi annuel n'en ont pas — ou pas encore), « Voir le tournoi » sinon.
+ * tournoi lancé dont le plateau est un arbre (la Suisse et
+ * le Tournoi annuel n'en ont pas — ou pas encore), « Voir le tournoi » sinon.
  */
 export function boardActionLabel(card: BoardCard, now: number = Date.now()): string {
   return BOARD_ACTION_FR[boardActionKey(card, now)];

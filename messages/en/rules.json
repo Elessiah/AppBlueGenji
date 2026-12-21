@@ -327,7 +327,7 @@
     },
     "BG_SURVIE": {
       "label": "Annual Tournament",
-      "tagline": "An endurance pool that shrinks with every map lost, then an eight-team bracket. Nobody gets cut: you're out when your pool is empty.",
+      "tagline": "An endurance pool that shrinks with every map lost, then an eight-team bracket. At zero, the team is out.",
       "facts": [
         {
           "label": "Pool",
@@ -348,7 +348,7 @@
       ],
       "principles": [
         "Each team starts with an endurance pool: a map won raises it, a map lost lowers it.",
-        "Hitting zero eliminates you immediately — nobody is eliminated by a cut, only by their own results.",
+        "Hitting zero eliminates you immediately, whatever your place in the standings.",
         "Once only eight teams are left — or after the announced number of rounds, if the tournament sets one — the qualifier stops and gives way to a single-elimination bracket."
       ],
       "diagramCaption": "Endurance goes up and down with every map; at zero the team is out. The last eight meet in a fixed bracket.",

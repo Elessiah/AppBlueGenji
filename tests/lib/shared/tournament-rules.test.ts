@@ -104,6 +104,15 @@ describe("tournament-rules — Tournoi annuel", () => {
     expect(ruleModeForFormat("BG_SURVIE")?.label).toBe("Tournoi annuel");
   });
 
+  // Faux sous plafond de manches (proposé par défaut) : des équipes encore en capital sortent au trait.
+  it("ne promet pas que seul un capital vide fait sortir du Tournoi annuel (FR et EN)", () => {
+    for (const messages of [frRules, enRules]) {
+      const { tagline, principles } = messages.modes.BG_SURVIE;
+      const intro = [tagline, ...principles].join(" ");
+      expect(intro).not.toMatch(/personne n'est (coupé|éliminé)|nobody (gets cut|is eliminated)/i);
+    }
+  });
+
   it("documente les pénalités d'endurance du Tournoi annuel", () => {
     const titles = ruleModeForFormat("BG_SURVIE")?.sections.map((s) => s.title);
     expect(titles).toContain("Pénalités d'endurance");

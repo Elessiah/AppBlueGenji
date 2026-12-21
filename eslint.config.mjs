@@ -151,7 +151,6 @@ const I18N_MIGRATED_FILES = [
   "app/(secured)/tournois/[id]/_components/RemoveEntrantDialog.tsx",
   "app/(secured)/tournois/[id]/_components/RollbackRoundDialog.tsx",
   "app/(secured)/tournois/[id]/_components/ScoreStepper.tsx",
-  "app/(secured)/tournois/[id]/_components/SurvivalView.tsx",
   "app/(secured)/tournois/[id]/_components/SwissView.tsx",
   "app/(secured)/tournois/[id]/_components/TournamentDialogFrame.tsx",
   "app/(secured)/tournois/[id]/_components/TournamentDialogShell.tsx",

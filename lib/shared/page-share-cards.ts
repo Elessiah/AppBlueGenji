@@ -132,7 +132,7 @@ export const RULE_MODE_SUBTITLE_MAX_LENGTH = 120;
  * L'accroche d'un mode bornée à `maxLength` : entière si elle tient, sinon ses
  * premières phrases entières (fin de phrase au-delà du tiers de la limite),
  * sinon coupée sur un mot avec une ellipse — une explication tronquée au
- * milieu (« Personne n'est coupé… ») dit moins qu'une phrase complète.
+ * milieu (« Un capital d'endurance qui… ») dit moins qu'une phrase complète.
  */
 export function shareTagline(text: string, maxLength: number): string {
   const flattened = text.replace(/\s+/gu, " ").trim();

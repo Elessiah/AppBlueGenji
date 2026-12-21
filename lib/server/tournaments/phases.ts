@@ -263,7 +263,7 @@ async function loadReconcilablePhase(
   if (rows.length === 0 || rows[0].format !== "MULTI") return null;
 
   // Un tournoi **clos** se relit sans se rouvrir : corriger le score de sa
-  // finale doit se voir au palmarès, comme dans les trois modes à classement
+  // finale doit se voir au palmarès, comme dans les deux modes à classement
   // (`docs/features/FINISHED_TOURNAMENT_RECONCILIATION.md`). Les autres états
   // n'ont ni phase courante ni match à relire.
   const finished = rows[0].state === "FINISHED";
@@ -326,8 +326,7 @@ async function evaluateSwissPhase(
   conn: PoolConnection,
   currentPhaseId: number,
 ): Promise<PhaseOutcome> {
-  // On DÉLÈGUE au moteur suisse : c'est
-  // `reconcileSwiss` qui apparie la ronde suivante et incrémente le compteur de
+  // On DÉLÈGUE au moteur suisse : c'est `reconcileSwiss` qui apparie la ronde suivante et incrémente le compteur de
   // la phase. Se contenter de lire `swiss_current_round` laissait la phase
   // figée à la ronde 1 — le tournoi ne se terminait jamais.
   const result = await reconcileSwiss(tournamentId, conn, { phaseId: currentPhaseId });

@@ -170,22 +170,22 @@ describe("toFormValues", () => {
     expect(v.phases).toEqual(defaults.phases);
   });
 
-  // Un tournoi Tournoi annuel enregistré sans plafond doit le rester à l'édition :
+  // Un Tournoi annuel enregistré sans plafond doit le rester à l'édition :
   // retomber sur le défaut de création poserait un plafond que personne n'a
   // choisi à la prochaine sauvegarde.
-  it("garde « aucun plafond » d'un tournoi Tournoi annuel existant", () => {
+  it("garde « aucun plafond » d'un Tournoi annuel existant", () => {
     const v = toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceMaxRounds: null });
     expect(v.enduranceMaxRounds).toBe(0);
   });
 
-  it("relit la sortie anticipée « hors course » d'un tournoi Tournoi annuel", () => {
+  it("relit la sortie anticipée « hors course » d'un Tournoi annuel", () => {
     expect(toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceEarlyExit: true }).enduranceEarlyExit).toBe(true);
     expect(toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceEarlyExit: false }).enduranceEarlyExit).toBe(false);
     // Hors du mode, la colonne ne dit rien : bascule vers Tournoi annuel = défaut.
     expect(toFormValues({ ...apiValues, format: "SINGLE", enduranceEarlyExit: true }).enduranceEarlyExit).toBe(false);
   });
 
-  it("garde le plafond enregistré d'un tournoi Tournoi annuel", () => {
+  it("garde le plafond enregistré d'un Tournoi annuel", () => {
     const v = toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceMaxRounds: 7 });
     expect(v.enduranceMaxRounds).toBe(7);
   });
@@ -200,7 +200,7 @@ describe("toFormValues", () => {
     expect(v.matchFormat?.drawsAllowed).toBe(true);
   });
 
-  it("garde les égalités fermées d'un tournoi Tournoi annuel existant", () => {
+  it("garde les égalités fermées d'un Tournoi annuel existant", () => {
     const v = toFormValues({
       ...apiValues,
       format: "BG_SURVIE",

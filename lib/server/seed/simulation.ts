@@ -122,7 +122,7 @@ export async function generateSwissTournament(
 
 /**
  * Fait déclarer forfait, une à une, aux `forfeits` dernières équipes encore en
- * lice d'un tournoi Tournoi annuel.
+ * lice d'un Tournoi annuel.
  *
  * @returns Le nombre de forfaits effectivement enregistrés.
  */
