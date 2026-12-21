@@ -1,9 +1,8 @@
 # Poules (phase `GROUPS`)
 
-> **Spécification validée par l'utilisateur le 2026-12-21**, avant développement.
-> L'implémentation remplace ce chapeau et complète le document (fichiers, routes,
-> schéma, tests) ; une règle ci-dessous ne change pas sans décision de
-> l'utilisateur.
+> Règles validées par l'utilisateur le 2026-12-21, implémentées telles quelles :
+> aucune ne change sans sa décision. Les lectures retenues là où elles se
+> taisaient sont listées sous « Précisions d'implémentation ».
 
 Cas de référence, le Short Strike 1 : 8 équipes, 2 poules de 4, un match par
 semaine en FT3 (nul possible), puis arbre à 4 — demies et petite finale en FT2,
@@ -71,9 +70,9 @@ rang de départ) et les abandons sont stockés en entrée. Logique pure dans
 - Barrage de poule : toujours FT1.
 - **Une seule** résolution du format d'un match (phase, tableau, round), partagée
   par le serveur et l'interface : saisie, forfait, cartes par tour, map de départage,
-  check-in, accueil, instantané, réglages affichés. Aujourd'hui elle ne lit que le
-  numéro de round : chaque appelant est à reprendre, une copie oubliée se verrait
-  en 400 sur un formulaire qui s'annonce valide.
+  check-in, accueil, instantané, réglages affichés
+  (`lib/shared/match-format-resolution.ts`, `resolveMatchFormat`). Une copie
+  oubliée se verrait en 400 sur un formulaire qui s'annonce valide.
 
 ## Planification
 
@@ -96,6 +95,87 @@ rang de départ) et les abandons sont stockés en entrée. Logique pure dans
 
 Planification par les équipes, loserpick automatique, saisie des bans, contrôle de
 l'Elo et des remplaçants.
+
+## Précisions d'implémentation
+
+- **Bornes** : 2 à 16 poules, 1 à 15 qualifiées par poule, **16 équipes par poule
+  au plus** (`GROUP_SIZE_MAX`) tournoi plein : au-delà, `PHASE_GROUP_TOO_LARGE`.
+- **Classement des non-qualifiées** (règle 12) : place, points, puis maps gagnées
+  et ordre de départ, dans l'ordre de la règle 9.
+- **Abandon** : l'équipe passe dernière, les autres remontent ; si une poule n'a
+  plus assez d'équipes en lice, la place vacante ne revient à personne. Un forfait
+  déjà prononcé reste tel quel quand l'adversaire abandonne à son tour ; un match
+  encore ouvert entre deux équipes parties est un double forfait.
+- **Annuler un abandon** rouvre exactement les matchs qu'il a clos
+  (`forfeit_match_ids`), jamais ceux joués avant. Refusé
+  (`FORFEIT_ROUND_PASSED`, « Figé » sur la fiche) dès qu'un barrage de la poule
+  porte une saisie.
+- **Barrage qui n'est plus dû** : supprimé, sauf s'il porte une saisie (il reste
+  affiché, le classement l'ignore) ; celui d'une équipe qui abandonne part
+  toujours s'il n'est pas tranché.
+- **Poule corrigée après la clôture** : tant que la phase suivante est lancée mais
+  **vierge**, une correction qui change l'issue (qualifiées, ordre, barrage dû) la
+  défait et la reforme (`reopenCorrectedGroupPhase`).
+- **Retour en arrière** : les barrages d'une phase forment **un** stade, défait
+  avant les manches ; les matchs perdus par abandon ne comptent pas comme joués
+  (`isAbandonForfeit`), ils se reposeraient aussitôt.
+- **Nuls hors poules** : retirés sans refus du format d'une autre phase
+  (`withoutDraws`).
+- **Date butoir** : la route accepte aussi `bracket` (barrages) ; la fenêtre garde
+  « tous les matchs » par défaut.
+- **Vocabulaire** : « Manche N » pour les rounds de poule ; en anglais *Group
+  stage*, *Group A*, *Round N*, *Group tiebreaker*.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `lib/shared/group-stage.ts` | Règles pures : tirage, calendrier, points, classement, barrages, qualification, abandon |
+| `lib/shared/match-format-resolution.ts` | Format d'un match (phase, tableau, round), forfaits compris |
+| `lib/shared/tournament-phases.ts` | Réglages, bornes et refus (`findPhaseIssue`, `findOversizedGroups`, `phasePlanError`, `launchPhaseNeedsScheduling`) |
+| `lib/shared/match-lock.ts`, `tournament-rollback.ts` | Verrous et retour en arrière |
+| `lib/server/tournaments/groups.ts` | Lancement, réconciliation, abandon et son annulation |
+| `lib/server/tournaments/phases.ts` | Clôture de la phase, qualification par poule, réouverture après correction |
+| `app/(secured)/tournois/creer/PhaseFormatFields.tsx` | Champs du formulaire : poules, format de phase, finale |
+| `app/(secured)/tournois/[id]/_components/GroupStageView.tsx` | Fiche ; le classement s'y **rejoue** des matchs affichés (`_lib/group-stage-view.ts`), phase close et `/suivre` compris |
+| `lib/server/seed/group-stage-script.ts`, `group-stage.ts` | Scénario du jeu de test, et son contrôle en base |
+
+## Schéma
+
+- `bg_tournament_phases` : `format` + `GROUPS`, `group_count`, `group_qualifiers`,
+  `match_format_type` / `_value` / `_max_maps` / `_draws`, `final_format_type` /
+  `_value` (nuls : le format du tournoi s'applique).
+- `bg_tournament_phase_teams` : `group_index` (0 = A), `status`
+  (`ACTIVE`/`FORFEIT`), `forfeit_match_ids` (JSON des matchs clos par l'abandon).
+- `bg_matches.bracket` + `GROUP_TIEBREAK`. Matchs de poule : `UPPER`.
+
+Les matchs et le tirage de la phase se relisent **sous verrou** (`FOR UPDATE`,
+table seule) : deux derniers scores validés ensemble ne se verraient pas dans
+l'image de leur transaction, et aucun ne clorait la poule.
+
+## Refus
+
+| Code | Statut | Cas |
+|---|---|---|
+| `GROUPS_CANNOT_BE_LAST_PHASE` | 400 | Poules en dernière phase |
+| `INVALID_PHASE_GROUP_COUNT`, `INVALID_PHASE_GROUP_QUALIFIERS` | 400 | Hors bornes |
+| `PHASE_GROUP_TOO_LARGE` | 400 | Plus de 16 équipes dans une poule, tournoi plein |
+| `INVALID_PHASE_MATCH_FORMAT`, `INVALID_PHASE_FINAL_FORMAT` | 400 | Format de phase ou de finale |
+| `LAUNCH_PHASE_NEEDS_SCHEDULING` | 400 ; 409 par la bascule | Phase de lancement sans planification |
+| `INVALID_ROUND` | 400 | Tour d'une date butoir illisible |
+
+La page d'édition envoie la planification **avant** les champs quand elle vient
+d'être allumée et que les poules l'exigent : l'ordre habituel serait refusé.
+
+## Tests
+
+`tests/lib/shared/group-stage.test.ts`, `group-stage-plan.test.ts`,
+`match-format-resolution.test.ts` (règles) ·
+`tests/lib/server/tournaments/groups.test.ts` (moteur, base en mémoire) ·
+`tests/tournois/group-stage-view.test.tsx`, `phase-format-fields.test.tsx`,
+`phase-form.test.ts` (écrans) · `tests/lib/server/seed/group-stage-script.test.ts`.
+`npm run seed` rejoue quatre tournois calqués sur le Short Strike et **échoue** si
+tirage, barrage, demi-finales ou classements diffèrent de l'attendu écrit à la main.
 
 ## Contraintes
 

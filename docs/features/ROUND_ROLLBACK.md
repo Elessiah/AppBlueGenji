@@ -33,7 +33,9 @@ Un numéro de manche ne situe un match que dans les formats qui n'en ont qu'une
 série. Il ne dit rien en **double élimination** (les deux tableaux se numérotent
 chacun de leur côté : « manche 3 » y désigne deux stades sans rapport), rien en
 **multi-phases** (chaque phase repart de 1), et il ment sur la **petite finale**
-(créée en manche 1 par `bracket-single.ts`, jouée avec la finale).
+(créée en manche 1 par `bracket-single.ts`, jouée avec la finale). Dans des
+**poules**, tous les barrages forment un seul stade, après les manches, et les
+matchs perdus par abandon n'en font pas partie (`GROUP_STAGE.md`).
 
 Un **stade** est donc un couple `(rang de phase, index)`, comparé dans cet
 ordre. L'index se lit de deux façons, selon ce que le groupe de matchs d'une

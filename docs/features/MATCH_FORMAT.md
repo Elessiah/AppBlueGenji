@@ -149,9 +149,11 @@ endurance — n'ont pas à le transporter.
 
 ## Portée
 
-Le réglage est **au niveau du tournoi** : il vaut pour tous ses matchs, y compris
-dans un tournoi multi-phases (les phases n'ont pas de format de match propre) et
-dans les modes à classement (Survie, Ronde suisse, BlueGenji Survie).
+Le réglage est **au niveau du tournoi** et vaut pour tous ses matchs, modes à
+classement compris. En multi-phases, une phase peut porter le **sien**, et la
+dernière un format réservé à sa finale (`GROUP_STAGE.md`). Une seule fonction
+tranche pour un match donné : `resolveMatchFormat`
+(`lib/shared/match-format-resolution.ts`), serveur comme interface.
 
 ## Stockage
 
