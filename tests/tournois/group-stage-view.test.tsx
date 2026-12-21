@@ -31,8 +31,6 @@ const PHASE: TournamentPhase = {
   qualifierValue: 4,
   hasThirdPlaceMatch: false,
   swissTotalRounds: null,
-  survivalRoundsBeforeFirstCut: null,
-  survivalRoundsPerCut: null,
   groupCount: 2,
   groupQualifiers: 1,
   matchFormat: { type: "FT", value: 3, maxMaps: 4, drawsAllowed: true },

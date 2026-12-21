@@ -10,7 +10,6 @@ jest.mock("@/lib/server/tournaments/byes");
 // Lancement des matchs : entretien propre, hors du sujet de ces tests.
 jest.mock("@/lib/server/tournaments/match-launch");
 jest.mock("@/lib/server/tournaments/swiss");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/bg-survie/qualification");
 jest.mock("@/lib/server/tournaments/bg-survie/reconcile");
 jest.mock("@/lib/server/tournaments/phases");
@@ -25,7 +24,6 @@ import {
 import { createBracketIfMissing } from "@/lib/server/tournaments/bracket-generator";
 import { tryAutoResolveByes } from "@/lib/server/tournaments/byes";
 import { initializeSwissTournament, reconcileSwiss } from "@/lib/server/tournaments/swiss";
-import { initializeSurvivalTournament } from "@/lib/server/tournaments/survival";
 import { initializeEnduranceTournament } from "@/lib/server/tournaments/bg-survie/qualification";
 import { initializeMultiTournament } from "@/lib/server/tournaments/phases";
 import type { TournamentRow } from "@/lib/server/tournaments/_internal";
@@ -86,7 +84,6 @@ describe("syncTournamentState — coup d'envoi sans adversaires", () => {
 
   it.each([
     ["SWISS" as const, initializeSwissTournament],
-    ["SURVIVAL" as const, initializeSurvivalTournament],
     ["BG_SURVIE" as const, initializeEnduranceTournament],
     ["MULTI" as const, initializeMultiTournament],
   ])("n'initialise aucun moteur %s pour un plateau sans match", async (format, initialize) => {
@@ -186,17 +183,16 @@ describe("page du tournoi — ce que dit la zone des matchs vide", () => {
     // Les deux emplacements passent par le libellé calculé : sans cela, l'un
     // des deux annoncerait encore des matchs « pour l'instant » absents.
     expect(source).not.toContain("Aucun match disponible pour l&apos;instant.");
-    expect(source.match(/\{noMatchesLabel\}/g)).toHaveLength(7);
+    expect(source.match(/\{noMatchesLabel\}/g)).toHaveLength(5);
   });
 
   it("le passe aussi aux vues qui affichent leurs propres manches", () => {
-    // La Survie, la Ronde suisse et BlueGenji Survie ne passent pas par la zone
+    // La Ronde suisse et Tournoi annuel ne passent pas par la zone
     // générique : sans ce relais, elles seraient les seules à promettre des
     // matchs à venir sur un tournoi clos sans avoir été joué.
-    // Six relais (poules comprises) : les rondes seules d'une phase suisse close et les manches
-    // seules d'une phase survie close comptent aussi.
-    expect(source.match(/emptyLabel=\{noMatchesLabel\}/g)).toHaveLength(6);
-    for (const view of ["SurvivalView", "SwissView", "EnduranceView"]) {
+    // Quatre relais (poules comprises) : les rondes seules d'une phase suisse close comptent aussi.
+    expect(source.match(/emptyLabel=\{noMatchesLabel\}/g)).toHaveLength(4);
+    for (const view of ["SwissView", "EnduranceView"]) {
       const component = readFileSync(
         join(__dirname, "..", "..", "app", "(secured)", "tournois", "[id]", "_components", `${view}.tsx`),
         "utf8",

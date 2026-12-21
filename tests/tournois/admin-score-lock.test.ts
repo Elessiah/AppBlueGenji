@@ -249,13 +249,13 @@ describe("checkDownstreamMatchesHaveNoScores — élimination", () => {
 });
 
 describe("checkDownstreamMatchesHaveNoScores — formats sans liens de bracket", () => {
-  // BlueGenji Survie a la même absence de liens de bracket : ses play-offs
+  // Tournoi annuel a la même absence de liens de bracket : ses play-offs
   // s'enchaînent par le numéro de tour. Sans lui dans cette liste, le serveur
   // retombait sur `next_winner_match_id` — que son moteur ne renseigne jamais —
   // et n'opposait donc aucun verrou, quand l'interface, elle, masquait bien le
   // bouton d'édition.
   it("interroge les rounds ultérieurs plutôt que les liens de bracket", async () => {
-    for (const format of ["SURVIVAL", "SWISS", "BG_SURVIE"]) {
+    for (const format of ["SWISS", "BG_SURVIE"]) {
       const { conn, dependentQuery } = fakeConnection({ format, dependents: [] });
       await checkDownstreamMatchesHaveNoScores(conn, editedMatch);
       expect(dependentQuery()).toContain("round_number > ?");
@@ -267,7 +267,7 @@ describe("checkDownstreamMatchesHaveNoScores — formats sans liens de bracket",
   // ERREUR.txt (revue #542) : l'image de la transaction d'abord, puis une
   // relecture verrouillante si elle ne voit aucune saisie.
   it("checkDownstream_laterRoundsBlankInSnapshot_rereadsLocked", async () => {
-    const { conn, dependentQueries } = fakeConnection({ format: "SURVIVAL", dependents: [] });
+    const { conn, dependentQueries } = fakeConnection({ format: "SWISS", dependents: [] });
 
     await checkDownstreamMatchesHaveNoScores(conn, editedMatch);
 
@@ -279,7 +279,7 @@ describe("checkDownstreamMatchesHaveNoScores — formats sans liens de bracket",
 
   it("checkDownstream_laterRoundsInputInSnapshot_refusesWithoutLocking", async () => {
     const { conn, dependentQueries } = fakeConnection({
-      format: "SURVIVAL",
+      format: "SWISS",
       dependents: [{ ...EMPTY_MATCH, id: 6, team1_score: 2, team2_score: 1 }],
     });
 
@@ -303,7 +303,7 @@ describe("checkDownstreamMatchesHaveNoScores — formats sans liens de bracket",
 
   it("refuse la correction d'un round dont la suite a déjà un score", async () => {
     const { conn } = fakeConnection({
-      format: "SURVIVAL",
+      format: "SWISS",
       dependents: [EMPTY_MATCH, { ...EMPTY_MATCH, id: 6, team1_score: 2, team2_score: 1, winner_team_id: 10 }],
     });
     await expect(checkDownstreamMatchesHaveNoScores(conn, editedMatch)).rejects.toThrow(
@@ -313,7 +313,7 @@ describe("checkDownstreamMatchesHaveNoScores — formats sans liens de bracket",
 
   it("autorise la correction tant que le round suivant est vierge", async () => {
     const { conn } = fakeConnection({
-      format: "SURVIVAL",
+      format: "SWISS",
       dependents: [EMPTY_MATCH, { ...EMPTY_MATCH, id: 6 }],
     });
     await expect(checkDownstreamMatchesHaveNoScores(conn, editedMatch)).resolves.toBeUndefined();

@@ -25,13 +25,12 @@ export type TournamentFormat =
   | "SINGLE"
   | "DOUBLE"
   | "SWISS"
-  | "SURVIVAL"
   | "MULTI"
-  /** « BlueGenji Survie » : endurance puis play-offs à 8 (`docs/features/BG_SURVIE_MODE.md`). */
+  /** « Tournoi annuel » : endurance puis play-offs à 8 (`docs/features/BG_SURVIE_MODE.md`). */
   | "BG_SURVIE";
 
 /** `GROUPS` (poules, `docs/features/GROUP_STAGE.md`) : format de phase seulement, jamais de tournoi. */
-export type PhaseFormat = "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL" | "GROUPS";
+export type PhaseFormat = "SINGLE" | "DOUBLE" | "SWISS" | "GROUPS";
 export type PhaseQualifierMode = "COUNT" | "PERCENT";
 export type PhaseState = "PENDING" | "RUNNING" | "FINISHED" | "SKIPPED";
 
@@ -44,8 +43,6 @@ export type TournamentPhase = {
   qualifierValue: number;
   hasThirdPlaceMatch: boolean;
   swissTotalRounds: number | null;
-  survivalRoundsBeforeFirstCut: number | null;
-  survivalRoundsPerCut: number | null;
   /** Poules demandées ; le nombre réel se déduit de l'effectif (`resolveGroupCount`). */
   groupCount?: number | null;
   /** Qualifiées **par poule**. */
@@ -75,39 +72,7 @@ export type TournamentPhaseStanding = {
   forfeited?: boolean;
 };
 
-export type SurvivalStandingRow = {
-  teamId: number;
-  teamName: string;
-  logoUrl: string | null;
-  seed: number;
-  wins: number;
-  losses: number;
-  status: "ACTIVE" | "ELIMINATED" | "FORFEIT";
-  eliminatedRound: number | null;
-  rank: number;
-};
-
-export type SurvivalMeta = {
-  /** Manches jouées avant la première coupe. */
-  roundsBeforeFirstCut: number;
-  /** Manches entre deux coupes suivantes. */
-  roundsPerCut: number;
-  currentRound: number;
-  /**
-   * Nombre de rounds de barrage d'équilibrage joués (0 ou 1). Un barrage précède
-   * le premier round complet quand les inscriptions sont en nombre impair ; il
-   * ne compte pas dans la cadence des coupes.
-   */
-  barrageRounds: number;
-  standings: SurvivalStandingRow[];
-  /**
-   * Engagés `FORFEIT` dont l'abandon s'annule encore (aucune manche postérieure
-   * saisie) : sans eux, « Annuler l'abandon » laisse place à « 🔒 ».
-   */
-  cancellableForfeitTeamIds: number[];
-};
-
-/** Ligne du classement d'endurance (mode « BlueGenji Survie »). */
+/** Ligne du classement d'endurance (mode « Tournoi annuel »). */
 export type EnduranceStandingRow = {
   teamId: number;
   teamName: string;
@@ -433,7 +398,7 @@ export type TeamHistoryRow = {
  * `bg_tournaments.manual_seeding` :
  *
  * - `MANUAL` — ordre fixé à la main par le staff, il fait autorité partout ;
- * - `RANKING` — classement du site (survie, ronde suisse, BG Survie, multi-phases) ;
+ * - `RANKING` — classement du site (ronde suisse, Tournoi annuel, multi-phases) ;
  * - `REGISTRATION` — ordre d'arrivée des inscriptions (formats à plateau) ;
  * - `RANDOM` — tirage au sort à la clôture des inscriptions (`random_seeding`),
  *   prioritaire sur tout le reste.
@@ -459,10 +424,6 @@ export type TournamentCard = {
   registrationCloseAt: string;
   startAt: string;
   hasThirdPlaceMatch: boolean;
-  /** Mode Survie : nombre de rounds joués avant la première coupe. */
-  survivalRoundsBeforeFirstCut: number | null;
-  /** Mode Survie : nombre de rounds joués entre les coupes suivantes. */
-  survivalRoundsPerCut: number | null;
   /** Phases du tournoi multi-mode (null pour les tournois mono-mode). */
   phases: TournamentPhase[] | null;
   /**
@@ -471,7 +432,7 @@ export type TournamentCard = {
    */
   matchFormat: MatchFormat | null;
   /**
-   * « BlueGenji Survie » : format de l'**arbre final**, quand il diffère de
+   * « Tournoi annuel » : format de l'**arbre final**, quand il diffère de
    * celui de la qualification. `null` = celui du tournoi, égalités fermées.
    *
    * Le mode est le seul à en jouer deux : sa qualification peut clore un match
@@ -743,7 +704,7 @@ export type BracketMatch = {
   liveStartedAt: string | null;
   /**
    * Équipe qui héberge la partie (côté gauche), **résolue** : celle que
-   * l'arbitrage a désignée, sinon l'équipe 1 — en BlueGenji Survie, phase
+   * l'arbitrage a désignée, sinon l'équipe 1 — en Tournoi annuel, phase
    * finale, l'ordre de l'arbre et non le classement (`matchHostTeamId`,
    * `lib/shared/match-referee.ts`).
    */
@@ -836,11 +797,9 @@ export type TournamentSnapshot = {
     registeredAt: string;
     finalRank: number | null;
   }[];
-  /** Métadonnées du mode Survie (null pour les autres formats). */
-  survival: SurvivalMeta | null;
   /** Métadonnées du mode Ronde suisse (null pour les autres formats). */
   swiss: SwissMeta | null;
-  /** Métadonnées du mode BlueGenji Survie (null pour les autres formats). */
+  /** Métadonnées du mode Tournoi annuel (null pour les autres formats). */
   endurance: EnduranceMeta | null;
   /** Phases du tournoi multi-mode (null pour les tournois mono-mode). */
   phases: TournamentPhase[] | null;

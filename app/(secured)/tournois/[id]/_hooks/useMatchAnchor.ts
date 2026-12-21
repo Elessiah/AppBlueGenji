@@ -16,7 +16,7 @@ import {
  * montage ne trouverait donc jamais rien. On guette, et on renonce au bout de
  * ce délai — un identifiant qui ne désigne aucun match de ce tournoi (manche
  * d'un autre tournoi, plateau régénéré depuis, manche qualificative masquée par
- * les play-offs d'une BG Survie) ne doit pas laisser une boucle derrière lui.
+ * les play-offs d'un Tournoi annuel) ne doit pas laisser une boucle derrière lui.
  */
 const LOOKUP_TIMEOUT_MS = 20_000;
 
@@ -82,7 +82,7 @@ type UseMatchAnchorOptions = {
  *
  * `block`/`inline: "center"` fait défiler *tous* les conteneurs ancestraux :
  * c'est ce qui rend l'ancre valable à l'intérieur d'un `<ScrollArea>` horizontal
- * (arbre, rondes suisses, rounds de survie) sans que la zone défilante ait quoi
+ * (arbre, rondes suisses, manches d'endurance) sans que la zone défilante ait quoi
  * que ce soit à savoir de l'ancre.
  *
  * Le défilement est **instantané**, et c'est délibéré. C'est déjà ce que fait un

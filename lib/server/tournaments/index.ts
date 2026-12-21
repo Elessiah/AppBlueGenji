@@ -131,16 +131,7 @@ export {
   loadSwissMeta,
 } from "./swiss";
 
-// Survival
-export {
-  initializeSurvivalTournament,
-  generateSurvivalRound,
-  reconcileSurvival,
-  forfeitSurvivalTeam,
-  loadSurvivalMeta,
-} from "./survival";
-
-// BlueGenji Survie (endurance)
+// Tournoi annuel
 export { forfeitEnduranceTeam } from "./bg-survie/forfeit";
 export { loadEnduranceMeta } from "./bg-survie/meta";
 export { startEndurancePlayoffs } from "./bg-survie/playoffs";
@@ -379,8 +370,6 @@ export async function createTournament(
     registrationCloseAt: string;
     startAt: string;
     hasThirdPlaceMatch?: boolean;
-    survivalRoundsBeforeFirstCut?: number | null;
-    survivalRoundsPerCut?: number | null;
     swissTotalRounds?: number | null;
     swissPointsWin?: number | null;
     swissPointsDraw?: number | null;
@@ -388,19 +377,19 @@ export async function createTournament(
     /** Format des matchs (BO5, FT3…) ; `null` = saisie de score libre. */
     matchFormat?: MatchFormat | null;
     /**
-     * BlueGenji Survie : format de l'arbre final (`null` = celui du tournoi).
+     * Tournoi annuel : format de l'arbre final (`null` = celui du tournoi).
      * Il existe parce que la phase qualificative peut, elle, se jouer avec des
      * égalités — ce qu'une élimination directe ne sait pas trancher.
      */
     endurancePlayoffFormat?: MatchFormat | null;
-    /** BlueGenji Survie : capital d'endurance et barème (null = défauts). */
+    /** Tournoi annuel : capital d'endurance et barème (null = défauts). */
     endurancePoints?: number | null;
     enduranceWinDelta?: number | null;
     enduranceLossDelta?: number | null;
     endurancePlayoffSize?: number | null;
     /** Plafond de manches qualificatives (null = phase à durée libre). */
     enduranceMaxRounds?: number | null;
-    /** Sortie « hors course » anticipée (BG Survie) ; absente = option éteinte. */
+    /** Sortie « hors course » anticipée (Tournoi annuel) ; absente = option éteinte. */
     enduranceEarlyExit?: boolean | null;
     /**
      * Phases du format MULTI, brutes (non normalisées : `position`, `name`…
@@ -462,21 +451,6 @@ export async function createTournament(
     const game = payload.game ?? "OW";
     const participantType = toParticipantType(payload.participantType);
 
-    // Mode Survie : cadence des coupes (min. 1 manche). Ignorée pour les autres
-    // formats. Le délai avant la première coupe retombe sur l'intervalle courant
-    // s'il n'est pas fourni.
-    const survivalRoundsPerCut =
-      payload.format === "SURVIVAL"
-        ? Math.max(1, Math.trunc(Number(payload.survivalRoundsPerCut ?? 1)))
-        : null;
-    const survivalRoundsBeforeFirstCut =
-      payload.format === "SURVIVAL"
-        ? Math.max(
-            1,
-            Math.trunc(Number(payload.survivalRoundsBeforeFirstCut ?? survivalRoundsPerCut ?? 1)),
-          )
-        : null;
-
     // Mode Suisse : nombre de rondes et barème. `null` laisse le moteur retomber
     // sur la recommandation ⌈log₂(N)⌉ + 1, calculée au démarrage quand l'effectif
     // définitif est connu.
@@ -498,7 +472,7 @@ export async function createTournament(
       payload.matchFormat?.drawsAllowed ?? null,
     );
 
-    // Format de l'arbre final en BlueGenji Survie. `null` = celui du tournoi,
+    // Format de l'arbre final en Tournoi annuel. `null` = celui du tournoi,
     // et jamais d'égalité : la phase qualificative peut clore un match sans
     // vainqueur, l'arbre a besoin de savoir qui joue le tour suivant.
     const playoffFormat =
@@ -532,8 +506,6 @@ export async function createTournament(
         registration_close_at,
         start_at,
         has_third_place_match,
-        survival_rounds_before_first_cut,
-        survival_rounds_per_cut,
         swiss_total_rounds,
         swiss_points_win,
         swiss_points_draw,
@@ -560,7 +532,7 @@ export async function createTournament(
         match_check_in,
         map_point_target,
         random_seeding
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         organizerUserId,
         payload.name.trim(),
@@ -575,8 +547,6 @@ export async function createTournament(
         registrationCloseAt,
         startAt,
         hasThirdPlaceMatch ? 1 : 0,
-        survivalRoundsBeforeFirstCut,
-        survivalRoundsPerCut,
         swissTotalRounds,
         swissPoints(payload.swissPointsWin, 3),
         swissPoints(payload.swissPointsDraw, 1),
@@ -584,14 +554,14 @@ export async function createTournament(
         // Une victoire d'office vaut exactement une victoire : sans quoi le bye
         // deviendrait un avantage (ou une punition) selon le barème choisi.
         swissPoints(payload.swissPointsWin, 3),
-        // BlueGenji Survie : `null` laisse le moteur appliquer 9 / ±1 / 8 au
+        // Tournoi annuel : `null` laisse le moteur appliquer 9 / ±1 / 8 au
         // démarrage, puis fige les valeurs effectives sur le tournoi.
         payload.endurancePoints ?? null,
         payload.enduranceWinDelta ?? null,
         payload.enduranceLossDelta ?? null,
         payload.endurancePlayoffSize ?? null,
         payload.enduranceMaxRounds ?? null,
-        // Éteinte hors BG Survie, revérifié ici comme le format de l'arbre
+        // Éteinte hors Tournoi annuel, revérifié ici comme le format de l'arbre
         // final : le service reste sûr appelé hors de la route HTTP.
         Number(payload.format === "BG_SURVIE" && payload.enduranceEarlyExit === true),
         // Les deux colonnes vont par paire : une seule renseignée décrirait un
@@ -907,9 +877,6 @@ async function loadTournamentBuckets(
       t.organizer_user_id,
       t.finished_at,
       t.has_third_place_match,
-      t.survival_rounds_before_first_cut,
-      t.survival_rounds_per_cut,
-      t.survival_current_round,
       t.participant_type,
       t.match_format_type,
       t.match_format_value,
@@ -1598,7 +1565,7 @@ export async function getTournamentDetail(
  * Les événements de score n'y touchent plus (voir `./notifications`), mais un
  * score peut clore un tournoi, et une clôture le déplace dans la liste. Plutôt
  * que de faire remonter un « ça a fini » à travers les cinq orchestrations qui
- * peuvent clore (élimination, survie, suisse, endurance, phases), on relit
+ * peuvent clore (élimination, suisse, endurance, phases), on relit
  * l'état : une lecture indexée, sur un chemin d'écriture rare.
  *
  * **Ne lève jamais.** Elle s'exécute après le commit : une erreur ici ferait
@@ -1814,8 +1781,6 @@ async function runPlayerMatchWrite(
 
     // Réconcilie les modes à classement (idempotents) avant la finalisation
     // générique. Chacun sort immédiatement si le format ne le concerne pas.
-    const { reconcileSurvival } = await import("./survival");
-    await reconcileSurvival(tournamentId, connection);
     const { reconcileSwiss } = await import("./swiss");
     await reconcileSwiss(tournamentId, connection);
     const { reconcileEndurance } = await import("./bg-survie/reconcile");
@@ -1873,7 +1838,7 @@ export async function adminSaveMatchScoresPublic(
 
 /**
  * Formats dont une réconciliation peut **détruire** une manche non close pour
- * la réapparier (Survie, ronde suisse, endurance, barrages de poule, phases) : seule cette
+ * la réapparier (ronde suisse, endurance, barrages de poule, phases) : seule cette
  * destruction impose à « Enregistrer » le verrou du tournoi avant celui du
  * match. En élimination, aucune réconciliation ne touche un match non clos.
  * Un tournoi multi-phases se juge sur la phase **du match** : sa phase
@@ -1881,7 +1846,6 @@ export async function adminSaveMatchScoresPublic(
  * introuvable).
  */
 const ROUND_REBUILDING_FORMATS: ReadonlySet<TournamentFormat | PhaseFormat> = new Set<TournamentFormat | PhaseFormat>([
-  "SURVIVAL",
   "SWISS",
   "BG_SURVIE",
   "MULTI",
@@ -1987,7 +1951,7 @@ async function adminSaveMatchScoresOnce(
 
     // **Aucune réconciliation** : « Enregistrer » note l'avancement d'un match
     // sans jamais le clore (`MATCH_ALREADY_COMPLETED` le garde), et tous les
-    // moteurs — classements de Survie, de ronde suisse et d'endurance, phases,
+    // moteurs — classements de ronde suisse et d'endurance, phases,
     // clôture — ne rejouent que des matchs `COMPLETED`. Avec la saisie map par
     // map, ce geste revient à chaque map : les quatre rejeux tournaient pour
     // rien sous le verrou du tournoi.
@@ -2013,7 +1977,7 @@ async function adminSaveMatchScoresOnce(
 
 /**
  * Déclare le forfait d'une équipe (elle quitte la compétition). Réservé aux
- * formats à classement — Survie et Ronde suisse : en élimination, le match perdu
+ * formats à classement — Ronde suisse et Tournoi annuel : en élimination, le match perdu
  * suffit à sortir une équipe, il n'y a rien à abandonner.
  *
  * Ouvre sa propre transaction et publie l'évènement de mise à jour.
@@ -2080,8 +2044,8 @@ async function forfeitTournamentTeamOnce(
     // (`registerCurrentUserTeam`) : la route l'a déjà lu pour décider quoi
     // afficher, mais elle l'a fait sur une connexion rendue depuis. Entre les
     // deux, l'appelant a pu être rétrogradé ou sorti du roster — et le geste,
-    // lui, ne se défait pas : l'équipe quitte le tournoi, capital à zéro en BG
-    // Survie. Le droit d'engager comme celui de désengager se juge à l'instant
+    // lui, ne se défait pas : l'équipe quitte le tournoi, capital à zéro en Tournoi
+    // annuel. Le droit d'engager comme celui de désengager se juge à l'instant
     // de l'écriture, pas à celui où la page a été rendue.
     //
     // `null` = arbitrage : le staff `tournaments` forfaite n'importe quel
@@ -2098,7 +2062,7 @@ async function forfeitTournamentTeamOnce(
     await runForfeitEngine(connection, tournamentId, teamId);
 
     // La ligne d'abandon est réservée par le moteur du format concerné
-    // (survie, suisse, endurance) : elle ne part qu'une fois l'abandon écrit.
+    // (suisse, endurance) : elle ne part qu'une fois l'abandon écrit.
     if (!skipForfeitLog) queueBotLog(connection, { kind: "forfeit", tournamentId, teamId });
     settledDisputes = await keepSettled(connection, openMatches);
 
@@ -2128,7 +2092,7 @@ async function runForfeitEngine(connection: PoolConnection, tournamentId: number
   const format = formatRows[0]?.format ?? null;
 
   // En multi-phases, c'est le format de la PHASE COURANTE qui décide : un
-  // abandon garde tout son sens pendant une phase de survie ou de ronde
+  // abandon garde tout son sens pendant une phase de ronde
   // suisse, même si le tournoi lui-même porte le format « MULTI ».
   let engineFormat = format;
   let forfeitPhaseId = 0;
@@ -2147,10 +2111,7 @@ async function runForfeitEngine(connection: PoolConnection, tournamentId: number
     forfeitPhaseId = Number(phaseRows[0]?.id ?? 0);
   }
 
-  if (engineFormat === "SURVIVAL") {
-    const { forfeitSurvivalTeam } = await import("./survival");
-    await forfeitSurvivalTeam(tournamentId, teamId, connection, forfeitPhaseId);
-  } else if (engineFormat === "SWISS") {
+  if (engineFormat === "SWISS") {
     const { forfeitSwissTeam } = await import("./swiss");
     await forfeitSwissTeam(tournamentId, teamId, connection, forfeitPhaseId);
   } else if (engineFormat === "GROUPS") {
@@ -2230,8 +2191,8 @@ async function keepSettled(
 }
 
 /**
- * Inflige une pénalité de points d'endurance à un engagé (mode « BlueGenji
- * Survie »). Ouvre sa propre transaction, journalise et publie la mise à jour.
+ * Inflige une pénalité de points d'endurance à un engagé (mode « Tournoi
+ * annuel »). Ouvre sa propre transaction, journalise et publie la mise à jour.
  *
  * Le contrôle de permission appartient à la route : ici, on suppose l'arbitrage
  * déjà établi — comme pour l'abandon forcé juste au-dessus.
@@ -2455,8 +2416,6 @@ async function adminResolveMatchOnce(
 
     await tryAutoResolveByes(connection, tournamentId);
 
-    const { reconcileSurvival } = await import("./survival");
-    await reconcileSurvival(tournamentId, connection);
     const { reconcileSwiss } = await import("./swiss");
     await reconcileSwiss(tournamentId, connection);
     const { reconcileEndurance } = await import("./bg-survie/reconcile");

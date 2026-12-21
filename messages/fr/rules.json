@@ -1,8 +1,8 @@
 {
   "meta": {
     "indexTitle": "Règles des tournois",
-    "indexDescription": "Les règles de chaque mode BlueGenji : élimination simple et double, BlueGenji Survie, Survie par coupes, ronde suisse et multi-phases — schémas et cas particuliers.",
-    "indexShareDescription": "Les règles de chaque mode de tournoi, expliquées avec des schémas : élimination simple et double, BlueGenji Survie, Survie par coupes, ronde suisse, multi-phases.",
+    "indexDescription": "Les règles de chaque mode BlueGenji : élimination simple et double, Tournoi annuel, ronde suisse et multi-phases — schémas et cas particuliers.",
+    "indexShareDescription": "Les règles de chaque mode de tournoi, expliquées avec des schémas : élimination simple et double, Tournoi annuel, ronde suisse, multi-phases.",
     "modeTitle": "Règles : {mode}",
     "unknownModeDescription": "Les règles de chaque mode de tournoi BlueGenji."
   },
@@ -97,29 +97,12 @@
       "legendTop": "Groupe de tête",
       "legendBottom": "Groupe de queue"
     },
-    "survival": {
-      "ariaLabel": "Mode Survie par coupes : classement unique, appariement par paires adjacentes et coupe des deux dernières.",
-      "standings": "Classement de la manche",
-      "versus": "vs",
-      "pairing": "1 vs 2, 3 vs 4…",
-      "reseed": "puis reclassement",
-      "cutLine1": "coupe : les 2",
-      "cutLine2": "dernières sortent",
-      "nextRound": "Manche suivante",
-      "untilChampion": "… jusqu'à la championne.",
-      "oddTitle": "⚖ EFFECTIF IMPAIR",
-      "oddLine1": "Manche 1 : barrage entre les",
-      "oddLine2": "2 dernières, le perdant sort.",
-      "legendPairing": "Appariement",
-      "legendCut": "Zone de coupe",
-      "legendPlayIn": "Barrage"
-    },
     "multi": {
-      "ariaLabel": "Tournoi multi-phases : chaque phase affine l'effectif. Phase 1 : Ronde suisse 128→64, Phase 2 : Survie par coupes 64→16, Phase 3 : Double élimination 16→1.",
+      "ariaLabel": "Tournoi multi-phases : chaque phase affine l'effectif. Phase 1 : Ronde suisse 128→64, Phase 2 : Élimination simple 64→16, Phase 3 : Double élimination 16→1.",
       "phase": "Phase {number}",
       "finalPhase": "Phase finale",
       "swiss": "RONDE SUISSE",
-      "survival": "SURVIE PAR COUPES",
+      "single": "ÉLIM. SIMPLE",
       "double": "DOUBLE ÉLIM.",
       "line1": "Chaque phase joue indépendamment et ne transmet",
       "line2": "que ses qualifiées à la suivante. Formats combinables",
@@ -128,7 +111,7 @@
       "legendSize": "Effectif d'une phase"
     },
     "bgSurvie": {
-      "ariaLabel": "Mode BlueGenji Survie : capital d'endurance par équipe, élimination à zéro, puis play-offs à huit.",
+      "ariaLabel": "Mode Tournoi annuel : capital d'endurance par équipe, élimination à zéro, puis play-offs à huit.",
       "endurance": "Endurance",
       "points": "{points} pts",
       "perMap": "+1 par map gagnée · −1 par map perdue",
@@ -211,10 +194,10 @@
     {
       "title": "Forfait",
       "body": [
-        "Un arbitre peut prononcer le forfait d'une équipe sur un match : la rencontre est résolue en faveur de l'adversaire. Pour elle, c'est une défaite comme une autre : en élimination simple elle sort, en double élimination elle descend au bracket bas, en BlueGenji Survie elle perd le score plein du format et reste en lice avec le capital qui lui reste."
+        "Un arbitre peut prononcer le forfait d'une équipe sur un match : la rencontre est résolue en faveur de l'adversaire. Pour elle, c'est une défaite comme une autre : en élimination simple elle sort, en double élimination elle descend au bracket bas, au Tournoi annuel elle perd le score plein du format et reste en lice avec le capital qui lui reste."
       ],
       "bullets": [
-        "En Survie par coupes, en Ronde suisse et en BlueGenji Survie, une équipe peut aussi se retirer du reste du tournoi pendant qu'il est en cours (ou l'arbitre l'en retirer) : elle n'est plus appariée.",
+        "En Ronde suisse et au Tournoi annuel, une équipe peut aussi se retirer du reste du tournoi pendant qu'il est en cours (ou l'arbitre l'en retirer) : elle n'est plus appariée.",
         "Son classement final tient compte du moment où elle est sortie."
       ]
     },
@@ -225,7 +208,7 @@
       ],
       "bullets": [
         "En élimination, les deux équipes sortent et personne ne monte : le match suivant devient une victoire d'office pour l'autre qualifiée.",
-        "En Ronde suisse et en Survie par coupes, chacune encaisse une défaite ; en qualification BlueGenji Survie, chacune perd le score plein du format.",
+        "En Ronde suisse, chacune encaisse une défaite ; en qualification du Tournoi annuel, chacune perd le score plein du format.",
         "En finale, un double forfait ne désigne pas de championne : les deux finalistes sont classées 2ᵉ ex æquo."
       ]
     }
@@ -355,8 +338,8 @@
       ]
     },
     "BG_SURVIE": {
-      "label": "BlueGenji Survie",
-      "tagline": "Un capital d'endurance qui fond à chaque map perdue, puis un arbre à huit. Personne n'est coupé : on sort quand son capital est vide.",
+      "label": "Tournoi annuel",
+      "tagline": "Un capital d'endurance qui fond à chaque map perdue, puis un arbre à huit. À zéro, l'équipe sort.",
       "facts": [
         {
           "label": "Capital",
@@ -377,7 +360,7 @@
       ],
       "principles": [
         "Chaque équipe démarre avec un capital d'endurance : une map gagnée le fait monter, une map perdue le fait descendre.",
-        "Tomber à zéro élimine immédiatement — personne n'est éliminé par une coupe, seulement par ses propres résultats. C'est ce qui la distingue de la <b>Survie par coupes</b>, où les deux dernières sortent à intervalle régulier.",
+        "Tomber à zéro élimine immédiatement, quelle que soit la place au classement.",
         "Quand il ne reste que huit équipes — ou au bout du nombre de manches annoncé, si le tournoi en fixe un —, la phase qualificative s'arrête et laisse place à un arbre à élimination directe."
       ],
       "diagramCaption": "L'endurance monte et descend à chaque map ; à zéro l'équipe sort. Les huit dernières se rencontrent selon un tableau fixe.",
@@ -471,80 +454,6 @@
         }
       ]
     },
-    "SURVIVAL": {
-      "label": "Survie par coupes",
-      "tagline": "Un seul groupe, des coupes à cadence fixe, une seule survivante. Ce sont les coupes qui éliminent, pas un capital de points.",
-      "facts": [
-        {
-          "label": "Structure",
-          "value": "Groupe unique"
-        },
-        {
-          "label": "Coupe",
-          "value": "2 dernières"
-        },
-        {
-          "label": "Seed initial",
-          "value": "Classement du site"
-        },
-        {
-          "label": "Effectif impair",
-          "value": "Barrage"
-        }
-      ],
-      "principles": [
-        "Pas d'arbre : toutes les équipes restent dans un même groupe, classé et reclassé à chaque round.",
-        "À chaque round, les équipes sont appariées par paires adjacentes au classement : 1 vs 2, 3 vs 4, 5 vs 6…",
-        "À intervalle régulier, les deux dernières du classement sont éliminées, jusqu'à la championne. À ne pas confondre avec <b>BlueGenji Survie</b>, où chaque équipe sort quand son capital d'endurance est vide, sans coupe."
-      ],
-      "diagramCaption": "Le classement est rejoué à chaque round ; la zone rose est la zone de coupe.",
-      "sections": [
-        {
-          "title": "Classement de départ",
-          "body": [
-            "{seedingRule}"
-          ]
-        },
-        {
-          "title": "Appariement et reclassement",
-          "body": [
-            "Chaque round oppose les équipes deux à deux dans l'ordre du classement courant : la 1ʳᵉ affronte la 2ᵉ, la 3ᵉ affronte la 4ᵉ, et ainsi de suite. Les meilleures se rencontrent donc entre elles, les plus fragiles aussi."
-          ],
-          "bullets": [
-            "Après chaque round, le classement est recalculé : victoires (décroissant), puis défaites (croissant), puis seed initial.",
-            "Une équipe qui gagne remonte et affrontera plus fort ; une équipe qui perd descend vers la zone de coupe."
-          ]
-        },
-        {
-          "title": "Coupes",
-          "body": [
-            "La cadence est fixée à la création du tournoi, en deux réglages : le nombre de manches avant la <b>première</b> coupe, puis l'intervalle entre les coupes suivantes. On peut ainsi laisser le classement se former avant d'éliminer, puis accélérer. À chaque coupe, les <b>deux dernières équipes</b> du classement sortent."
-          ],
-          "bullets": [
-            "La zone de coupe est signalée en direct dans le classement : on sait toujours qui est au bord du tableau.",
-            "Quand il ne resterait plus personne, la coupe n'élimine qu'une équipe : il y a toujours une championne unique."
-          ]
-        },
-        {
-          "title": "Nombre d'équipes impair : le barrage",
-          "body": [
-            "Un effectif impair obligerait à distribuer une victoire d'office à chaque round — et comme une coupe retire deux équipes, l'effectif resterait impair jusqu'au bout. Le mode corrige donc la parité dès l'ouverture."
-          ],
-          "bullets": [
-            "Inscriptions impaires : le round 1 est un barrage entre les deux dernières du classement, le perdant est éliminé. Les autres équipes entrent en lice au round suivant.",
-            "Le barrage ne compte pas dans la cadence des coupes : elle démarre au premier round complet.",
-            "Si un forfait recasse la parité en cours de tournoi, la coupe suivante n'élimine qu'une équipe au lieu de deux pour revenir à un effectif pair.",
-            "Conséquence : hors forfait, aucune victoire d'office n'est distribuée, quel que soit le nombre d'inscrites."
-          ]
-        },
-        {
-          "title": "Classement final",
-          "body": [
-            "La championne obtient le rang 1. Les autres sont classées par round d'élimination décroissant — sortir tard vaut mieux que sortir tôt — puis par victoires, défaites et seed initial."
-          ]
-        }
-      ]
-    },
     "SWISS": {
       "label": "Ronde suisse",
       "tagline": "Un nombre de rondes fixe, aucune élimination, un classement fiable en peu de matchs.",
@@ -622,7 +531,7 @@
         {
           "title": "Abandon",
           "body": [
-            "Comme en Survie par coupes, une équipe peut quitter le tournoi en cours de route. Elle conserve les points déjà acquis mais n'est plus appariée, et passe derrière toutes les équipes encore en lice au classement final."
+            "Une équipe peut quitter le tournoi en cours de route. Elle conserve les points déjà acquis mais n'est plus appariée, et passe derrière toutes les équipes encore en lice au classement final."
           ]
         },
         {
@@ -743,12 +652,12 @@
         "La qualification peut être fixe (un nombre d'équipes) ou adaptative (un pourcentage de l'effectif réel).",
         "La dernière phase désigne la championne ; les autres équipes sont classées par la phase la plus avancée qu'elles ont atteinte, puis par leur rang dans cette phase."
       ],
-      "diagramCaption": "Exemple : ronde suisse (128 → 64), survie par coupes (64 → 16), double élimination (16 → 1). Chaque phase affine le podium.",
+      "diagramCaption": "Exemple : ronde suisse (128 → 64), élimination simple (64 → 16), double élimination (16 → 1). Chaque phase affine le podium.",
       "sections": [
         {
           "title": "Enchaînement des phases",
           "body": [
-            "Le tournoi se divise en une succession de phases numérotées. Chaque phase joue indépendamment dans son format (poules, simple élimination, double élimination, suisse, survie par coupes) et établit son propre classement."
+            "Le tournoi se divise en une succession de phases numérotées. Chaque phase joue indépendamment dans son format (poules, simple élimination, double élimination, suisse) et établit son propre classement."
           ],
           "bullets": [
             "Seules les qualifiées de la phase N accèdent à la phase N+1.",
@@ -769,11 +678,11 @@
         {
           "title": "Combinaisons possibles",
           "body": [
-            "La ronde suisse et la survie par coupes coupent naturellement l'effectif et peuvent commencer une cascade. La double élimination est autorisée uniquement en phase finale (elle demande trop de matchs pour être utilisée en amont)."
+            "La ronde suisse réduit naturellement l'effectif et peut commencer une cascade. La double élimination est autorisée uniquement en phase finale (elle demande trop de matchs pour être utilisée en amont)."
           ],
           "bullets": [
             "Exemple viable : poules → simple élimination. Des poules ne peuvent pas être la dernière phase.",
-            "Exemple viable : ronde suisse → survie par coupes → simple élimination.",
+            "Exemple viable : ronde suisse → simple élimination → double élimination.",
             "Exemple viable : simple élimination → double élimination (dernière phase).",
             "Non viable : ronde suisse → double élimination (sauf si c'est la dernière phase)."
           ]

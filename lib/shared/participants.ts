@@ -2,7 +2,7 @@
  * Type de participant d'un tournoi : équipes (défaut historique) ou joueurs
  * inscrits individuellement.
  *
- * Le moteur de tournoi (plateaux, survie, suisse, endurance, multi-phases) ne
+ * Le moteur de tournoi (plateaux, suisse, endurance, multi-phases) ne
  * connaît qu'une notion d'**engagé** identifié par un `team_id`. Un tournoi
  * individuel ne change donc rien à l'appariement ni au calcul des scores : il
  * change *qui* s'inscrit (le joueur, via son entrée solo — voir

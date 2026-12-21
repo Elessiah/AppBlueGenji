@@ -18,8 +18,8 @@ export const ACCENT: Record<BracketType, string> = {
  * Ce que l'arbre a besoin de savoir d'un créneau — **réel ou à pourvoir**.
  *
  * Un tableau à élimination naît entier : tous ses créneaux sont des rencontres,
- * et ce repère se confond avec `BracketMatch`. L'arbre final de BlueGenji
- * Survie, lui, pousse un tour à la fois : les tours à venir n'ont pas encore de
+ * et ce repère se confond avec `BracketMatch`. L'arbre final du Tournoi
+ * annuel, lui, pousse un tour à la fois : les tours à venir n'ont pas encore de
  * rencontre à montrer, mais ils ont une **place** dans le dessin — sans quoi
  * l'arbre se réduit à sa première colonne, et rien ne dit où mène un quart de
  * finale.
@@ -43,7 +43,7 @@ export interface BracketSection {
    * dès qu'un second tour la rejoint), et l'état ouvert, gardé par clé, ne
    * correspondait alors plus à aucune section — le volet se refermait tout
    * seul. Les tableaux à élimination naissent complets et n'ont jamais vu le
-   * problème ; l'arbre de BlueGenji Survie, lui, pousse un tour à la fois.
+   * problème ; l'arbre du Tournoi annuel, lui, pousse un tour à la fois.
    */
   key: string;
   title: string;
@@ -109,7 +109,7 @@ export function buildSections(
   if (totalRounds === 0) return [];
 
   // Le découpage porte sur les tours que l'appelant lui passe — rencontres
-  // posées **et** créneaux à pourvoir, depuis que l'arbre de BlueGenji Survie
+  // posées **et** créneaux à pourvoir, depuis que l'arbre du Tournoi annuel
   // se montre entier (`BracketSections`). Les stades, eux, se nomment sur le
   // nombre de tours **prévus** : « quart de finale » n'a de sens que rapporté à
   // la fin du tableau, et un tableau à élimination, qui naît complet, ne passe

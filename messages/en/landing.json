@@ -159,9 +159,8 @@
       "SINGLE": "Single elimination",
       "DOUBLE": "Double elimination",
       "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)",
       "MULTI": "Multi-stage",
-      "BG_SURVIE": "BlueGenji's Survival"
+      "BG_SURVIE": "Annual Tournament"
     }
   },
   "leaderCal": {

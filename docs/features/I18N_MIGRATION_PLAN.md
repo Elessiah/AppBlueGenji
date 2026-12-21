@@ -261,8 +261,8 @@ l'augmentation `AppConfig` et l'import JSON (`resolveJsonModule`).
   (`RulesHelpFab`) attend le lot 8a.
 - **Build** : aucune page des règles n'est prérendue (la mise en page racine lit les en-têtes) ;
   `APP_URL` est lue au rendu, pour chaque langue — rien n'est figé à la compilation.
-- **Vocabulaire** au-delà du glossaire : « capital d'endurance » → *endurance pool*, « barrage » →
-  *play-in*, « petite finale » → *third-place match*, « victoire d'office » → *walkover* / *bye*,
+- **Vocabulaire** au-delà du glossaire : « capital d'endurance » → *endurance pool*,
+  « petite finale » → *third-place match*, « victoire d'office » → *walkover* / *bye*,
   « belle » → *bracket reset*, « side gauche / droite » → *left / right side*, « hors course » →
   *out of contention*.
 
@@ -585,8 +585,7 @@ La référence est désormais `I18N.md` ; cette table en garde l'historique.
 | À jour / Reconnexion… / Hors ligne | Up to date / Reconnecting… / Offline | Témoin de flux. |
 | Simple / Double élimination | Single / Double elimination | |
 | Ronde suisse | Swiss | Une manche de ronde suisse se lit « Ronde N » / "Round N", notifications comprises. |
-| Survie par coupes | Survival (cuts) | |
-| BlueGenji Survie | BlueGenji's Survival | Nom de mode traduit (D7). |
+| Tournoi annuel | Annual Tournament | Nom de mode traduit (D7). |
 | Multi-phases | Multi-stage | |
 | Manche | Round | Unité d'un arbre / d'une ronde. |
 | Map / carte | Map | Une manche d'un match (score par map). |
@@ -657,6 +656,6 @@ La référence est désormais `I18N.md` ; cette table en garde l'historique.
 | D4 | Admin | Reste en français (lot 10 abandonné). | — |
 | D5 | Langue des push | Oui : `bg_users.locale`, avec entrée `PRIVACY_CHANGES`, `/rgpd` et registre des traitements à jour. | 9 |
 | D6 | Messages Discord | Restent en français. | — |
-| D7 | Mode « BlueGenji Survie » | Traduit : « BlueGenji's Survival ». | 3 |
+| D7 | Mode « Tournoi annuel » | Traduit : « Annual Tournament ». | 3 |
 | D8 | Rôle `HEAL` | « Support ». | 3 |
 | D9 | Textes saisis dans les éditeurs de l'accueil et de la page association | Anglais **obligatoire** à la saisie (FR + EN côte à côte, enregistrement refusé sans EN, code d'erreur rattaché au champ EN) ; stockage par langue ; pas de repli FR ; rattrapage de l'existant par l'agent Opus dans le lot qui migre l'écran, avant d'ouvrir la route. | 2, 5 |

@@ -179,7 +179,7 @@ Le serveur, lui, rejoue la règle.
 `syncTournamentState` ne reconnaissait le coup d'envoi qu'au couple
 `REGISTRATION → RUNNING`. Or entre la clôture des inscriptions et l'heure de
 début, un tournoi **repasse par `UPCOMING`** : c'est de là qu'il part le plus
-souvent. La ronde suisse, la survie, la BG Survie et le multi-phases étaient donc
+souvent. La ronde suisse, le Tournoi annuel et le multi-phases étaient donc
 privés de leur initialisation dès que clôture et début n'étaient pas simultanés —
 classement jamais semé, aucune manche générée, un tournoi « en cours » sans rien
 à jouer. Les formats à plateau y échappaient seuls, `createBracketIfMissing` les

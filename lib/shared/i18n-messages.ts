@@ -104,19 +104,19 @@ export type Messages = {
    */
   tournamentServer: typeof frTournamentServer;
   /**
-   * Vues de la fiche chargées à la demande (ronde suisse, survie par coupes) :
+   * Vues de la fiche chargées à la demande (ronde suisse) :
    * un fichier à part, pour que leurs textes voyagent avec leur morceau et non
    * avec le premier chargement — `app/(secured)/tournois/[id]/_lib/views-text.ts`.
    */
   tournamentViews: typeof frTournamentViews;
   /**
-   * Vue BlueGenji Survie (espace `endurance`), dans son fichier : ses textes ne
+   * Vue Tournoi annuel (espace `endurance`), dans son fichier : ses textes ne
    * partent qu'avec la vue d'un tournoi `BG_SURVIE` —
    * `app/(secured)/tournois/[id]/_lib/endurance-text.ts`.
    */
   tournamentEndurance: typeof frTournamentEndurance;
   /**
-   * Graphique d'évolution de BlueGenji Survie (`endurance.chart*`, hors titre du
+   * Graphique d'évolution du Tournoi annuel (`endurance.chart*`, hors titre du
    * volet) : ses textes ne partent qu'avec le morceau du graphique, volet
    * ouvert — `app/(secured)/tournois/[id]/_lib/endurance-chart-text.ts`.
    */

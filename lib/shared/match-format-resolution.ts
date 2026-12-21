@@ -8,7 +8,7 @@
  * 2. dans un tournoi multi-phases, le format de la **finale** puis celui de la
  *    **phase** du match ;
  * 3. le format du tournoi (`tournamentMatchFormat`, qui sait aussi l'arbre final
- *    de « BlueGenji Survie »).
+ *    du « Tournoi annuel »).
  *
  * Aucun appelant ne lit `tournamentMatchFormat` directement : une copie qui ne
  * connaîtrait que le numéro de round se verrait en 400 sur un formulaire qui
@@ -80,7 +80,7 @@ export function phaseMatchFormat(
 /**
  * Format applicable à un match. `slot` à `null` : l'écran parle du tournoi et
  * non d'une rencontre — c'est le format du tournoi (de la qualification en
- * « BlueGenji Survie ») qui est rendu.
+ * « Tournoi annuel ») qui est rendu.
  */
 export function resolveMatchFormat(source: MatchFormatSource, slot: MatchSlot | null): MatchFormat | null {
   if (slot?.bracket === GROUP_TIEBREAK_BRACKET) return GROUP_TIEBREAK_FORMAT;

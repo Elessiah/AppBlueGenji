@@ -107,7 +107,6 @@ describe("toute suppression de manches par le moteur note d'abord l'avis des eng
    */
   const FILES = [
     "lib/server/tournaments/swiss.ts",
-    "lib/server/tournaments/survival.ts",
     "lib/server/tournaments/bg-survie/reconcile.ts",
     "lib/server/tournaments/bg-survie/playoffs.ts",
     "lib/server/tournaments/bg-survie/playoff-rounds.ts",

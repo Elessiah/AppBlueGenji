@@ -136,8 +136,8 @@ async function syncLoadedTournament(
     // même pas le plus courant : entre la clôture des inscriptions et l'heure de
     // début, un tournoi **repasse par `UPCOMING`** — c'est de là qu'il part le
     // plus souvent, comme le note déjà le journal quelques lignes plus bas.
-    // Exiger `REGISTRATION` privait donc la ronde suisse, la survie, la BG
-    // Survie et le multi-phases de leur initialisation dès que la clôture et le
+    // Exiger `REGISTRATION` privait donc la ronde suisse, le Tournoi
+    // annuel et le multi-phases de leur initialisation dès que la clôture et le
     // début n'étaient pas simultanés : classement jamais semé, aucune manche
     // générée, et un tournoi « en cours » qui n'a rien à jouer. Les formats à
     // plateau y échappaient seuls, `createBracketIfMissing` les rattrapant dans
@@ -164,7 +164,7 @@ async function syncLoadedTournament(
 
     // Après passage en RUNNING : clôture immédiate si départ à ≤ 1 équipe.
     // Mêmes formats que l'initialisation ci-dessus (`reconcileFormat` ne
-    // rappelle que les quatre moteurs qui en ont une).
+    // rappelle que les trois moteurs qui en ont une).
     if (isStarting) await reconcileFormat(connection, tournamentId, tournament.format);
   }
 
@@ -197,12 +197,6 @@ async function initializeFormat(
     await generateSwissRound(tournamentId, connection);
     return;
   }
-  if (format === "SURVIVAL") {
-    const { initializeSurvivalTournament, generateSurvivalRound } = await import("./survival");
-    await initializeSurvivalTournament(tournamentId, connection);
-    await generateSurvivalRound(tournamentId, connection);
-    return;
-  }
   if (format === "BG_SURVIE") {
     const { initializeEnduranceTournament, generateEnduranceRound } = await import("./bg-survie/qualification");
     await initializeEnduranceTournament(tournamentId, connection);
@@ -223,7 +217,7 @@ async function maintainRunningTournament(
   stateChanged: boolean,
   stateAtEntry: TournamentRow["state"],
 ): Promise<TournamentSyncResult> {
-  // Réservé aux formats à plateau : la survie, la ronde suisse et le
+  // Réservé aux formats à plateau : le Tournoi annuel, la ronde suisse et le
   // multi-phases construisent leurs matchs par leur propre orchestration.
   let bracketCreated = false;
   if (tournament.format === "SINGLE" || tournament.format === "DOUBLE") {
@@ -242,8 +236,8 @@ async function maintainRunningTournament(
   // Une manche close par le **délai** n'a traversé aucun chemin d'écriture :
   // personne n'a rapporté de score, donc personne n'a réconcilié derrière.
   // `finalizeMatch` sait pousser une équipe le long des liens de bracket, et
-  // c'est tout ce dont l'élimination a besoin — mais la Survie, la Ronde
-  // suisse, la BlueGenji Survie et le multi-phases ne posent leur manche
+  // c'est tout ce dont l'élimination a besoin — mais la Ronde
+  // suisse, le Tournoi annuel et le multi-phases ne posent leur manche
   // suivante qu'en réconciliant. Sans ce rappel, la dernière manche d'une
   // ronde tranchée par le délai laissait le tournoi **définitivement** en
   // cours : plus aucun score à rapporter, donc plus aucun déclencheur, et le
@@ -286,7 +280,7 @@ async function maintainRunningTournament(
  * Même chaîne que `reportMatchScorePublic`, dans le même ordre — modes à
  * classement d'abord, phases ensuite. Chacune sort immédiatement si le format
  * ne la concerne pas, mais on n'appelle que celle qui peut faire quelque chose :
- * l'entretien passif est un chemin chaud, et quatre imports dynamiques par
+ * l'entretien passif est un chemin chaud, et trois imports dynamiques par
  * balayage se paient.
  */
 async function reconcileFormat(
@@ -294,11 +288,6 @@ async function reconcileFormat(
   tournamentId: number,
   format: TournamentRow["format"],
 ): Promise<void> {
-  if (format === "SURVIVAL") {
-    const { reconcileSurvival } = await import("./survival");
-    await reconcileSurvival(tournamentId, connection);
-    return;
-  }
   if (format === "SWISS") {
     const { reconcileSwiss } = await import("./swiss");
     await reconcileSwiss(tournamentId, connection);

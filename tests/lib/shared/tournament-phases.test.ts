@@ -20,8 +20,6 @@ function phaseConfig(overrides: Partial<PhaseConfig> = {}): PhaseConfig {
     qualifierValue: 64,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     ...overrides,
   };
 }
@@ -125,18 +123,18 @@ describe("tournament-phases — resolvePhaseQualifiers", () => {
       expect(resolvePhaseQualifiers(128, finalSingle, true)).toBe(1);
     });
 
-    it("n'applique pas le snap pour SWISS ou SURVIVAL", () => {
+    it("n'applique pas le snap pour SWISS", () => {
       const swissPhase = phaseConfig({ format: "SWISS", qualifierMode: "COUNT", qualifierValue: 75 });
       expect(resolvePhaseQualifiers(128, swissPhase, false)).toBe(75);
 
-      const survivalPhase = phaseConfig({ format: "SURVIVAL", qualifierMode: "COUNT", qualifierValue: 50 });
-      expect(resolvePhaseQualifiers(100, survivalPhase, false)).toBe(50);
+      const swiss50 = phaseConfig({ format: "SWISS", qualifierMode: "COUNT", qualifierValue: 50 });
+      expect(resolvePhaseQualifiers(100, swiss50, false)).toBe(50);
     });
   });
 });
 
 describe("tournament-phases — resolvePhasePlan", () => {
-  it("résout le scénario de référence : 128 → swiss 64 → survie 16 → double final", () => {
+  it("résout le scénario de référence : 128 → simple 64 → suisse 16 → suisse 4 → double final", () => {
     const phases: PhaseConfig[] = [
       phaseConfig({
         position: 1,
@@ -153,11 +151,9 @@ describe("tournament-phases — resolvePhasePlan", () => {
       }),
       phaseConfig({
         position: 3,
-        format: "SURVIVAL",
+        format: "SWISS",
         qualifierMode: "COUNT",
         qualifierValue: 4,
-        survivalRoundsBeforeFirstCut: 2,
-        survivalRoundsPerCut: 1,
       }),
       phaseConfig({
         position: 4,
@@ -183,11 +179,11 @@ describe("tournament-phases — resolvePhasePlan", () => {
     expect(resolved[1].skipped).toBe(false);
     expect(resolved[1].maxRounds).toBeNull(); // SWISS n'a pas maxRounds
 
-    // Phase 3 : SURVIVAL 16 → 4
+    // Phase 3 : SWISS 16 → 4
     expect(resolved[2].entrants).toBe(16);
     expect(resolved[2].qualifiers).toBe(4);
     expect(resolved[2].skipped).toBe(false);
-    expect(resolved[2].maxRounds).toBeNull(); // SURVIVAL n'a pas maxRounds
+    expect(resolved[2].maxRounds).toBeNull(); // SWISS n'a pas maxRounds
 
     // Phase 4 : DOUBLE 4 → 1 (finale)
     expect(resolved[3].entrants).toBe(4);
@@ -359,7 +355,7 @@ describe("tournament-phases — resolvePhasePlan", () => {
     expect(resolved[0].maxRounds).toBe(2);
   });
 
-  it("ne calcule pas maxRounds pour SWISS ou SURVIVAL", () => {
+  it("ne calcule pas maxRounds pour SWISS", () => {
     const phases: PhaseConfig[] = [
       phaseConfig({
         position: 1,
@@ -538,68 +534,6 @@ describe("tournament-phases — validatePhases", () => {
     });
   });
 
-  describe("validations SURVIVAL", () => {
-    it("accepte SURVIVAL avec cadences nulles", () => {
-      const validNull = [
-        phaseConfig({
-          position: 1,
-          format: "SURVIVAL",
-          survivalRoundsBeforeFirstCut: null,
-          survivalRoundsPerCut: null,
-        }),
-        phaseConfig({ position: 2, format: "DOUBLE" }),
-      ];
-      expect(validatePhases(validNull)).toBeNull();
-    });
-
-    it("accepte SURVIVAL avec cadences en [1, 50]", () => {
-      const valid = [
-        phaseConfig({
-          position: 1,
-          format: "SURVIVAL",
-          survivalRoundsBeforeFirstCut: 2,
-          survivalRoundsPerCut: 1,
-        }),
-        phaseConfig({ position: 2, format: "DOUBLE" }),
-      ];
-      expect(validatePhases(valid)).toBeNull();
-    });
-
-    it("rejette survivalRoundsBeforeFirstCut hors [1, 50]", () => {
-      const invalid0 = [
-        phaseConfig({
-          position: 1,
-          format: "SURVIVAL",
-          survivalRoundsBeforeFirstCut: 0,
-        }),
-        phaseConfig({ position: 2, format: "DOUBLE" }),
-      ];
-      expect(validatePhases(invalid0)).toBe("INVALID_PHASE_SURVIVAL_ROUNDS");
-
-      const invalid51 = [
-        phaseConfig({
-          position: 1,
-          format: "SURVIVAL",
-          survivalRoundsBeforeFirstCut: 51,
-        }),
-        phaseConfig({ position: 2, format: "DOUBLE" }),
-      ];
-      expect(validatePhases(invalid51)).toBe("INVALID_PHASE_SURVIVAL_ROUNDS");
-    });
-
-    it("rejette survivalRoundsPerCut hors [1, 50]", () => {
-      const invalid0 = [
-        phaseConfig({
-          position: 1,
-          format: "SURVIVAL",
-          survivalRoundsPerCut: 0,
-        }),
-        phaseConfig({ position: 2, format: "DOUBLE" }),
-      ];
-      expect(validatePhases(invalid0)).toBe("INVALID_PHASE_SURVIVAL_ROUNDS");
-    });
-  });
-
   it("rejette deux COUNT consécutifs non-décroissants", () => {
     const nonDecreasing = [
       phaseConfig({ position: 1, qualifierMode: "COUNT", qualifierValue: 64 }),
@@ -719,8 +653,7 @@ describe("tournament-phases — describePhasePlan", () => {
     const phases: PhaseConfig[] = [
       phaseConfig({ position: 1, format: "SINGLE", qualifierValue: 8 }),
       phaseConfig({ position: 2, format: "SWISS", qualifierValue: 4, swissTotalRounds: 3 }),
-      phaseConfig({ position: 3, format: "SURVIVAL", qualifierValue: 2, survivalRoundsBeforeFirstCut: 1, survivalRoundsPerCut: 1 }),
-      phaseConfig({ position: 4, format: "DOUBLE" }),
+      phaseConfig({ position: 3, format: "DOUBLE" }),
     ];
 
     const resolved = resolvePhasePlan(16, phases);
@@ -728,8 +661,7 @@ describe("tournament-phases — describePhasePlan", () => {
 
     expect(descriptions[0]).toContain("Élimination simple");
     expect(descriptions[1]).toContain("Ronde suisse");
-    expect(descriptions[2]).toContain("Survie");
-    expect(descriptions[3]).toContain("Double élimination");
+    expect(descriptions[2]).toContain("Double élimination");
   });
 
   it("marque TOO_FEW_TEAMS quand ≤1 équipe", () => {
@@ -828,9 +760,8 @@ describe("tournament-phases — findPhaseIssue", () => {
       "swissTotalRounds",
     );
     expect(
-      findPhaseIssue(plan({ format: "SURVIVAL", survivalRoundsBeforeFirstCut: Number.POSITIVE_INFINITY }, {}))
-        ?.field,
-    ).toBe("survivalRoundsBeforeFirstCut");
+      findPhaseIssue(plan({ format: "SWISS", swissTotalRounds: Number.POSITIVE_INFINITY }, {}))?.field,
+    ).toBe("swissTotalRounds");
   });
 
   it("désigne la seconde de deux qualifications qui ne décroissent pas", () => {
@@ -850,16 +781,6 @@ describe("tournament-phases — findPhaseIssue", () => {
     });
   });
 
-  it("désigne celle des deux cadences de survie qui est hors bornes", () => {
-    expect(findPhaseIssue(plan({ format: "SURVIVAL", survivalRoundsBeforeFirstCut: 0 }, {}))?.field).toBe(
-      "survivalRoundsBeforeFirstCut",
-    );
-    expect(
-      findPhaseIssue(plan({ format: "SURVIVAL", survivalRoundsBeforeFirstCut: 3, survivalRoundsPerCut: 51 }, {}))
-        ?.field,
-    ).toBe("survivalRoundsPerCut");
-  });
-
   it("rend le premier défaut, dans l'ordre des phases", () => {
     const issue = findPhaseIssue(plan({ qualifierValue: 0 }, { format: "SWISS", swissTotalRounds: 0 }, {}));
     expect(issue?.phaseIndex).toBe(0);
@@ -873,7 +794,6 @@ describe("tournament-phases — findPhaseIssue", () => {
       plan({ qualifierValue: 0 }, {}),
       plan({ qualifierValue: 16 }, { qualifierValue: 16 }, {}),
       plan({ format: "SWISS", swissTotalRounds: 21 }, {}),
-      plan({ format: "SURVIVAL", survivalRoundsPerCut: 0 }, {}),
     ];
     for (const phases of cases) expect(validatePhases(phases)).toBe(findPhaseIssue(phases)?.code ?? null);
   });

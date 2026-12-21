@@ -42,7 +42,7 @@ score plein du format du tournoi (`tickerScores`, `forfeitMapCount` : FT3 →
 antérieurs à la règle) ; un score de forfait déjà écrit, qui suit le format de
 sa phase, est gardé tel quel — **différence avec les fiches** : celles-ci
 recalculent toujours le score plein du format du tournoi
-(`forfeitAwareMapScore`), si bien qu'un forfait de play-offs de BG Survie se lit
+(`forfeitAwareMapScore`), si bien qu'un forfait de play-offs du Tournoi annuel se lit
 2-0 au bandeau et 3-0 sur la fiche. Sans vainqueur enregistré, ou vainqueur
 étranger au match : deux `none`. Il n'y a pas de branche « case vide » : la
 requête n'amène que des matchs entre deux engagés.

@@ -14,7 +14,6 @@ const FR_SCORE = frDialogs.score;
 describe("détail map par map — effacé avec ce qu'il documente", () => {
   it.each([
     "lib/server/tournaments/bg-survie/forfeit.ts",
-    "lib/server/tournaments/survival.ts",
     "lib/server/tournaments/swiss.ts",
     "lib/server/tournaments/rollback.ts",
   ])("%s efface tout le détail d'un match défait ou abandonné", (path) => {

@@ -24,7 +24,7 @@ qu'elle dit de son état ; leur rendu est figé par
 
 - **Format** : `FORMAT_LABELS` (`lib/shared/tournament-labels.ts`), la table de
   la fiche. Les cartes calculaient `DOUBLE ? … : "Élimination simple"`, si bien
-  qu'une ronde suisse, une survie, un multi-phases ou une BG Survie
+  qu'une ronde suisse, un multi-phases ou un Tournoi annuel
   s'annonçaient « Élimination simple », deux fois par carte. Le format n'est
   plus écrit qu'une fois (ligne jeu ◆ format) ; la case qui le répétait montre
   le **format des matchs** (`matchFormatLabel` : « BO5 », « Score libre »).
@@ -126,8 +126,8 @@ Deux producteurs, une règle :
   lots** — quelques requêtes pour toute la liste, jamais une par carte — et ne
   lit les matchs que **comptés par manche** (`COUNT` / `SUM`), que
   `runningProgressFrom` redéroule avant de les confier à `computeRunningRatio`.
-  Survie et BG Survie ne lisent pas leurs matchs : elles se mesurent à leurs
-  éliminations. Ces lectures sont décoratives : leur échec est journalisé et
+  Le Tournoi annuel sans plafond de manches ne lit pas ses matchs : il se mesure à
+  ses éliminations. Ces lectures sont décoratives : leur échec est journalisé et
   les cartes gardent leurs `null`, la liste n'est jamais vidée pour elles.
 - **L'instantané de la fiche** (`snapshot.ts`) les calcule sur les lignes qu'il
   a déjà chargées, par les mêmes fonctions : la carte dit la même chose dans la

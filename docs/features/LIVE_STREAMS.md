@@ -50,7 +50,7 @@ badge sans lien cliquable, et le spectateur passe par la chaîne officielle.
 ## L'état de diffusion n'est pas stocké
 
 Comme le verrouillage de score (`lib/shared/match-lock.ts`) ou le rejeu de la
-Survie, l'état est **dérivé** à chaque lecture par `resolveMatchLiveState`
+Ronde suisse, l'état est **dérivé** à chaque lecture par `resolveMatchLiveState`
 (`lib/shared/live-streams.ts`). Trois entrées seulement sont persistées : le
 mode de déclenchement, le lien, et l'horodatage d'ouverture d'antenne.
 

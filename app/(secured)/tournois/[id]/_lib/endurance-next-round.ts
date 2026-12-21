@@ -9,7 +9,7 @@ import { FR_ACTIONS_TEXT } from "./actions-text";
 import type { BracketMatch, EnduranceMeta } from "@/lib/shared/types";
 
 /**
- * Aperçu de la manche suivante de BlueGenji Survie — adaptation à l'instantané
+ * Aperçu de la manche suivante du Tournoi annuel — adaptation à l'instantané
  * et libellés (`docs/features/ENDURANCE_NEXT_ROUND_PREVIEW.md`).
  *
  * Le calcul vit dans `lib/shared/endurance-next-round.ts` ; il est joué **côté

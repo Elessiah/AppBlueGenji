@@ -4,7 +4,7 @@ import { createTable } from "../declared-tables";
 /** Tournois : réglages, inscriptions et matchs. */
 export async function createTournamentTables(db: Pool): Promise<void> {
   // Les réglages sont groupés par famille et non par date d'ajout : général,
-  // inscriptions, format de match, puis un bloc par moteur (suisse, survie,
+  // inscriptions, format de match, puis un bloc par moteur (suisse,
   // endurance). Un tournoi ne renseigne jamais que le bloc de son format.
   //
   // `organizer_user_id` est en `ON DELETE RESTRICT` : un tournoi sans
@@ -21,7 +21,7 @@ export async function createTournamentTables(db: Pool): Promise<void> {
       name VARCHAR(120) NOT NULL,
       description TEXT NULL,
       game ENUM('OW', 'MR') NOT NULL DEFAULT 'OW',
-      format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL', 'MULTI', 'BG_SURVIE') NOT NULL,
+      format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE') NOT NULL,
       participant_type ENUM('TEAM', 'SOLO') NOT NULL DEFAULT 'TEAM',
       max_teams INT NOT NULL,
       bracket_size INT NULL,
@@ -69,10 +69,6 @@ export async function createTournamentTables(db: Pool): Promise<void> {
       swiss_points_loss INT NOT NULL DEFAULT 0,
       swiss_points_bye INT NOT NULL DEFAULT 3,
       swiss_tiebreakers_json JSON NULL,
-      survival_rounds_before_first_cut INT NULL,
-      survival_rounds_per_cut INT NULL,
-      survival_current_round INT NOT NULL DEFAULT 0,
-      survival_barrage_rounds INT NOT NULL DEFAULT 0,
       endurance_start_points INT NULL,
       endurance_win_delta INT NULL,
       endurance_loss_delta INT NULL,

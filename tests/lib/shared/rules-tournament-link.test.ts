@@ -13,7 +13,7 @@ describe("paramètre ?tournoi= des règles", () => {
   });
 
   it("construit le lien des règles portant le tournoi", () => {
-    expect(rulesHrefWithTournament("/regles/survie", 42)).toBe("/regles/survie?tournoi=42");
+    expect(rulesHrefWithTournament("/regles/tournoi-annuel", 42)).toBe("/regles/tournoi-annuel?tournoi=42");
   });
 });
 

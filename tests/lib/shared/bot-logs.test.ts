@@ -62,7 +62,7 @@ const TOURNAMENT_LINES = () => [
   }),
   formatTournamentStartedLog({
     tournament: TOURNAMENT,
-    format: "SURVIVAL",
+    format: "SWISS",
     registeredTeams: 8,
     participantType: "TEAM",
   }),
@@ -486,7 +486,7 @@ describe("formatTournamentStartedLog", () => {
     });
 
     expect(line).toContain("11 équipes");
-    expect(line).toContain("BlueGenji Survie");
+    expect(line).toContain("Tournoi annuel");
   });
 });
 

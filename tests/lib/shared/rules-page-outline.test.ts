@@ -52,7 +52,7 @@ describe("ruleSectionAnchors", () => {
 });
 
 describe("rulesPageOutline", () => {
-  const mode = ruleModeBySlug("bluegenji-survie")!;
+  const mode = ruleModeBySlug("tournoi-annuel")!;
 
   it("n'annonce les réglages du tournoi que s'ils sont affichés", () => {
     const without = rulesPageOutline(mode, { hasTournamentSettings: false, labels });
@@ -81,13 +81,13 @@ describe("rulesPageOutline", () => {
 
   it("prend les libellés de la langue de la page et les ancres qu'on lui donne", () => {
     const outline = rulesPageOutline(
-      { sections: [{ title: "Cuts", body: [] }] },
-      { hasTournamentSettings: true, labels: { ...labels, details: "Mode rules" }, anchors: ["regle-coupes"] },
+      { sections: [{ title: "Penalties", body: [] }] },
+      { hasTournamentSettings: true, labels: { ...labels, details: "Mode rules" }, anchors: ["regle-penalites"] },
     );
     expect(outline.find((e) => e.id === RULES_PAGE_ANCHORS.details)).toEqual({
       id: RULES_PAGE_ANCHORS.details,
       label: "Mode rules",
-      children: [{ id: "regle-coupes", label: "Cuts" }],
+      children: [{ id: "regle-penalites", label: "Penalties" }],
     });
     expect(outline[0].label).toBe(labels.tournament);
   });

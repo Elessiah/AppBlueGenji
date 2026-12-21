@@ -65,7 +65,7 @@ function mapStatements(execute: jest.Mock<SqlQuery>) {
     .filter(({ sql }) => sql.includes("bg_match_maps"));
 }
 
-describe("BG Survie — tour d'arbre final réécrit", () => {
+describe("Tournoi annuel — tour d'arbre final réécrit", () => {
   it("efface le détail retenu des rencontres réutilisées", async () => {
     const { conn, execute } = playoffConnection(true);
     await writePlayoffRound(conn, 7, 101, plan, existing);

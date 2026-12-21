@@ -1,8 +1,8 @@
 {
   "meta": {
     "indexTitle": "Tournament rules",
-    "indexDescription": "The rules of every BlueGenji mode: single and double elimination, BlueGenji's Survival, Survival (cuts), Swiss and multi-stage — with diagrams and edge cases.",
-    "indexShareDescription": "The rules of every tournament mode, explained with diagrams: single and double elimination, BlueGenji's Survival, Survival (cuts), Swiss, multi-stage.",
+    "indexDescription": "The rules of every BlueGenji mode: single and double elimination, Annual Tournament, Swiss and multi-stage — with diagrams and edge cases.",
+    "indexShareDescription": "The rules of every tournament mode, explained with diagrams: single and double elimination, Annual Tournament, Swiss, multi-stage.",
     "modeTitle": "Rules: {mode}",
     "unknownModeDescription": "The rules of every BlueGenji tournament mode."
   },
@@ -97,29 +97,12 @@
       "legendTop": "Top group",
       "legendBottom": "Bottom group"
     },
-    "survival": {
-      "ariaLabel": "Survival (cuts) mode: a single standings table, adjacent pairings and the bottom two cut.",
-      "standings": "Round standings",
-      "versus": "vs",
-      "pairing": "1 vs 2, 3 vs 4…",
-      "reseed": "then re-ranking",
-      "cutLine1": "cut: the bottom 2",
-      "cutLine2": "are eliminated",
-      "nextRound": "Next round",
-      "untilChampion": "… down to the champion.",
-      "oddTitle": "⚖ ODD TEAM COUNT",
-      "oddLine1": "Round 1: play-in between the",
-      "oddLine2": "bottom 2, the loser is out.",
-      "legendPairing": "Pairing",
-      "legendCut": "Cut zone",
-      "legendPlayIn": "Play-in"
-    },
     "multi": {
-      "ariaLabel": "Multi-stage tournament: each stage narrows the field. Stage 1: Swiss 128→64, Stage 2: Survival (cuts) 64→16, Stage 3: Double elimination 16→1.",
+      "ariaLabel": "Multi-stage tournament: each stage narrows the field. Stage 1: Swiss 128→64, Stage 2: Single elimination 64→16, Stage 3: Double elimination 16→1.",
       "phase": "Stage {number}",
       "finalPhase": "Final stage",
       "swiss": "SWISS",
-      "survival": "SURVIVAL (CUTS)",
+      "single": "SINGLE ELIM.",
       "double": "DOUBLE ELIM.",
       "line1": "Each stage plays on its own and only passes",
       "line2": "its qualified teams to the next. Mix formats",
@@ -128,7 +111,7 @@
       "legendSize": "Teams in a stage"
     },
     "bgSurvie": {
-      "ariaLabel": "BlueGenji's Survival mode: an endurance pool per team, elimination at zero, then an eight-team playoff.",
+      "ariaLabel": "Annual Tournament mode: an endurance pool per team, elimination at zero, then an eight-team playoff.",
       "endurance": "Endurance",
       "points": "{points} pts",
       "perMap": "+1 per map won · −1 per map lost",
@@ -211,10 +194,10 @@
     {
       "title": "Forfeit",
       "body": [
-        "A referee can declare a team's forfeit on a match: the match is settled in favor of the opponent. For the forfeiting team, it's a loss like any other: in single elimination it's out, in double elimination it drops to the lower bracket, in BlueGenji's Survival it loses the format's full score and stays in the running with the pool it has left."
+        "A referee can declare a team's forfeit on a match: the match is settled in favor of the opponent. For the forfeiting team, it's a loss like any other: in single elimination it's out, in double elimination it drops to the lower bracket, in the Annual Tournament it loses the format's full score and stays in the running with the pool it has left."
       ],
       "bullets": [
-        "In Survival (cuts), Swiss and BlueGenji's Survival, a team can also withdraw from the rest of the tournament while it's in progress (or the referee can withdraw it): it's no longer paired.",
+        "In Swiss and the Annual Tournament, a team can also withdraw from the rest of the tournament while it's in progress (or the referee can withdraw it): it's no longer paired.",
         "Its final standing takes into account when it left."
       ]
     },
@@ -225,7 +208,7 @@
       ],
       "bullets": [
         "In elimination, both teams are out and nobody advances: the next match becomes a walkover for the other qualified team.",
-        "In Swiss and Survival (cuts), each takes a loss; in the qualifier of BlueGenji's Survival, each loses the format's full score.",
+        "In Swiss, each takes a loss; in the qualifier of the Annual Tournament, each loses the format's full score.",
         "In a final, a double forfeit crowns no champion: both finalists are ranked tied 2nd."
       ]
     }
@@ -355,8 +338,8 @@
       ]
     },
     "BG_SURVIE": {
-      "label": "BlueGenji's Survival",
-      "tagline": "An endurance pool that shrinks with every map lost, then an eight-team bracket. Nobody gets cut: you're out when your pool is empty.",
+      "label": "Annual Tournament",
+      "tagline": "An endurance pool that shrinks with every map lost, then an eight-team bracket. At zero, the team is out.",
       "facts": [
         {
           "label": "Pool",
@@ -377,7 +360,7 @@
       ],
       "principles": [
         "Each team starts with an endurance pool: a map won raises it, a map lost lowers it.",
-        "Hitting zero eliminates you immediately — nobody is eliminated by a cut, only by their own results. That's what sets it apart from <b>Survival (cuts)</b>, where the bottom two are out at regular intervals.",
+        "Hitting zero eliminates you immediately, whatever your place in the standings.",
         "Once only eight teams are left — or after the announced number of rounds, if the tournament sets one — the qualifier stops and gives way to a single-elimination bracket."
       ],
       "diagramCaption": "Endurance goes up and down with every map; at zero the team is out. The last eight meet in a fixed bracket.",
@@ -471,80 +454,6 @@
         }
       ]
     },
-    "SURVIVAL": {
-      "label": "Survival (cuts)",
-      "tagline": "A single group, cuts at a fixed pace, one last team standing. The cuts eliminate teams, not a points pool.",
-      "facts": [
-        {
-          "label": "Structure",
-          "value": "Single group"
-        },
-        {
-          "label": "Cut",
-          "value": "Bottom 2"
-        },
-        {
-          "label": "Initial seed",
-          "value": "Site ranking"
-        },
-        {
-          "label": "Odd team count",
-          "value": "Play-in"
-        }
-      ],
-      "principles": [
-        "No bracket: all teams stay in the same group, ranked and re-ranked every round.",
-        "Each round, teams are paired in adjacent pairs from the standings: 1 vs 2, 3 vs 4, 5 vs 6…",
-        "At regular intervals, the bottom two teams in the standings are eliminated, until there's a champion. Not to be confused with <b>BlueGenji's Survival</b>, where each team is out when its endurance pool is empty, with no cut."
-      ],
-      "diagramCaption": "The standings are recalculated every round; the pink zone is the cut zone.",
-      "sections": [
-        {
-          "title": "Starting standings",
-          "body": [
-            "{seedingRule}"
-          ]
-        },
-        {
-          "title": "Pairing and re-ranking",
-          "body": [
-            "Each round pits teams two by two in the order of the current standings: 1st faces 2nd, 3rd faces 4th, and so on. The best teams meet each other, and so do the weakest."
-          ],
-          "bullets": [
-            "After each round, the standings are recalculated: wins (descending), then losses (ascending), then initial seed.",
-            "A team that wins climbs and will face tougher opponents; a team that loses slides toward the cut zone."
-          ]
-        },
-        {
-          "title": "Cuts",
-          "body": [
-            "The pace is set when the tournament is created, with two settings: the number of rounds before the <b>first</b> cut, then the interval between the following cuts. You can let the standings settle before eliminating, then speed up. At each cut, the <b>bottom two teams</b> in the standings are out."
-          ],
-          "bullets": [
-            "The cut zone is shown live in the standings: you always know who's on the edge.",
-            "When nobody would be left, the cut eliminates only one team: there's always a single champion."
-          ]
-        },
-        {
-          "title": "Odd team count: the play-in",
-          "body": [
-            "An odd team count would mean handing out a walkover every round — and since a cut removes two teams, the count would stay odd until the end. So the mode fixes the parity right from the start."
-          ],
-          "bullets": [
-            "Odd registrations: round 1 is a play-in between the bottom two in the standings, and the loser is eliminated. The other teams enter in the next round.",
-            "The play-in doesn't count toward the cut pace: it starts with the first full round.",
-            "If a forfeit breaks the parity again mid-tournament, the next cut eliminates only one team instead of two to get back to an even count.",
-            "As a result, outside forfeits, no walkover is ever handed out, whatever the number of registered teams."
-          ]
-        },
-        {
-          "title": "Final standings",
-          "body": [
-            "The champion gets rank 1. The others are ranked by elimination round, latest first — going out late beats going out early — then by wins, losses and initial seed."
-          ]
-        }
-      ]
-    },
     "SWISS": {
       "label": "Swiss",
       "tagline": "A fixed number of rounds, no elimination, reliable standings in few matches.",
@@ -622,7 +531,7 @@
         {
           "title": "Withdrawal",
           "body": [
-            "As in Survival (cuts), a team can leave the tournament along the way. It keeps the points it already earned but is no longer paired, and drops below every team still in the running in the final standings."
+            "A team can leave the tournament along the way. It keeps the points it already earned but is no longer paired, and drops below every team still in the running in the final standings."
           ]
         },
         {
@@ -743,12 +652,12 @@
         "Qualification can be fixed (a number of teams) or adaptive (a percentage of the actual field).",
         "The last stage decides the champion; the other teams are ranked by the furthest stage they reached, then by their rank in that stage."
       ],
-      "diagramCaption": "Example: Swiss 128 → 64, Survival (cuts) 64 → 16, double elimination 16 → 1. Each stage refines the podium.",
+      "diagramCaption": "Example: Swiss 128 → 64, single elimination 64 → 16, double elimination 16 → 1. Each stage refines the podium.",
       "sections": [
         {
           "title": "Stage sequence",
           "body": [
-            "The tournament is split into a series of numbered stages. Each stage plays independently in its format — group stage, single elimination, double elimination, Swiss or Survival (cuts) — and sets its own standings."
+            "The tournament is split into a series of numbered stages. Each stage plays independently in its format — group stage, single elimination, double elimination or Swiss — and sets its own standings."
           ],
           "bullets": [
             "Only the qualified teams of stage N reach stage N+1.",
@@ -769,11 +678,11 @@
         {
           "title": "Possible combinations",
           "body": [
-            "Swiss and Survival (cuts) naturally trim the field and can start a cascade. Double elimination is only allowed as the final stage (it needs too many matches to be used earlier)."
+            "Swiss naturally trims the field and can start a cascade. Double elimination is only allowed as the final stage (it needs too many matches to be used earlier)."
           ],
           "bullets": [
             "Workable example: group stage → single elimination. A group stage can't be the last stage.",
-            "Workable example: Swiss → Survival (cuts) → single elimination.",
+            "Workable example: Swiss → single elimination → double elimination.",
             "Workable example: single elimination → double elimination (last stage).",
             "Not workable: Swiss → double elimination → another stage (double elimination can only be the last stage)."
           ]

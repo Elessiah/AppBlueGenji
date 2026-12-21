@@ -59,8 +59,8 @@ interface BracketTreeProps {
    * Créneaux des tours **prévus mais pas encore posés**, de cette section
    * seulement — dessinés vides (`GhostMatchCard`).
    *
-   * Un tableau à élimination naît entier et n'en a aucun. L'arbre final de
-   * BlueGenji Survie, lui, pousse un tour à la fois : sans eux, il se réduit à
+   * Un tableau à élimination naît entier et n'en a aucun. L'arbre final du
+   * Tournoi annuel, lui, pousse un tour à la fois : sans eux, il se réduit à
    * sa première colonne et rien ne montre où mène un quart de finale.
    */
   ghostSlots?: readonly BracketSlotRef[];
@@ -75,7 +75,7 @@ interface BracketTreeProps {
   thirdPlace?: ThirdPlaceSlot | null;
   /**
    * Sous-titre la finale « Grande Finale » au lieu de « Finale 1 » — l'arbre
-   * final de BlueGenji Survie, dont la petite finale se joue juste dessous. Un
+   * final du Tournoi annuel, dont la petite finale se joue juste dessous. Un
    * réglage du **tableau**, pas de la présence de la petite finale : la finale
    * ne change pas de nom en cours de tournoi quand celle-ci s'annule.
    */
@@ -103,7 +103,7 @@ interface BracketTreeProps {
    * Match d'arrivée du vainqueur, quand il ne se lit pas sur la ligne du match.
    *
    * L'élimination porte ses liens en base (`next_winner_match_id`), et c'est le
-   * repli par défaut. L'arbre final de BlueGenji Survie, lui, n'en a aucun : le
+   * repli par défaut. L'arbre final du Tournoi annuel, lui, n'en a aucun : le
    * moteur crée chaque tour une fois le précédent complet, en appariant les
    * vainqueurs deux à deux. La règle est connue et rejouée côté interface
    * (`_lib/endurance-sections.ts`) — sans quoi cet arbre se dessinerait sans un

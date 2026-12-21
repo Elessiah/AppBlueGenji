@@ -232,7 +232,7 @@ async function phaseRulesOf(
  * joue (`bracketFitsFormat` : pas de tableau perdant hors double élimination,
  * pas de petite finale sans elle). En élimination, une fois l'arbre créé, le
  * tour doit en être un (ses tours sont tous connus) ; avant, ou en ronde
- * suisse / Survie (tours créés au fil de l'eau), le numéro n'est borné que
+ * suisse (tours créés au fil de l'eau), le numéro n'est borné que
  * par `parseRoundKey`. Les autres (clé inventée — `GRAND` n° 1500 sur une
  * élimination simple —, ou ligne restée d'une phase supprimée) sont écartés :
  * on n'y écrit ni cartes, ni map de départage, ni points, mais une copie « à

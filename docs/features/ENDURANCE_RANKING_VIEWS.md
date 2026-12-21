@@ -1,8 +1,8 @@
-# BG Survie — en-tête, bandeau de manche et vues du classement
+# Tournoi annuel — en-tête, bandeau de manche et vues du classement
 
 ## Objectif
 
-Rendre le plateau « BlueGenji Survie » lisible d'un coup d'œil : où en est la
+Rendre le plateau du Tournoi annuel lisible d'un coup d'œil : où en est la
 manche, qui doit encore jouer, et comment le classement a bougé manche après
 manche — sans le tableau « manche par manche », retiré parce qu'il doublait ces
 vues. Même rendu sur la page connectée (`/tournois/[id]`) et sur la page sans

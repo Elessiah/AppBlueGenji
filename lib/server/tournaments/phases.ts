@@ -29,7 +29,6 @@ import {
   loadSwissRanking,
   reconcileSwiss,
 } from "./swiss";
-import { initializeSurvivalTournament, generateSurvivalRound } from "./survival";
 
 /**
  * Initialise un tournoi multi-phase : seed la phase 1 depuis le classement du site,
@@ -109,7 +108,7 @@ export async function initializeMultiTournament(
 }
 
 /**
- * Seed la phase 1 depuis le classement du site (exactement comme Survie), par
+ * Seed la phase 1 depuis le classement du site (exactement comme la Ronde suisse), par
  * le chargeur unique `loadEntrantsBySiteRanking` — sauf si le staff a ordonné
  * le seeding à la main, auquel cas l'ordre des inscriptions fait autorité.
  *
@@ -141,7 +140,7 @@ async function loadFirstPhaseSeeds(
 
 /**
  * Lance une phase non-sautée : la passe en état RUNNING, initialise le moteur
- * (bracket, Survie, Suisse) avec le roster de la phase, et génère la première
+ * (bracket, Suisse) avec le roster de la phase, et génère la première
  * manche (ou vérifie que la phase est déjà complète si seulement 1 équipe).
  *
  * Après génération de la première manche, une appel à reconcilePhases() peut
@@ -174,9 +173,6 @@ export async function startPhase(
     await generateSwissRound(tournamentId, conn, phaseId);
   } else if (phase.format === "GROUPS") {
     await startGroupPhase(conn, tournamentId, phase, teamIds);
-  } else if (phase.format === "SURVIVAL") {
-    await initializeSurvivalTournament(tournamentId, conn, { phaseId, teamIds });
-    await generateSurvivalRound(tournamentId, conn, phaseId);
   } else {
     // SINGLE ou DOUBLE : crée le bracket pour le roster limité à la phase
     const tournament = await loadTournamentRow(conn, tournamentId);
@@ -277,7 +273,7 @@ async function loadReconcilablePhase(
   if (rows.length === 0 || rows[0].format !== "MULTI") return null;
 
   // Un tournoi **clos** se relit sans se rouvrir : corriger le score de sa
-  // finale doit se voir au palmarès, comme dans les trois modes à classement
+  // finale doit se voir au palmarès, comme dans les deux modes à classement
   // (`docs/features/FINISHED_TOURNAMENT_RECONCILIATION.md`). Les autres états
   // n'ont ni phase courante ni match à relire.
   const finished = rows[0].state === "FINISHED";
@@ -351,7 +347,7 @@ type PhaseOutcome = {
   /**
    * Rangs d'un tableau à élimination, ex æquo compris (double forfait au
    * podium), et équipes qu'un double forfait a sorties. Vides hors élimination :
-   * Survie et Ronde suisse rendent un ordre strict.
+   * la Ronde suisse rend un ordre strict.
    */
   eliminationRanks: Map<number, number>;
   doubleForfeited: Set<number>;
@@ -372,13 +368,15 @@ function evaluatePhase(
   currentPhaseId: number,
   finished: boolean,
 ): Promise<PhaseOutcome> {
-  if (currentPhase.format === "SURVIVAL") {
-    return evaluateSurvivalPhase(tournamentId, conn, currentPhase, currentPhaseId);
-  }
   if (currentPhase.format === "SWISS") {
     return evaluateSwissPhase(tournamentId, conn, currentPhaseId);
   }
   if (currentPhase.format === "GROUPS") return evaluateGroupPhase(tournamentId, conn, currentPhase);
+  // Phase restée à un format retiré (`SURVIVAL`, gardée par la migration) : elle
+  // ne se juge pas comme un plateau, qui qualifierait sur un faux classement.
+  if (currentPhase.format !== "SINGLE" && currentPhase.format !== "DOUBLE") {
+    return Promise.resolve(strictOutcome(false));
+  }
   return evaluateEliminationPhase(tournamentId, conn, currentPhase, currentPhaseId, finished);
 }
 
@@ -392,36 +390,12 @@ async function evaluateGroupPhase(
   return { ...strictOutcome(true, ranked.map((entry) => entry.teamId)), ranked };
 }
 
-async function evaluateSurvivalPhase(
-  tournamentId: number,
-  conn: PoolConnection,
-  currentPhase: PhaseRow,
-  currentPhaseId: number,
-): Promise<PhaseOutcome> {
-  const { reconcileSurvival: reconcileSurvivalInternal } = await import("./survival");
-  const result = await reconcileSurvivalInternal(tournamentId, conn, {
-    phaseId: currentPhaseId,
-    targetTeams: currentPhase.qualifiers ?? undefined,
-  });
-  const isDone = result?.done ?? false;
-  if (!isDone || !result?.standings) return strictOutcome(isDone);
-  const { computeFinalRanks } = await import("@/lib/shared/survival");
-  const rankMap = computeFinalRanks(result.standings);
-  return strictOutcome(
-    isDone,
-    Array.from(rankMap.entries())
-      .sort((a, b) => a[1] - b[1])
-      .map(([teamId]) => teamId),
-  );
-}
-
 async function evaluateSwissPhase(
   tournamentId: number,
   conn: PoolConnection,
   currentPhaseId: number,
 ): Promise<PhaseOutcome> {
-  // On DÉLÈGUE au moteur suisse, exactement comme la branche Survie : c'est
-  // `reconcileSwiss` qui apparie la ronde suivante et incrémente le compteur de
+  // On DÉLÈGUE au moteur suisse : c'est `reconcileSwiss` qui apparie la ronde suivante et incrémente le compteur de
   // la phase. Se contenter de lire `swiss_current_round` laissait la phase
   // figée à la ronde 1 — le tournoi ne se terminait jamais.
   const result = await reconcileSwiss(tournamentId, conn, { phaseId: currentPhaseId });
@@ -478,7 +452,7 @@ async function rankPhaseStandings(
   outcome: PhaseOutcome,
 ): Promise<{ teamId: number; rank: number; qualified: boolean }[]> {
   if (outcome.ranked) return outcome.ranked;
-  // Phase terminée. Le classement vient du **moteur de la phase** (survie, ronde
+  // Phase terminée. Le classement vient du **moteur de la phase** (ronde
   // suisse ou bracket) : surtout pas de l'ordre des standings en base, qui est
   // encore l'ordre de seeding tant que `savePhaseResults` n'a pas écrit les rangs.
   // S'y fier qualifierait les têtes de série, pas les équipes qui ont gagné.
@@ -523,8 +497,6 @@ function toPhaseConfig(p: PhaseRow) {
     qualifierValue: p.qualifier_value,
     hasThirdPlaceMatch: Boolean(p.has_third_place_match),
     swissTotalRounds: p.swiss_total_rounds,
-    survivalRoundsBeforeFirstCut: p.survival_rounds_before_first_cut,
-    survivalRoundsPerCut: p.survival_rounds_per_cut,
     groupCount: p.group_count ?? null,
     groupQualifiers: p.group_qualifiers ?? null,
   };

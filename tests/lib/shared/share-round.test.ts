@@ -126,12 +126,6 @@ describe("buildShareRounds / shareRoundText — modes à classement", () => {
     expect(textOf(m, round, "en")).toBe("Round 3 · Match 2");
   });
 
-  it("buildShareRounds_survival_mancheNumberAndMatch", () => {
-    const m = match("UPPER", 4, 1);
-    const round = roundsOf({ format: "SURVIVAL" }, [m])(m);
-    expect(textOf(m, round)).toBe("Manche 4 · Match 1");
-  });
-
   it("buildShareRounds_multiPhases_eachPhaseUsesItsOwnFormat", () => {
     const swissMatch = match("UPPER", 2, 1, 11);
     const singleFinal = match("UPPER", 1, 1, 12);
@@ -210,7 +204,7 @@ describe("buildShareRounds / shareRoundText — modes à classement", () => {
 
 describe("shareRoundText — mots de manche", () => {
   // La page d'un match n'a pas les textes des vues : les mots de `bracket.*`
-  // doivent rester ceux que la vue suisse / survie affiche.
+  // doivent rester ceux que la vue suisse / Tournoi annuel affiche.
   const fr = messagesFor("fr");
   const en = messagesFor("en");
 
@@ -222,12 +216,12 @@ describe("shareRoundText — mots de manche", () => {
     expect(en.tournament.bracket.swissRoundN).toBe(`${en.tournamentViews.swiss.roundNoun} {number}`);
   });
 
-  it("bracketRoundN_equalsSurvivalViewNoun_french", () => {
-    expect(fr.tournament.bracket.roundN).toBe(`${fr.tournamentViews.survival.roundNoun} {number}`);
+  it("bracketRoundN_equalsEnduranceViewRoundTitle_french", () => {
+    expect(fr.tournament.bracket.roundN).toBe(fr.tournamentEndurance.endurance.roundTitle.replace("{round}", "{number}"));
   });
 
-  it("bracketRoundN_equalsSurvivalViewNoun_english", () => {
-    expect(en.tournament.bracket.roundN).toBe(`${en.tournamentViews.survival.roundNoun} {number}`);
+  it("bracketRoundN_equalsEnduranceViewRoundTitle_english", () => {
+    expect(en.tournament.bracket.roundN).toBe(en.tournamentEndurance.endurance.roundTitle.replace("{round}", "{number}"));
   });
 });
 

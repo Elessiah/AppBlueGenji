@@ -64,7 +64,7 @@ export interface MatchFormat {
    * `winner_team_id` reste `NULL`.
    *
    * Réservé aux formats qui savent absorber un match nul : la phase
-   * qualificative de « BlueGenji Survie », dont le capital se compte map par
+   * qualificative de « Tournoi annuel », dont le capital se compte map par
    * map. Un arbre à élimination directe a besoin d'un vainqueur pour poser le
    * tour suivant : les play-offs y ont leur propre format, sans égalité.
    */
@@ -344,7 +344,7 @@ export function sideTeamIds(
 /**
  * Le même format, égalités fermées **et plafond rendu à son maximum naturel**.
  *
- * Sert au repli de l'arbre final de « BlueGenji Survie » : faute de format de
+ * Sert au repli de l'arbre final de « Tournoi annuel » : faute de format de
  * play-offs propre, il joue celui du tournoi — mais **jamais** ses égalités, un
  * match sans vainqueur ne désignant personne pour le tour suivant.
  *

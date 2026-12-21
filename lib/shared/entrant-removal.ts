@@ -7,7 +7,7 @@
  * une équipe fantôme cochée une fois de trop dans un lot de trente, un engagé
  * qui prévient la veille qu'il ne viendra pas : le plateau les gardait tous
  * jusqu'au coup d'envoi, et la seule sortie — l'abandon — exige que le tournoi
- * soit **en cours**, ne vaut que pour trois formats, et laisse l'engagé au
+ * soit **en cours**, ne vaut que pour deux formats, et laisse l'engagé au
  * classement avec un forfait à son nom. Pour un tournoi qui n'a pas commencé,
  * c'est écrire une défaite là où il n'y a jamais eu de match.
  *

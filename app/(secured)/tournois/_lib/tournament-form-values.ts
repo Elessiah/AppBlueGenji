@@ -25,19 +25,19 @@ import type { ParticipantType } from "@/lib/shared/participants";
 import { DEFAULT_MAP_POINT_TARGET } from "@/lib/shared/map-points";
 import { createDefaultPhase } from "../creer/phase-form";
 
-/** Plafond de manches qualificatives BG Survie proposé à la création. */
+/** Plafond de manches qualificatives Tournoi annuel proposé à la création. */
 export const DEFAULT_ENDURANCE_MAX_ROUNDS = 5;
 
 /**
  * « Égalités autorisées en qualification » est cochée d'office : la
- * qualification BG Survie se joue sans tiebreaker. La case n'a d'effet qu'en
- * BG Survie — `toApiPayload` ferme les égalités ailleurs.
+ * qualification Tournoi annuel se joue sans tiebreaker. La case n'a d'effet qu'en
+ * Tournoi annuel — `toApiPayload` ferme les égalités ailleurs.
  */
 export const DEFAULT_QUALIFICATION_DRAWS = true;
 
 /**
  * Format de match **effectif** d'un format de tournoi : égalités et plafond de
- * maps n'existent qu'en qualification BG Survie (le serveur les ferme ou les
+ * maps n'existent qu'en qualification Tournoi annuel (le serveur les ferme ou les
  * ignore ailleurs). Les égalités étant cochées par défaut, c'est ce format-ci —
  * et non la valeur gardée en mémoire pour une bascule — qu'affichent l'aide du
  * formulaire et le champ de plafond, et que `toApiPayload` envoie.
@@ -62,7 +62,7 @@ export function effectiveMatchFormat(
  * - les quatre dates sont des chaînes `datetime-local` (`YYYY-MM-DDTHH:mm`,
  *   heure locale), pas de l'ISO — `toApiPayload` / `toFormValues` font le pont ;
  * - les réglages propres à un format ne sont jamais `null` : un tournoi en
- *   élimination simple garde les défauts de survie sous la main, prêts à servir
+ *   élimination simple garde les défauts de ronde suisse sous la main, prêts à servir
  *   si l'organisateur bascule le format.
  */
 export type TournamentFormValues = {
@@ -77,8 +77,6 @@ export type TournamentFormValues = {
   registrationCloseAt: string;
   startAt: string;
   hasThirdPlaceMatch: boolean;
-  survivalRoundsBeforeFirstCut: number;
-  survivalRoundsPerCut: number;
   swissTotalRounds: number;
   swissPointsWin: number;
   swissPointsDraw: number;
@@ -94,13 +92,13 @@ export type TournamentFormValues = {
    */
   enduranceMaxRounds: number;
   /**
-   * BG Survie : sortie « hors course » anticipée sous plafond de manches
+   * Tournoi annuel : sortie « hors course » anticipée sous plafond de manches
    * (`EnduranceConfig.earlyExit`). Décochée par défaut.
    */
   enduranceEarlyExit: boolean;
   matchFormat: MatchFormat | null;
   /**
-   * BG Survie : format de l'**arbre final**. `null` = le même que la
+   * Tournoi annuel : format de l'**arbre final**. `null` = le même que la
    * qualification, égalités en moins.
    *
    * Il existe parce que le règlement distingue les deux : la qualification se
@@ -172,8 +170,6 @@ export type TournamentApiValues = {
   registrationCloseAt: string;
   startAt: string;
   hasThirdPlaceMatch: boolean;
-  survivalRoundsBeforeFirstCut: number | null;
-  survivalRoundsPerCut: number | null;
   swissTotalRounds: number | null;
   swissPointsWin: number | null;
   swissPointsDraw: number | null;
@@ -212,13 +208,11 @@ export function defaultTournamentFormValues(): TournamentFormValues {
     registrationCloseAt: localDateTimeInput(24),
     startAt: localDateTimeInput(30),
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: 3,
-    survivalRoundsPerCut: 3,
     swissTotalRounds: computeRecommendedRounds(16),
     swissPointsWin: 3,
     swissPointsDraw: 1,
     swissPointsLoss: 0,
-    // BlueGenji Survie : capital d'endurance et barème (défauts du règlement).
+    // Tournoi annuel : capital d'endurance et barème (défauts du règlement).
     endurancePoints: 9,
     enduranceWinDelta: 1,
     enduranceLossDelta: 1,
@@ -291,7 +285,7 @@ function onlyFor<T>(applies: boolean, value: T): T | undefined {
  * éditable doit donc traiter ces deux clés comme une seule.
  *
  * Les réglages propres à un format ne partent que pour le format qui les
- * possède : envoyer une cadence de survie sur un bracket à élimination simple
+ * possède : envoyer un nombre de rondes suisses sur un bracket à élimination simple
  * écrirait un réglage que rien ne relira.
  */
 export function toApiPayload(values: TournamentFormValues): Record<string, unknown> {
@@ -310,8 +304,6 @@ export function toApiPayload(values: TournamentFormValues): Record<string, unkno
     registrationCloseAt: new Date(values.registrationCloseAt).toISOString(),
     startAt: new Date(values.startAt).toISOString(),
     hasThirdPlaceMatch: format === "SINGLE" && values.hasThirdPlaceMatch,
-    survivalRoundsPerCut: onlyFor(format === "SURVIVAL", values.survivalRoundsPerCut),
-    survivalRoundsBeforeFirstCut: onlyFor(format === "SURVIVAL", values.survivalRoundsBeforeFirstCut),
     phases: onlyFor(format === "MULTI", values.phases),
     swissTotalRounds: onlyFor(format === "SWISS", values.swissTotalRounds),
     swissPointsWin: onlyFor(format === "SWISS", values.swissPointsWin),
@@ -330,7 +322,7 @@ export function toApiPayload(values: TournamentFormValues): Record<string, unkno
     // en revanche, on ne touche effectivement à rien (comme le reste du barème
     // d'endurance).
     enduranceMaxRounds: onlyFor(format === "BG_SURVIE", enduranceMaxRounds),
-    // Un booléen toujours envoyé en BG Survie (jamais `undefined`) : décocher
+    // Un booléen toujours envoyé en Tournoi annuel (jamais `undefined`) : décocher
     // doit pouvoir éteindre une option allumée, la liste blanche de l'édition
     // ignorant un champ absent.
     enduranceEarlyExit: onlyFor(format === "BG_SURVIE", values.enduranceEarlyExit),
@@ -339,7 +331,7 @@ export function toApiPayload(values: TournamentFormValues): Record<string, unkno
     // Le plafond de maps et les égalités voyagent **aplatis** eux aussi, comme
     // le type et le nombre de manches : un seul champ éditable, `matchFormat`,
     // quatre clés dans le corps.
-    // Les égalités n'ont de sens qu'en qualification de BG Survie : ailleurs,
+    // Les égalités n'ont de sens qu'en qualification du Tournoi annuel : ailleurs,
     // la validation les refuse, et les envoyer ferait échouer la création d'un
     // tournoi dont le formulaire n'affiche même pas la case. Le plafond, qui
     // en est la fenêtre, suit (`effectiveMatchFormat`).
@@ -349,7 +341,7 @@ export function toApiPayload(values: TournamentFormValues): Record<string, unkno
     endurancePlayoffFormatValue: onlyFor(format === "BG_SURVIE", values.endurancePlayoffFormat?.value) ?? null,
     // Les conditions partent pour **tous** les formats : elles ne portent pas
     // sur le déroulé du tournoi mais sur qui a le droit d'y entrer, question
-    // que les six formats posent à l'identique.
+    // que les cinq formats posent à l'identique.
     registrationDiscordRequirement: values.registrationDiscordRequirement,
     registrationBlizzardRequirement: values.registrationBlizzardRequirement,
     registrationMinPlayers: values.registrationMinPlayers,
@@ -393,11 +385,6 @@ export function toFormValues(apiValues: TournamentApiValues): TournamentFormValu
     registrationCloseAt: isoToLocalInput(apiValues.registrationCloseAt),
     startAt: isoToLocalInput(apiValues.startAt),
     hasThirdPlaceMatch: apiValues.hasThirdPlaceMatch,
-    survivalRoundsBeforeFirstCut: or(
-      apiValues.survivalRoundsBeforeFirstCut,
-      defaults.survivalRoundsBeforeFirstCut,
-    ),
-    survivalRoundsPerCut: or(apiValues.survivalRoundsPerCut, defaults.survivalRoundsPerCut),
     swissTotalRounds: or(apiValues.swissTotalRounds, computeRecommendedRounds(apiValues.maxTeams)),
     swissPointsWin: or(apiValues.swissPointsWin, defaults.swissPointsWin),
     swissPointsDraw: or(apiValues.swissPointsDraw, defaults.swissPointsDraw),
@@ -406,10 +393,10 @@ export function toFormValues(apiValues: TournamentApiValues): TournamentFormValu
     enduranceWinDelta: or(apiValues.enduranceWinDelta, defaults.enduranceWinDelta),
     enduranceLossDelta: or(apiValues.enduranceLossDelta, defaults.enduranceLossDelta),
     endurancePlayoffSize: or(apiValues.endurancePlayoffSize, defaults.endurancePlayoffSize),
-    // En BG Survie, `null` en base = pas de plafond : le champ retombe sur 0,
+    // En Tournoi annuel, `null` en base = pas de plafond : le champ retombe sur 0,
     // qui le dit — surtout pas sur le défaut de création, qui poserait un
     // plafond que personne n'a choisi. Hors du mode, `null` veut seulement
-    // dire « pas ce format » : basculer vers BG Survie présente le défaut.
+    // dire « pas ce format » : basculer vers Tournoi annuel présente le défaut.
     enduranceMaxRounds:
       apiValues.format === "BG_SURVIE"
         ? (apiValues.enduranceMaxRounds ?? 0)
@@ -419,7 +406,7 @@ export function toFormValues(apiValues: TournamentApiValues): TournamentFormValu
     randomSeeding: apiValues.randomSeeding,
     duelArcade: apiValues.mapPointTarget !== null,
     mapPointTarget: apiValues.mapPointTarget ?? defaults.mapPointTarget,
-    // Même règle pour les égalités : hors BG Survie, la valeur stockée est
+    // Même règle pour les égalités : hors Tournoi annuel, la valeur stockée est
     // toujours fermée (le serveur la ferme), elle ne dit pas un choix — une
     // bascule vers le mode présente donc le défaut de création, comme le
     // plafond de manches juste au-dessus.

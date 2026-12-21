@@ -80,7 +80,7 @@ describe("middleware — règles traduites (vraie liste)", () => {
     process.env.APP_URL = previousAppUrl;
   });
 
-  it.each(["/en/regles", "/en/regles/survie", "/en/regles/ronde-suisse?tournoi=4"])("laisse passer %s, marqué anglais", (path) => {
+  it.each(["/en/regles", "/en/regles/tournoi-annuel", "/en/regles/ronde-suisse?tournoi=4"])("laisse passer %s, marqué anglais", (path) => {
     const response = middleware(new NextRequest(`https://localhost:3000${path}`));
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");

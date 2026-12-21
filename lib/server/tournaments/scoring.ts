@@ -549,7 +549,7 @@ export async function reportMatchScore(
 
   // Un report d'équipe **clôt** la rencontre : le score doit donc constituer un
   // résultat final, et pas seulement respecter le plafond. Ce qu'est un
-  // résultat final dépend du format de la manche — « BlueGenji Survie » joue
+  // résultat final dépend du format de la manche — « Tournoi annuel » joue
   // deux formats, et sa qualification tolère l'égalité (`checkMatchScores`).
   // D'où le contrôle **ici** et non avant le chargement du match : il lui faut
   // le numéro de manche.

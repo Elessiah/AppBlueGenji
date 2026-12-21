@@ -11,7 +11,7 @@ finale en FT3 — avec 1A–2B et 1B–2A.
 ## Place dans le moteur
 
 `GROUPS` est un **format de phase** d'un tournoi `MULTI`, à côté de `SWISS`,
-`SURVIVAL`, `SINGLE`, `DOUBLE`. Ce n'est **pas** un format de tournoi autonome,
+`SINGLE`, `DOUBLE`. Ce n'est **pas** un format de tournoi autonome,
 et il ne peut pas être la dernière phase. Comme les autres modes à classement,
 tout est **rejoué** depuis l'historique des matchs ; seuls le tirage (poule,
 rang de départ) et les abandons sont stockés en entrée. Logique pure dans
@@ -148,6 +148,12 @@ l'Elo et des remplaçants.
 - `bg_tournament_phase_teams` : `group_index` (0 = A), `status`
   (`ACTIVE`/`FORFEIT`), `forfeit_match_ids` (JSON des matchs clos par l'abandon).
 - `bg_matches.bracket` + `GROUP_TIEBREAK`. Matchs de poule : `UPPER`.
+
+L'`ENUM` `format` finit à `SINGLE, DOUBLE, SWISS, GROUPS` sur toute base : le
+retrait de `SURVIVAL` (joué d'abord) garde `GROUPS`, l'ajout de `GROUPS` ne rétablit
+jamais `SURVIVAL`. Seule exception, provisoire : une base où un tournoi ou une phase
+est encore à ce format retiré le garde **avec** `GROUPS`, jusqu'au démarrage qui suit
+sa suppression.
 
 Les matchs et le tirage de la phase se relisent **sous verrou** (`FOR UPDATE`,
 table seule) : deux derniers scores validés ensemble ne se verraient pas dans

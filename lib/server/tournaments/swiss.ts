@@ -52,7 +52,7 @@ interface StandingDbRow extends RowDataPacket {
 /**
  * Porteur des compteurs et reglages d'une ronde suisse : le tournoi lui-meme
  * pour un tournoi `SWISS`, la phase pour une ronde suisse jouee dans un tournoi
- * multi-phases. Meme motif que `SurvivalScope` dans `survival.ts`.
+ * multi-phases.
  */
 type SwissScope = {
   table: "bg_tournaments" | "bg_tournament_phases";
@@ -320,7 +320,7 @@ export async function initializeSwissTournament(
   if (tournament?.format !== "SWISS") return;
 
   // Seed par le classement du site, par le **même chargeur** que le leaderboard
-  // de la landing, l'annuaire et le mode Survie
+  // de la landing, l'annuaire et le Tournoi annuel
   // (`loadEntrantsBySiteRanking`) : la ronde 1 oppose la moitié haute à la
   // moitié basse, encore faut-il que « haute » veuille dire quelque chose.
   let seedRows: Array<{ team_id: number }>;
@@ -407,7 +407,7 @@ async function writeRound(
   if (plan.byeTeamId !== null) {
     const matchId = await createMatch(conn, tournamentId, "UPPER", round, matchNumber, phaseId);
     // `team1_score` est un score de **match** (cartes gagnées), pas un total de
-    // points : on écrit 1-0 comme en Survie. Les points du bye viennent du rejeu
+    // points : on écrit 1-0. Les points du bye viennent du rejeu
     // (`points.bye`), jamais de cette colonne — y stocker le barème afficherait
     // un « 10 – 0 » sur un tournoi réglé à 10 points la victoire.
     await conn.execute(

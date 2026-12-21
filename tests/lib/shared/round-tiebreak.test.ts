@@ -150,10 +150,6 @@ describe("isPlayoffRound", () => {
     expect(isPlayoffRound({ format: "SWISS", phases: null }, UPPER_1)).toBe(false);
   });
 
-  it("isPlayoffRound_survival_returnsFalse", () => {
-    expect(isPlayoffRound({ format: "SURVIVAL", phases: null }, UPPER_1)).toBe(false);
-  });
-
   it("isPlayoffRound_bgSurviePlayoffRound_returnsTrue", () => {
     expect(isPlayoffRound({ format: "BG_SURVIE", phases: null }, { ...UPPER_1, roundNumber: PLAYOFF_ROUND_OFFSET })).toBe(true);
   });
@@ -360,21 +356,21 @@ describe("tiebreakRowIndex — tous formats", () => {
 
 describe("roundAllowsTiebreak — tous formats", () => {
   it("roundAllowsTiebreak_bgSurviePlayoffBo5DrawsNoPlayoffFormat_returnsTrue", () => {
-    const survie = tournament({ format: "BG_SURVIE", matchFormat: BO5_DRAWS });
-    expect(roundAllowsTiebreak(survie, PLAYOFF_1)).toBe(true);
+    const annual = tournament({ format: "BG_SURVIE", matchFormat: BO5_DRAWS });
+    expect(roundAllowsTiebreak(annual, PLAYOFF_1)).toBe(true);
   });
 
   it("roundAllowsTiebreak_bgSurvieQualificationBo5Draws_returnsFalse", () => {
-    const survie = tournament({ format: "BG_SURVIE", matchFormat: BO5_DRAWS });
-    expect(roundAllowsTiebreak(survie, UPPER_1)).toBe(false);
+    const annual = tournament({ format: "BG_SURVIE", matchFormat: BO5_DRAWS });
+    expect(roundAllowsTiebreak(annual, UPPER_1)).toBe(false);
   });
 
   it("roundAllowsTiebreak_singleBo7_returnsTrue", () => {
     expect(roundAllowsTiebreak(tournament({ matchFormat: BO7 }), UPPER_1)).toBe(true);
   });
 
-  it("roundAllowsTiebreak_survivalBo5_returnsFalse", () => {
-    expect(roundAllowsTiebreak(tournament({ format: "SURVIVAL", matchFormat: BO5 }), UPPER_1)).toBe(false);
+  it("roundAllowsTiebreak_swissBo5_returnsFalse", () => {
+    expect(roundAllowsTiebreak(tournament({ format: "SWISS", matchFormat: BO5 }), UPPER_1)).toBe(false);
   });
 });
 

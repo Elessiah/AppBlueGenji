@@ -12,7 +12,7 @@ const OTHER_TEAM = 88;
 
 function context(overrides: Partial<ForfeitContext> = {}): ForfeitContext {
   return {
-    format: "SURVIVAL",
+    format: "SWISS",
     state: "RUNNING",
     isAdmin: false,
     myTeamId: MY_TEAM,
@@ -70,14 +70,14 @@ describe("forfait — restrictions de contexte", () => {
     }
   });
 
-  it("n'existe que dans les formats à classement (Survie, Ronde suisse)", () => {
+  it("n'existe que dans les formats à classement (Ronde suisse, Tournoi annuel)", () => {
     // En élimination, une équipe qui renonce perd son match : il n'y a rien à
     // abandonner en dehors du terrain.
     for (const format of ["SINGLE", "DOUBLE"] as const) {
       expect(canForfeitTeam(context({ format }), MY_TEAM)).toBe(false);
       expect(canForfeitTeam(context({ format, isAdmin: true }), MY_TEAM)).toBe(false);
     }
-    for (const format of ["SURVIVAL", "SWISS", "BG_SURVIE"] as const) {
+    for (const format of ["SWISS", "BG_SURVIE"] as const) {
       expect(canForfeitTeam(context({ format }), MY_TEAM)).toBe(true);
       expect(canForfeitTeam(context({ format, isAdmin: true }), OTHER_TEAM)).toBe(true);
     }
@@ -88,7 +88,7 @@ describe("forfait — restrictions de contexte", () => {
  * Les vues sont des composants clients, sans DOM en test : le câblage se
  * vérifie donc au niveau source, comme ailleurs dans le projet. L'invariant
  * tenu ici est le seul qu'aucun test de comportement ne peut porter — la règle
- * d'éligibilité autorisait déjà l'abandon en BlueGenji Survie, et la route
+ * d'éligibilité autorisait déjà l'abandon en Tournoi annuel, et la route
  * l'acceptait, mais la vue du mode n'offrait aucun bouton pour le déclarer.
  */
 describe("abandon — câblage des vues à classement", () => {
@@ -97,15 +97,15 @@ describe("abandon — câblage des vues à classement", () => {
   const page = read("app/(secured)/tournois/[id]/_components/TournamentSheet.tsx");
   const enduranceView = read("app/(secured)/tournois/[id]/_components/EnduranceView.tsx");
 
-  it("passe la règle d'éligibilité et l'action aux quatre vues", () => {
+  it("passe la règle d'éligibilité et l'action aux trois vues", () => {
     const wired = page.match(/canForfeit=\{canForfeit\}/g) ?? [];
     const handlers = page.match(/onForfeit=\{forfeitTeam\}/g) ?? [];
-    // Survie, Ronde suisse, BlueGenji Survie, poules.
-    expect(wired).toHaveLength(4);
-    expect(handlers).toHaveLength(4);
+    // Ronde suisse, Tournoi annuel, poules.
+    expect(wired).toHaveLength(3);
+    expect(handlers).toHaveLength(3);
   });
 
-  it("n'offre l'abandon en BlueGenji Survie que sur une équipe encore en lice", () => {
+  it("n'offre l'abandon en Tournoi annuel que sur une équipe encore en lice", () => {
     // Trois conditions, toutes portées par la même règle de ligne : tournoi non
     // clos, équipe active, et la décision d'éligibilité déléguée à la page.
     const rule = enduranceView.slice(

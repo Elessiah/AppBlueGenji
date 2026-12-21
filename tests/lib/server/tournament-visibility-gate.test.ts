@@ -38,7 +38,6 @@ function snapshotVisibleIn(offsetMs: number): TournamentSnapshot {
     },
     matches: [],
     registrations: [],
-    survival: null,
     swiss: null,
     endurance: null,
     phases: null,

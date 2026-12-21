@@ -118,7 +118,7 @@ export type TickerMatchScoreInput = TickerMatchOutcomeInput & {
  * un) ; un forfait se chiffre au score plein du format du tournoi (FT3 → 3-0,
  * `forfeitMapCount`) quand les colonnes sont vides ou à 0-0 (forfaits
  * antérieurs à la règle) ; un score de forfait déjà écrit, qui suit le format
- * de sa phase (play-offs d'une BG Survie), est gardé tel quel — le bandeau
+ * de sa phase (play-offs d'un Tournoi annuel), est gardé tel quel — le bandeau
  * affiche donc 2-0 là où la fiche, qui recalcule toujours le score plein du
  * format du tournoi (`forfeitAwareMapScore`), dit 3-0. Sinon, les colonnes.
  */

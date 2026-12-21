@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — frontière entre les deux phases du mode, et format de
+ * Tournoi annuel — frontière entre les deux phases du mode, et format de
  * match applicable à chaque manche (`docs/features/BG_SURVIE_MODE.md`).
  *
  * Module pur : aucune dépendance base de données.

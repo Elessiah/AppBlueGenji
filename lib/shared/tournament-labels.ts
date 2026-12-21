@@ -16,9 +16,8 @@ export const FORMAT_LABELS: Record<TournamentFormat, string> = {
   SINGLE: "Simple élimination",
   DOUBLE: "Double élimination",
   SWISS: "Ronde suisse",
-  SURVIVAL: "Survie par coupes",
   MULTI: "Multi-phases",
-  BG_SURVIE: "BlueGenji Survie",
+  BG_SURVIE: "Tournoi annuel",
 };
 
 /** Formats d'une **phase** : `GROUPS` n'existe que là, aucun tournoi ne le porte seul. */
@@ -26,7 +25,6 @@ export const PHASE_FORMAT_LABELS: Record<PhaseFormat, string> = {
   SINGLE: FORMAT_LABELS.SINGLE,
   DOUBLE: FORMAT_LABELS.DOUBLE,
   SWISS: FORMAT_LABELS.SWISS,
-  SURVIVAL: FORMAT_LABELS.SURVIVAL,
   GROUPS: "Poules",
 };
 

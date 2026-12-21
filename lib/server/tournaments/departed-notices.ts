@@ -3,7 +3,7 @@
  * quand le tournoi change sous elles : correction de score (`./target-slot.ts`
  * `pushTeamToTarget`, `./bracket-cascade.ts`), retour en arrière
  * (`./rollback.ts`), ronde réappariée ou arbre final réécrit (Ronde suisse,
- * Survie, BlueGenji Survie), plateau périmé refait. L'horaire qu'elles avaient
+ * Tournoi annuel), plateau périmé refait. L'horaire qu'elles avaient
  * reçu ne les concerne plus.
  *
  * L'horaire tenu se lit dans la transaction du changement, **avant** que les

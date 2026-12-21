@@ -673,7 +673,7 @@ export function AdminScoreDialog({
                 {/* Le forfait n'est pas une rencontre blanche : il se compte
                     au score plein du format (FT3 → 3-0), et c'est ce chiffre
                     qu'il faut annoncer avant le clic — il entre au bilan de
-                    maps comme au capital d'endurance d'une BlueGenji Survie.
+                    maps comme au capital d'endurance d'un Tournoi annuel.
                     Le geste ne porte que sur **cette** manche : retirer une
                     équipe de tout le reste du tournoi se fait depuis son
                     classement, pas d'ici. */}

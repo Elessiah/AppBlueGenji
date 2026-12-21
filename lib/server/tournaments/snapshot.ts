@@ -566,36 +566,11 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
         ? await (await import("./phases")).loadPhasesForDetail(connection, tournamentId)
         : null;
 
-    // La vue Survie sert aussi à l'intérieur d'un tournoi multi-phases : sans
-    // ces métadonnées, une phase en survie retomberait sur l'affichage générique
-    // en arbre, privant les équipes du classement et du report de score.
-    const survivalPhaseId =
-      phasesDetail?.phases.find(
-        (phase) => phase.id === phasesDetail.currentPhaseId && phase.format === "SURVIVAL",
-      )?.id ?? null;
-
     // Borne de la fenêtre d'annulation des abandons, tirée des matchs déjà
     // chargés : chaque instantané épargne une relecture de `bg_matches`.
     const { lastInputRoundOf } = await import("./forfeit-window");
 
-    const loadSurvival = async () => {
-      if (card.format === "SURVIVAL") {
-        return (await import("./survival")).loadSurvivalMeta(connection, tournamentId, 0, lastInputRoundOf(matches, 0));
-      }
-      if (survivalPhaseId !== null) {
-        return (await import("./survival")).loadSurvivalMeta(
-          connection,
-          tournamentId,
-          survivalPhaseId,
-          lastInputRoundOf(matches, survivalPhaseId),
-        );
-      }
-      return null;
-    };
-    const survival = await loadSurvival();
-
-    // Même raison que pour la survie ci-dessus : la vue Suisse sert aussi à
-    // l'intérieur d'une phase, sinon une ronde suisse en `MULTI` n'afficherait
+    // La vue Suisse sert aussi à l'intérieur d'une phase, sinon une ronde suisse en `MULTI` n'afficherait
     // ni classement ni départages.
     const swissPhaseId =
       phasesDetail?.phases.find(
@@ -660,7 +635,6 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
           frozenSeedsOf({
             format: card.format,
             swiss,
-            survival,
             endurance,
             phases: phasesDetail?.phases ?? null,
             phaseStandings: phasesDetail?.phaseStandings ?? null,
@@ -754,7 +728,6 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
               format: card.format,
               matches: mappedMatches,
               swiss,
-              survivalStandings: survival?.standings ?? null,
               enduranceStandings: endurance?.standings ?? null,
               enduranceProgress:
                 card.format === "BG_SURVIE" && endurance
@@ -778,7 +751,6 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
       // membres ne dure pas au-delà du tournoi.
       matches: card.state === "FINISHED" ? withoutRefereeKeys(mappedMatches) : mappedMatches,
       registrations: orderedRegistrations,
-      survival,
       swiss,
       endurance,
       phases,

@@ -45,10 +45,9 @@ describe("libellés de format, de jeu et d'état — espace `labels`", () => {
       SINGLE: "Single elimination",
       DOUBLE: "Double elimination",
       SWISS: "Swiss",
-      SURVIVAL: "Survival (cuts)",
       GROUPS: "Group stage",
       MULTI: "Multi-stage",
-      BG_SURVIE: "BlueGenji's Survival",
+      BG_SURVIE: "Annual Tournament",
     });
     expect(en.state).toEqual({
       UPCOMING: "Upcoming",

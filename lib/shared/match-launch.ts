@@ -187,7 +187,7 @@ export function isAutoLaunchDue(lobbyOpenedAt: string | null, now: number): bool
 /**
  * Empreinte de l'appariement auquel l'état de lancement se rapporte
  * (`bg_matches.launch_pairing`). Le moteur réécrit parfois les équipes d'un
- * match **sur place** — arbre de play-offs d'une BG Survie réparé, créneau
+ * match **sur place** — arbre de play-offs d'un Tournoi annuel réparé, créneau
  * d'élimination vidé puis regarni par une correction : les « Prêt », l'ouverture
  * du lancement et le lancement lui-même appartenaient à l'appariement d'avant,
  * et ne doivent pas passer au suivant. Même forme que le `CONCAT(team1_id, ':',

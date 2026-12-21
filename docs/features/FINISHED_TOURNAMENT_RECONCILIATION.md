@@ -7,13 +7,12 @@ fausse se répare. `finishTournament` est d'ailleurs écrit pour ce cas, sa clau
 seconde date de clôture, pas de seconde annonce Discord de la championne).
 
 - Endurance : `reconcileEndurance` (`lib/server/tournaments/bg-survie/reconcile.ts`)
-- Survie : `reconcileSurvival` (`lib/server/tournaments/survival.ts`)
 - Ronde suisse : `reconcileSwiss` (`lib/server/tournaments/swiss.ts`)
 - Multi-phases : `reconcilePhases` (`lib/server/tournaments/phases.ts`)
 
 ## Le symptôme
 
-Les trois modes à classement sortaient **en tête** de leur réconciliation sur un
+Les modes à classement sortaient **en tête** de leur réconciliation sur un
 tournoi `FINISHED` :
 
 ```ts
@@ -66,7 +65,7 @@ sans effet.
 
 ## Ce qui reste refusé
 
-- **Les abandons** (`forfeitSurvivalTeam`, `forfeitSwissTeam`) exigent
+- **Les abandons** (`forfeitSwissTeam`, `forfeitEnduranceTeam`) exigent
   `RUNNING` : ils ne réparent rien, ils changent le déroulé.
 - **Les pénalités d'endurance** de même — voir `ENDURANCE_PENALTIES.md`.
   Corriger le score d'une archive répare une erreur d'arbitrage ; la sanctionner
@@ -94,8 +93,8 @@ la phase courante serait encore `RUNNING` est une incohérence — on ne la rép
 pas ici, on ne la relit pas.
 
 La suite est celle des autres modes, à un détail près : c'est le **moteur de la
-phase** qui rend le classement (survie, ronde suisse ou bracket, exactement les
-trois branches du chemin ordinaire), on le réécrit avec `savePhaseResults`, puis
+phase** qui rend le classement (ronde suisse ou bracket, exactement les
+deux branches du chemin ordinaire), on le réécrit avec `savePhaseResults`, puis
 on rejoue `finalizeMultiTournament` — et on s'arrête là. Ce qui est **sauté**
 sur un tournoi clos :
 
@@ -115,4 +114,4 @@ c'est précisément celle que l'on rejoue.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Corriger le score d'un tournoi terminé** (`reconcileEndurance` / `reconcileSurvival` / `reconcileSwiss`) : les trois modes à classement sortaient **en tête** de leur réconciliation sur un tournoi `FINISHED`, si bien que corriger le vainqueur de la finale changeait `winner_team_id` en base sans recalculer ni le podium ni `final_rank` — le tournoi gardait l'ancienne championne à son palmarès, que la page (qui rejoue toujours) contredisait. Or `adminResolveMatch` n'a **aucune garde d'état**, par choix (une archive fausse se répare), et `finishTournament` est écrit pour ce cas (`state <> 'FINISHED'` : ni seconde date de clôture, ni seconde annonce Discord). La règle tient en une phrase : **le classement se rejoue, le tournoi ne se rouvre pas** — rejeu et finalisation sont rejoués, la pose d'une manche, d'une ronde, d'un tour d'arbre ou la bascule en play-offs ne l'est pas (sans quoi une correction pouvait reposer une manche à un tournoi clos, que plus rien n'aurait fait avancer, `syncTournamentState` ne visitant que les `RUNNING`). La branche play-offs de l'endurance passe par le chemin ordinaire : `repairPlayoffBracket` ne réécrit jamais un tour portant une saisie, et dans un tournoi clos ils en portent tous. En pratique `match-lock` ne laisse corriger que la **finale** (et la petite finale) : tout ce qui est en amont est verrouillé par ce qui suit. Abandons et pénalités restent, eux, refusés hors `RUNNING`. Le mode `MULTI` garde le défaut (voir `ERREUR.txt`). Voir `docs/features/FINISHED_TOURNAMENT_RECONCILIATION.md`.
+- **Corriger le score d'un tournoi terminé** (`reconcileEndurance` / `reconcileSwiss`) : les modes à classement sortaient **en tête** de leur réconciliation sur un tournoi `FINISHED`, si bien que corriger le vainqueur de la finale changeait `winner_team_id` en base sans recalculer ni le podium ni `final_rank` — le tournoi gardait l'ancienne championne à son palmarès, que la page (qui rejoue toujours) contredisait. Or `adminResolveMatch` n'a **aucune garde d'état**, par choix (une archive fausse se répare), et `finishTournament` est écrit pour ce cas (`state <> 'FINISHED'` : ni seconde date de clôture, ni seconde annonce Discord). La règle tient en une phrase : **le classement se rejoue, le tournoi ne se rouvre pas** — rejeu et finalisation sont rejoués, la pose d'une manche, d'une ronde, d'un tour d'arbre ou la bascule en play-offs ne l'est pas (sans quoi une correction pouvait reposer une manche à un tournoi clos, que plus rien n'aurait fait avancer, `syncTournamentState` ne visitant que les `RUNNING`). La branche play-offs de l'endurance passe par le chemin ordinaire : `repairPlayoffBracket` ne réécrit jamais un tour portant une saisie, et dans un tournoi clos ils en portent tous. En pratique `match-lock` ne laisse corriger que la **finale** (et la petite finale) : tout ce qui est en amont est verrouillé par ce qui suit. Abandons et pénalités restent, eux, refusés hors `RUNNING`. Le mode `MULTI` garde le défaut (voir `ERREUR.txt`). Voir `docs/features/FINISHED_TOURNAMENT_RECONCILIATION.md`.

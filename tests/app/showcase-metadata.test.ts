@@ -99,7 +99,7 @@ describe("règles", () => {
     const metadata = await generateMetadata();
     const description = String(metadata.description);
 
-    expect(description).toContain("BlueGenji Survie");
+    expect(description).toContain("Tournoi annuel");
     expect(description).toContain("multi-phases");
     expect(description).toContain("ronde suisse");
     expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX);

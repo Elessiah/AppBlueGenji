@@ -183,7 +183,7 @@ describe("seedingSource", () => {
     },
   );
 
-  it.each<[TournamentFormat]>([["SWISS"], ["SURVIVAL"], ["BG_SURVIE"], ["MULTI"]])(
+  it.each<[TournamentFormat]>([["SWISS"], ["BG_SURVIE"], ["MULTI"]])(
     "%s seede depuis le classement du site",
     (format) => {
       expect(seedingSource(format, false)).toBe("RANKING");
@@ -191,7 +191,7 @@ describe("seedingSource", () => {
   );
 
   it("un ordre fixé à la main l'emporte sur le format, quel qu'il soit", () => {
-    const formats: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"];
+    const formats: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"];
     for (const format of formats) {
       expect(seedingSource(format, true)).toBe("MANUAL");
     }
@@ -259,7 +259,6 @@ describe("frozenSeedsOf", () => {
     pairs.map(([teamId, seed]) => ({ teamId, seed }));
   const empty = {
     swiss: null,
-    survival: null,
     endurance: null,
     phases: null,
     phaseStandings: null,
@@ -271,8 +270,8 @@ describe("frozenSeedsOf", () => {
       [4, 1],
       [9, 2],
     ]);
-    expect(frozenSeedsOf({ ...empty, format: "SURVIVAL", survival: standings }).get(9)).toBe(2);
     expect(frozenSeedsOf({ ...empty, format: "BG_SURVIE", endurance: standings }).get(4)).toBe(1);
+    expect(frozenSeedsOf({ ...empty, format: "BG_SURVIE", endurance: standings }).get(9)).toBe(2);
   });
 
   it("lit en multi-phases la première phase peuplée, pas celles seedées par le rang", () => {
@@ -335,7 +334,7 @@ describe("orderByFrozenSeeds", () => {
 
 describe("tirage au sort de l'ordre de départ (RANDOM_SEEDING.md)", () => {
   it("seedingSource rend RANDOM avant tout, ordre manuel compris", () => {
-    const formats: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"];
+    const formats: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"];
     for (const format of formats) {
       expect(seedingSource(format, true, true)).toBe("RANDOM");
       expect(seedingSource(format, false, true)).toBe("RANDOM");

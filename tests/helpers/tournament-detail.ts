@@ -18,7 +18,6 @@ export function tournamentSnapshot(
     card: tournamentCard(),
     matches: [],
     registrations: [],
-    survival: null,
     swiss: null,
     endurance: null,
     phases: null,

@@ -38,7 +38,7 @@ function useNextMatchClock(matches: BracketMatch[], round: number | null): numbe
 }
 
 /**
- * En-tête du plateau « BlueGenji Survie » et bandeau de la manche en cours
+ * En-tête du plateau « Tournoi annuel » et bandeau de la manche en cours
  * (`docs/features/ENDURANCE_RANKING_VIEWS.md`) : ce qui bouge, d'un coup d'œil
  * — la manche, son avancement, qui doit encore jouer, et la prochaine
  * rencontre programmée.

@@ -7,9 +7,8 @@
  * déduisent pas des matchs, et l'entretien qui suit.
  *
  * **Le moteur n'a presque rien à apprendre.** On ne défait ni classement, ni
- * élimination, ni qualification : les trois modes à classement *rejouent* tout
- * depuis l'historique des matchs (`replaySwiss`, `replaySurvival`,
- * `replayEndurance`), et un stade effacé disparaît donc du rejeu comme s'il
+ * élimination, ni qualification : les deux modes à classement *rejouent* tout
+ * depuis l'historique des matchs (`replaySwiss`, `replayEndurance`), et un stade effacé disparaît donc du rejeu comme s'il
  * n'avait jamais été joué. Il suffit d'effacer les saisies puis d'appeler la
  * réconciliation ordinaire, celle-là même qu'une correction de score déclenche.
  * Aucun mode n'a de branche « retour en arrière ».
@@ -527,19 +526,17 @@ type RollbackPhase = { id: number; position: number; format: PhaseFormat };
  */
 const TOURNAMENT_ROUND_CURSOR: Partial<Record<TournamentFormat, string>> = {
   SWISS: "swiss_current_round",
-  SURVIVAL: "survival_current_round",
   BG_SURVIE: "endurance_current_round",
 };
 
 /**
  * La même chose pour une **phase**, qui tient son curseur sur sa propre ligne.
  *
- * La BlueGenji Survie n'est pas un format de phase (`PhaseFormat`), elle n'a donc
+ * Le Tournoi annuel n'est pas un format de phase (`PhaseFormat`), il n'a donc
  * rien à faire ici.
  */
 const PHASE_ROUND_CURSOR: Partial<Record<PhaseFormat, string>> = {
   SWISS: "swiss_current_round",
-  SURVIVAL: "survival_current_round",
 };
 
 /**
@@ -550,7 +547,7 @@ const PHASE_ROUND_CURSOR: Partial<Record<PhaseFormat, string>> = {
  * après une correction de score.
  *
  * Rien à faire sur un plateau (aucune colonne ne lui correspond) ni sur un tour
- * de l'arbre final d'une BlueGenji Survie : le curseur ne compte que les manches
+ * de l'arbre final d'un Tournoi annuel : le curseur ne compte que les manches
  * **qualificatives**, et le ramener à 1002 ferait repartir la qualification mille
  * manches plus loin.
  */
@@ -585,7 +582,7 @@ async function rewindRoundCursor(
 }
 
 /**
- * Referme la phase éliminatoire d'une BlueGenji Survie qui n'a plus d'arbre.
+ * Referme la phase éliminatoire d'un Tournoi annuel qui n'a plus d'arbre.
  *
  * Le drapeau est le seul état que `reconcileEndurance` consulte pour savoir s'il
  * doit relire un arbre ou apparier une manche. Défaire le **premier** tour de
@@ -626,10 +623,10 @@ async function rewindEndurancePlayoffs(
  * Une phase ultérieure retourne à `PENDING` avec ses compteurs, et surtout **son
  * plateau d'engagées est effacé** : `insertPhaseTeams` étant un upsert, une
  * ancienne liste de qualifiées survivrait à la nouvelle et la phase repartirait
- * avec des équipes que plus rien ne qualifie. Les classements que ses moteurs
- * tiennent (`bg_swiss_standings`, `bg_survival_standings`) partent pour la même
- * raison : leurs initialisations sont des upserts, elles ne suppriment pas une
- * ligne devenue orpheline.
+ * avec des équipes que plus rien ne qualifie. Le classement que tient la
+ * ronde suisse (`bg_swiss_standings`) part pour la même raison : son
+ * initialisation est un upsert, elle ne supprime pas une ligne devenue
+ * orpheline.
  *
  * La phase visée, elle, redevient celle qu'on joue, et perd ses rangs et ses
  * qualifications — ils seront réécrits quand elle s'achèvera de nouveau, et les
@@ -658,18 +655,12 @@ export async function reopenPhases(
       [tournamentId, ...ids],
     );
     await connection.execute(
-      `DELETE FROM bg_survival_standings WHERE tournament_id = ? AND phase_id IN (${placeholders})`,
-      [tournamentId, ...ids],
-    );
-    await connection.execute(
       `UPDATE bg_tournament_phases
        SET state = 'PENDING',
            started_at = NULL,
            finished_at = NULL,
            bracket_size = NULL,
-           swiss_current_round = 0,
-           survival_current_round = 0,
-           survival_barrage_rounds = 0
+           swiss_current_round = 0
        WHERE id IN (${placeholders})`,
       ids,
     );
@@ -760,8 +751,6 @@ async function reconcileAfterRollback(
   // qui les résout dans le bon périmètre.
   await tryAutoResolveByes(connection, tournamentId);
 
-  const { reconcileSurvival } = await import("./survival");
-  await reconcileSurvival(tournamentId, connection);
   const { reconcileSwiss } = await import("./swiss");
   await reconcileSwiss(tournamentId, connection);
   const { reconcileEndurance } = await import("./bg-survie/reconcile");

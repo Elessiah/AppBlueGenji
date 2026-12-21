@@ -180,7 +180,7 @@ export function hasPerMapTargets(
 /**
  * Tableau (`bracket`) qu'un format peut jouer : `UPPER` partout, `LOWER` et
  * `GRAND` en double élimination seulement, la petite finale (`THIRD_PLACE`) en
- * élimination simple qui la joue (`hasThirdPlaceMatch`) et dans l'arbre final de BlueGenji Survie. Garde-fou de la
+ * élimination simple qui la joue (`hasThirdPlaceMatch`) et dans l'arbre final du Tournoi annuel. Garde-fou de la
  * pose des points d'un tour : une clé que le format ne jouera jamais n'est
  * pas écrite (ligne orpheline portée par chaque instantané).
  */

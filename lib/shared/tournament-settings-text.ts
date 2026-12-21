@@ -30,7 +30,7 @@ function yesNo(text: SettingsText, value: boolean): string {
   return value ? text.t("settings.yes") : text.t("settings.no");
 }
 
-/** Barème d'endurance (BG Survie) : capital, barème, plateau, plafond, sortie anticipée. */
+/** Barème d'endurance (Tournoi annuel) : capital, barème, plateau, plafond, sortie anticipée. */
 function enduranceSettings(
   text: SettingsText,
   endurance: NonNullable<TournamentSettingsInput["endurance"]>,
@@ -62,29 +62,10 @@ function matchFormatSetting(text: SettingsText, format: MatchFormat | null): str
   return matchAllowsDraw(format) ? text.t("settings.drawAllowed", { label }) : label;
 }
 
-function survivalCadence(text: SettingsText, beforeFirstCut: number | null, perCut: number | null): TournamentSetting[] {
-  const settings: TournamentSetting[] = [];
-  if (beforeFirstCut !== null) settings.push({ label: text.t("settings.mode.roundsBeforeFirstCut"), value: String(beforeFirstCut) });
-  if (perCut !== null) settings.push({ label: text.t("settings.mode.roundsPerCut"), value: String(perCut) });
-  return settings;
-}
-
 function phaseDetails(text: SettingsText, phase: TournamentPhase): string[] {
   const details: string[] = [];
   if (phase.format === "SWISS" && phase.swissTotalRounds) {
     details.push(text.t("settings.mode.phaseSwissRounds", { count: phase.swissTotalRounds }));
-  }
-  if (phase.format === "SURVIVAL") {
-    if (phase.survivalRoundsBeforeFirstCut !== null) {
-      details.push(text.t("settings.mode.phaseFirstCut", { count: phase.survivalRoundsBeforeFirstCut }));
-    }
-    if (phase.survivalRoundsPerCut !== null) {
-      details.push(
-        phase.survivalRoundsPerCut === 1
-          ? text.t("settings.mode.phaseEveryRound")
-          : text.t("settings.mode.phaseEveryN", { count: String(phase.survivalRoundsPerCut) }),
-      );
-    }
   }
   if (phase.format === "GROUPS") details.push(text.t("settings.mode.phaseGroups", { count: phase.groupCount ?? 0 }));
   if (phase.format === "SINGLE" && phase.hasThirdPlaceMatch) details.push(text.t("settings.mode.phaseThirdPlace"));
@@ -112,8 +93,6 @@ function modeSettings(text: SettingsText, labels: LabelMessages, input: Tourname
       return [{ label: text.t("settings.mode.thirdPlace"), value: yesNo(text, card.hasThirdPlaceMatch) }];
     case "DOUBLE":
       return [];
-    case "SURVIVAL":
-      return survivalCadence(text, card.survivalRoundsBeforeFirstCut, card.survivalRoundsPerCut);
     case "SWISS": {
       if (!input.swiss) return [];
       const { totalRounds, pointsForWin, pointsForDraw, pointsForLoss, pointsForBye } = input.swiss;

@@ -220,7 +220,7 @@ l'insertion qui gagne réserve l'envoi (`claimRefereeAlert`) — même motif que
 connexion de la transaction**, pas sur le pool. Réservation et évènement sont
 donc validés ou annulés ensemble, et un rollback ne consomme pas l'alerte. La
 table suit la manche (`ON DELETE CASCADE`) : un plateau régénéré — réappariement
-d'une ronde suisse, correction de score en survie — efface ses matchs, donc ses
+d'une ronde suisse, correction de score en Tournoi annuel — efface ses matchs, donc ses
 réservations.
 
 ### Le conflit est réservé lui aussi

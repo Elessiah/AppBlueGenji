@@ -142,8 +142,8 @@ export async function withdrawSoloRegistrationsOn(
  *   (`hasOpenDeletedEntryMatch`). Un match d'arbre qui attend encore son
  *   adversaire ne compte pas : l'entrée serait relevée à chaque passage sans
  *   que rien ne se forfaite, et occuperait le lot pour rien ;
- * - ou, dans un format à classement de la phase en cours (survie, ronde
- *   suisse, BG Survie avant ses phases finales), une place encore `ACTIVE` au
+ * - ou, dans un format à classement de la phase en cours (ronde
+ *   suisse, Tournoi annuel avant ses phases finales), une place encore `ACTIVE` au
  *   classement : l'abandon s'y pose d'un geste, entre deux rondes comme
  *   pendant une ronde, sans attendre que la ronde suivante l'apparie.
  *
@@ -166,11 +166,6 @@ function forfeitableEntrySql(): string {
             SELECT 1 FROM bg_swiss_standings ss
              WHERE ss.tournament_id = r.tournament_id AND ss.team_id = s.id
                AND ss.phase_id = ${phase} AND ss.status = 'ACTIVE'
-          )
-          OR EXISTS (
-            SELECT 1 FROM bg_survival_standings sv
-             WHERE sv.tournament_id = r.tournament_id AND sv.team_id = s.id
-               AND sv.phase_id = ${phase} AND sv.status = 'ACTIVE'
           )
           OR (
             t.format = 'BG_SURVIE' AND t.endurance_playoffs_started = 0
@@ -201,7 +196,7 @@ export async function listForfeitableSoloEntries(
 }
 
 /** Formats où un engagé abandonne d'un geste (tout le reste du tournoi). */
-const ABANDON_FORMATS: ReadonlySet<string> = new Set(["SURVIVAL", "SWISS", "BG_SURVIE", "GROUPS"]);
+const ABANDON_FORMATS: ReadonlySet<string> = new Set(["SWISS", "BG_SURVIE", "GROUPS"]);
 
 /** Le format qui décide d'un abandon : celui de la phase en cours d'un multi-phases. */
 async function engineFormat(tournamentId: number): Promise<string | null> {

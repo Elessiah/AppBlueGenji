@@ -13,11 +13,9 @@ export function createDefaultPhase(position: number, format: PhaseFormat): Phase
     format,
     name: null,
     qualifierMode: "PERCENT",
-    qualifierValue: format === "SURVIVAL" ? 100 : 50,
+    qualifierValue: 50,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: 3,
-    survivalRoundsPerCut: 3,
     groupCount: format === "GROUPS" ? DEFAULT_GROUP_COUNT : null,
     groupQualifiers: format === "GROUPS" ? DEFAULT_GROUP_QUALIFIERS : null,
     matchFormat: null,
@@ -97,8 +95,6 @@ export function phaseFormatLabel(format: PhaseFormat): string {
       return "Double élimination";
     case "SWISS":
       return "Ronde suisse";
-    case "SURVIVAL":
-      return "Survie par coupes";
     case "GROUPS":
       return "Poules";
     default: {
@@ -157,8 +153,6 @@ const PHASE_FIELD_ID_PREFIX: Record<PhaseIssueField, string> = {
   format: "phase-format",
   qualifierValue: "phase-qualifier",
   swissTotalRounds: "phase-swiss",
-  survivalRoundsBeforeFirstCut: "phase-survival-before",
-  survivalRoundsPerCut: "phase-survival-per",
   groupCount: "phase-group-count",
   groupQualifiers: "phase-group-qualifiers",
   matchFormat: "phase-match-format",

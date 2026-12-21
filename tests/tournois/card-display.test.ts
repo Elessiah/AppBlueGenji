@@ -14,7 +14,6 @@ describe("runningCardAction", () => {
     ["SINGLE", "Voir le bracket"],
     ["DOUBLE", "Voir le bracket"],
     ["SWISS", "Voir le classement"],
-    ["SURVIVAL", "Voir le classement"],
     ["BG_SURVIE", "Voir le classement"],
     ["MULTI", "Voir le tournoi"],
   ])("%s → %s", (format, label) => {
@@ -22,7 +21,7 @@ describe("runningCardAction", () => {
   });
 
   it("ne promet un arbre qu'aux formats qui en ont un", () => {
-    for (const format of ["SWISS", "SURVIVAL", "BG_SURVIE", "MULTI"] as const) {
+    for (const format of ["SWISS", "BG_SURVIE", "MULTI"] as const) {
       expect(runningCardAction(format)).not.toMatch(/bracket/i);
     }
   });

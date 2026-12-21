@@ -19,7 +19,7 @@ function stripComments(code: string): string {
 /**
  * Avant-course d'un tournoi — le câblage de la page.
  *
- * Les formats à classement (Survie, Ronde suisse, BG Survie) chargent leurs
+ * Les formats à classement (Ronde suisse, Tournoi annuel) chargent leurs
  * métadonnées dès la création, vides. Une page qui ne réservait la branche
  * « avant le lancement » qu'à l'état `REGISTRATION` faisait donc tomber un
  * tournoi aux inscriptions closes (`UPCOMING`) dans la vue de son format :
@@ -36,7 +36,7 @@ describe("page d'un tournoi — avant le coup d'envoi", () => {
 
   it("teste l'avant-course avant les vues des formats à classement", () => {
     const branch = page.indexOf("if (isPreLaunchState(detail.card.state)) {");
-    for (const view of ["<SurvivalView", "<EnduranceView", "<SwissView"]) {
+    for (const view of ["<EnduranceView", "<SwissView"]) {
       expect(page.indexOf(view)).toBeGreaterThan(branch);
     }
   });
@@ -45,7 +45,7 @@ describe("page d'un tournoi — avant le coup d'envoi", () => {
     expect(page.match(/\{previewBlock\}/g)).toHaveLength(1);
   });
 
-  it("ne dit plus que la BG Survie part de l'ordre des inscriptions quand le site seede", () => {
+  it("ne dit plus que le Tournoi annuel part de l'ordre des inscriptions quand le site seede", () => {
     expect(page).not.toContain("Le classement de départ est celui du seeding ci-dessous");
   });
 });

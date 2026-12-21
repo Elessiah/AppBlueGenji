@@ -50,8 +50,6 @@
       "registrationCloseAt": "Registration closes",
       "startAt": "Tournament start",
       "hasThirdPlaceMatch": "Third-place match",
-      "survivalRoundsBeforeFirstCut": "Rounds before the first cut",
-      "survivalRoundsPerCut": "Rounds between cuts",
       "swissTotalRounds": "Number of rounds",
       "swissPointsWin": "Points per win",
       "swissPointsDraw": "Points per draw",
@@ -106,8 +104,7 @@
       "SINGLE": "Single elimination",
       "DOUBLE": "Double elimination",
       "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)",
-      "BG_SURVIE": "BlueGenji's Survival (endurance)",
+      "BG_SURVIE": "Annual Tournament",
       "MULTI": "Multi-stage"
     },
     "participantType": "Participant type",
@@ -238,6 +235,7 @@
   },
   "settings": {
     "endurancePoints": "Endurance pool",
+    "enduranceExplain": "Everyone starts with an endurance pool: a map won adds to it, a map lost eats into it, and at zero you're out. At the playoff headcount, or after the last planned round, a final bracket decides the winner.",
     "endurancePointsHint": "Each team's starting points. At 0, it's eliminated.",
     "enduranceWin": "Points per map won",
     "enduranceLoss": "Points per map lost",
@@ -263,11 +261,6 @@
       "BO": "Playoffs: maps played (odd)",
       "FT": "Playoffs: maps to win"
     },
-    "survivalFirstCut": "Rounds before the first cut",
-    "survivalFirstCutHint": "Lets the standings take shape before the first elimination.",
-    "survivalRounds": "Rounds between the following cuts",
-    "survivalRoundsHint": "Pace applied after the first cut.",
-    "survivalExplain": "All teams face each other in pairs by standing; at each cut, the bottom two are eliminated, until the champion. With an odd number of entrants, a play-in between the bottom two opens the tournament, with no walkover.",
     "swissRounds": "Number of rounds",
     "swissRecommended": {
       "TEAM": "Recommended for {count} teams: {rounds, plural, one {# round} other {# rounds}}.",
@@ -288,7 +281,6 @@
       "SINGLE": "Single elimination",
       "DOUBLE": "Double elimination",
       "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)",
       "GROUPS": "Group stage"
     },
     "summaryFinal": "{format} — final stage",

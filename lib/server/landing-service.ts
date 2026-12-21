@@ -305,7 +305,7 @@ async function loadLandingLive(): Promise<LandingLive | null> {
     const carouselIndexes = carouselMatchOrder(candidates, currentIndex);
     // La colonne `seed` porte l'ordre d'inscription ; elle n'est le **tirage**
     // du tournoi que dans les formats qui seedent depuis elle (ou dès que le
-    // staff a réordonné à la main). En Suisse, en Survie, en BG Survie et en
+    // staff a réordonné à la main). En Suisse, en Tournoi annuel et en
     // multi-phases, le moteur seede depuis le classement du site et fige ce
     // rang au coup d'envoi (`loadFrozenRankingSeeds`) : c'est lui qu'on montre,
     // comme la fiche du tournoi — rien plutôt qu'un seed inventé s'il manque.
@@ -363,8 +363,8 @@ async function loadLandingLive(): Promise<LandingLive | null> {
         bracket: row.bracket,
         roundLabel: frenchRoundLabel(round),
         round,
-        // Le format **de ce match** (phase, finale, arbre final de « BlueGenji
-        // Survie ») : même règle que la fiche et que le garde-fou de saisie.
+        // Le format **de ce match** (phase, finale, arbre final de « Tournoi
+        // annuel ») : même règle que la fiche et que le garde-fou de saisie.
         matchFormat: resolveMatchFormat(joinedFormatSource(row, tournament.format, phaseId), {
           phaseId,
           bracket: row.bracket,

@@ -1,4 +1,4 @@
-# 🪟 BlueGenji Survie — volets de manche et arbre des play-offs
+# 🪟 Tournoi annuel — volets de manche et arbre des play-offs
 
 ## Objectif
 
@@ -224,7 +224,7 @@ part, un second `BracketSections` de type `THIRD_PLACE`.
 ### L'arbre pousse un tour à la fois — deux pièges
 
 `BracketSections` a été écrit pour des tableaux qui **naissent entiers** : il en
-déduisait tout des tours qu'on lui passe. BG Survie n'en pose qu'un à
+déduisait tout des tours qu'on lui passe. Le Tournoi annuel n'en pose qu'un à
 l'ouverture des play-offs, puis un de plus à chaque tour complété. D'où deux
 symptômes, de même cause :
 
@@ -260,9 +260,9 @@ d'origine (`nextWinnerMatchId ?? nextLoserMatchId`).
 
 Deux garde-fous à retenir :
 
-- **Ce lien ne sert qu'au dessin.** Le verrouillage d'un score en BlueGenji
-  Survie se décide sur le **numéro de manche** (`dependentMatches` range le mode
-  avec la Survie et la Ronde suisse), jamais sur les liens de bracket ; et rien
+- **Ce lien ne sert qu'au dessin.** Le verrouillage d'un score en Tournoi
+  annuel se décide sur le **numéro de manche** (`dependentMatches` range le mode
+  avec la Ronde suisse), jamais sur les liens de bracket ; et rien
   de ce qui est calculé ici ne remonte au serveur.
 - **Un appel sans créneaux ne lie rien au-delà du dernier tour posé.** C'est le
   comportement d'origine, et c'est celui des tableaux à élimination, qui
@@ -315,8 +315,8 @@ contour par défaut du navigateur est invisible sur ce fond.
 ### `EnduranceView` reçoit ses props comme ses voisines
 
 La vue recevait une fonction `renderMatch` et la page rendait les cartes à sa
-place — elle était la seule des quatre vues de plateau dans ce cas. Elle prend
-désormais les mêmes props que `SurvivalView` et `SwissView` (`canReport`,
+place — elle était la seule des vues de plateau dans ce cas. Elle prend
+désormais les mêmes props que `SwissView` (`canReport`,
 `adminResolvable`, `drafts`, `onSubmit`, `format`, `emptyLabel`…), et rend ses
 cartes elle-même. La page ne connaît plus `MatchRow`.
 
@@ -365,7 +365,7 @@ L'arbre des play-offs hérite du même mécanisme, puisqu'il passe par
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Vue du mode BG Survie — volets de manche et vrai arbre** (`app/(secured)/tournois/[id]/_lib/endurance-sections.ts` pur + `_components/EnduranceRoundPanels.tsx`) : la vue empilait **toutes** ses rencontres en une colonne — dix manches à seize équipes font quatre-vingts cartes à la file, où rien ne dit où commence la manche courante —, et rendait les play-offs de la même façon : on lisait les rencontres d'un tour sans jamais voir **qui affronte qui au tour suivant**, une élimination directe sans son arbre. Une manche par **volet** désormais (`BoardPanel`, le chrome extrait de `BracketSections` — deux copies auraient divergé au premier réglage ; il apporte au passage l'anneau de focus clavier qui manquait aux tableaux à élimination), cartes rangées en `flex-wrap` plutôt qu'en colonne (elles ont une largeur fixe, elles se répartissent seules), et **les play-offs passent par `BracketSections`**, le composant de l'élimination simple, sans variante. Deux points à connaître. La **petite finale** vit dans la même manche que la finale : alignée dans la dernière colonne de l'arbre elle serait nommée « Finale 2 », d'où un second `BracketSections` de type `THIRD_PLACE`, comme le fait déjà la page pour les tableaux à élimination. Et le mode ne renseigne **aucun** `next_winner_match_id` (le moteur crée le tour suivant une fois le précédent complet) : les liens de l'arbre sont **dérivés** de la règle d'appariement du moteur par `endurancePlayoffLinks` (le vainqueur du i-ème match joue le (i/2)-ème du tour suivant), et `BracketTree` les prend par un `resolveNextMatchId` optionnel dont le repli est le comportement d'origine. Ce lien ne sert **qu'au dessin** : le verrou de score se décide sur le numéro de manche (`dependentMatches`), jamais sur un lien de bracket, et rien de ce qui est calculé là ne remonte au serveur. Le mode pose aussi ses tours **un à la fois**, là où `BracketSections` a été écrit pour des tableaux qui naissent entiers : d'où un `plannedRounds` (calculé par `endurancePlayoffRoundCount` depuis l'effectif du premier tour) qui nomme les stades sur le tableau **complet** — sans lui, les quarts s'appelaient « Finale » tant qu'ils étaient seuls posés — et une **clé de section devenue le numéro de son premier tour** plutôt que son titre : le titre change quand la section grandit (« Finale » → « Phase finale »), `openKeys` n'est écrit qu'au montage, et le volet se refermait donc tout seul au moment précis où l'arbre avançait. Les manches restent affichées **sous** l'arbre une fois les play-offs lancés — l'ancienne vue les remplaçait purement, et le parcours d'une équipe disparaissait au moment où il devenait intéressant. Le volet ouvert d'office **suit la manche courante** au fil du flux (un état figé au montage laisserait le lecteur sur une manche close), sans jamais rouvrir ce qu'il a replié à la main — et `BracketSections` suit désormais la même règle, son état étant lui aussi figé au montage : invisible sur un tableau à élimination, dont le découpage est acquis dès la génération, mais pas sur un arbre qui se réorganise (au-delà de trois tours, la « phase finale » glisse d'une section à l'autre, et celle qui recevait le tour vivant naissait repliée). `EnduranceView` reçoit enfin les mêmes props que ses voisines (`canReport`, `drafts`, `format`…) au lieu d'un `renderMatch` : la page ne connaît plus `MatchRow`. Voir `docs/features/ENDURANCE_ROUND_PANELS.md`.
+- **Vue du mode Tournoi annuel — volets de manche et vrai arbre** (`app/(secured)/tournois/[id]/_lib/endurance-sections.ts` pur + `_components/EnduranceRoundPanels.tsx`) : la vue empilait **toutes** ses rencontres en une colonne — dix manches à seize équipes font quatre-vingts cartes à la file, où rien ne dit où commence la manche courante —, et rendait les play-offs de la même façon : on lisait les rencontres d'un tour sans jamais voir **qui affronte qui au tour suivant**, une élimination directe sans son arbre. Une manche par **volet** désormais (`BoardPanel`, le chrome extrait de `BracketSections` — deux copies auraient divergé au premier réglage ; il apporte au passage l'anneau de focus clavier qui manquait aux tableaux à élimination), cartes rangées en `flex-wrap` plutôt qu'en colonne (elles ont une largeur fixe, elles se répartissent seules), et **les play-offs passent par `BracketSections`**, le composant de l'élimination simple, sans variante. Deux points à connaître. La **petite finale** vit dans la même manche que la finale : alignée dans la dernière colonne de l'arbre elle serait nommée « Finale 2 », d'où un second `BracketSections` de type `THIRD_PLACE`, comme le fait déjà la page pour les tableaux à élimination. Et le mode ne renseigne **aucun** `next_winner_match_id` (le moteur crée le tour suivant une fois le précédent complet) : les liens de l'arbre sont **dérivés** de la règle d'appariement du moteur par `endurancePlayoffLinks` (le vainqueur du i-ème match joue le (i/2)-ème du tour suivant), et `BracketTree` les prend par un `resolveNextMatchId` optionnel dont le repli est le comportement d'origine. Ce lien ne sert **qu'au dessin** : le verrou de score se décide sur le numéro de manche (`dependentMatches`), jamais sur un lien de bracket, et rien de ce qui est calculé là ne remonte au serveur. Le mode pose aussi ses tours **un à la fois**, là où `BracketSections` a été écrit pour des tableaux qui naissent entiers : d'où un `plannedRounds` (calculé par `endurancePlayoffRoundCount` depuis l'effectif du premier tour) qui nomme les stades sur le tableau **complet** — sans lui, les quarts s'appelaient « Finale » tant qu'ils étaient seuls posés — et une **clé de section devenue le numéro de son premier tour** plutôt que son titre : le titre change quand la section grandit (« Finale » → « Phase finale »), `openKeys` n'est écrit qu'au montage, et le volet se refermait donc tout seul au moment précis où l'arbre avançait. Les manches restent affichées **sous** l'arbre une fois les play-offs lancés — l'ancienne vue les remplaçait purement, et le parcours d'une équipe disparaissait au moment où il devenait intéressant. Le volet ouvert d'office **suit la manche courante** au fil du flux (un état figé au montage laisserait le lecteur sur une manche close), sans jamais rouvrir ce qu'il a replié à la main — et `BracketSections` suit désormais la même règle, son état étant lui aussi figé au montage : invisible sur un tableau à élimination, dont le découpage est acquis dès la génération, mais pas sur un arbre qui se réorganise (au-delà de trois tours, la « phase finale » glisse d'une section à l'autre, et celle qui recevait le tour vivant naissait repliée). `EnduranceView` reçoit enfin les mêmes props que ses voisines (`canReport`, `drafts`, `format`…) au lieu d'un `renderMatch` : la page ne connaît plus `MatchRow`. Voir `docs/features/ENDURANCE_ROUND_PANELS.md`.
 
 ## 🏆 Vainqueur déjà connu dans le tour suivant
 

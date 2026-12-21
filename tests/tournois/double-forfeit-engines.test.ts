@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
 import { DEFAULT_SWISS_POINTS, computeTiebreaks, replaySwiss } from "@/lib/shared/swiss";
-import { replaySurvival } from "@/lib/shared/survival";
 import { DEFAULT_ENDURANCE_CONFIG } from "@/lib/shared/bg-survie/config";
 import { planNextPlayoffRound } from "@/lib/shared/bg-survie/playoffs";
 import { replayEndurance } from "@/lib/shared/bg-survie/replay";
@@ -72,61 +71,7 @@ describe("Ronde suisse — double forfait", () => {
   });
 });
 
-describe("Survie — double forfait", () => {
-  const base = {
-    forfeits: [],
-    roundsBeforeFirstCut: 2,
-    roundsPerCut: 2,
-    lastRound: 1,
-  };
-
-  it("compte une défaite pour les deux engagées", () => {
-    const standings = replaySurvival({
-      ...base,
-      teams: teams(4),
-      barrageRounds: 0,
-      matches: [
-        {
-          round: 1,
-          completed: true,
-          winnerTeamId: null,
-          loserTeamId: null,
-          isBye: false,
-          doubleForfeitTeamIds: [1, 2],
-        },
-        { round: 1, completed: true, winnerTeamId: 3, loserTeamId: 4, isBye: false },
-      ],
-    });
-    const of = (id: number) => standings.find((s) => s.teamId === id)!;
-    expect(of(1)).toMatchObject({ wins: 0, losses: 1, status: "ACTIVE" });
-    expect(of(2)).toMatchObject({ wins: 0, losses: 1, status: "ACTIVE" });
-    expect(of(3).wins).toBe(1);
-  });
-
-  it("élimine les deux engagées d'un barrage clos en double forfait", () => {
-    // Cinq équipes : le barrage oppose les deux dernières (4 et 5).
-    const standings = replaySurvival({
-      ...base,
-      teams: teams(5),
-      barrageRounds: 1,
-      matches: [
-        {
-          round: 1,
-          completed: true,
-          winnerTeamId: null,
-          loserTeamId: null,
-          isBye: false,
-          doubleForfeitTeamIds: [4, 5],
-        },
-      ],
-    });
-    const eliminated = standings.filter((s) => s.status === "ELIMINATED").map((s) => s.teamId);
-    expect(eliminated.sort()).toEqual([4, 5]);
-    expect(standings.filter((s) => s.status === "ACTIVE")).toHaveLength(3);
-  });
-});
-
-describe("BlueGenji Survie — double forfait en qualification", () => {
+describe("Tournoi annuel — double forfait en qualification", () => {
   const FT3: MatchFormat = { type: "FT", value: 3 };
 
   it("retire à chacune le score plein du format, comme au perdant d'un forfait", () => {
@@ -193,7 +138,7 @@ describe("BlueGenji Survie — double forfait en qualification", () => {
   });
 });
 
-describe("BlueGenji Survie — arbre final et double forfait", () => {
+describe("Tournoi annuel — arbre final et double forfait", () => {
   const won = (winner: number, loser: number) => ({ winnerTeamId: winner, loserTeamId: loser });
   const vacated = { winnerTeamId: null, loserTeamId: null, doubleForfeit: true };
 

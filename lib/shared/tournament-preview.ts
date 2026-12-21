@@ -12,8 +12,7 @@
  * Règle d'or : l'aperçu doit produire **exactement** l'appariement que le
  * moteur produira au démarrage. Il réutilise donc les mêmes fonctions pures que
  * l'orchestration : `bracket-seeds` pour l'élimination, `planFirstRound` pour la
- * ronde suisse, `planSurvivalRound` pour la survie, `planEnduranceRound` pour la
- * BlueGenji Survie et `resolvePhasePlan` pour le multi-phases.
+ * ronde suisse, `planEnduranceRound` pour le Tournoi annuel et `resolvePhasePlan` pour le multi-phases.
  */
 import { nextPowerOfTwo, seedSlots } from "./bracket-seeds";
 import { resolveEnduranceConfig } from "./bg-survie/config";
@@ -21,7 +20,6 @@ import { planEnduranceRound, type EnduranceStanding } from "./bg-survie/standing
 import { groupFixtures, groupLetter, groupRoundCount, resolveGroupCount, serpentineGroups } from "./group-stage";
 import { plural } from "./plural";
 import type { SeedingSource } from "./seeding";
-import { planSurvivalRound, type SurvivalStanding } from "./survival";
 import { computeRecommendedRounds } from "./swiss";
 import { planFirstRound, type Participant } from "./swiss-pairing";
 import {
@@ -43,11 +41,9 @@ export type PreviewEntrant = {
  * Nature d'une ligne d'aperçu :
  * - `MATCH` — affrontement ordinaire ;
  * - `BYE` — qualification d'office (plateau incomplet, ou effectif impair) ;
- * - `BARRAGE` — match d'équilibrage de la survie : seules ces deux équipes
- *   jouent le premier round, le perdant sort ;
- * - `REST` — l'équipe ne joue pas la manche et ne gagne rien (BlueGenji Survie).
+ * - `REST` — l'équipe ne joue pas la manche et ne gagne rien (Tournoi annuel).
  */
-export type PreviewPairingKind = "MATCH" | "BYE" | "BARRAGE" | "REST";
+export type PreviewPairingKind = "MATCH" | "BYE" | "REST";
 
 export type PreviewPairing = {
   /** Rang d'affichage dans la manche, à partir de 1. */
@@ -79,15 +75,12 @@ export type TournamentPreviewInput = {
   seedingSource: PreviewSeedingSource;
   /** Ronde suisse : nombre de rondes fixé à la création (null = recommandé). */
   swissTotalRounds?: number | null;
-  /** Survie : cadence des coupes. */
-  survivalRoundsBeforeFirstCut?: number | null;
-  survivalRoundsPerCut?: number | null;
   /** Poules : nombre demandé et qualifiées par poule. */
   groupCount?: number | null;
   groupQualifiers?: number | null;
-  /** BlueGenji Survie : effectif de la phase éliminatoire. */
+  /** Tournoi annuel : effectif de la phase éliminatoire. */
   endurancePlayoffSize?: number | null;
-  /** BG Survie : plafond de manches qualificatives (`null` = aucun). */
+  /** Tournoi annuel : plafond de manches qualificatives (`null` = aucun). */
   enduranceMaxRounds?: number | null;
   /** Multi-phases : configuration des phases, dans l'ordre. */
   phases?: readonly PhaseConfig[] | null;
@@ -121,8 +114,6 @@ export type TournamentPreview = {
   /** Multi-phases : déroulé résolu pour l'effectif courant, sinon `null`. */
   phasePlan: string[] | null;
 };
-
-const DEFAULT_SURVIVAL_ROUNDS_PER_CUT = 3;
 
 function indexEntrants(entrants: readonly PreviewEntrant[]): Map<number, PreviewEntrant> {
   return new Map(entrants.map((entrant) => [entrant.teamId, entrant]));
@@ -277,64 +268,7 @@ function previewSwiss(input: TournamentPreviewInput): TournamentPreview {
   };
 }
 
-/** Survie : couples adjacents du classement, barrage possible au premier round. */
-function previewSurvival(input: TournamentPreviewInput): TournamentPreview {
-  const entrants = [...input.entrants];
-  const lookup = indexEntrants(entrants);
-
-  const standings: SurvivalStanding[] = entrants.map((entrant) => ({
-    teamId: entrant.teamId,
-    seed: entrant.seed,
-    wins: 0,
-    losses: 0,
-    status: "ACTIVE",
-    eliminatedRound: null,
-    rank: entrant.seed,
-    hasBye: false,
-  }));
-
-  const plan = planSurvivalRound(standings, { allowBarrage: true });
-  const pairings: PreviewPairing[] = plan.pairings.map((pairing, index) => ({
-    position: index + 1,
-    teamA: lookup.get(pairing.teamAId) ?? null,
-    teamB: pairing.teamBId === null ? null : lookup.get(pairing.teamBId) ?? null,
-    kind: plan.isBarrage ? "BARRAGE" : "MATCH",
-  }));
-
-  const notes: string[] = [];
-  if (plan.isBarrage) {
-    notes.push(
-      "Effectif impair : le premier round est un barrage entre les deux dernières du classement. Les autres ne jouent pas, et le perdant est éliminé.",
-    );
-  }
-  if (plan.byeTeamId !== null) {
-    const bye = lookup.get(plan.byeTeamId) ?? null;
-    pairings.push({ position: pairings.length + 1, teamA: bye, teamB: null, kind: "BYE" });
-    notes.push(`Victoire d'office pour ${bye?.teamName ?? "la dernière du classement"}.`);
-  }
-
-  const perCut = input.survivalRoundsPerCut ?? DEFAULT_SURVIVAL_ROUNDS_PER_CUT;
-  const beforeFirst = input.survivalRoundsBeforeFirstCut ?? perCut;
-  notes.push(
-    `Première coupe après ${plural(beforeFirst, "manche")}, puis toutes les ${plural(perCut, "manche")}.`,
-  );
-
-  return {
-    format: "SURVIVAL",
-    seedingSource: input.seedingSource,
-    entrants,
-    roundLabel: plan.isBarrage ? "Barrage (manche 1)" : "Manche 1",
-    roundsUnit: "round",
-    pairings,
-    bracketSize: null,
-    rounds: null,
-    byeCount: plan.byeTeamId === null ? 0 : 1,
-    notes,
-    phasePlan: null,
-  };
-}
-
-/** BlueGenji Survie : couples adjacents, la dernière se repose si l'effectif est impair. */
+/** Tournoi annuel : couples adjacents, la dernière se repose si l'effectif est impair. */
 function previewEndurance(input: TournamentPreviewInput): TournamentPreview {
   const entrants = [...input.entrants];
   const lookup = indexEntrants(entrants);
@@ -467,8 +401,6 @@ function previewMulti(input: TournamentPreviewInput): TournamentPreview {
     format: first.format,
     maxRounds: first.maxRounds,
     swissTotalRounds: first.swissTotalRounds,
-    survivalRoundsBeforeFirstCut: first.survivalRoundsBeforeFirstCut,
-    survivalRoundsPerCut: first.survivalRoundsPerCut,
     groupCount: first.groupCount,
     groupQualifiers: first.groupQualifiers,
     phases: null,
@@ -512,8 +444,6 @@ export function buildTournamentPreview(input: TournamentPreviewInput): Tournamen
       return previewElimination(input, input.format);
     case "SWISS":
       return previewSwiss(input);
-    case "SURVIVAL":
-      return previewSurvival(input);
     case "BG_SURVIE":
       return previewEndurance(input);
     case "GROUPS":

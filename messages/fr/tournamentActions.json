@@ -180,8 +180,7 @@
         "TEAM": "Abandonner avec mon équipe",
         "SOLO": "Abandonner le tournoi"
       },
-      "otherAriaSwiss": "Abandonner : déclarer l'abandon de {name}",
-      "otherAriaSurvival": "Abandonner : déclarer l'abandon de {name}"
+      "otherAriaSwiss": "Abandonner : déclarer l'abandon de {name}"
     },
     "endurance": {
       "selfTitle": {

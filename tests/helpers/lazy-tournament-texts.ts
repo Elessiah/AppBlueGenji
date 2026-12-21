@@ -20,7 +20,7 @@ export const EN_DIALOGS_TEXT = tournamentDialogsText("en", enTournamentDialogs);
 export function primeLazyTournamentTexts(): void {
   DIALOGS_TEXT_LOADERS.fr.prime(FR_DIALOGS_TEXT);
   DIALOGS_TEXT_LOADERS.en.prime(EN_DIALOGS_TEXT);
-  ENGLISH_VIEWS.prime({ swiss: enTournamentViews.swiss, survival: enTournamentViews.survival });
+  ENGLISH_VIEWS.prime({ swiss: enTournamentViews.swiss });
   ENGLISH_ENDURANCE.prime({ endurance: enTournamentEndurance.endurance } as TournamentViewMessages);
   ENGLISH_ENDURANCE_CHART.prime({ endurance: { ...enTournamentEndurance.endurance, ...enTournamentEnduranceChart.endurance } });
 }

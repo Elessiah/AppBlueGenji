@@ -6,7 +6,7 @@ import { createContext, useContext, type ReactNode } from "react";
  * Match désigné par une ancre `#match-[id]`, diffusé par contexte.
  *
  * Même motif que `LiveProvider` et `IssueReportProvider` : les cartes de match
- * sont rendues depuis quatre vues (arbre, survie, suisse, endurance), et faire
+ * sont rendues depuis trois vues (arbre, suisse, endurance), et faire
  * descendre en props un identifiant qui ne concerne qu'une carte sur cent
  * obligerait chacune à relayer une valeur dont elle n'a que faire.
  *

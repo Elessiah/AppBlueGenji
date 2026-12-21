@@ -1,5 +1,5 @@
 /**
- * Rejeu de la phase qualificative du mode « BlueGenji Survie » (endurance).
+ * Rejeu de la phase qualificative du mode « Tournoi annuel » (endurance).
  *
  * Chaque équipe démarre avec un capital de points d'endurance (9 par défaut).
  * Le barème se compte **map par map** : chaque map gagnée en rapporte, chaque
@@ -12,7 +12,7 @@
  * attendre la fin (`enduranceEliminationCut`, `qualification.ts`). L'arbre
  * final se tire dans `playoffs.ts`.
  *
- * Comme la Survie et la Ronde suisse, **tout est rejoué** depuis l'historique
+ * Comme la Ronde suisse, **tout est rejoué** depuis l'historique
  * des matchs : l'endurance, les éliminations et le classement sont dérivés, ce
  * qui rend une correction de score idempotente. Seules les **décisions
  * humaines** sont fournies en entrée — le classement initial (classement du

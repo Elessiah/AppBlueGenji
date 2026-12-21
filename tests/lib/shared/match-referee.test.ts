@@ -87,7 +87,7 @@ describe("matchHostTeamId / firstBanTeamId", () => {
   });
 
   it("matchHostTeamId_noStoredHost_team1HostsWhateverItsRank", () => {
-    // BlueGenji Survie, phase finale : l'ordre de l'arbre, pas le classement.
+    // Tournoi annuel, phase finale : l'ordre de l'arbre, pas le classement.
     // Le vainqueur du match 1 (8ᵉ) est l'équipe 1 de sa demi-finale contre la
     // 2ᵉ : il joue à gauche.
     expect(matchHostTeamId(null, 10, 20)).toBe(10);

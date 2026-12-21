@@ -40,7 +40,7 @@ en plus ce qu'il « aurait été » n'apporterait que de la confusion.
 La page l'affiche sur **tout** cet avant-course, inscriptions closes comprises
 (`isPreLaunchState`, `lib/shared/seeding.ts`) : la branche est testée **avant**
 les vues des formats à classement. Elle ne l'était qu'en `REGISTRATION`, si bien
-qu'une Survie, une Ronde suisse ou une BG Survie aux inscriptions closes — dont
+qu'une Ronde suisse ou un Tournoi annuel aux inscriptions closes — dont
 les métadonnées existent dès la création, vides — tombait dans la vue de son
 format : ni match ni aperçu, au moment précis où le staff relit le tirage.
 
@@ -54,7 +54,6 @@ en réimplémenter aucune :
 | --- | --- | --- |
 | `SINGLE` / `DOUBLE` | 1er tour, têtes de série placées, byes visibles | `bracket-seeds.ts` |
 | `SWISS` | ronde 1, moitié haute contre moitié basse | `planFirstRound` |
-| `SURVIVAL` | round 1, couples adjacents, barrage si effectif impair | `planSurvivalRound` |
 | `BG_SURVIE` | manche 1, couples adjacents, dernière au repos si impair | `planEnduranceRound` |
 | `MULTI` | plan des phases résolu + 1re phase **non sautée** | `resolvePhasePlan` |
 
@@ -77,10 +76,10 @@ vérifie `tests/lib/shared/bracket-seeds.test.ts`.
   reviendrait à en promettre la moitié ;
 - `SWISS` — `swiss_total_rounds`, ou le nombre recommandé que le moteur
   écrirait lui-même à l'initialisation ;
-- `SURVIVAL` / `BG_SURVIE` — `null`, le nombre de manches dépend des résultats.
+- `BG_SURVIE` — `null`, le nombre de manches dépend des résultats.
 
 `roundsUnit` accompagne ce nombre du mot qui le compte (« tour », « ronde »,
-« round », « manche ») : l'interface ne redevient pas experte des formats, et ne
+« manche ») : l'interface ne redevient pas experte des formats, et ne
 peut pas contredire le libellé de manche affiché juste en dessous.
 
 Même principe pour les réglages : le barème d'endurance passe par
@@ -96,10 +95,10 @@ L'aperçu applique la règle du moteur, pas la sienne (cf.
 | --- | --- | --- |
 | `MANUAL` | `manual_seeding = 1` | colonne `seed`, fixée par le staff |
 | `REGISTRATION` | `SINGLE` / `DOUBLE` sans réordonnancement | colonne `seed` = ordre d'arrivée |
-| `RANKING` | `SWISS` / `SURVIVAL` / `BG_SURVIE` / `MULTI` sans réordonnancement | classement du site (`lib/shared/ranking.ts`) |
+| `RANKING` | `SWISS` / `BG_SURVIE` / `MULTI` sans réordonnancement | classement du site (`lib/shared/ranking.ts`) |
 
 La requête de classement est **la même** que celle de
-`initializeSwissTournament`, `initializeSurvivalTournament` et
+`initializeSwissTournament`, `initializeEnduranceTournament` et
 `initializeMultiTournament` — barème, départages et tri compris.
 
 Conséquence à connaître : sur un format à classement, le bloc « Seeding »
@@ -120,8 +119,7 @@ appariements bougent à l'écran sans rechargement.
 
 Le module pur renvoie des `notes` en français, adaptées à l'effectif courant :
 plateau incomplet et nombre d'exemptions, victoire d'office sur effectif impair,
-barrage d'ouverture en survie, équipe au repos en BlueGenji Survie, cadence des
-coupes, nombre de rondes, phases qui seraient sautées. En dessous de deux
+équipe au repos en Tournoi annuel, nombre de rondes, phases qui seraient sautées. En dessous de deux
 engagés, il n'y a pas d'appariement à montrer et l'aperçu le dit — c'est
 exactement le seuil auquel le moteur lui-même refuse de générer un plateau.
 
@@ -139,7 +137,7 @@ exactement le seuil auquel le moteur lui-même refuse de générer un plateau.
 ## Tests
 
 - `tests/lib/shared/tournament-preview.test.ts` — appariements des cinq formats,
-  byes, barrage, repos, plan multi-phases, effectifs dégénérés.
+  byes, repos, plan multi-phases, effectifs dégénérés.
 - `tests/lib/shared/bracket-seeds.test.ts` — placement des seeds et unicité de
   l'implémentation partagée avec le moteur.
 - `tests/tournois/preview-service.test.ts` — ordre lu selon le format et
@@ -151,4 +149,4 @@ exactement le seuil auquel le moteur lui-même refuse de générer un plateau.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Aperçu du plateau pendant les inscriptions** (`lib/shared/tournament-preview.ts` pur + `lib/server/tournaments/preview.ts`) : le staff (`tournaments`) et le cast (`casting`) voient l'appariement que produirait un lancement immédiat, recalculé à chaque inscription — plutôt qu'une phase de préparation, qui rognerait la fenêtre d'inscription. **Aucune écriture** : ni match ni classement, seulement une lecture des inscrites. L'aperçu voyage dans `TournamentDetail.preview` (`null` sans permission, et dès `RUNNING`), donc il se rafraîchit avec le SSE existant. Il réutilise les fonctions pures du moteur — `bracket-seeds.ts` (extrait de `serialization.ts`, qui le réexporte), `planFirstRound`, `planSurvivalRound`, `planEnduranceRound`, `resolvePhasePlan` — pour ne jamais montrer autre chose que le tirage réel. Voir `docs/features/TOURNAMENT_PREVIEW.md`.
+- **Aperçu du plateau pendant les inscriptions** (`lib/shared/tournament-preview.ts` pur + `lib/server/tournaments/preview.ts`) : le staff (`tournaments`) et le cast (`casting`) voient l'appariement que produirait un lancement immédiat, recalculé à chaque inscription — plutôt qu'une phase de préparation, qui rognerait la fenêtre d'inscription. **Aucune écriture** : ni match ni classement, seulement une lecture des inscrites. L'aperçu voyage dans `TournamentDetail.preview` (`null` sans permission, et dès `RUNNING`), donc il se rafraîchit avec le SSE existant. Il réutilise les fonctions pures du moteur — `bracket-seeds.ts` (extrait de `serialization.ts`, qui le réexporte), `planFirstRound`, `planEnduranceRound`, `resolvePhasePlan` — pour ne jamais montrer autre chose que le tirage réel. Voir `docs/features/TOURNAMENT_PREVIEW.md`.

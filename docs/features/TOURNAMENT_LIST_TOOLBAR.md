@@ -9,7 +9,7 @@ sur cette même barre d'outils.
 
 `filterTournamentsByQuery` (`app/(secured)/tournois/_lib/buckets.ts`, pure)
 lit le nom, la description, et le **format** du tournoi (`FORMAT_LABELS`,
-« ronde suisse », « survie »… plutôt que le code `SWISS`) — c'est tout ce
+« ronde suisse », « tournoi annuel »… plutôt que le code `SWISS`) — c'est tout ce
 qu'une carte annonce sans requête à part. Les équipes engagées n'y figurent
 pas : `TournamentCard` ne porte qu'un compte de places, jamais les noms des
 inscrites, une recherche ne les couvre donc pas non plus. Le format se cherche

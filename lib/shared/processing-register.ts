@@ -114,8 +114,11 @@ import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/
  * décembre, déployé la nuit du 15 au 16 (1 h – 5 h, heure de Paris) : le texte
  * porte le jour de la mise en ligne, le 16, comme `PRIVACY_LAST_UPDATED_*` de
  * la politique du bot. Déploiement glissé d'une nuit : les deux passent au 17.
+ * Renommage du mode « BlueGenji Survie » en « Tournoi annuel » (fiche T03) :
+ * texte seul, aucun traitement changé, donc aucune entrée `PRIVACY_CHANGES` ;
+ * lendemain de la mise en ligne supposée le 21 décembre.
  */
-export const REGISTER_UPDATED_AT = "2026-12-16";
+export const REGISTER_UPDATED_AT = "2026-12-22";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et
@@ -627,8 +630,8 @@ const ACTIVITIES = registerActivities({
         "Registering teams or players, generating brackets, entering and refereeing scores"),
       frEn("Publier résultats, classements, statistiques et palmarès",
         "Publishing results, rankings, statistics and achievements"),
-      frEn("Laisser suivre sans compte la fiche d'un tournoi publié (/suivre/tournois/…) : plateau, scores, classements, noms et logos des équipes, pseudos des engagés (et, en tournoi individuel, leur avatar s'il n'est pas masqué et leur numéro de compte interne, pour la marque du podium), pseudos des casters et de la prod d'un match, pénalités d'une BlueGenji Survie sans motif ni arbitre, score et code de replay de chaque map jouée (publics map par map dès que l'arbitrage l'enregistre ou que le résultat est retenu, matchs déjà joués compris, jamais une proposition en attente) ; page exclue des moteurs de recherche",
-        "Letting visitors without an account follow the page of a published tournament (/suivre/tournois/…): bracket, scores, rankings, team names and logos, usernames of the participants (and, in a solo tournament, their avatar unless hidden and their internal account number, for the podium mark), usernames of a match's casters and prod, BlueGenji Survival penalties without reason or referee, score and replay code of each map played (public map by map as soon as the referees record it or the result is retained, matches already played included, never a pending proposal); page excluded from search engines"),
+      frEn("Laisser suivre sans compte la fiche d'un tournoi publié (/suivre/tournois/…) : plateau, scores, classements, noms et logos des équipes, pseudos des engagés (et, en tournoi individuel, leur avatar s'il n'est pas masqué et leur numéro de compte interne, pour la marque du podium), pseudos des casters et de la prod d'un match, pénalités d'un Tournoi annuel sans motif ni arbitre, score et code de replay de chaque map jouée (publics map par map dès que l'arbitrage l'enregistre ou que le résultat est retenu, matchs déjà joués compris, jamais une proposition en attente) ; page exclue des moteurs de recherche",
+        "Letting visitors without an account follow the page of a published tournament (/suivre/tournois/…): bracket, scores, rankings, team names and logos, usernames of the participants (and, in a solo tournament, their avatar unless hidden and their internal account number, for the podium mark), usernames of a match's casters and prod, Annual Tournament penalties without reason or referee, score and replay code of each map played (public map by map as soon as the referees record it or the result is retained, matches already played included, never a pending proposal); page excluded from search engines"),
       frEn("Protéger la fiche publique, les règles d'un tournoi et les images d'aperçu contre les abus (plafonds de lectures et de rendus par adresse IP) et mesurer la charge du serveur sans qu'un seul réseau puisse la fausser",
         "Protecting the public page, a tournament's rules and the preview images against abuse (caps on reads and renders per IP address) and measuring the server's load without a single network being able to skew it"),
       frEn("Aperçu d'un lien partagé (bouton « Partager », image et texte affichés par Discord, X ou une messagerie) d'un tournoi publié ou d'un de ses matchs : nom, jeu, format, état, dates et effectif du tournoi, équipe en tête ou victorieuse, à défaut sa description publiée par l'organisation ; pour un match, manche et position, noms et logos des équipes, score ou forfait, et pour chaque map jouée son nom, son score et son code de replay — jamais le pseudo ni l'avatar d'un joueur tirés de son compte (« Joueur 1 » / « Joueur 2 » en tournoi individuel)",

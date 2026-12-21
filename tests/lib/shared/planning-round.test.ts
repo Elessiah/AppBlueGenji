@@ -70,7 +70,7 @@ describe("planningRoundText", () => {
 
   it("planningRoundText_everyRoundShape_neverRendersRawKey", () => {
     const stages: StageKey[] = ["grandFinal", "thirdPlace", "lowerFinal", "final", "semis", "quarters", "roundOf16", "early"];
-    const nouns: ShareRoundNoun[] = ["swiss", "survival", "round"];
+    const nouns: ShareRoundNoun[] = ["swiss", "round"];
     const rounds: (ShareRound | null)[] = [
       ...stages.flatMap((stage) => [false, true].map((lower) => ({ kind: "stage" as const, stage, lower, round: 2 }))),
       ...nouns.map((noun) => ({ kind: "numbered" as const, noun, number: 3 })),

@@ -33,14 +33,14 @@ describe("ancre d'un match — points de passage", () => {
   });
 
   it("le fait dans `MatchRow`, passage unique de toutes les vues", () => {
-    // Arbre, survie, suisse, endurance : les quatre vues rendent leurs cartes
-    // par `MatchRow` (survie et suisse via leurs colonnes communes,
-    // `RoundColumns`). Poser l'ancre ailleurs, c'est l'oublier dans trois vues.
+    // Arbre, suisse, endurance : les trois vues rendent leurs cartes
+    // par `MatchRow` (la suisse via ses colonnes,
+    // `RoundColumns`). Poser l'ancre ailleurs, c'est l'oublier dans deux vues.
     //
     // Une **inclusion**, pas un inventaire : lister exhaustivement les fichiers
     // qui utilisent `MatchRow` ne dirait rien du cas qu'on protège — une vue qui
     // rendrait des cartes *sans* passer par lui —, et casserait sur l'ajout
-    // d'une cinquième vue parfaitement conforme.
+    // d'une quatrième vue parfaitement conforme.
     const components = join(ROOT, TOURNAMENT_DIR, "_components");
     const renderers = readdirSync(components).filter((file) => {
       if (!file.endsWith(".tsx") || file === "MatchRow.tsx") return false;
@@ -50,7 +50,7 @@ describe("ancre d'un match — points de passage", () => {
       expect.arrayContaining([
         "BracketTree.tsx",
         "RoundColumns.tsx",
-        // Les manches de BlueGenji Survie : la page ne rend plus de carte
+        // Les manches du Tournoi annuel : la page ne rend plus de carte
         // elle-même, la vue du mode a désormais ses propres volets.
         "EnduranceRoundPanels.tsx",
       ]),

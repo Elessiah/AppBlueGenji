@@ -80,7 +80,7 @@ describe("StatsPanel — anglais", () => {
 
   it("libellés de jeu et de format du glossaire", () => {
     expect(visible).toContain("Single elim.");
-    expect(visible).toContain("BlueGenji's Survival");
+    expect(visible).toContain("Annual Tournament");
     expect(visible).toContain("Overwatch");
   });
 

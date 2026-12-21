@@ -11,11 +11,11 @@ import type { BracketMatch, TournamentGame } from "@/lib/shared/types";
  *
  * Ils passent par un contexte plutôt que par des props : les cartes de match
  * sont rendues au fond de quatre arborescences différentes (arbre
- * d'élimination, survie, ronde suisse, endurance) qui n'ont, elles, rien à faire
+ * d'élimination, poules, ronde suisse, endurance) qui n'ont, elles, rien à faire
  * du format.
  *
  * Le contexte porte **la source** (format du tournoi, de l'arbre final de
- * « BlueGenji Survie », de chaque phase et de la finale), jamais un format déjà
+ * « Tournoi annuel », de chaque phase et de la finale), jamais un format déjà
  * résolu : c'est la place du match qui tranche. La règle elle-même n'est pas
  * réécrite ici : `resolveMatchFormat` est celle qu'applique le serveur à chaque
  * saisie (`docs/features/GROUP_STAGE.md` § Formats de match).

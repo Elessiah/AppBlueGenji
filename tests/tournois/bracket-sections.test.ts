@@ -238,7 +238,7 @@ describe("ACCENT", () => {
 /**
  * Un tableau à élimination naît complet, et `buildSections` déduisait donc tout
  * des tours qu'on lui passe : leur nombre nommait les stades, et le titre du
- * volet lui servait de clé. L'arbre final de BlueGenji Survie pousse **un tour
+ * volet lui servait de clé. L'arbre final du Tournoi annuel pousse **un tour
  * à la fois** — deux conséquences, toutes deux visibles à l'écran.
  */
 describe("buildSections — arbre qui ne porte pas encore tous ses tours", () => {

@@ -66,7 +66,7 @@ describe("match-lock — verrouillage cross-phase", () => {
     const allMatches = [phase1, phase2Vierge, phase3] as MatchScoreState[];
 
     // Phase 1 est verrouillée dès qu'une phase ultérieure a du contenu.
-    expect(isScoreEditLocked(phase1, allMatches, "SURVIVAL")).toBe(true);
+    expect(isScoreEditLocked(phase1, allMatches, "SWISS")).toBe(true);
   });
 
   it("n'empêche pas une phase 2 d'être éditée si phase 1 est vierge", () => {
@@ -76,7 +76,7 @@ describe("match-lock — verrouillage cross-phase", () => {
     const allMatches = [phase1, phase2] as MatchScoreState[];
 
     // Aucun match de phase 3+ n'a de score.
-    expect(isScoreEditLocked(phase2, allMatches, "SURVIVAL")).toBe(false);
+    expect(isScoreEditLocked(phase2, allMatches, "SWISS")).toBe(false);
   });
 
   it("applique les règles intra-phase pour élimination simple/double", () => {
@@ -96,15 +96,15 @@ describe("match-lock — verrouillage cross-phase", () => {
     ).toBe(false);
   });
 
-  it("applique les règles intra-phase pour survie et ronde suisse", () => {
+  it("applique les règles intra-phase pour ronde suisse et Tournoi annuel", () => {
     const phase1Round1 = match({ id: 1, phaseId: 1, roundNumber: 1, winnerTeamId: 10 });
     const phase1Round2a = match({ id: 2, phaseId: 1, roundNumber: 2 });
     const phase1Round2b = match({ id: 3, phaseId: 1, roundNumber: 2, team1Score: 1, team2Score: 0 });
 
     const allMatches = [phase1Round1, phase1Round2a, phase1Round2b] as MatchScoreState[];
 
-    // En survie/suisse, tous les rounds ultérieurs dépendent.
-    expect(isScoreEditLocked(phase1Round1, allMatches, "SURVIVAL")).toBe(true);
+    // En ronde suisse et au Tournoi annuel, tous les rounds ultérieurs dépendent.
+    expect(isScoreEditLocked(phase1Round1, allMatches, "BG_SURVIE")).toBe(true);
     expect(isScoreEditLocked(phase1Round1, allMatches, "SWISS")).toBe(true);
   });
 });
@@ -136,7 +136,7 @@ describe("match-lock — tournois sans phases (retrocompatibilité)", () => {
 
     // Sans dépendances cross-phase, les deux règles se chevauchent
     // mais le résultat reste cohérent.
-    expect(isScoreEditLocked(m1, base.matches as MatchScoreState[], "SURVIVAL")).toBe(false);
+    expect(isScoreEditLocked(m1, base.matches as MatchScoreState[], "SWISS")).toBe(false);
   });
 });
 
@@ -162,7 +162,7 @@ describe("match-lock — cas limites cross-phase", () => {
 
     const allMatches = [phase1, phase2Started] as MatchScoreState[];
 
-    expect(isScoreEditLocked(phase1, allMatches, "SURVIVAL")).toBe(true);
+    expect(isScoreEditLocked(phase1, allMatches, "SWISS")).toBe(true);
   });
 
   it("ne verrouille pas les phases supérieures sur les inférieures", () => {
@@ -173,10 +173,10 @@ describe("match-lock — cas limites cross-phase", () => {
     const allMatches = [phase1, phase2, phase3] as MatchScoreState[];
 
     // Phase 2 n'est pas verrouillée par phase 1 (aucun contenu en phase 1).
-    expect(isScoreEditLocked(phase2, allMatches, "SURVIVAL")).toBe(false);
+    expect(isScoreEditLocked(phase2, allMatches, "SWISS")).toBe(false);
 
     // Phase 3 n'est verrouillée que par elle-même (via dépendances intra-phase).
-    expect(isScoreEditLocked(phase3, allMatches, "SURVIVAL")).toBe(false);
+    expect(isScoreEditLocked(phase3, allMatches, "SWISS")).toBe(false);
   });
 });
 
@@ -189,9 +189,9 @@ describe("dependentMatches — cross-phase logic", () => {
 
     const allMatches = [phase1, phase2a, phase2b, phase3] as MatchScoreState[];
 
-    // En SURVIVAL, tous les rounds ultérieurs de la même phase dépendent.
+    // En SWISS, tous les rounds ultérieurs de la même phase dépendent.
     // Mais ici, les phases suivantes sont aussi dépendantes.
-    const deps = dependentMatches(phase1, allMatches, "SURVIVAL");
+    const deps = dependentMatches(phase1, allMatches, "SWISS");
     const depIds = deps.map((m) => m.id);
 
     // Tous les matchs de phase 2 et 3 devraient être dépendants.

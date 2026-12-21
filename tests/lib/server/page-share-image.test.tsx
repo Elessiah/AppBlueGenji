@@ -203,8 +203,8 @@ describe("renderPageShareImage", () => {
     const ranking = await render("ranking", "en");
     expect(ranking!.html).toContain("The BlueGenji podium");
     expect(ranking!.html).toContain("1st");
-    const mode = await render("rules-bluegenji-survie", "en");
-    expect(mode!.html).toContain("BlueGenji&#x27;s Survival");
+    const mode = await render("rules-tournoi-annuel", "en");
+    expect(mode!.html).toContain("Annual Tournament");
     expect(mode!.html).toContain("Nonprofit association");
   });
 

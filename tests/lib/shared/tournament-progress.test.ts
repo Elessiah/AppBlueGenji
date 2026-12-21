@@ -36,8 +36,6 @@ const card = (overrides: Partial<TournamentCard> = {}): TournamentCard =>
     registrationCloseAt: CLOSE_AT,
     startAt: START_AT,
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     ...overrides,
@@ -88,8 +86,6 @@ const phase = (overrides: Partial<TournamentPhase> = {}): TournamentPhase =>
     qualifierValue: 8,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     state: "PENDING",
     entrants: null,
     qualifiers: null,
@@ -257,7 +253,7 @@ describe("computeTournamentProgress — remplissage", () => {
   });
 
   it("réserve la barre pleine au tournoi terminé", () => {
-    // Survie tombée à une seule engagée, ou multi-phases dont toutes les phases
+    // Tournoi annuel tombé à une seule engagée, ou multi-phases dont toutes les phases
     // sont closes : l'état ne bascule qu'à la finalisation suivante, et « En
     // cours · 100 % » se contredirait lui-même.
     const running = computeTournamentProgress(card({ state: "RUNNING" }), {
@@ -347,15 +343,15 @@ describe("computeRunningRatio", () => {
     expect(ratio).toBeCloseTo(2.5 / 4, 5);
   });
 
-  it("ne prend pas une survie pour terminée dès sa première manche jouée", () => {
-    const asSwiss = computeRunningRatio({
+  it("ne prend pas un Tournoi annuel sans plafond pour terminé dès sa première manche jouée", () => {
+    const asSingle = computeRunningRatio({
       format: "SINGLE",
       matches: matches(["COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED"]),
     });
-    const asSurvival = computeRunningRatio({
-      format: "SURVIVAL",
+    const asEndurance = computeRunningRatio({
+      format: "BG_SURVIE",
       matches: matches(["COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED"]),
-      survivalStandings: [
+      enduranceStandings: [
         { status: "ACTIVE" },
         { status: "ACTIVE" },
         { status: "ACTIVE" },
@@ -367,21 +363,21 @@ describe("computeRunningRatio", () => {
       ],
     });
 
-    expect(asSwiss).toBe(1);
-    expect(asSurvival).toBeCloseTo(2 / 7, 5);
+    expect(asSingle).toBe(1);
+    expect(asEndurance).toBeCloseTo(2 / 7, 5);
   });
 
-  it("compte un forfait comme une sortie en survie", () => {
+  it("compte un forfait comme une sortie au Tournoi annuel", () => {
     const ratio = computeRunningRatio({
-      format: "SURVIVAL",
+      format: "BG_SURVIE",
       matches: [],
-      survivalStandings: [{ status: "ACTIVE" }, { status: "FORFEIT" }, { status: "ACTIVE" }],
+      enduranceStandings: [{ status: "ACTIVE" }, { status: "FORFEIT" }, { status: "ACTIVE" }],
     });
 
     expect(ratio).toBeCloseTo(0.5, 5);
   });
 
-  it("mesure aussi la BlueGenji Survie à ses éliminations", () => {
+  it("mesure aussi le Tournoi annuel à ses éliminations", () => {
     const ratio = computeRunningRatio({
       format: "BG_SURVIE",
       matches: matches(["COMPLETED"]),
@@ -395,7 +391,7 @@ describe("computeRunningRatio", () => {
     expect(ratio).toBe(1);
   });
 
-  it("mesure les manches qualificatives puis les play-offs prévisibles de BG Survie", () => {
+  it("mesure les manches qualificatives puis les play-offs prévisibles du Tournoi annuel", () => {
     const qualification = computeRunningRatio({
       format: "BG_SURVIE",
       enduranceProgress: {
@@ -438,12 +434,12 @@ describe("computeRunningRatio", () => {
     expect(justFinished).toBeCloseTo(0.99, 2);
   });
 
-  it("ne renvoie rien pour une survie à un seul engagé", () => {
+  it("ne renvoie rien pour un Tournoi annuel à un seul engagé", () => {
     expect(
       computeRunningRatio({
-        format: "SURVIVAL",
+        format: "BG_SURVIE",
         matches: [],
-        survivalStandings: [{ status: "ACTIVE" }],
+        enduranceStandings: [{ status: "ACTIVE" }],
       }),
     ).toBeNull();
   });
@@ -468,21 +464,22 @@ describe("computeRunningRatio", () => {
   });
 
   it("mesure la phase en cours à son propre format, pas à celui du tournoi", () => {
-    // Phase de survie : une seule manche est générée à la fois, et elle vient
-    // d'être intégralement jouée. La compter aux matchs annoncerait la phase
-    // finie alors qu'il lui reste toutes ses coupes.
+    // Phase suisse : une seule ronde est générée à la fois, et elle vient d'être
+    // intégralement jouée. La compter aux matchs annoncerait la phase finie
+    // alors qu'il lui reste trois rondes.
     const ratio = computeRunningRatio({
       format: "MULTI",
       phases: [
         phase({ id: 10, state: "FINISHED" }),
-        phase({ id: 11, state: "RUNNING", format: "SURVIVAL" }),
+        phase({ id: 11, state: "RUNNING", format: "SWISS", swissTotalRounds: 4 }),
         phase({ id: 12, state: "PENDING" }),
       ],
       currentPhaseId: 11,
       matches: matches(["COMPLETED", "COMPLETED", "COMPLETED"], { phaseId: 11 }),
     });
 
-    expect(ratio).toBeCloseTo(1 / 3, 5);
+    // Une phase close + une ronde sur quatre, sur trois.
+    expect(ratio).toBeCloseTo(1.25 / 3, 5);
   });
 
   it("compte les rondes d'une phase suisse, dont la numérotation repart à 1", () => {

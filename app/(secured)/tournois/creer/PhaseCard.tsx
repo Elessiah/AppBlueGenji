@@ -395,7 +395,7 @@ export function PhaseCard({
                   onUpdate(switchPhase(phase, e.target.value as PhaseFormat))
                 }
               >
-                {(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "GROUPS"] as const).map((value) => (
+                {(["SINGLE", "DOUBLE", "SWISS", "GROUPS"] as const).map((value) => (
                   // Des poules ne sacrent personne : jamais en dernière phase.
                   <option key={value} value={value} disabled={value === "GROUPS" && isLast && phase.format !== "GROUPS"}>
                     {phaseFormatText(text, value)}
@@ -484,61 +484,6 @@ export function PhaseCard({
                   {t("phases.autoHint")}
                 </p>
               </div>
-            )}
-
-            {/* Survival cadence */}
-            {phase.format === "SURVIVAL" && (
-              <>
-                <div className="field">
-                  <label htmlFor={fieldId("survivalRoundsBeforeFirstCut")}>
-                    {t("settings.survivalFirstCut")}
-                  </label>
-                  <NumberInput
-                    id={fieldId("survivalRoundsBeforeFirstCut")}
-                    {...invalidAttrs("survivalRoundsBeforeFirstCut", helpId("survivalRoundsBeforeFirstCut"))}
-                    min={1}
-                    max={50}
-                    disabled={disabled}
-                    // `??` et non `||` : un 0 saisi s'affichait « 3 », si bien que
-                    // le champ désigné par le refus montrait une valeur valide.
-                    value={phase.survivalRoundsBeforeFirstCut ?? 3}
-                    onValueChange={(next) =>
-                      onUpdate({
-                        ...phase,
-                        survivalRoundsBeforeFirstCut: next,
-                      })
-                    }
-                  />
-                  {errorText("survivalRoundsBeforeFirstCut")}
-                  <p id={helpId("survivalRoundsBeforeFirstCut")} style={HINT}>
-                    {t("settings.survivalFirstCutHint")}
-                  </p>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={fieldId("survivalRoundsPerCut")}>
-                    {t("settings.survivalRounds")}
-                  </label>
-                  <NumberInput
-                    id={fieldId("survivalRoundsPerCut")}
-                    {...invalidAttrs("survivalRoundsPerCut", helpId("survivalRoundsPerCut"))}
-                    min={1}
-                    max={50}
-                    disabled={disabled}
-                    value={phase.survivalRoundsPerCut ?? 3}
-                    onValueChange={(next) =>
-                      onUpdate({
-                        ...phase,
-                        survivalRoundsPerCut: next,
-                      })
-                    }
-                  />
-                  {errorText("survivalRoundsPerCut")}
-                  <p id={helpId("survivalRoundsPerCut")} style={HINT}>
-                    {t("settings.survivalRoundsHint")}
-                  </p>
-                </div>
-              </>
             )}
 
             {/* Third place (single elimination, not last phase) */}

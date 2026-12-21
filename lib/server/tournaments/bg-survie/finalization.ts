@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — classement final et clôture du tournoi (`docs/features/BG_SURVIE_MODE.md`).
+ * Tournoi annuel — classement final et clôture du tournoi (`docs/features/BG_SURVIE_MODE.md`).
  */
 
 import type { PoolConnection } from "mysql2/promise";

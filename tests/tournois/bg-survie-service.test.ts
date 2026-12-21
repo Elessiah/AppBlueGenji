@@ -946,7 +946,7 @@ describe("forfeitEnduranceTeam", () => {
   });
 
   it("refuse un tournoi d'un autre format", async () => {
-    const conn = makeConn([[[tournamentRow({ format: "SURVIVAL" })]]]);
+    const conn = makeConn([[[tournamentRow({ format: "SWISS" })]]]);
 
     await expect(forfeitEnduranceTeam(5, 42, conn)).rejects.toThrow("NOT_BG_SURVIE");
   });
@@ -966,8 +966,7 @@ describe("forfeitEnduranceTeam", () => {
     expect(conn.execute.mock.calls).toHaveLength(1);
   });
 
-  // Même garde que `forfeitSurvivalTeam` et `forfeitSwissTeam`, qui l'avaient
-  // toutes deux : elle manquait au seul mode endurance. Un abandon sur une
+  // Même garde que `forfeitSwissTeam`, qui l'avait déjà : elle manquait au seul mode endurance. Un abandon sur une
   // archive écrivait un statut FORFEIT et un capital à zéro sur un tournoi que
   // plus personne ne joue.
   it("refuse un abandon sur un tournoi terminé", async () => {
@@ -1011,7 +1010,7 @@ describe("forfeitEnduranceTeam", () => {
   // La garde ne vaut que si l'état lu est le dernier validé : une lecture
   // ordinaire sert l'instantané de la transaction, qui peut dater d'avant la
   // clôture du tournoi par une transaction voisine. Même verrou que
-  // `forfeitSurvivalTeam` et `forfeitSwissTeam`.
+  // `forfeitSwissTeam`.
   it("lit la ligne du tournoi sous verrou", async () => {
     const conn = makeConn([
       [[tournamentRow({ endurance_current_round: 3 })]],

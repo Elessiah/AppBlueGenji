@@ -62,12 +62,12 @@ Trois points :
   désormais par `mapError`.
 - **Tous les refus du formulaire ont leur phrase.** `mapError` ne connaissait
   qu'une partie des codes de `validateTournamentInput` (format, jeu, type de
-  participants, réglages suisse, survie et endurance, plan de phases) et rendait
+  participants, réglages suisse et endurance, plan de phases) et rendait
   les autres **tels quels**. Les phrases de phase vivent dans
   `PHASE_ERROR_MESSAGES` (`lib/shared/tournament-phases.ts`, à côté de `validatePhases` qui émet ses codes), table unique que lisent
   `phaseErrorMessage` (contrôle local du plan) et `ERROR_MESSAGES` (refus du
-  serveur) ; `INVALID_SWISS_ROUNDS` et `INVALID_SURVIVAL_ROUNDS`, émis aussi
-  bien pour un tournoi que pour une phase, restent dans `ERROR_MESSAGES` avec
+  serveur) ; `INVALID_SWISS_ROUNDS`, le refus du serveur pour un tournoi
+  sans phases, reste dans `ERROR_MESSAGES` avec
   une phrase qui vaut dans les deux cas. Et un **code** que la table ignore
   retombe désormais sur une phrase générique (`UNKNOWN_ERROR_MESSAGE`) plutôt
   que sur lui-même — ce qui n'a pas la forme d'un code (une phrase déjà rédigée,
@@ -124,7 +124,7 @@ la largeur d'un téléphone.
 `validatePhases` ne rendait qu'un code, sans dire **quelle** phase. La règle est
 désormais `findPhaseIssue` (`lib/shared/tournament-phases.ts`), qui situe le
 premier défaut — phase en cause et réglage (`format`, `qualifierValue`,
-`swissTotalRounds`, cadences de survie) — et `validatePhases` n'en est plus que
+`swissTotalRounds`) — et `validatePhases` n'en est plus que
 le code : serveur et formulaire lisent la même règle. Deux défauts tiennent au
 plan entier (nombre, numérotation) et ne désignent aucun champ ; une
 qualification qui ne décroît pas désigne la **seconde** phase, celle qui devait
@@ -147,10 +147,9 @@ d'édition n'en émet aucune, ses champs désactivés ne prenant pas le focus �
 notification reste seule à parler. Le focus passe par `focusFlaggedField`, comme
 celui de `useFieldErrors`.
 
-Au passage, deux champs affichaient autre chose que la valeur refusée :
-`value={x || 3}` montrait « 3 » pour une cadence de survie à 0, et
-`value={x || ""}` un champ vide pour 0 manche suisse — le champ désigné aurait
-montré une valeur valide. Ils lisent désormais `??`.
+Au passage, un champ affichait autre chose que la valeur refusée :
+`value={x || ""}` montrait un champ vide pour 0 manche suisse — le champ désigné
+n'aurait pas montré ce qui lui était reproché. Il lit désormais `??`.
 
 ## 2. Contraste par défaut de `--ink-dim` (WCAG 1.4.3 · RGAA 3.2)
 

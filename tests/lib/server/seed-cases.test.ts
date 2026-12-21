@@ -9,7 +9,7 @@ import {
   SEED_SEPARATE_STREAM_URL,
 } from "@/lib/server/seed/match-states";
 
-const FORMATS: SeedFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"];
+const FORMATS: SeedFormat[] = ["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE"];
 const STATES: TournamentDef["state"][] = ["UPCOMING", "REGISTRATION", "RUNNING", "FINISHED"];
 
 const formatOf = (t: TournamentDef): SeedFormat => t.format ?? "DOUBLE";
@@ -73,39 +73,20 @@ describe("seed — couverture de la matrice", () => {
   });
 });
 
-describe("seed — couverture du mode Survie", () => {
-  const survival = withFormat("SURVIVAL");
+describe("seed — couverture du Tournoi annuel", () => {
+  const annual = withFormat("BG_SURVIE").filter((t) => t.state !== "REGISTRATION" && !isUnderfilled(t));
 
-  it("couvre tous les effectifs impairs déclencheurs de barrage", () => {
-    const odd = survival
-      .filter((t) => t.teamCount % 2 === 1 && t.teamCount >= 3)
-      .map((t) => t.teamCount);
-    for (const count of [3, 5, 7, 9, 11, 15, 21]) {
-      expect(odd).toContain(count);
-    }
+  it("couvre des effectifs impairs (exemption) et pairs", () => {
+    expect(annual.filter((t) => t.teamCount % 2 === 1).length).toBeGreaterThanOrEqual(2);
+    expect(annual.filter((t) => t.teamCount % 2 === 0).length).toBeGreaterThanOrEqual(3);
   });
 
-  it("couvre aussi des effectifs pairs (aucun barrage attendu)", () => {
-    const even = survival.filter((t) => t.teamCount > 0 && t.teamCount % 2 === 0);
-    expect(even.length).toBeGreaterThanOrEqual(3);
-  });
-
-  it("couvre plusieurs cadences de coupe", () => {
-    const cadences = new Set(survival.map((t) => t.survivalRoundsPerCut));
-    for (const cadence of [1, 2, 3]) {
-      expect(cadences.has(cadence)).toBe(true);
-    }
-  });
-
-  it("couvre le forfait (rééquilibrage à la coupe suivante)", () => {
-    expect(survival.some((t) => (t.forfeits ?? 0) === 1)).toBe(true);
-    expect(survival.some((t) => (t.forfeits ?? 0) >= 2)).toBe(true);
+  it("couvre le forfait", () => {
+    expect(annual.some((t) => (t.forfeits ?? 0) >= 1)).toBe(true);
   });
 
   it("termine au moins un tournoi à effectif impair", () => {
-    expect(
-      survival.some((t) => t.state === "FINISHED" && t.teamCount % 2 === 1),
-    ).toBe(true);
+    expect(annual.some((t) => t.state === "FINISHED" && t.teamCount % 2 === 1)).toBe(true);
   });
 });
 
@@ -140,7 +121,6 @@ describe("seed — couverture du cycle de report des scores", () => {
     expect(familles.has("SINGLE")).toBe(true);
     expect(familles.has("DOUBLE")).toBe(true);
     expect(familles.has("SWISS")).toBe(true);
-    expect(familles.has("SURVIVAL")).toBe(true);
   });
 });
 
@@ -169,10 +149,6 @@ describe("seed — cohérence des définitions", () => {
 
   it("réserve les options de format à leur format", () => {
     for (const t of TOURNAMENTS) {
-      if (t.survivalRoundsPerCut !== undefined) {
-        expect(formatOf(t)).toBe("SURVIVAL");
-        expect(t.survivalRoundsPerCut).toBeGreaterThan(0);
-      }
       if (t.swissTotalRounds !== undefined) {
         expect(formatOf(t)).toBe("SWISS");
         expect(t.swissTotalRounds).toBeGreaterThan(0);
@@ -180,16 +156,15 @@ describe("seed — cohérence des définitions", () => {
       if (t.hasThirdPlaceMatch) {
         expect(formatOf(t)).toBe("SINGLE");
       }
-      // L'abandon existe dans les deux modes à classement qui gardent les
-      // équipes en lice sans les éliminer par une défaite.
+      // Le seed ne déclare d'abandon qu'en Tournoi annuel.
       if ((t.forfeits ?? 0) > 0) {
-        expect(["SURVIVAL", "BG_SURVIE"]).toContain(formatOf(t));
+        expect(formatOf(t)).toBe("BG_SURVIE");
       }
       expectEnduranceOptions(t);
     }
   });
 
-  it("porte une BG Survie en cours lisible par les vues du classement", () => {
+  it("porte un Tournoi annuel en cours lisible par les vues du classement", () => {
     // Au moins trois manches, une manche entamée, un forfait et une pénalité :
     // de quoi relire chaque vue (`docs/features/ENDURANCE_RANKING_VIEWS.md`).
     const rich = withState("RUNNING").filter(
@@ -209,7 +184,7 @@ describe("seed — cohérence des définitions", () => {
     }
   });
 
-  it("porte une BG Survie en cours aux play-offs ouverts au seul premier tour", () => {
+  it("porte un Tournoi annuel en cours aux play-offs ouverts au seul premier tour", () => {
     // Les cases à pourvoir de l'arbre final ne se rendent qu'ainsi, à huit
     // comme à seize qualifiées.
     const open = withState("RUNNING").filter((t) => formatOf(t) === "BG_SURVIE" && t.enduranceStopAtPlayoffs);
@@ -289,7 +264,7 @@ describe("seed — cohérence des définitions", () => {
     expect(running("SINGLE").length).toBeGreaterThanOrEqual(3);
     expect(running("DOUBLE").length).toBeGreaterThanOrEqual(3);
     expect(running("SWISS").length).toBeGreaterThanOrEqual(2);
-    expect(running("SURVIVAL").length).toBeGreaterThanOrEqual(5);
+    expect(running("BG_SURVIE").length).toBeGreaterThanOrEqual(5);
   });
 
   describe("casters et streams (`applyMatchLaunchCases`)", () => {

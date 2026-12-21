@@ -570,7 +570,7 @@ function RgpdFr({
             pseudos des joueurs engagés, pseudos des casters d&apos;un match — ce que les retransmissions
             montrent déjà — et de sa prod, ainsi que les logos des équipes et, pour un tournoi individuel,
             l&apos;avatar de chaque joueur engagé (sauf s&apos;il l&apos;a masqué) et son numéro de compte
-            interne, qui porte sa marque du podium, et les pénalités d&apos;une BlueGenji Survie (engagé, manche,
+            interne, qui porte sa marque du podium, et les pénalités d&apos;un Tournoi annuel (engagé, manche,
             points), sans leur motif ni l&apos;arbitre qui les a posées. Le score de chaque map y
             figure, et depuis novembre 2026 son code de replay aussi (voir ci-dessus). Chaque
             match y a sa propre page (<code>/suivre/tournois/…/matchs/…</code>), et le bouton

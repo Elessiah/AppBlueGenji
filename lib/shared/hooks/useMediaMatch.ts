@@ -40,7 +40,7 @@ export function mediaQueryList(query: string): MediaQueryList {
   return list;
 }
 
-/** Largeur étroite commune (téléphone) : barre de navigation et arbre final de BlueGenji Survie basculent ensemble. */
+/** Largeur étroite commune (téléphone) : barre de navigation et arbre final du Tournoi annuel basculent ensemble. */
 export const NARROW_LAYOUT_QUERY = "(max-width: 720px)";
 
 /** Quelles copies rendre d'un élément dupliqué bureau / largeur étroite (`narrow` : `useMediaMatch`). */

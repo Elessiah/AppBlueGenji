@@ -146,7 +146,7 @@ describe("forfeitUnplayedSoloEntry — compte réactivé", () => {
   });
 
   it("forfeitUnplayedSoloEntry_alreadyOut_zeroWithoutError", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
     jest.mocked(forfeitTournamentTeam).mockRejectedValueOnce(new Error("TEAM_ALREADY_OUT"));
 
     expect(await forfeitUnplayedSoloEntry(4, 40)).toBe(0);
@@ -167,7 +167,7 @@ describe("forfeitUnplayedSoloEntry — compte réactivé", () => {
   });
 
   it("forfeitUnplayedSoloEntry_alreadyOutWithOpenMatch_forfeitsMatch", async () => {
-    fakeDb({ format: "SURVIVAL", openMatches: [101] });
+    fakeDb({ format: "SWISS", openMatches: [101] });
     jest.mocked(forfeitTournamentTeam).mockRejectedValueOnce(new Error("TEAM_ALREADY_OUT"));
 
     expect(await forfeitUnplayedSoloEntry(4, 40)).toBe(1);
@@ -204,7 +204,7 @@ describe("forfeitUnplayedSoloEntry — match non tranché", () => {
 
 describe("forfeitSoloEntriesAfterCommit", () => {
   it("forfeitSoloEntriesAfterCommit_forfeitDone_logsUnJoueurWithoutPseudo", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
 
     await forfeitSoloEntriesAfterCommit([{ tournamentId: 4, teamId: 40 }]);
 
@@ -216,7 +216,7 @@ describe("forfeitSoloEntriesAfterCommit", () => {
 
   // Rejeu d'une demande après restauration : le forfait a déjà été annoncé.
   it("forfeitSoloEntriesAfterCommit_silent_forfeitsWithoutDiscordLine", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
 
     expect(await forfeitSoloEntriesAfterCommit([{ tournamentId: 4, teamId: 40 }], { silent: true })).toBe(1);
 
@@ -236,7 +236,7 @@ describe("forfeitSoloEntriesAfterCommit", () => {
 
 describe("forfeitSoloEntriesAfterCommit — verrou nommé de l'entrée", () => {
   it("forfeitSoloEntriesAfterCommit_entry_takesItsNamedLockWithoutWaiting", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
 
     await forfeitSoloEntriesAfterCommit([{ tournamentId: 4, teamId: 40 }]);
 
@@ -249,7 +249,7 @@ describe("forfeitSoloEntriesAfterCommit — verrou nommé de l'entrée", () => {
 
   it("forfeitSoloEntriesAfterCommit_lockHeldElsewhere_skipsEntryWithoutForfeitNorLine", async () => {
     // La demande et le passage horaire sur la même entrée : un seul forfaite et écrit.
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
     jest.mocked(withNamedLock).mockRejectedValueOnce(new NamedLockUnavailableError("bg_solo_forfeit_40", 0));
     const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -262,7 +262,7 @@ describe("forfeitSoloEntriesAfterCommit — verrou nommé de l'entrée", () => {
   });
 
   it("forfeitSoloEntriesAfterCommit_firstLockHeld_nextEntryStillForfeited", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
     jest.mocked(withNamedLock).mockRejectedValueOnce(new NamedLockUnavailableError("bg_solo_forfeit_40", 0));
 
     expect(
@@ -277,7 +277,7 @@ describe("forfeitSoloEntriesAfterCommit — verrou nommé de l'entrée", () => {
   });
 
   it("forfeitSoloEntriesAfterCommit_forfeitDone_lineWrittenBeforeLockReleased", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
     let linesWhileLocked = -1;
     jest.mocked(withNamedLock).mockImplementation(async (_pool, _name, _timeout, run) => {
       const result = await run({} as PoolConnection);
@@ -371,7 +371,7 @@ describe("settleDeletedSoloEntries — relevé des candidats", () => {
  */
 describe("forfeitSoloEntriesAfterCommit — un appel à la fois", () => {
   it("forfeitSoloEntriesAfterCommit_concurrentCalls_runOneByOne", async () => {
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
     let releaseFirst: () => void = () => undefined;
     const firstHeld = new Promise<void>((resolve) => {
       releaseFirst = resolve;
@@ -407,7 +407,7 @@ describe("forfeitSoloEntriesAfterCommit — un appel à la fois", () => {
     jest.mocked(getDatabase).mockRejectedValueOnce(new Error("DB_DOWN"));
     const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
     const failed = forfeitSoloEntriesAfterCommit([{ tournamentId: 4, teamId: 40 }]);
-    fakeDb({ format: "SURVIVAL" });
+    fakeDb({ format: "SWISS" });
 
     const next = forfeitSoloEntriesAfterCommit([{ tournamentId: 5, teamId: 50 }]);
 
@@ -438,7 +438,7 @@ describe("settleDeletedSoloEntries — EF-62", () => {
     const sql = String(candidateCall(execute, 0)[0]).replace(/\s+/g, " ");
     expect(sql).toContain("om.team1_id IS NOT NULL AND om.team2_id IS NOT NULL");
     expect(sql).toContain("ss.phase_id = (CASE WHEN t.format = 'MULTI' THEN t.current_phase_id ELSE 0 END) AND ss.status = 'ACTIVE'");
-    expect(sql).toContain("sv.status = 'ACTIVE'");
+    expect(sql).toContain("es.status = 'ACTIVE'");
     expect(sql).toContain("t.format = 'BG_SURVIE' AND t.endurance_playoffs_started = 0");
   });
 

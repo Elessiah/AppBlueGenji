@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — phase qualificative (`docs/features/BG_SURVIE_MODE.md`) :
+ * Tournoi annuel — phase qualificative (`docs/features/BG_SURVIE_MODE.md`) :
  *
  * - `initializeEnduranceTournament` — sème le classement depuis le classement
  *   du site (ou l'ordre fixé à la main par le staff) et pose le barème ;
@@ -24,7 +24,7 @@ const QUALIFICATION_BRACKET = "UPPER" as const;
 /**
  * Sème le classement initial.
  *
- * Même règle que la Survie et la Ronde suisse : le **classement du site**
+ * Même règle que la Ronde suisse : le **classement du site**
  * (`loadEntrantsBySiteRanking`, la cote Elo), sauf si le staff a fixé l'ordre à
  * la main (`manual_seeding`, `docs/features/SEEDING_ORDER.md`) — l'ordre des
  * inscriptions prime alors. `seedingSource` (`lib/shared/seeding.ts`) dit la

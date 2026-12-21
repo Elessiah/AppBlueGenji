@@ -2,7 +2,7 @@
 
 ## Constat
 
-`MatchRow` (la carte de match, passage unique des quatre vues du plateau) et
+`MatchRow` (la carte de match, passage unique des trois vues du plateau) et
 `app/(secured)/tournois/[id]/page.tsx` portaient leurs styles **en ligne**, avec
 des couleurs littérales et des jetons d'avant la refonte :
 

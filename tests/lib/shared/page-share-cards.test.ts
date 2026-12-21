@@ -139,7 +139,7 @@ describe("adresses", () => {
   it("place la langue dans le chemin", () => {
     expect(pageShareImagePath("ranking")).toBe("/og/fr/ranking.png");
     expect(pageShareImagePath("ranking", "en")).toBe("/og/en/ranking.png");
-    expect(pageShareImagePath(ruleModeShareCardKey("bluegenji-survie"), "en")).toBe("/og/en/rules-bluegenji-survie.png");
+    expect(pageShareImagePath(ruleModeShareCardKey("tournoi-annuel"), "en")).toBe("/og/en/rules-tournoi-annuel.png");
   });
 
   it("lit une adresse connue", () => {
@@ -214,8 +214,8 @@ describe("shareTagline", () => {
 
 describe("langues", () => {
   it("écrit l'anglais sous /en : nom du mode traduit selon le glossaire", () => {
-    const card = resolvePageShareCard("rules-bluegenji-survie", enShare, modeTexts(enRules))!;
-    expect(card.title).toBe("BlueGenji's Survival");
+    const card = resolvePageShareCard("rules-tournoi-annuel", enShare, modeTexts(enRules))!;
+    expect(card.title).toBe("Annual Tournament");
     expect(card.footer).toBe("Nonprofit association");
     expect(resolvePageShareCard("ranking", enShare, modeTexts(enRules))!.title).toBe("Team ranking");
   });

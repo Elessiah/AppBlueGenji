@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { dependentMatches, type MatchScoreState } from "@/lib/shared/match-lock";
 
 /**
- * Les matchs d'un tournoi « BlueGenji Survie » étaient rendus avec
- * `format="SURVIVAL"` **en dur**.
+ * Les matchs d'un tournoi « Tournoi annuel » étaient rendus avec
+ * le format d'un autre mode **en dur**.
  *
  * Sans effet visible aujourd'hui — `dependentMatches` range les deux modes dans
  * la même branche —, mais c'est exactement le genre de mensonge qui devient
@@ -60,21 +60,21 @@ describe("EnduranceView — format des matchs", () => {
   it("passe le format du tournoi, jamais une constante", () => {
     const block = enduranceRenderMatch();
     expect(block).toContain("format={detail.card.format}");
-    expect(block).not.toContain('format="SURVIVAL"');
+    expect(block).not.toMatch(/\bformat="/);
   });
 });
 
-describe("match-lock — BG_SURVIE et SURVIVAL suivent la même règle", () => {
+describe("match-lock — BG_SURVIE et SWISS suivent la même règle", () => {
   const all = [match({ id: 1, roundNumber: 1 }), match({ id: 2, roundNumber: 2 })];
 
   it("fait dépendre les manches suivantes dans les deux modes", () => {
-    for (const format of ["BG_SURVIE", "SURVIVAL"] as const) {
+    for (const format of ["BG_SURVIE", "SWISS"] as const) {
       expect(dependentMatches(all[0], all, format).map((m) => m.id)).toEqual([2]);
     }
   });
 
   it("ne fait dépendre aucune manche antérieure", () => {
-    for (const format of ["BG_SURVIE", "SURVIVAL"] as const) {
+    for (const format of ["BG_SURVIE", "SWISS"] as const) {
       expect(dependentMatches(all[1], all, format)).toEqual([]);
     }
   });

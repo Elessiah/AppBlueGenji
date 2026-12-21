@@ -1,5 +1,5 @@
 /* =========================================================
-   Classements des vues Survie et Ronde suisse — mise en page étroite
+   Classement de la vue Ronde suisse — mise en page étroite
    ========================================================= */
 
 /* --- Ronde suisse : pistes du tableau ---------------------
@@ -21,18 +21,6 @@
    masquage des cellules vides sous 720 px. */
 .swissAction {
   display: flex;
-}
-
-/* --- Survie : cellule d'action d'une ligne ---------------- */
-.survivalRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.survivalAction {
-  display: flex;
-  flex-shrink: 0;
 }
 
 /* « 🔒 Figé » : l'annulation d'un abandon est fermée, dit en clair plutôt
@@ -81,16 +69,5 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .survivalRow {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .survivalAction {
-    flex-basis: 100%;
-    /* Rang (22 px) + écart (10 px) : le bouton s'aligne sur le nom. */
-    padding-left: 32px;
   }
 }

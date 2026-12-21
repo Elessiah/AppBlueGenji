@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — le classement d'endurance : ses lignes, son ordre
+ * Tournoi annuel — le classement d'endurance : ses lignes, son ordre
  * (endurance décroissante, puis ordre du classement précédent) et
  * l'appariement d'une manche qualificative (`docs/features/BG_SURVIE_MODE.md`).
  *

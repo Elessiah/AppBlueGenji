@@ -38,8 +38,6 @@ function tournament(matchFormat: MatchFormat | null): TournamentCard {
     registrationCloseAt: ISO,
     startAt: ISO,
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat,
     liveUrl: null,
@@ -63,7 +61,7 @@ function match(roundLabel: string, matchFormat: MatchFormat | null = null): Land
     roundLabel,
     round: { kind: "quarter", number: 1 },
     // Le format voyage désormais **sur le match**, résolu côté serveur : le mode
-    // « BlueGenji Survie » en joue deux, et une demi-finale ne se joue pas au
+    // « Tournoi annuel » en joue deux, et une demi-finale ne se joue pas au
     // format de la qualification.
     matchFormat,
     liveState: "OFF",
@@ -160,7 +158,7 @@ describe("LiveCard — notation du format de match", () => {
   });
 
   it("annonce le format **du match**, quand il diffère de celui du tournoi", () => {
-    // « BlueGenji Survie » joue deux formats : la carte étiquetait une
+    // « Tournoi annuel » joue deux formats : la carte étiquetait une
     // demi-finale au plafond de maps de la qualification.
     const playoff: MatchFormat = { type: "FT", value: 3 };
     const qualification: MatchFormat = { type: "BO", value: 7 };

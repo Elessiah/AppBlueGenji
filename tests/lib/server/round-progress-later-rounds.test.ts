@@ -147,7 +147,7 @@ describe("HAS_SCORE_INPUT_SQL", () => {
 });
 
 // ERREUR.txt (revues #542 / EF-15) : une seule « manche entamée » pour
-// l'endurance, la survie et la ronde suisse, relue sous verrou avant de défaire.
+// l'endurance et la ronde suisse, relue sous verrou avant de défaire.
 describe("roundHasScoreInput", () => {
   it("roundHasScoreInput_countPositive_returnsTrue", async () => {
     const { conn } = connectionReturning([{ c: 2 }]);

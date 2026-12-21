@@ -17,10 +17,10 @@ import { ROUND_MAP_SLOTS_MAX, type RoundKey } from "@/lib/shared/round-maps";
  * Format de match applicable à un match (`null` = saisie libre), par la
  * résolution unique (`lib/shared/match-format-resolution.ts`) : barrage de
  * poule, finale puis format propre de la phase, format du tournoi — et, en
- * « BlueGenji Survie », celui de l'arbre final.
+ * « Tournoi annuel », celui de l'arbre final.
  *
  * `slot` situe le match (phase, tableau, manche) ; l'omettre rend le format du
- * **tournoi** (de la qualification en BlueGenji Survie), ce qui ne convient
+ * **tournoi** (de la qualification en Tournoi annuel), ce qui ne convient
  * qu'aux appelants qui ne visent aucun match.
  */
 export async function loadTournamentMatchFormat(
@@ -121,12 +121,12 @@ export async function loadTournamentMatchRules(
  * (FT3 → 3-0), l'équipe partie restant à zéro.
  *
  * Commodité pour les appelants qui n'ont pas déjà le format sous la main —
- * l'arbitrage, l'abandon en Survie et en Ronde suisse. La règle, elle, tient
+ * l'arbitrage, l'abandon en Ronde suisse. La règle, elle, tient
  * dans `forfeitMapCount` (`lib/shared/match-format.ts`) : c'est elle qu'applique
  * aussi `forfeitEnduranceTeam`, qui lit le format avec le reste de son tournoi.
  *
  * Ces chemins écrivaient auparavant leur propre chiffre — un 1-0 en dur pour la
- * Survie et la Ronde suisse — si bien qu'un même forfait s'affichait « 1 – FF »
+ * Ronde suisse — si bien qu'un même forfait s'affichait « 1 – FF »
  * sur la manche pendant que la fiche de l'adversaire en comptait trois maps, le
  * bilan dérivant du format.
  */
@@ -166,9 +166,6 @@ export async function loadTournamentRow(
       created_at,
       finished_at,
       has_third_place_match,
-      survival_rounds_before_first_cut,
-      survival_rounds_per_cut,
-      survival_current_round,
       current_phase_id,
       manual_seeding,
       participant_type,
@@ -276,7 +273,7 @@ export async function updateTournamentBracketSize(
 
 /**
  * Clôt un tournoi. Point de passage unique de tous les formats (élimination,
- * survie, ronde suisse, endurance, phases), et à ce titre l'endroit où le
+ * ronde suisse, endurance, phases), et à ce titre l'endroit où le
  * journal Discord réserve sa ligne de clôture : la championne, elle, est relue
  * après le commit — le classement final s'écrit juste après cet appel.
  */
@@ -428,9 +425,6 @@ export async function getTournamentListRow(
       t.organizer_user_id,
       t.finished_at,
       t.has_third_place_match,
-      t.survival_rounds_before_first_cut,
-      t.survival_rounds_per_cut,
-      t.survival_current_round,
       t.current_phase_id,
       t.participant_type,
       t.match_format_type,
@@ -475,9 +469,6 @@ export async function getTournamentListRow(
       t.organizer_user_id,
       t.finished_at,
       t.has_third_place_match,
-      t.survival_rounds_before_first_cut,
-      t.survival_rounds_per_cut,
-      t.survival_current_round,
       t.current_phase_id,
       t.participant_type,
       t.match_format_type,

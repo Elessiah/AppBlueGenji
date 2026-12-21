@@ -94,8 +94,7 @@ describe("accueil — l'anglais applique le glossaire figé", () => {
   const { t } = landingServerText("en");
 
   it("modes, rôles de pastille, inscriptions", () => {
-    expect(t("board.format.BG_SURVIE")).toBe("BlueGenji's Survival");
-    expect(t("board.format.SURVIVAL")).toBe("Survival (cuts)");
+    expect(t("board.format.BG_SURVIE")).toBe("Annual Tournament");
     expect(t("board.format.MULTI")).toBe("Multi-stage");
     expect(t("board.state.registration")).toBe("Registration open");
     expect(t("board.state.running")).toBe("In progress");

@@ -10,12 +10,12 @@ repliable.
 
 Vues concernées :
 
-- **BlueGenji Survie** — chaque volet de manche qualificative
+- **Tournoi annuel** — chaque volet de manche qualificative
   (`EnduranceRoundPanels`, voir `ENDURANCE_ROUND_PANELS.md`) ;
-- **Survie** et **ronde suisse** — chaque colonne de manche (`RoundColumns`).
+- **Ronde suisse** — chaque colonne de manche (`RoundColumns`).
 
-Hors périmètre : les **arbres** d'élimination (simple, double, play-offs de
-BG Survie), dont l'ordre des cartes porte la structure de l'arbre.
+Hors périmètre : les **arbres** d'élimination (simple, double, play-offs du
+Tournoi annuel), dont l'ordre des cartes porte la structure de l'arbre.
 
 ## Sections et correspondance
 
@@ -61,15 +61,15 @@ toujours la **tête de série réelle** (`SEEDING_ORDER.md`) :
 | `RANKING`, lancé | rang **figé au coup d'envoi** (`frozenSeedsOf`), `null` si absent |
 
 Le rang figé est relu dans la table d'état écrite par le moteur au lancement
-(`bg_swiss_standings` / `bg_survival_standings` `phase_id = 0`,
+(`bg_swiss_standings` `phase_id = 0`,
 `bg_endurance_standings`, `bg_tournament_phase_teams` de la première phase
 peuplée en multi-phases) : la cote du moment, qui bouge avec les matchs du
 tournoi, n'est jamais relue — `frozenSeedsOf` la lit dans les classements que
 l'instantané a déjà chargés, sans requête de plus. C'est la tête de série **du
-tournoi** : les phases suivantes (suisse, survie) d'un multi-phases, tirées sur
+tournoi** : les phases suivantes (suisse) d'un multi-phases, tirées sur
 le rang de la phase écoulée, trient leurs matchs par ce même rang de départ, pas
 par leur propre tirage. La tête de série **affichée** est partout ce rang de
-départ, arbre final de BG Survie compris — arbre dont les matchs, eux, ne sont
+départ, arbre final du Tournoi annuel compris — arbre dont les matchs, eux, ne sont
 jamais triés (hors périmètre, voir plus haut). Aucun champ ajouté : le flux SSE et la lecture REST
 de secours servent le même instantané (`buildSnapshot`).
 
@@ -98,8 +98,8 @@ volet, ni repère, ni élément focalisable — et pas de `role="group"`, que le
 contrôle Sonar S6819 interdit (`sonar-a11y-semantics.test.tsx`). Le
 libellé passe à la ligne dans une colonne étroite (260 px).
 
-Filets et cartes sont **frères** dans le seul conteneur de la vue (grille de
-BG Survie, colonne de manche), chaque carte gardant pour clé l'id de son
+Filets et cartes sont **frères** dans le seul conteneur de la vue (grille du
+Tournoi annuel, colonne de manche), chaque carte gardant pour clé l'id de son
 match : un match qui change de section est **déplacé**, pas reconstruit. Le
 bouton qui a ouvert une modale (score de l'arbitrage, report) existe donc
 encore à sa fermeture, et le focus y revient (WCAG 2.4.3). Le filet prend

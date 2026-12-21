@@ -48,8 +48,8 @@ export const ROUND_MAPS_NOTICE_LISTED = 8;
  */
 export const ROUND_MAPS_NOTICE_KEYS_MAX = 200;
 /**
- * Numéro de tour au plus qu'un réglage peut viser : au-delà des play-offs de
- * BlueGenji Survie (numérotés à partir de 1000, `PLAYOFF_ROUND_OFFSET`), aucun
+ * Numéro de tour au plus qu'un réglage peut viser : au-delà des play-offs du
+ * Tournoi annuel (numérotés à partir de 1000, `PLAYOFF_ROUND_OFFSET`), aucun
  * format n'en crée.
  */
 export const ROUND_NUMBER_MAX = 2000;

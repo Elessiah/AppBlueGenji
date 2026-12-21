@@ -4,16 +4,15 @@ Une ligne par document de `docs/features/`, rangée par domaine. Lire le documen
 
 ## Moteur de tournoi (`lib/server/tournaments-service.ts`)
 
-- `SURVIVAL_MODE.md` — Survie (`SURVIVAL`) : groupe unique, coupes des 2 derniers, rejeu complet depuis les matchs.
 - `SWISS_MODE.md` — Ronde suisse : rondes fixes, appariement par retour sur trace, départages.
 - `MULTI_PHASE_TOURNAMENTS.md` — Multi-phases (`MULTI`) : 2 à 8 phases, qualification fixe ou en pourcentage, plan re-résolu à chaque fin de phase.
 - `GROUP_STAGE.md` — Poules (phase `GROUPS` d’un `MULTI`) : tous les matchs créés au lancement, points par map, nuls, barrages FT1, format de match par phase et de la finale ; date butoir par tour, correction, abandon annulable.
-- `BG_SURVIE_MODE.md` — BlueGenji Survie (`BG_SURVIE`) : capital d'endurance, plafond de manches, sortie « hors course » anticipée en option (décochée par défaut), arbre final imposé.
-- `ENDURANCE_NEXT_ROUND_PREVIEW.md` — BG Survie : aperçu, pour l'arbitrage, des rencontres de la manche suivante acquises quel que soit le score.
-- `ENDURANCE_PENALTIES.md` — BG Survie : pénalités, entrées du rejeu, qui se **retirent** (jamais une pénalité inverse).
-- `ENDURANCE_RANKING_VIEWS.md` — BG Survie : en-tête, bandeau de la manche en cours, vues du classement manche par manche (▲▼, colonne « MANCHE n », zone play-offs), gestes dans « Général » seulement, graphique « Évolution de l'endurance » (replié, chargé au dépliage).
-- `ENDURANCE_ROUND_PANELS.md` — BG Survie : un volet par manche (en cours d'abord, closes repliées), vrai arbre des play-offs (vainqueurs projetés, petite finale sous la finale).
-- `ROUND_MATCH_SECTIONS.md` — Matchs d'une manche (BG Survie, Survie, suisse) rangés en cinq sections d'état séparées par un filet, triés par date puis tête de série.
+- `BG_SURVIE_MODE.md` — Tournoi annuel (`BG_SURVIE`) : capital d'endurance, plafond de manches, sortie « hors course » anticipée en option (décochée par défaut), arbre final imposé.
+- `ENDURANCE_NEXT_ROUND_PREVIEW.md` — Tournoi annuel : aperçu, pour l'arbitrage, des rencontres de la manche suivante acquises quel que soit le score.
+- `ENDURANCE_PENALTIES.md` — Tournoi annuel : pénalités, entrées du rejeu, qui se **retirent** (jamais une pénalité inverse).
+- `ENDURANCE_RANKING_VIEWS.md` — Tournoi annuel : en-tête, bandeau de la manche en cours, vues du classement manche par manche (▲▼, colonne « MANCHE n », zone play-offs), gestes dans « Général » seulement, graphique « Évolution de l'endurance » (replié, chargé au dépliage).
+- `ENDURANCE_ROUND_PANELS.md` — Tournoi annuel : un volet par manche (en cours d'abord, closes repliées), vrai arbre des play-offs (vainqueurs projetés, petite finale sous la finale).
+- `ROUND_MATCH_SECTIONS.md` — Matchs d'une manche (Tournoi annuel, suisse) rangés en cinq sections d'état séparées par un filet, triés par date puis tête de série.
 - `SOLO_TOURNAMENTS.md` — Tournoi individuel (`SOLO`) : entrée solo par joueur, `resolveUserEntrantTeamId`.
 - `MATCH_FORMAT.md` — Format de match BO/FT, `checkMatchScores` unique client/serveur.
 - `MATCH_DRAWS.md` — Matchs nuls et plafond de maps : `isMatchPlayed`, `isMatchDrawn`, `matchWinnerSide`.

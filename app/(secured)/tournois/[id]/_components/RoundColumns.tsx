@@ -11,10 +11,9 @@ import { SCROLL_REVEAL_ATTRIBUTE } from "@/lib/shared/scroll-reveal";
 import { useTournamentPageText } from "@/components/i18n/tournament-page-text";
 
 /**
- * Pièces communes aux vues à classement par manches — survie (`SurvivalView`)
- * et ronde suisse (`SwissView`) : teintes, bandeau de la championne, bouton
- * d'abandon et colonnes de manches. Chaque vue garde son classement et ses
- * marques de manche propres (barrage et coupes, dernière ronde).
+ * Pièces des vues à classement par manches (`SwissView`) : teintes, bandeau de
+ * la championne, bouton d'abandon et colonnes de manches. La vue garde son
+ * classement et ses marques de manche propres (dernière ronde).
  */
 
 const COL_W = 276;
@@ -47,7 +46,7 @@ export const FORFEIT_CANCEL_BUTTON_STYLE: CSSProperties = {
 
 /**
  * Marque rose néon (rehaut, `--pink-400`) accolée à l'intitulé d'une manche
- * (barrage, coupe, dernière) : une information, pas un avertissement — l'ambre
+ * (dernière) : une information, pas un avertissement — l'ambre
  * reste à « Abandonner » et aux forfaits.
  */
 function RoundBadge({ children }: Readonly<{ children: ReactNode }>) {
@@ -99,7 +98,7 @@ export interface RoundColumnsProps {
   ariaLabel: string;
   /** Nom d'une colonne, suivi de son numéro : « Manche », « Ronde ». */
   roundNoun: string;
-  /** Marques accolées à l'intitulé d'une manche, propres au format (« ⚖ Barrage »). */
+  /** Marques accolées à l'intitulé d'une manche, propres au format (« Dernière »). */
   roundMarks: (roundNum: number) => string[];
   /** Ligne posée sous les matchs d'une manche (équipe au repos d'une poule impaire). */
   roundNote?: (roundNum: number) => ReactNode;

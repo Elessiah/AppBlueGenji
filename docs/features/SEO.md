@@ -147,7 +147,7 @@ LAN », la fédération des équipes, la formation des acteurs.
 - `SITE_DESCRIPTION` mettait les deux jeux sur le même plan et taisait la LAN.
 - `/association` annonçait « pour Overwatch et Marvel Rivals » quand sa page ne
   mentionne plus Marvel Rivals nulle part.
-- `/regles` ne citait que quatre des six modes publiés : « BlueGenji Survie » et
+- `/regles` ne citait pas tous les modes publiés : le Tournoi annuel et
   le multi-phases y manquaient, alors que ce sont justement les deux qu'on
   cherche par leur nom.
 

@@ -19,12 +19,10 @@
       "SINGLE": "Arbre du tournoi",
       "DOUBLE": "Arbre du tournoi",
       "SWISS": "Classement et rondes",
-      "SURVIVAL": "Classement et rounds",
       "MULTI": "Phases du tournoi",
       "BG_SURVIE": "Endurance et manches"
     },
     "preLaunch": {
-      "survival": "Le classement de départ (seeding) et les rounds seront générés au démarrage du tournoi.",
       "bgSurvieManual": "Le classement de départ est l'ordre fixé par le staff ci-dessous ; les manches d'endurance seront générées au démarrage du tournoi.",
       "bgSurvieRanking": "Le classement de départ est celui du site, dans l'ordre des inscriptions ci-dessous ; les manches d'endurance seront générées au démarrage du tournoi.",
       "swiss": "Le classement de départ (seeding) et la première ronde seront générés au démarrage du tournoi.",
@@ -219,7 +217,6 @@
     "formats": {
       "SWISS": "Ronde suisse",
       "GROUPS": "Poules",
-      "SURVIVAL": "Survie par coupes",
       "DOUBLE": "Double élimination",
       "SINGLE": "Simple élimination"
     },

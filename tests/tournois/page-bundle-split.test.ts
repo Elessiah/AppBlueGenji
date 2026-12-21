@@ -19,7 +19,6 @@ const PAGE_DIR = "app/(secured)/tournois/[id]";
 const page = readFileSync(join(process.cwd(), PAGE_DIR, "_components/TournamentSheet.tsx"), "utf8");
 
 const LAZY = [
-  "SurvivalView",
   "SwissView",
   "EnduranceView",
   "BracketPreview",
@@ -57,7 +56,7 @@ const WITH_DIALOGS_TEXT = new Set<string>([
   "AdvanceTournamentDialog",
   "TournamentImageDialog",
 ]);
-const WITH_VIEW_TEXT: Record<string, string> = { SurvivalView: "ENGLISH_VIEWS", SwissView: "ENGLISH_VIEWS", EnduranceView: "ENGLISH_ENDURANCE" };
+const WITH_VIEW_TEXT: Record<string, string> = { SwissView: "ENGLISH_VIEWS", EnduranceView: "ENGLISH_ENDURANCE" };
 
 function lazyDeclaration(name: string): string {
   const load = `import("./${name}").then((m) => m.${name})`;

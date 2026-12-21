@@ -54,8 +54,6 @@ const LABELED_FIELDS = [
   "registrationCloseAt",
   "startAt",
   "hasThirdPlaceMatch",
-  "survivalRoundsBeforeFirstCut",
-  "survivalRoundsPerCut",
   "swissTotalRounds",
   "swissPointsWin",
   "swissPointsDraw",
@@ -131,8 +129,8 @@ function editBody(
       continue;
     }
     if (field === "endurancePlayoffFormat") {
-      // Même recomposition, pour le format de l'arbre final de BG
-      // Survie. `null` = l'arbre reprend celui du tournoi.
+      // Même recomposition, pour le format de l'arbre final du Tournoi
+      // annuel. `null` = l'arbre reprend celui du tournoi.
       body.endurancePlayoffFormat =
         payload.endurancePlayoffFormatType === null
           ? null

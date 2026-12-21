@@ -1,6 +1,6 @@
 /**
  * Défilement horizontal d'une zone jusqu'à un élément « courant » — étape de
- * la frise d'un tournoi, dernière manche d'une survie ou d'une ronde suisse.
+ * la frise d'un tournoi, dernière manche d'un Tournoi annuel ou d'une ronde suisse.
  *
  * Une frise ou une rangée de manches plus large que l'écran s'ouvre sur son
  * début : sur mobile, l'étape où en est le tournoi, ou la manche qui se joue,

@@ -2,7 +2,6 @@ import type {
   BracketMatch,
   EnduranceStandingRow,
   MatchStatus,
-  SurvivalStandingRow,
   SwissMeta,
   TournamentCard,
   TournamentPhase,
@@ -162,7 +161,7 @@ function stageFloorFromState(state: TournamentState): TournamentStageKey | null 
  * Plafond du remplissage tant que le tournoi n'est pas terminé.
  *
  * Une barre pleine doit vouloir dire « terminé », et rien d'autre. Sans ce
- * plafond, une survie tombée à une seule engagée ou un multi-phases dont toutes
+ * plafond, un Tournoi annuel tombé à une seule engagée ou un multi-phases dont toutes
  * les phases sont closes afficheraient « En cours · 100 % » — l'état ne bascule
  * qu'à la finalisation, au prochain accès. Choisi pour que l'arrondi au pour
  * cent reste sous 100.
@@ -267,7 +266,6 @@ export type RunningProgressInput = {
   format: TournamentCard["format"];
   matches: Pick<BracketMatch, "status" | "roundNumber" | "phaseId">[];
   swiss?: Pick<SwissMeta, "totalRounds" | "currentRound"> | null;
-  survivalStandings?: Pick<SurvivalStandingRow, "status">[] | null;
   enduranceStandings?: Pick<EnduranceStandingRow, "status">[] | null;
   enduranceProgress?: {
     currentRound: number;
@@ -308,9 +306,7 @@ function roundsRatio(
  * Une phase à plateau (élimination) est connue d'avance : ses matchs joués
  * suffisent. Une phase suisse compte ses rondes, dont le nombre est fixé au
  * lancement (`swissTotalRounds`) et dont la numérotation repart à 1 à chaque
- * phase. Une phase de survie ne donne ici ni nombre de manches ni classement :
- * elle ne compte donc qu'une fois réglée, plutôt que d'être annoncée finie dès
- * sa première manche jouée — l'erreur que tout ce module cherche à éviter.
+ * phase.
  */
 function phaseInnerRatio(
   phase: Pick<TournamentPhase, "format" | "swissTotalRounds">,
@@ -395,10 +391,10 @@ function cappedEnduranceRatio(
  * Chaque famille de formats a sa propre mesure, faute d'une commune honnête :
  * l'élimination connaît tout son plateau dès le départ, donc ses matchs joués
  * suffisent ; la ronde suisse ne génère qu'une ronde à la fois mais annonce
- * leur nombre, donc on compte les rondes ; la survie ignore jusqu'au nombre de
- * manches (il dépend des coupes) mais sait qui reste en lice, donc on compte
+ * leur nombre, donc on compte les rondes ; le Tournoi annuel sans plafond
+ * ignore jusqu'au nombre de manches mais sait qui reste en lice, donc on compte
  * les éliminations ; le multi-phases se règle sur ses phases. Compter les
- * matchs partout afficherait un tournoi de survie à 100 % dès sa première
+ * matchs partout afficherait ce tournoi à 100 % dès sa première
  * manche, sa seule ronde générée étant intégralement jouée.
  */
 export function computeRunningRatio(input: RunningProgressInput): number | null {
@@ -425,10 +421,6 @@ export function computeRunningRatio(input: RunningProgressInput): number | null 
 
   if (input.format === "SWISS" && input.swiss && input.swiss.totalRounds > 0) {
     return roundsRatio(input.matches, input.swiss.currentRound, input.swiss.totalRounds);
-  }
-
-  if (input.format === "SURVIVAL") {
-    return eliminationRatio(input.survivalStandings ?? []);
   }
 
   if (input.format === "BG_SURVIE") {

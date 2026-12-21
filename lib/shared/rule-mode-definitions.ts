@@ -16,7 +16,7 @@ import type { TournamentFormat, PhaseFormat } from "./types";
 export type RuleStatus = "AVAILABLE" | "SOON";
 
 /** Identifiant du schéma illustrant le mode (rendu par `components/rules`). */
-export type RuleDiagram = "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL" | "MULTI" | "BG_SURVIE" | "GROUPS";
+export type RuleDiagram = "SINGLE" | "DOUBLE" | "SWISS" | "MULTI" | "BG_SURVIE" | "GROUPS";
 
 /** Ce qui ne dépend pas de la langue : l'adresse, le format, l'état, le schéma. */
 export type RuleModeDefinition = {
@@ -32,8 +32,7 @@ export type RuleModeDefinition = {
 export const RULE_MODE_DEFINITIONS: readonly RuleModeDefinition[] = [
   { slug: "elimination-simple", format: "SINGLE", status: "AVAILABLE", diagram: "SINGLE" },
   { slug: "double-elimination", format: "DOUBLE", status: "AVAILABLE", diagram: "DOUBLE" },
-  { slug: "bluegenji-survie", format: "BG_SURVIE", status: "AVAILABLE", diagram: "BG_SURVIE" },
-  { slug: "survie", format: "SURVIVAL", status: "AVAILABLE", diagram: "SURVIVAL" },
+  { slug: "tournoi-annuel", format: "BG_SURVIE", status: "AVAILABLE", diagram: "BG_SURVIE" },
   { slug: "ronde-suisse", format: "SWISS", status: "AVAILABLE", diagram: "SWISS" },
   { slug: "poules", format: "GROUPS", status: "AVAILABLE", diagram: "GROUPS" },
   { slug: "multi-phases", format: "MULTI", status: "AVAILABLE", diagram: "MULTI" },
@@ -47,8 +46,7 @@ export const RULE_MODE_DEFINITIONS: readonly RuleModeDefinition[] = [
 export const RULE_MODE_LABELS_FR: Readonly<Record<TournamentFormat | PhaseFormat, string>> = {
   SINGLE: "Élimination simple",
   DOUBLE: "Double élimination",
-  BG_SURVIE: "BlueGenji Survie",
-  SURVIVAL: "Survie par coupes",
+  BG_SURVIE: "Tournoi annuel",
   SWISS: "Ronde suisse",
   GROUPS: "Poules",
   MULTI: "Tournoi multi-phases",

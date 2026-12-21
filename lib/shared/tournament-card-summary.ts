@@ -16,7 +16,6 @@ import type {
   MatchStatus,
   PhaseFormat,
   PhaseState,
-  SurvivalStandingRow,
   TournamentChampion,
   TournamentFormat,
 } from "./types";
@@ -61,7 +60,6 @@ export type RunningProgressSource = {
   swissCurrentRound: number;
   currentPhaseId: number | null;
   matchCounts: readonly MatchCountRow[];
-  survivalStatuses: readonly SurvivalStandingRow["status"][];
   enduranceStatuses: readonly EnduranceStandingRow["status"][];
   enduranceCurrentRound: number;
   enduranceMaxRounds: number | null;
@@ -112,7 +110,6 @@ export function runningProgressFrom(source: RunningProgressSource): number | nul
             currentRound: Number(source.swissCurrentRound),
           }
         : null,
-    survivalStandings: source.survivalStatuses.map((status) => ({ status })),
     enduranceStandings: source.enduranceStatuses.map((status) => ({ status })),
     enduranceProgress:
       source.format === "BG_SURVIE"

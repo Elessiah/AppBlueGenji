@@ -33,7 +33,7 @@ export type TournamentRow = RowDataPacket & {
   id: number;
   name: string;
   description: string | null;
-  format: "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL" | "MULTI" | "BG_SURVIE";
+  format: "SINGLE" | "DOUBLE" | "SWISS" | "MULTI" | "BG_SURVIE";
   game: "OW" | "MR";
   max_teams: number;
   state: "UPCOMING" | "REGISTRATION" | "RUNNING" | "FINISHED";
@@ -46,9 +46,6 @@ export type TournamentRow = RowDataPacket & {
   organizer_user_id: number;
   finished_at: Date | null;
   has_third_place_match: number;
-  survival_rounds_before_first_cut: number | null;
-  survival_rounds_per_cut: number | null;
-  survival_current_round: number;
   current_phase_id: number | null;
   /** 1 = l'ordre de seeding a été fixé à la main par le staff. */
   manual_seeding: number;
@@ -61,7 +58,7 @@ export type TournamentRow = RowDataPacket & {
   match_format_max_maps: number | null;
   /** 1 = un match peut se clore sans vainqueur (map nulle). */
   match_format_draws: number;
-  /** Format de l'arbre final en BG Survie ; NULL = celui du tournoi. */
+  /** Format de l'arbre final en Tournoi annuel ; NULL = celui du tournoi. */
   endurance_playoff_format_type: "BO" | "FT" | null;
   endurance_playoff_format_value: number | null;
   /** Conditions d'inscription (hors équipes fantômes). */
@@ -221,15 +218,11 @@ export type PhaseRow = RowDataPacket & {
   tournament_id: number;
   position: number;
   name: string | null;
-  format: "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL" | "GROUPS";
+  format: "SINGLE" | "DOUBLE" | "SWISS" | "GROUPS";
   qualifier_mode: "COUNT" | "PERCENT";
   qualifier_value: number;
   has_third_place_match: number;
   swiss_total_rounds: number | null;
-  survival_rounds_before_first_cut: number | null;
-  survival_rounds_per_cut: number | null;
-  survival_current_round: number;
-  survival_barrage_rounds: number;
   group_count?: number | null;
   group_qualifiers?: number | null;
   match_format_type?: "BO" | "FT" | null;
@@ -271,10 +264,6 @@ export function mapPhase(row: PhaseRow): TournamentPhase {
     ...phaseFormatsFromRow(row),
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
     swissTotalRounds: row.swiss_total_rounds === null ? null : Number(row.swiss_total_rounds),
-    survivalRoundsBeforeFirstCut:
-      row.survival_rounds_before_first_cut === null ? null : Number(row.survival_rounds_before_first_cut),
-    survivalRoundsPerCut:
-      row.survival_rounds_per_cut === null ? null : Number(row.survival_rounds_per_cut),
     state: row.state,
     entrants: row.entrants === null ? null : Number(row.entrants),
     qualifiers: row.qualifiers === null ? null : Number(row.qualifiers),
@@ -307,12 +296,6 @@ export function mapCard(row: TournamentListRow): TournamentCard {
     registrationCloseAt: toIso(row.registration_close_at)!,
     startAt: toIso(row.start_at)!,
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
-    survivalRoundsBeforeFirstCut:
-      row.survival_rounds_before_first_cut === null
-        ? null
-        : Number(row.survival_rounds_before_first_cut),
-    survivalRoundsPerCut:
-      row.survival_rounds_per_cut === null ? null : Number(row.survival_rounds_per_cut),
     phases: null,
     matchFormat: parseMatchFormat(
       row.match_format_type,
@@ -523,7 +506,7 @@ export function attachMatchMaps(
     const sets = mapsByMatch.get(match.id);
     if (!sets) return match;
     // Un forfait n'a pas de maps jouées, quel que soit le chemin qui l'a posé
-    // (arbitrage, abandon en Survie / Ronde suisse / BG Survie) : son score
+    // (arbitrage, abandon en Ronde suisse / Tournoi annuel) : son score
     // plein pourrait coïncider avec un détail noté plus tôt.
     const forfeited = match.forfeitTeamId !== null || match.doubleForfeit;
     return {

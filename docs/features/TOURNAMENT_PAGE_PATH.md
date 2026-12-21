@@ -78,11 +78,11 @@ un autre arbitre).
 ## 5. Un paquet par besoin, pas un paquet pour tous
 
 La fiche chargeait 215 Ko de JavaScript au premier affichage (61 Ko propres à
-la route) : les quatre vues de format et les treize dialogues d'arbitrage
+la route) : les vues de format et les treize dialogues d'arbitrage
 partaient chez chaque spectateur, qui ne voit qu'un format et n'ouvre presque
 jamais un dialogue. Ils passent désormais par `next/dynamic` (`ssr: false`) :
 
-- **vues de format et panneaux du staff** (`SurvivalView`, `SwissView`,
+- **vues de format et panneaux du staff** (`SwissView`,
   `EnduranceView`, `BracketPreview`, `PhaseStandingsBlock`,
   `EntrantContactsPanel`) — chargées au premier rendu qui les affiche ;
 - **dialogues** — tous rendus sous condition d'ouverture, donc chargés au geste
@@ -90,7 +90,7 @@ jamais un dialogue. Ils passent désormais par `next/dynamic` (`ssr: false`) :
 
 Mesure `next build` : 61 → 38,2 Ko propres, **215 → 186 Ko** au premier
 chargement. `BracketSections` reste dans le paquet : il sert l'élimination (le
-cas le plus courant) et l'arbre de la BG Survie. Aucun rendu serveur n'est
+cas le plus courant) et l'arbre du Tournoi annuel. Aucun rendu serveur n'est
 perdu : la page n'affiche rien de ces blocs avant le premier instantané du flux.
 Chaque chargement passe par `orReload` (`lib/shared/lazy-component.ts`) : la fiche
 reste ouverte tout un tournoi, et un déploiement survenu depuis supprime les

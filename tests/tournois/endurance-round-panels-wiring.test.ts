@@ -33,7 +33,7 @@ describe("volets de manche — câblage de la vue", () => {
 
   it("passe le format du tournoi jusqu'aux cartes", () => {
     // Le verrou de score se lit sur le format : une constante en dur mentirait
-    // le jour où BG Survie et Survie divergeraient.
+    // le jour où Tournoi annuel et Ronde suisse divergeraient.
     expect(PAGE).toContain("format={detail.card.format}");
     expect(PANELS).toContain("isMatchScoreLocked(match.id, allTournamentMatches, format)");
   });

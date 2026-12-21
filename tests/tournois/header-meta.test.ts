@@ -36,8 +36,6 @@ function card(overrides: Partial<TournamentCard> = {}): TournamentCard {
     registrationCloseAt: "2026-08-20T10:00:00.000Z",
     startAt: "2026-08-25T18:00:00.000Z",
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     // Conditions d'inscription : les défauts du module partagé, qui sont aussi
@@ -58,8 +56,6 @@ function phase(id: number, position: number): TournamentPhase {
     qualifierValue: 50,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     entrants: null,
     qualifiers: null,
     maxRounds: null,
@@ -76,13 +72,12 @@ const NOW = Date.parse("2026-08-10T12:00:00.000Z");
 describe("en-tête de tournoi — libellés", () => {
   it("nomme chaque format une seule fois, sans retomber sur « Double élim. »", () => {
     // Régression : l'en-tête portait deux pastilles de format, dont une issue
-    // d'un `switch` sans cas `BG_SURVIE` — un tournoi BlueGenji Survie
+    // d'un `switch` sans cas `BG_SURVIE` — un Tournoi annuel
     // s'annonçait « Double élim. » à côté de son vrai mode.
     const formats: TournamentFormat[] = [
       "SINGLE",
       "DOUBLE",
       "SWISS",
-      "SURVIVAL",
       "MULTI",
       "BG_SURVIE",
     ];
@@ -91,7 +86,7 @@ describe("en-tête de tournoi — libellés", () => {
       expect(FORMAT_LABELS[format]).toBeTruthy();
     }
 
-    expect(FORMAT_LABELS.BG_SURVIE).toBe("BlueGenji Survie");
+    expect(FORMAT_LABELS.BG_SURVIE).toBe("Tournoi annuel");
 
     const labels = formats.map((format) => FORMAT_LABELS[format]);
     expect(new Set(labels).size).toBe(labels.length);
@@ -100,7 +95,7 @@ describe("en-tête de tournoi — libellés", () => {
   it("n'affiche qu'un seul fait « format » par tournoi", () => {
     const items = headerMetaItems(card({ format: "BG_SURVIE" }), null, null, NOW);
     expect(items.filter((item) => item.value === FORMAT_LABELS.BG_SURVIE)).toHaveLength(1);
-    expect(find(items, "format")?.value).toBe("BlueGenji Survie");
+    expect(find(items, "format")?.value).toBe("Tournoi annuel");
   });
 
   it("écrit le nom du jeu en toutes lettres", () => {
@@ -151,7 +146,7 @@ describe("en-tête de tournoi — faits affichés", () => {
     expect(item?.label).toBe("Format des matchs");
   });
 
-  it("annonce les deux formats d'un BlueGenji Survie, et précise alors le premier", () => {
+  it("annonce les deux formats d'un Tournoi annuel, et précise alors le premier", () => {
     // Le mode joue deux formats : sa qualification tolère l'égalité, son arbre
     // final non. Une case unique aurait affirmé du tournoi entier ce qui n'est
     // vrai que de la première phase — une équipe qui prépare sa demi-finale y

@@ -185,7 +185,7 @@ Le double forfait passe par la chaîne existante, rien de neuf par format :
 tournoi, `retryOnDeadlock`) → `forfeitMissedScheduleDeadline`, qui **relit
 sous verrou** l'état `RUNNING`, la date butoir **inchangée**, l'issue
 `FORFEIT` et l'armement de la paire, puis `adminResolveMatch(…, { doubleForfeit: true })`. Les
-réconciliations (survie, suisse, endurance, phases, `BG_SURVIE` qualification
+réconciliations (suisse, endurance, phases, `BG_SURVIE` qualification
 rejouée et arbre final), la finalisation et les journaux sont ceux du double
 forfait posé à la main (`DOUBLE_FORFEIT.md` § Ce que chaque moteur en fait).
 Un horaire posé entre la lecture et le verrou annule le forfait. Retirer

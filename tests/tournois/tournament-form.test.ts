@@ -23,7 +23,7 @@ describe("defaultTournamentFormValues", () => {
     expect(v.maxTeams).toBe(16);
   });
 
-  it("propose un plafond de cinq manches qualificatives en BG Survie", () => {
+  it("propose un plafond de cinq manches qualificatives en Tournoi annuel", () => {
     const v = defaultTournamentFormValues();
     expect(v.enduranceMaxRounds).toBe(5);
     expect(toApiPayload({ ...v, name: "Coupe", format: "BG_SURVIE" }).enduranceMaxRounds).toBe(5);
@@ -35,9 +35,9 @@ describe("defaultTournamentFormValues", () => {
     expect(toApiPayload({ ...v, name: "Coupe", format: "BG_SURVIE" }).matchFormatDraws).toBe(true);
   });
 
-  // La case n'existe qu'en BG Survie : cochée par défaut, elle ne doit pas
+  // La case n'existe qu'en Tournoi annuel : cochée par défaut, elle ne doit pas
   // faire refuser la création d'un tournoi d'un autre format.
-  it("n'envoie pas les égalités par défaut hors BG Survie", () => {
+  it("n'envoie pas les égalités par défaut hors Tournoi annuel", () => {
     const v = defaultTournamentFormValues();
     expect(toApiPayload({ ...v, name: "Coupe", format: "SINGLE" }).matchFormatDraws).toBe(false);
   });
@@ -54,14 +54,14 @@ describe("defaultTournamentFormValues", () => {
 describe("effectiveMatchFormat", () => {
   const withDraws = { type: "FT" as const, value: 3, maxMaps: 4, drawsAllowed: true };
 
-  it("garde égalités et plafond en BG Survie", () => {
+  it("garde égalités et plafond en Tournoi annuel", () => {
     expect(effectiveMatchFormat("BG_SURVIE", withDraws)).toEqual(withDraws);
   });
 
   // Les égalités sont cochées par défaut : l'aide sous le format d'un tournoi
   // à élimination ne doit pas pour autant annoncer un match nul.
-  it("ferme égalités et plafond hors BG Survie", () => {
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI"] as const) {
+  it("ferme égalités et plafond hors Tournoi annuel", () => {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS", "MULTI"] as const) {
       const effective = effectiveMatchFormat(format, withDraws);
       expect(effective).toEqual({ type: "FT", value: 3, maxMaps: null, drawsAllowed: false });
       expect(matchFormatDescription(effective)).not.toMatch(/nulle/);
@@ -99,11 +99,6 @@ describe("toApiPayload", () => {
     expect(toApiPayload({ ...values, format: "MULTI" }).phases).toBeDefined();
   });
 
-  it("n'envoie les réglages de survie qu'en format SURVIVAL", () => {
-    expect(toApiPayload({ ...values, format: "SINGLE" }).survivalRoundsPerCut).toBeUndefined();
-    expect(toApiPayload({ ...values, format: "SURVIVAL" }).survivalRoundsPerCut).toBeDefined();
-  });
-
   it("n'envoie la petite finale qu'en élimination simple", () => {
     expect(toApiPayload({ ...values, format: "SINGLE", hasThirdPlaceMatch: true })
       .hasThirdPlaceMatch).toBe(true);
@@ -116,7 +111,7 @@ describe("toApiPayload", () => {
     expect(toApiPayload({ ...values, format: "SWISS" }).swissPointsWin).toBeDefined();
   });
 
-  it("n'envoie les réglages d'endurance qu'en BlueGenji Survie", () => {
+  it("n'envoie les réglages d'endurance qu'en Tournoi annuel", () => {
     expect(toApiPayload({ ...values, format: "SINGLE" }).endurancePoints).toBeUndefined();
     expect(toApiPayload({ ...values, format: "BG_SURVIE" }).endurancePoints).toBeDefined();
   });
@@ -140,7 +135,7 @@ describe("toApiPayload", () => {
   });
 
   // Hors du mode, on ne touche à rien — comme le reste du barème d'endurance.
-  it("ne touche pas au plafond de manches hors BlueGenji Survie", () => {
+  it("ne touche pas au plafond de manches hors Tournoi annuel", () => {
     expect(
       toApiPayload({ ...values, format: "SINGLE", enduranceMaxRounds: 6 }).enduranceMaxRounds,
     ).toBeUndefined();
@@ -157,7 +152,6 @@ describe("toFormValues", () => {
     registrationOpenAt: new Date("2030-01-03T10:30:00Z").toISOString(),
     registrationCloseAt: new Date("2030-01-04T10:30:00Z").toISOString(),
     startAt: new Date("2030-01-05T10:30:00Z").toISOString(),
-    survivalRoundsPerCut: null,
     swissTotalRounds: null,
     endurancePoints: null,
     phases: null,
@@ -172,42 +166,41 @@ describe("toFormValues", () => {
   it("retombe sur les défauts de création quand une valeur de format est absente", () => {
     const v = toFormValues(apiValues);
     const defaults = defaultTournamentFormValues();
-    expect(v.survivalRoundsPerCut).toBe(defaults.survivalRoundsPerCut);
     expect(v.endurancePoints).toBe(defaults.endurancePoints);
     expect(v.phases).toEqual(defaults.phases);
   });
 
-  // Un tournoi BG Survie enregistré sans plafond doit le rester à l'édition :
+  // Un Tournoi annuel enregistré sans plafond doit le rester à l'édition :
   // retomber sur le défaut de création poserait un plafond que personne n'a
   // choisi à la prochaine sauvegarde.
-  it("garde « aucun plafond » d'un tournoi BG Survie existant", () => {
+  it("garde « aucun plafond » d'un Tournoi annuel existant", () => {
     const v = toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceMaxRounds: null });
     expect(v.enduranceMaxRounds).toBe(0);
   });
 
-  it("relit la sortie anticipée « hors course » d'un tournoi BG Survie", () => {
+  it("relit la sortie anticipée « hors course » d'un Tournoi annuel", () => {
     expect(toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceEarlyExit: true }).enduranceEarlyExit).toBe(true);
     expect(toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceEarlyExit: false }).enduranceEarlyExit).toBe(false);
-    // Hors du mode, la colonne ne dit rien : bascule vers BG Survie = défaut.
+    // Hors du mode, la colonne ne dit rien : bascule vers Tournoi annuel = défaut.
     expect(toFormValues({ ...apiValues, format: "SINGLE", enduranceEarlyExit: true }).enduranceEarlyExit).toBe(false);
   });
 
-  it("garde le plafond enregistré d'un tournoi BG Survie", () => {
+  it("garde le plafond enregistré d'un Tournoi annuel", () => {
     const v = toFormValues({ ...apiValues, format: "BG_SURVIE", enduranceMaxRounds: 7 });
     expect(v.enduranceMaxRounds).toBe(7);
   });
 
-  it("propose le plafond par défaut hors BG Survie, pour une bascule de format", () => {
+  it("propose le plafond par défaut hors Tournoi annuel, pour une bascule de format", () => {
     const v = toFormValues({ ...apiValues, format: "SINGLE", enduranceMaxRounds: null });
     expect(v.enduranceMaxRounds).toBe(defaultTournamentFormValues().enduranceMaxRounds);
   });
 
-  it("propose les égalités par défaut hors BG Survie, pour une bascule de format", () => {
+  it("propose les égalités par défaut hors Tournoi annuel, pour une bascule de format", () => {
     const v = toFormValues({ ...apiValues, format: "SINGLE", matchFormat: { type: "BO", value: 5 } });
     expect(v.matchFormat?.drawsAllowed).toBe(true);
   });
 
-  it("garde les égalités fermées d'un tournoi BG Survie existant", () => {
+  it("garde les égalités fermées d'un Tournoi annuel existant", () => {
     const v = toFormValues({
       ...apiValues,
       format: "BG_SURVIE",
@@ -216,7 +209,7 @@ describe("toFormValues", () => {
     expect(v.matchFormat?.drawsAllowed).toBe(false);
   });
 
-  it("garde la saisie libre hors BG Survie", () => {
+  it("garde la saisie libre hors Tournoi annuel", () => {
     expect(toFormValues({ ...apiValues, format: "SINGLE", matchFormat: null }).matchFormat).toBeNull();
   });
 
@@ -265,12 +258,11 @@ describe("format de match — les deux notations", () => {
         ...values,
         matchFormat,
         description: null,
-        survivalRoundsPerCut: null,
         swissTotalRounds: null,
         endurancePoints: null,
         phases: null,
       });
-      // Hors BG Survie, `toFormValues` ajoute le défaut des égalités (pour une
+      // Hors Tournoi annuel, `toFormValues` ajoute le défaut des égalités (pour une
       // bascule de format) : seule la notation doit traverser intacte ici.
       if (matchFormat === null) expect(back.matchFormat).toBeNull();
       else expect(back.matchFormat).toMatchObject(matchFormat);
@@ -318,7 +310,7 @@ describe("format de match — les deux notations", () => {
 
 describe("toApiPayload — réglages du match nul", () => {
   const values = defaultTournamentFormValues();
-  const survie = {
+  const annuel = {
     ...values,
     format: "BG_SURVIE" as const,
     matchFormat: { type: "FT" as const, value: 3, drawsAllowed: true },
@@ -327,7 +319,7 @@ describe("toApiPayload — réglages du match nul", () => {
 
   it("aplatit le format de match en quatre clés", () => {
     const payload = toApiPayload({
-      ...survie,
+      ...annuel,
       matchFormat: { type: "FT", value: 3, maxMaps: 4, drawsAllowed: true },
     });
 
@@ -336,8 +328,8 @@ describe("toApiPayload — réglages du match nul", () => {
     expect(payload.matchFormatMaxMaps).toBe(4);
   });
 
-  it("porte les égalités et le format des play-offs en BlueGenji Survie", () => {
-    const payload = toApiPayload(survie);
+  it("porte les égalités et le format des play-offs en Tournoi annuel", () => {
+    const payload = toApiPayload(annuel);
 
     expect(payload.matchFormatDraws).toBe(true);
     expect(payload.endurancePlayoffFormatType).toBe("FT");
@@ -346,8 +338,8 @@ describe("toApiPayload — réglages du match nul", () => {
 
   it("ne les envoie pas hors du mode, même si le formulaire les a gardés en mémoire", () => {
     // Basculer le format ne vide pas l'état du formulaire : c'est `toApiPayload`
-    // qui décide de ce qui part, comme pour la cadence de survie.
-    const payload = toApiPayload({ ...survie, format: "SINGLE" });
+    // qui décide de ce qui part, comme pour le barème suisse.
+    const payload = toApiPayload({ ...annuel, format: "SINGLE" });
 
     expect(payload.matchFormatDraws).toBe(false);
     expect(payload.endurancePlayoffFormatType).toBeNull();
@@ -355,11 +347,11 @@ describe("toApiPayload — réglages du match nul", () => {
   });
 
   // Les égalités étant cochées par défaut, le plafond qu'elles ouvrent pourrait
-  // rester en mémoire sur n'importe quel format : il ne part qu'en BG Survie,
+  // rester en mémoire sur n'importe quel format : il ne part qu'en Tournoi annuel,
   // seul mode où le serveur le lit.
-  it("n'envoie pas le plafond de maps hors BlueGenji Survie", () => {
+  it("n'envoie pas le plafond de maps hors Tournoi annuel", () => {
     const payload = toApiPayload({
-      ...survie,
+      ...annuel,
       format: "SINGLE",
       matchFormat: { type: "FT", value: 3, maxMaps: 4, drawsAllowed: true },
     });
@@ -384,8 +376,6 @@ describe("toApiPayload — réglages du match nul", () => {
         registrationCloseAt: "2026-08-20T10:00:00.000Z",
         startAt: "2026-08-25T18:00:00.000Z",
         hasThirdPlaceMatch: false,
-        survivalRoundsBeforeFirstCut: null,
-        survivalRoundsPerCut: null,
         swissTotalRounds: null,
         swissPointsWin: null,
         swissPointsDraw: null,
@@ -435,7 +425,7 @@ describe("conditions d'inscription", () => {
   });
 
   it("part pour tous les formats, y compris ceux qui ignorent tout le reste", () => {
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "BG_SURVIE", "MULTI"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE", "MULTI"] as const) {
       const payload = toApiPayload({ ...values, format });
       expect(payload.registrationDiscordRequirement).toBe("ANY_PLAYER");
       expect(payload.registrationBlizzardRequirement).toBe("NONE");
@@ -465,8 +455,6 @@ describe("conditions d'inscription", () => {
         registrationCloseAt: "2026-09-03T10:00:00.000Z",
         startAt: "2026-09-04T10:00:00.000Z",
         hasThirdPlaceMatch: false,
-        survivalRoundsBeforeFirstCut: null,
-        survivalRoundsPerCut: null,
         swissTotalRounds: null,
         swissPointsWin: null,
         swissPointsDraw: null,
@@ -505,9 +493,9 @@ describe("sortie anticipée « hors course » — formulaire", () => {
     expect(defaultTournamentFormValues().enduranceEarlyExit).toBe(false);
   });
 
-  // Toujours un booléen en BG Survie : décocher doit pouvoir éteindre l'option,
+  // Toujours un booléen en Tournoi annuel : décocher doit pouvoir éteindre l'option,
   // la liste blanche de l'édition ignorant un champ absent.
-  it("part en booléen en BG Survie, cochée comme décochée", () => {
+  it("part en booléen en Tournoi annuel, cochée comme décochée", () => {
     const values = { ...defaultTournamentFormValues(), name: "Coupe", format: "BG_SURVIE" as const };
     expect(toApiPayload({ ...values, enduranceEarlyExit: true }).enduranceEarlyExit).toBe(true);
     const off = toApiPayload(values);
@@ -515,7 +503,7 @@ describe("sortie anticipée « hors course » — formulaire", () => {
     expect("enduranceEarlyExit" in off).toBe(true);
   });
 
-  it("ne part pas hors BG Survie", () => {
+  it("ne part pas hors Tournoi annuel", () => {
     const values = { ...defaultTournamentFormValues(), name: "Coupe", enduranceEarlyExit: true };
     expect(toApiPayload(values).enduranceEarlyExit).toBeUndefined();
   });

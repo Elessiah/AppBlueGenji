@@ -135,7 +135,7 @@ export function hasScoreInput(match: MatchScoreState): boolean {
  *   **à travers** les rencontres que le moteur a closes d'office (exemptions,
  *   matchs fantômes) — voir {@link bracketDependents}.
  * · Poules : les seuls barrages de la poule du match — les affiches sont fixes.
- * · Survie / ronde suisse / BlueGenji Survie : pas de liens de bracket — les
+ * · Ronde suisse / Tournoi annuel : pas de liens de bracket — les
  *   appariements du round suivant sont recalculés à partir du classement, donc
  *   tout round ultérieur dépend du résultat.
  */
@@ -161,7 +161,7 @@ export function dependentMatches(
     format === "MULTI" ? (phaseFormat ?? "SINGLE") : format;
 
   let intraPhase: MatchScoreState[];
-  if (effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE") {
+  if (effective === "SWISS" || effective === "BG_SURVIE") {
     intraPhase = samePhase.filter((m) => m.roundNumber > match.roundNumber);
   } else if (effective === "GROUPS") {
     const lockedBy = groupTiebreaksByTeam(samePhase);
@@ -319,7 +319,7 @@ function intraPhaseLock(
   latestInputRound: ReadonlyMap<number, number>,
   byId: Map<number, MatchScoreState>,
 ): (match: MatchScoreState) => boolean {
-  if (effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE") {
+  if (effective === "SWISS" || effective === "BG_SURVIE") {
     return (m) => (latestInputRound.get(phaseRank(m)) ?? Number.NEGATIVE_INFINITY) > m.roundNumber;
   }
   if (effective !== "GROUPS") return (m) => bracketDependentHasInput(m, phaseRank(m), byId);

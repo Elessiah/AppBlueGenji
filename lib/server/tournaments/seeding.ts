@@ -2,7 +2,7 @@
  * Réordonnancement du seeding par le staff.
  *
  * Le seeding vit dans `bg_tournament_registrations.seed`. Les formats à plateau
- * le lisaient déjà (`loadRegisteredTeamIds` trie par seed) ; la survie, la ronde
+ * le lisaient déjà (`loadRegisteredTeamIds` trie par seed) ; la ronde
  * suisse et le multi-phases seedaient, eux, depuis le classement du site. Le
  * drapeau `bg_tournaments.manual_seeding` arbitre : tant qu'il vaut 0 chacun
  * garde son comportement d'origine, dès qu'un arbitre réordonne il passe à 1 et

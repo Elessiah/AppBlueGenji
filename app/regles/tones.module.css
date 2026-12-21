@@ -19,11 +19,6 @@
   --tone-ink: var(--cyan-400);
 }
 
-.tone[data-tone="teal"] {
-  --tone-rgb: var(--teal-400-rgb);
-  --tone-ink: var(--teal-400);
-}
-
 .tone[data-tone="pink"] {
   --tone-rgb: var(--pink-400-rgb);
   --tone-ink: var(--pink-400);

@@ -3,13 +3,13 @@
 > `lib/server/tournaments/forfeit-cancellation.ts` ·
 > `DELETE /api/admin/tournaments/[id]/forfeits/[teamId]` ·
 > `app/(secured)/tournois/[id]/_lib/forfeit.ts` (`canCancelForfeits`,
-> `requestForfeitCancellation`) · bouton dans `SurvivalView`, `SwissView`,
+> `requestForfeitCancellation`) · bouton dans `SwissView`,
 > `EnduranceView`
 
 ## Le problème
 
 L'abandon d'un engagé pour tout le reste du tournoi
-(`POST /api/tournaments/[id]/forfeit`, Survie, Ronde suisse, BlueGenji Survie)
+(`POST /api/tournaments/[id]/forfeit`, Ronde suisse, Tournoi annuel)
 ne se défaisait pas. Un abandon déclaré par erreur — mauvaise ligne cliquée par
 l'arbitrage, capitaine revenu sur sa décision — laissait l'équipe sortie pour de
 bon. Le forfait **sur un match** (`forfeit_team_id`), lui, se corrige déjà par le
@@ -18,15 +18,15 @@ dialogue de score.
 ## Ce que fait l'annulation
 
 Une seule chose : l'engagé repasse de `FORFEIT` à `ACTIVE` (manche de sortie
-remise à `NULL`), puis le moteur rejoue le classement (`reconcileSurvival`,
-`reconcileSwiss`, `reconcileEndurance`). En multi-phases, seul `reconcilePhases`
+remise à `NULL`), puis le moteur rejoue le classement (`reconcileSwiss`,
+`reconcileEndurance`). En multi-phases, seul `reconcilePhases`
 est appelé : il rejoue le moteur de la phase avec la cible de qualifiées
 qu'il est seul à connaître (un appel direct couperait jusqu'à une équipe).
 
-Les trois moteurs relisent les abandons **depuis le statut stocké** : effacer le
+Les deux moteurs relisent les abandons **depuis le statut stocké** : effacer le
 statut suffit à rendre victoires, capital d'endurance et rang à ce que les matchs
-disent. Si les matchs joués l'éliminaient (coupe en Survie, capital épuisé en
-BG Survie), le rejeu l'élimine — l'abandon ne masquait rien d'autre.
+disent. Si les matchs joués l'éliminaient (capital épuisé en
+Tournoi annuel), le rejeu l'élimine — l'abandon ne masquait rien d'autre.
 
 **Le match clos par l'abandon reste perdu.** L'abandon l'avait terminé au score
 plein du format, en faveur de l'adversaire ; ce résultat n'est pas touché. Le
@@ -43,8 +43,8 @@ message de succès dit seulement que le classement est recalculé.
 | Condition | Refus |
 | --- | --- |
 | Tournoi en cours (`RUNNING`) — un tournoi terminé ne se rouvre pas | `409 TOURNAMENT_NOT_RUNNING` |
-| Format (ou phase **en cours** d'un multi-phases) Survie, suisse, poules ou BG Survie | `409 FORMAT_WITHOUT_FORFEIT` |
-| BG Survie : play-offs non lancés (l'arbre final est posé, l'équipe ne peut plus y entrer) | `409 ENDURANCE_PLAYOFFS_STARTED` |
+| Format (ou phase **en cours** d'un multi-phases) suisse, poules ou Tournoi annuel | `409 FORMAT_WITHOUT_FORFEIT` |
+| Tournoi annuel : play-offs non lancés (l'arbre final est posé, l'équipe ne peut plus y entrer) | `409 ENDURANCE_PLAYOFFS_STARTED` |
 | L'engagé figure au classement | `404 TEAM_NOT_IN_TOURNAMENT` |
 | L'engagé est `FORFEIT` | `409 TEAM_NOT_FORFEITED` |
 | Aucune manche **postérieure** à celle de l'abandon ne porte de saisie (même borne que le retrait d'une pénalité) — sinon l'équipe rentrerait sans que les manches manquées comptent contre elle. **Poules** : aucun barrage de sa poule ne porte de saisie ; seuls les matchs clos par l'abandon se rouvrent (`GROUP_STAGE.md`) | `409 FORFEIT_ROUND_PASSED` |
@@ -154,7 +154,7 @@ pas l'ambre, réservé aux avertissements) n'apparaît que :
 - sur une ligne de statut `FORFEIT` du classement ;
 - pour un lecteur `canCancelForfeit` ;
 - sur un tournoi `RUNNING` dont le suivi n'est pas arrêté (`canCancelForfeits`) ;
-- en BG Survie, avant les play-offs.
+- en Tournoi annuel, avant les play-offs.
 
 **Hors fenêtre** (une manche postérieure à l'abandon porte une saisie), la
 ligne montre un verrou 🔒 « Figé » à la place du bouton, suivi d'une **forme
@@ -163,19 +163,19 @@ courte** lue avec la ligne (texte masqué, `forfeitCancel.frozenShort` :
 légende sous le classement (`FrozenForfeitLegend`, une fois pour toutes les
 lignes — un `title` ne s'affichait ni au toucher ni au clavier, un « i » par
 ligne déformait les cellules étroites, et le motif entier relu à chaque ligne
-allongeait la lecture au lecteur d'écran). Le journal des sanctions de BG
-Survie fait de même pour une sanction figée (`penaltyLift.frozenShort`, légende
+allongeait la lecture au lecteur d'écran). Le journal des sanctions du Tournoi
+annuel fait de même pour une sanction figée (`penaltyLift.frozenShort`, légende
 `endurance-penalty-frozen`). La présence d'une ligne figée se teste par un
 prédicat léger (`isFrozen` / `isFrozenRow`, partagé avec le geste de la ligne),
 sans reformater les textes de chaque ligne à chaque rendu. La fenêtre est
 calculée au serveur par `loadCancellableForfeitIds`
 (`lib/server/tournaments/forfeit-window.ts`, même borne que
 `FORFEIT_ROUND_PASSED`) et publiée dans `cancellableForfeitTeamIds` des métas
-suisse, survie et BG Survie ; hors `RUNNING` (et, en BG Survie, une fois les
+suisse et Tournoi annuel ; hors `RUNNING` (et, en Tournoi annuel, une fois les
 play-offs lancés) elle rend `[]` sans requête — l'interface n'y propose aucune
-annulation —, et en BG Survie la borne déjà lue pour les pénalités
-(`lastRoundWithScoreInput`) est réutilisée : une seule lecture. En suisse et
-en survie, l'instantané tire la borne des matchs qu'il a déjà chargés
+annulation —, et en Tournoi annuel la borne déjà lue pour les pénalités
+(`lastRoundWithScoreInput`) est réutilisée : une seule lecture. En suisse,
+l'instantané tire la borne des matchs qu'il a déjà chargés
 (`lastInputRoundOf`, même règle que `HAS_SCORE_INPUT_SQL`) : aucune relecture
 de `bg_matches` par instantané.
 
@@ -200,8 +200,7 @@ matchs qu'elle a joués l'éliminent ») : le rejeu peut sortir l'engagé aussit
 Son nom accessible commence par son texte visible, dans les deux langues
 (« Annuler l'abandon de X », « Cancel withdrawal of X » — WCAG 2.5.3). En ronde
 suisse, une ligne forfait s'estompe **cellule par cellule**, jamais la cellule
-d'action, à 90 % d'opacité (une ligne éliminée de la Survie, sans bouton,
-s'estompe en entier au même taux) : une
+d'action, à 90 % d'opacité : une
 ligne entière estompée ferait paraître le bouton désactivé, et à 55 % le texte
 discret tombait vers 3:1 ; à 90 %, le chiffre de défaite rouge reste ≥ 4,5:1
 même sur la ligne du lecteur (`forfeit-buttons-label-in-name.test.ts` le calcule). L'infobulle du bouton dit seulement que le

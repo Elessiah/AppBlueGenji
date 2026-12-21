@@ -2,7 +2,7 @@
  * Classement des équipes du site : **notation de force**, pas cumul de points.
  *
  * Il sert au leaderboard de la landing, à l'annuaire `/equipes`, à la fiche
- * d'équipe **et** au seeding des tournois à classement (Survie, Suisse, Multi,
+ * d'équipe **et** au seeding des tournois à classement (Suisse, Multi,
  * aperçu du plateau).
  *
  * ## Ce que le barème additif ne pouvait pas dire
@@ -42,7 +42,7 @@
  * 2. **Ordre chronologique.** Une cote dépend de l'ordre des rencontres, ce que
  *    la somme d'avant ignorait. Rien n'est stocké pour autant : le classement se
  *    **rejoue** depuis `bg_matches` ({@link replayRanking}), comme
- *    `replaySurvival` / `replaySwiss` rejouent leurs tournois — il est donc une
+ *    `replayEndurance` / `replaySwiss` rejouent leurs tournois — il est donc une
  *    **fonction pure** des matchs comptés, de leurs vainqueurs et de leurs
  *    dates, jamais un total accumulé. La date retenue étant celle de la dernière
  *    écriture du match, corriger un vieux score le **redate** et le rejoue en

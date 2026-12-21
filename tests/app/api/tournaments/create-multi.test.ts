@@ -36,11 +36,10 @@ const baseMulti = {
 };
 
 const phase1 = {
-  format: "SURVIVAL",
+  format: "SWISS",
   qualifierMode: "COUNT",
   qualifierValue: 16,
-  survivalRoundsBeforeFirstCut: 2,
-  survivalRoundsPerCut: 1,
+  swissTotalRounds: 5,
 };
 
 const phase2 = {
@@ -83,18 +82,17 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
       );
     });
 
-    it("transmet les paramètres SURVIVAL d'une phase qualificative", async () => {
+    it("transmet les paramètres SWISS d'une phase qualificative", async () => {
       const res = await POST(
         jsonReq({
           ...baseMulti,
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SWISS",
               qualifierMode: "PERCENT",
               qualifierValue: 50,
-              survivalRoundsBeforeFirstCut: 3,
-              survivalRoundsPerCut: 2,
+              swissTotalRounds: 6,
             },
             phase2,
           ],
@@ -107,10 +105,10 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
         expect.objectContaining({
           phases: expect.arrayContaining([
             expect.objectContaining({
-              format: "SURVIVAL",
+              format: "SWISS",
               qualifierMode: "PERCENT",
-              survivalRoundsBeforeFirstCut: 3,
-              survivalRoundsPerCut: 2,
+              qualifierValue: 50,
+              swissTotalRounds: 6,
             }),
           ]),
         }),
@@ -207,10 +205,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 16,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SWISS",
@@ -229,7 +226,7 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
     });
 
     // Régression exacte du cas signalé : une ronde suisse à 50 % suivie d'une
-    // finale Survie créée avec le pourcentage par défaut (100 %) — un plan
+    // finale créée avec le pourcentage par défaut (100 %) — un plan
     // parfaitement valide qui était refusé avant que la borne ne s'aligne sur
     // `validatePhases`. Deux raisons cumulées font passer ce cas précis (la
     // dernière phase n'est jamais comparée, et PERCENT ne l'est jamais non
@@ -247,10 +244,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
               swissTotalRounds: 4,
             },
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "PERCENT",
               qualifierValue: 100,
-              survivalRoundsPerCut: 1,
             },
           ],
         }),
@@ -269,10 +265,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 16,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SINGLE",
@@ -298,10 +293,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "PERCENT",
               qualifierValue: 25,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SWISS",
@@ -324,10 +318,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 8,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SINGLE",
@@ -353,10 +346,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 16,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SWISS",
@@ -384,10 +376,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 32,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SWISS",
@@ -424,10 +415,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 16,
-              survivalRoundsPerCut: 1,
             },
             {
               format: "SWISS",
@@ -497,7 +487,7 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "COUNT",
               qualifierValue: 0,
             },
@@ -517,7 +507,7 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "PERCENT",
               qualifierValue: 0,
             },
@@ -525,6 +515,7 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
         }),
       );
       expect(res1.status).toBe(400);
+      expect(await res1.json()).toEqual({ error: "INVALID_QUALIFIER_VALUE" });
 
       const res2 = await POST(
         jsonReq({
@@ -532,7 +523,7 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
           format: "MULTI",
           phases: [
             {
-              format: "SURVIVAL",
+              format: "SINGLE",
               qualifierMode: "PERCENT",
               qualifierValue: 101,
             },
@@ -540,26 +531,23 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
         }),
       );
       expect(res2.status).toBe(400);
+      expect(await res2.json()).toEqual({ error: "INVALID_QUALIFIER_VALUE" });
     });
 
-    it("exige survivalRoundsPerCut pour SURVIVAL", async () => {
-      const res = await POST(
-        jsonReq({
-          ...baseMulti,
-          format: "MULTI",
-          phases: [
-            {
-              format: "SURVIVAL",
-              qualifierMode: "COUNT",
-              qualifierValue: 16,
-              // survivalRoundsPerCut manquant
-            },
-          ],
-        }),
-      );
+    // Format retiré du site : une phase qui le demande encore est refusée comme
+    // n'importe quel format inconnu, quelle que soit sa place dans le plan.
+    it.each<[string, number]>([
+      ["première", 0],
+      ["dernière", 1],
+    ])("refuse une %s phase au format retiré SURVIVAL", async (_label, index) => {
+      const phases: Record<string, unknown>[] = [phase1, phase2];
+      phases[index] = { format: "SURVIVAL", qualifierMode: "COUNT", qualifierValue: 16, survivalRoundsPerCut: 2 };
+
+      const res = await POST(jsonReq({ ...baseMulti, format: "MULTI", phases }));
 
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: "INVALID_SURVIVAL_ROUNDS" });
+      expect(await res.json()).toEqual({ error: "INVALID_PHASE_FORMAT" });
+      expect(service.createTournament).not.toHaveBeenCalled();
     });
 
     it("exige swissTotalRounds pour SWISS", async () => {
@@ -655,9 +643,9 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
       const res = await POST(
         jsonReq({
           ...baseMulti,
-          format: "SURVIVAL",
+          format: "SWISS",
           phases: [phase1, phase2], // Ignoré
-          survivalRoundsPerCut: 3,
+          swissTotalRounds: 3,
         }),
       );
 
@@ -665,8 +653,8 @@ describe("POST /api/tournaments — mode MULTI avec phases", () => {
       expect(service.createTournament).toHaveBeenCalledWith(
         1,
         expect.objectContaining({
-          format: "SURVIVAL",
-          survivalRoundsPerCut: 3,
+          format: "SWISS",
+          swissTotalRounds: 3,
         }),
       );
       // Les phases ne doivent pas être transmises aux formats non-MULTI.

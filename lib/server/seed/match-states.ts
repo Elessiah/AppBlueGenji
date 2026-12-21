@@ -295,12 +295,12 @@ export const SEED_ROUND_MAP_CASES: readonly (readonly (readonly string[])[] | un
 /**
  * Maps de départage seedées (`docs/features/ROUND_MAPS.md`) : le premier tour
  * de play-offs (premier tour de l'arbre, ou premier tour ≥
- * `PLAYOFF_ROUND_OFFSET` en BG Survie) de chaque tournoi nommé ici. Le nom est
+ * `PLAYOFF_ROUND_OFFSET` en Tournoi annuel) de chaque tournoi nommé ici. Le nom est
  * le `name` de la définition (`cases.ts`), préfixé comme tout tournoi seedé.
  */
 export const SEED_TIEBREAK_CASES = [
   { caseName: "BO3 Élimination", map: "Busan" },
-  { caseName: "BG Survie BO5 Égalités Départage", map: "Ilios" },
+  { caseName: "Tournoi Annuel BO5 Égalités Départage", map: "Ilios" },
 ] as const;
 
 /**

@@ -44,7 +44,7 @@ function hasPendingMatchFor(section: EnduranceRoundSection, myTeamId: number | n
 }
 
 /**
- * Manches qualificatives de BlueGenji Survie, une par volet.
+ * Manches qualificatives du Tournoi annuel, une par volet.
  *
  * Le mode empilait toutes ses manches à la file : dix manches à seize équipes
  * font quatre-vingts cartes en une colonne, où plus rien ne dit où commence la

@@ -9,7 +9,7 @@
  *   une antenne qui ne montre pas ce match.
  *
  * L'état de diffusion d'un match n'est **pas stocké** : il est dérivé, comme le
- * verrouillage de score (`lib/shared/match-lock.ts`) ou le rejeu de la Survie.
+ * verrouillage de score (`lib/shared/match-lock.ts`) ou le rejeu d'un classement.
  * Seules trois entrées sont persistées — le mode de déclenchement, le lien, et
  * l'horodatage d'ouverture d'antenne en mode manuel. Conséquence voulue :
  * l'arrêt du direct à la saisie du score ne demande aucune écriture, et une

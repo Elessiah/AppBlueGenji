@@ -37,8 +37,6 @@ export type TournamentSettingsInput = {
     | "participantType"
     | "maxTeams"
     | "hasThirdPlaceMatch"
-    | "survivalRoundsBeforeFirstCut"
-    | "survivalRoundsPerCut"
     | "matchFormat"
     | "endurancePlayoffFormat"
     | "registrationFilters"
@@ -74,17 +72,6 @@ export function matchFormatSettingLabel(format: MatchFormat | null): string {
   return matchAllowsDraw(format) ? `${label} · match nul possible` : label;
 }
 
-function survivalCadence(beforeFirstCut: number | null, perCut: number | null): TournamentSetting[] {
-  const settings: TournamentSetting[] = [];
-  if (beforeFirstCut !== null) {
-    settings.push({ label: "Manches avant la 1ʳᵉ coupe", value: String(beforeFirstCut) });
-  }
-  if (perCut !== null) {
-    settings.push({ label: "Manches entre deux coupes", value: String(perCut) });
-  }
-  return settings;
-}
-
 function phaseQualification(phase: TournamentPhase, isLast: boolean): string {
   if (isLast) return "Désigne la championne";
   if (phase.format === "GROUPS") return `${plural(phase.groupQualifiers ?? 0, "qualifiée")} par poule`;
@@ -98,18 +85,6 @@ function phaseDetails(phase: TournamentPhase): string[] {
   if (phase.format === "SWISS" && phase.swissTotalRounds) {
     details.push(plural(phase.swissTotalRounds, "ronde"));
   }
-  if (phase.format === "SURVIVAL") {
-    if (phase.survivalRoundsBeforeFirstCut !== null) {
-      details.push(`1ʳᵉ coupe après ${plural(phase.survivalRoundsBeforeFirstCut, "manche")}`);
-    }
-    if (phase.survivalRoundsPerCut !== null) {
-      details.push(
-        phase.survivalRoundsPerCut === 1
-          ? "puis à chaque manche"
-          : `puis toutes les ${phase.survivalRoundsPerCut} manches`,
-      );
-    }
-  }
   if (phase.format === "GROUPS") details.push(plural(phase.groupCount ?? 0, "poule"));
   if (phase.format === "SINGLE" && phase.hasThirdPlaceMatch) details.push("petite finale");
   // Le format n'est dit que s'il est propre à la phase : sans lui, celui du tournoi vaut.
@@ -118,7 +93,7 @@ function phaseDetails(phase: TournamentPhase): string[] {
   return details;
 }
 
-/** Barème d'endurance (BG Survie) : capital, barème, plateau, plafond, sortie anticipée. */
+/** Barème d'endurance (Tournoi annuel) : capital, barème, plateau, plafond, sortie anticipée. */
 function enduranceSettings(
   endurance: NonNullable<TournamentSettingsInput["endurance"]>,
   matchFormat: MatchFormat | null,
@@ -145,8 +120,6 @@ function modeSettings(input: TournamentSettingsInput): TournamentSetting[] {
       return [{ label: "Petite finale", value: yesNo(card.hasThirdPlaceMatch) }];
     case "DOUBLE":
       return [];
-    case "SURVIVAL":
-      return survivalCadence(card.survivalRoundsBeforeFirstCut, card.survivalRoundsPerCut);
     case "SWISS": {
       if (!input.swiss) return [];
       const { totalRounds, pointsForWin, pointsForDraw, pointsForLoss, pointsForBye } = input.swiss;

@@ -177,11 +177,11 @@ async function loadTournament(tournamentId: number): Promise<{ id: number; name:
 
 /**
  * L'engagée a abandonné le tournoi : `FORFEIT` dans l'un des classements
- * rejoués (Survie, ronde suisse, BG Survie, toute phase d'un multi-phases).
+ * rejoués (ronde suisse, Tournoi annuel, toute phase d'un multi-phases).
  * Une engagée éliminée reste une participante ; une équipe désinscrite n'a
  * plus de ligne d'inscription.
  */
-const NOT_FORFEITED = ["bg_swiss_standings", "bg_survival_standings", "bg_endurance_standings"]
+const NOT_FORFEITED = ["bg_swiss_standings", "bg_endurance_standings"]
   .map(
     (table) =>
       `NOT EXISTS (SELECT 1 FROM ${table} st WHERE st.tournament_id = r.tournament_id AND st.team_id = r.team_id AND st.status = 'FORFEIT')`,

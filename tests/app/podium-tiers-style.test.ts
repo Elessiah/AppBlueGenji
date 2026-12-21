@@ -202,7 +202,6 @@ describe("marches du podium — écrans où elles s'effacent", () => {
   it.each([
     ["MatchRow.tsx", /data-podium-muted=\{podiumMuted\(team1Win\)\}/],
     ["EnduranceRankingViews.tsx", /data-podium-muted=\{ROW_OPACITY\[row\.status\] < 1/],
-    ["SurvivalView.tsx", /data-podium-muted=\{team\.status === "ACTIVE" \? undefined : ""\}/],
     ["SwissView.tsx", /data-podium-muted=\{team\.status === "FORFEIT"/],
   ])("marque les lignes en retrait de %s", (file, pattern) => {
     expect(readSource(`app/(secured)/tournois/[id]/_components/${file}`)).toMatch(pattern);
@@ -236,9 +235,9 @@ describe("marches du podium — historique et graisse des classements de phase",
     expect(view.match(/data-podium-muted=\{ROW_OPACITY\[row\.status\] < 1/g)).toHaveLength(1);
   });
 
-  it.each(["SwissView.tsx", "SurvivalView.tsx"])("%s n'écrase pas la graisse d'une marche en ligne", (file) => {
-    const source = readSource(`app/(secured)/tournois/[id]/_components/${file}`);
-    expect(source).toMatch(/standingNameWeight\(isMine, teamPodiumTier\(podiumTiers, team\.teamId\) !== null, team\.status (===|!==) "(FORFEIT|ACTIVE)"\)/);
+  it("SwissView.tsx n'écrase pas la graisse d'une marche en ligne", () => {
+    const source = readSource("app/(secured)/tournois/[id]/_components/SwissView.tsx");
+    expect(source).toMatch(/standingNameWeight\(isMine, teamPodiumTier\(podiumTiers, team\.teamId\) !== null, team\.status === "FORFEIT"\)/);
     expect(source).not.toContain("fontWeight: isMine ? 700 : 500");
   });
 });

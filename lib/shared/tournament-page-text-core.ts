@@ -4,7 +4,7 @@
  * comme la liste (`tournaments-text.ts`).
  *
  * Le français est inclus dans le paquet de la fiche (il remplace les chaînes
- * écrites en dur) — sauf celui des vues chargées à la demande (suisse, survie,
+ * écrites en dur) — sauf celui des vues chargées à la demande (suisse,
  * endurance, graphique), qui voyage avec la vue (`frTournamentViewText`,
  * `_lib/views-text.ts`, `_lib/endurance-text.ts`). L'anglais n'arrive que sous
  * `/en` : celui de la fiche sérialisé par la mise en page au seul chargement
@@ -52,7 +52,7 @@ export type TournamentPageText = ScopedText<TournamentPageKey>;
  * avec la vue (`useTournamentViewText`) : ni la mise en page ni le morceau de la
  * fiche ne les portent.
  */
-export const TOURNAMENT_VIEW_PARTS = ["swiss", "survival", "groups", "endurance"] as const;
+export const TOURNAMENT_VIEW_PARTS = ["swiss", "groups", "endurance"] as const;
 export type TournamentViewPart = (typeof TOURNAMENT_VIEW_PARTS)[number];
 export type TournamentViewMessages = Partial<Pick<TournamentPageMessages, TournamentViewPart>>;
 /** Les espaces de la fiche, sans ceux des vues : ce que sérialise la mise en page. */
@@ -87,7 +87,7 @@ export function participantText(
 
 /**
  * Tour d'un match qu'on ne sait pas nommer d'après son tableau : « Manche n »,
- * ou « Phase finale · Manche k » dans l'arbre final de BlueGenji Survie
+ * ou « Phase finale · Manche k » dans l'arbre final du Tournoi annuel
  * (k : rang du tour dans l'arbre, 1 = le premier), dont le numéro brut du
  * moteur (1000 et plus) ne doit jamais s'afficher — le rang garde distincts
  * deux matchs de tours différents.

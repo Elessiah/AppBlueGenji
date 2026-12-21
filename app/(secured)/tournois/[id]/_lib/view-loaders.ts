@@ -5,7 +5,7 @@ import type { TournamentViewMessages } from "@/lib/shared/tournament-page-text";
 
 /**
  * L'anglais des vues chargées à la demande, **un morceau par vue** : la ronde
- * suisse et la survie par coupes (`tournamentViews`), BlueGenji Survie
+ * suisse (`tournamentViews`), le Tournoi annuel
  * (`tournamentEndurance`), son graphique (`tournamentEnduranceChart`, volet
  * ouvert seulement). Module sans texte — des `import()` qui ne partent qu'à
  * l'appel —, importé par la fiche pour lancer l'anglais d'une vue en même temps
@@ -16,7 +16,6 @@ import type { TournamentViewMessages } from "@/lib/shared/tournament-page-text";
 export const ENGLISH_VIEWS = /* @__PURE__ */ onceLoader<TournamentViewMessages>(() =>
   import("@/messages/en/tournamentViews.json").then((module) => ({
     swiss: module.default.swiss,
-    survival: module.default.survival,
     groups: module.default.groups,
   })),
 );

@@ -262,7 +262,7 @@ describe("liftEndurancePenalty", () => {
   });
 
   it("refuse un tournoi d'un autre format", async () => {
-    const { conn } = makeConn({ tournament: tournamentRow({ format: "SURVIVAL" }) });
+    const { conn } = makeConn({ tournament: tournamentRow({ format: "SWISS" }) });
     await expect(liftEndurancePenalty(7, 15, conn)).rejects.toThrow("NOT_BG_SURVIE");
   });
 

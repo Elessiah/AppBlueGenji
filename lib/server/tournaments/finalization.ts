@@ -204,7 +204,7 @@ export async function rankEliminationPhase(
 
   // Une finale close sur un double forfait ne fait pas de championne : ses deux
   // engagées partagent la 2ᵉ place (`podiumRanks`, règle partagée avec l'arbre
-  // final d'une BlueGenji Survie). Une finale gagnée par exemption ne laisse
+  // final d'un Tournoi annuel). Une finale gagnée par exemption ne laisse
   // sa 2ᵉ place vacante que si le tableau porte un double forfait : sinon
   // l'exemption est structurelle (la « finale » d'une phase tronquée peut en
   // être une), et la numérotation reste celle d'avant.
@@ -280,7 +280,7 @@ export async function rankEliminationPhase(
  * laisser passer en `RUNNING` l'y bloquerait pour de bon, puisque c'est
  * justement la fin des matchs qui clôt un tournoi. La règle est **commune à
  * tous les formats** et appliquée avant toute initialisation, si bien qu'aucun
- * moteur (plateau, Survie, Ronde suisse, Endurance, phases) n'a besoin de
+ * moteur (plateau, Ronde suisse, Endurance, phases) n'a besoin de
  * connaître ce cas dégénéré ni de créer un classement pour personne.
  *
  * L'unique engagée, s'il y en a une, est déclarée première — c'est déjà ce que
@@ -341,14 +341,13 @@ export async function finalizeTournamentIfDone(
   connection: PoolConnection,
   tournamentId: number,
 ): Promise<void> {
-  // Les modes à classement (Survie, Ronde suisse) pilotent eux-mêmes leur
-  // clôture et leur classement final via `reconcileSurvival` / `reconcileSwiss`
-  // — ne pas les finaliser ici, sinon le classement générique par victoires
+  // La Ronde suisse pilote elle-même sa clôture et son classement final via
+  // `reconcileSwiss` — ne pas la finaliser ici, sinon le classement générique par victoires
   // écraserait le résultat. En suisse, une ronde terminée ne clôt d'ailleurs
   // rien tant que le compte de rondes prévues n'est pas atteint.
   // Le mode MULTI est, lui, orchestré par `reconcilePhases` : c'est la phase
-  // finale qui décide de la clôture et du classement global. « BlueGenji
-  // Survie » suit la même règle via `reconcileEndurance` / `finalizeEndurance` :
+  // finale qui décide de la clôture et du classement global. Le « Tournoi
+  // annuel » suit la même règle via `reconcileEndurance` / `finalizeEndurance` :
   // sans cette garde, un instant où tous les matchs sont terminés (entre deux
   // manches) suffirait à clore le tournoi et à écraser le podium d'endurance.
   const [formatRows] = await connection.execute<(RowDataPacket & { format: string })[]>(
@@ -356,14 +355,9 @@ export async function finalizeTournamentIfDone(
     [tournamentId],
   );
   const format = formatRows[0]?.format;
-  if (
-    format === "SURVIVAL" ||
-    format === "SWISS" ||
-    format === "MULTI" ||
-    format === "BG_SURVIE"
-  ) {
-    return;
-  }
+  // Liste d'autorisation : un tournoi resté à un format retiré (`SURVIVAL`) que
+  // la migration gardée a laissé en base ne reçoit jamais un faux podium.
+  if (format !== "SINGLE" && format !== "DOUBLE") return;
 
   const phaseId = 0;
   const isComplete = await isEliminationPhaseComplete(connection, tournamentId, phaseId);
@@ -456,7 +450,7 @@ function resolveSides(
  * Renvoie le **nombre de manches réellement closes** — et non `void` : c'est la
  * seule information qui distingue un balayage sans effet d'un balayage qui vient
  * d'écrire un résultat, et l'appelant en a besoin. Les modes à classement
- * (Survie, Ronde suisse, BlueGenji Survie) et le multi-phases ne posent leur
+ * (Ronde suisse, Tournoi annuel) et le multi-phases ne posent leur
  * manche suivante qu'en réconciliant ; sans ce compte, l'entretien passif ne
  * saurait pas qu'il doit les rappeler, et une manche close par le délai — la
  * dernière de sa ronde — laisserait le tournoi sans suite (voir

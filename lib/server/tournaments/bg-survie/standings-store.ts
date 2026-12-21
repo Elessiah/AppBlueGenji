@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — lecture et écriture du classement d'endurance
+ * Tournoi annuel — lecture et écriture du classement d'endurance
  * (`bg_endurance_standings`) (`docs/features/BG_SURVIE_MODE.md`).
  */
 

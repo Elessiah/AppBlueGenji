@@ -17,7 +17,7 @@ Statut : **ouvert à la création** (`/regles/ronde-suisse`, `status: "AVAILABLE
 | Rondes | fixées à la création (défaut : ⌈log₂(N)⌉ + 1) |
 | Barème | réglable (défaut 3 / 1 / 0) |
 | Seeding | classement du site (`lib/shared/ranking.ts`) |
-| Abandon | oui (comme en Survie) |
+| Abandon | oui (comme en Tournoi annuel) |
 
 ## Où vit le code
 
@@ -27,7 +27,7 @@ Statut : **ouvert à la création** (`/regles/ronde-suisse`, `status: "AVAILABLE
 | `lib/shared/swiss-pairing.ts` | Appariement pur : ronde 1 par seeding, rondes suivantes par retour sur trace. |
 | `lib/server/tournaments/swiss.ts` | Orchestration : initialisation, génération des rondes, réconciliation, abandon, chargement de l'affichage. |
 | `app/(secured)/tournois/[id]/_components/SwissView.tsx` | Classement + rondes en colonnes. |
-| `app/(secured)/tournois/[id]/_components/RoundColumns.tsx` | Colonnes de rondes, bandeau de la championne et bouton d'abandon, communs avec la survie. |
+| `app/(secured)/tournois/[id]/_components/RoundColumns.tsx` | Colonnes de rondes, bandeau de la championne et bouton d'abandon (ses styles servent aussi à `EnduranceView`). |
 | `lib/shared/tournament-rules.ts` | Règles publiques (`/regles/ronde-suisse`). |
 
 Tables : `bg_tournaments` (colonnes `swiss_*`), `bg_swiss_standings`,
@@ -35,7 +35,7 @@ Tables : `bg_tournaments` (colonnes `swiss_*`), `bg_swiss_standings`,
 
 ## Modèle d'état : rejeu, pas accumulation
 
-Comme le mode Survie, **tout l'état est dérivé de l'historique des matchs** par
+Comme en Tournoi annuel, **tout l'état est dérivé de l'historique des matchs** par
 `replaySwiss` : points, victoires, nuls, défaites, victoires d'office,
 adversaires rencontrés, rangs. Rien n'est incrémenté au fil de l'eau.
 
@@ -94,8 +94,8 @@ victoire (`swiss_points_bye` est aligné sur `swiss_points_win` à la création,
 pour que le bye ne soit ni un cadeau ni une punition). Elle va à l'équipe la plus
 basse du classement n'en ayant pas encore reçu ; à défaut, à la dernière.
 
-Contrairement au mode Survie, il n'y a **pas de barrage** : l'effectif ne décroît
-pas, un bye par ronde est donc supportable et se répartit naturellement.
+L'effectif ne décroît
+pas : un bye par ronde est donc supportable et se répartit naturellement.
 
 ## Classement et départages
 
@@ -119,8 +119,7 @@ bout. Elles conservent en revanche les points déjà acquis, qui continuent de
 compter dans le Buchholz de leurs anciennes adversaires.
 
 Sous 720 px, le bouton « Abandonner » du classement passe **sous** le nom, sa
-colonne disparaît de la grille (`RankingViews.module.css`, même règle pour la
-Survie) : à côté du nom, il était coupé (« AB ») ou écrasait les noms. Les
+colonne disparaît de la grille (`RankingViews.module.css`) : à côté du nom, il était coupé (« AB ») ou écrasait les noms. Les
 rondes, posées côte à côte, s'ouvrent sur la dernière (`revealKey` de
 `ScrollArea`) plutôt que sur la première.
 
@@ -141,7 +140,7 @@ rondes, posées côte à côte, s'ouvrent sur la dernière (`revealKey` de
 (`SELECT … FOR UPDATE`), ce qui sérialise deux reports simultanés clôturant la
 même ronde — sans quoi la ronde suivante serait générée deux fois.
 
-`finalizeTournamentIfDone` ignore le format `SWISS` (comme `SURVIVAL`) : le
+`finalizeTournamentIfDone` ignore le format `SWISS` (comme `BG_SURVIE`) : le
 classement générique par victoires écraserait le classement aux points, et une
 ronde terminée ne clôt rien tant que le compte de rondes n'est pas atteint.
 
@@ -149,7 +148,7 @@ ronde terminée ne clôt rien tant que le compte de rondes n'est pas atteint.
 
 Règle commune (`lib/shared/match-lock.ts`) : un score n'est plus modifiable — y
 compris par un admin — dès que la ronde suivante porte la moindre saisie. En
-suisse comme en survie, il n'y a pas de liens de bracket : **toutes** les rondes
+suisse, il n'y a pas de liens de bracket : **toutes** les rondes
 ultérieures dépendent du résultat, puisque leurs appariements sont recalculés
 depuis le classement.
 
@@ -157,8 +156,8 @@ depuis le classement.
 
 `forfeitSwissTeam` résout le match en cours en faveur de l'adversaire, marque
 l'équipe `FORFEIT` avec sa ronde de sortie, puis réconcilie. L'équipe n'est plus
-appariée. La route `POST /api/tournaments/[id]/forfeit` est partagée avec la
-Survie et aiguille sur le format ; côté client, `canForfeitTeam` autorise les
+appariée. La route `POST /api/tournaments/[id]/forfeit` est partagée avec le
+Tournoi annuel et aiguille sur le format ; côté client, `canForfeitTeam` autorise les
 deux formats.
 
 ## Création d'un tournoi
@@ -187,4 +186,4 @@ Formulaire `/tournois/creer` :
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Ronde suisse** (`SWISS`, ouvert à la création — `docs/features/SWISS_MODE.md`) : nombre de rondes fixe, aucune élimination, appariement par groupe de points. Même modèle que la Survie : logique pure dans `lib/shared/swiss.ts` (rejeu, points, départages) + `lib/shared/swiss-pairing.ts` (appariement par **retour sur trace**, qui trouve les combinaisons sans rematch qu'un tirage glouton manque), orchestration dans `lib/server/tournaments/swiss.ts`. `reconcileSwiss` **rejoue** tout depuis l'historique des matchs (`replaySwiss`) — une correction de score se répercute d'elle-même sur le classement et réapparie la ronde suivante tant qu'elle n'est pas entamée ; seuls seed initial et abandons sont stockés en entrée. Piège à connaître : apparier la ronde R se fait sur l'état rejoué **avant** R (`SwissState.before`), sinon les paires déjà posées bloquent leur propre reformation. Départages : Buchholz, Sonneborn-Berger, % de victoires adverses, confrontation directe, puis seed. Seeding par `loadEntrantsBySiteRanking`, comme la Survie et le leaderboard.
+- **Ronde suisse** (`SWISS`, ouvert à la création — `docs/features/SWISS_MODE.md`) : nombre de rondes fixe, aucune élimination, appariement par groupe de points. Même modèle que le Tournoi annuel : logique pure dans `lib/shared/swiss.ts` (rejeu, points, départages) + `lib/shared/swiss-pairing.ts` (appariement par **retour sur trace**, qui trouve les combinaisons sans rematch qu'un tirage glouton manque), orchestration dans `lib/server/tournaments/swiss.ts`. `reconcileSwiss` **rejoue** tout depuis l'historique des matchs (`replaySwiss`) — une correction de score se répercute d'elle-même sur le classement et réapparie la ronde suivante tant qu'elle n'est pas entamée ; seuls seed initial et abandons sont stockés en entrée. Piège à connaître : apparier la ronde R se fait sur l'état rejoué **avant** R (`SwissState.before`), sinon les paires déjà posées bloquent leur propre reformation. Départages : Buchholz, Sonneborn-Berger, % de victoires adverses, confrontation directe, puis seed. Seeding par `loadEntrantsBySiteRanking`, comme le Tournoi annuel et le leaderboard.

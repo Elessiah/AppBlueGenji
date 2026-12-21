@@ -136,7 +136,7 @@ export function joinedFormatSource(
 /**
  * Format du match d'une ligne jointe. Hors phase (`phaseId` 0), c'est le format
  * du tournoi : les lecteurs de cette jointure (bilans, bandeau, durée d'un match
- * au planning) l'ont toujours lu ainsi, arbre final de BlueGenji Survie compris.
+ * au planning) l'ont toujours lu ainsi, arbre final du Tournoi annuel compris.
  */
 export function joinedMatchFormat(
   row: JoinedMatchFormatRow,
