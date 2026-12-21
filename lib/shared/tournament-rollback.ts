@@ -65,6 +65,7 @@
  */
 import { isEndurancePlayoffRound, PLAYOFF_ROUND_OFFSET } from "./bg-survie/rounds";
 import { hasScoreInput, type MatchScoreState } from "./match-lock";
+import type { GroupMatch } from "./group-stage";
 import { GROUP_TIEBREAK_BRACKET } from "./match-format-resolution";
 import type { BracketType, PhaseFormat, TournamentFormat } from "./types";
 
@@ -374,4 +375,19 @@ export function rollbackStageLabel(plan: RollbackStageDescriptor): string {
 export function rollbackStageLabelWithArticle(plan: RollbackStageDescriptor): string {
   const article = plan.playoffRound ? "le" : "la";
   return `${article} ${rollbackStageLabel(plan)}`;
+}
+
+/**
+ * Rencontre que l'**abandon** d'une équipe a close (ou reclora) : le retour en
+ * arrière ne la compte pas comme jouée et ne la rouvre pas. Un forfait isolé
+ * prononcé par l'arbitrage contre une équipe toujours en lice n'en est pas un.
+ */
+export function isAbandonForfeit(
+  match: Pick<GroupMatch, "team1Id" | "team2Id" | "forfeitTeamId" | "doubleForfeit" | "decided">,
+  hasAbandoned: (teamId: number) => boolean,
+): boolean {
+  if (!match.decided) return false;
+  if (match.forfeitTeamId !== null) return hasAbandoned(match.forfeitTeamId);
+  if (!match.doubleForfeit || match.team1Id === null || match.team2Id === null) return false;
+  return hasAbandoned(match.team1Id) && hasAbandoned(match.team2Id);
 }

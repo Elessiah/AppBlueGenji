@@ -46,7 +46,7 @@ export function MatchFormatProvider({
   game = null,
   children,
 }: Readonly<{
-  /** `tournamentFormatSource` (`lib/shared/round-plan.ts`) pour une fiche. */
+  /** `tournamentFormatSource` (`lib/shared/tournament-format-source.ts`) pour une fiche. */
   source: MatchFormatSource;
   game?: TournamentGame | null;
   children: ReactNode;

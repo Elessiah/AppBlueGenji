@@ -14,8 +14,10 @@ import { formatAllowsTiebreak, matchMaxMaps, parseMatchFormat } from "./match-fo
 import { resolveMatchFormat, type MatchFormatSource, type PhaseFormatSource } from "./match-format-resolution";
 import { ROUND_MAP_SLOTS_MAX, roundKeysOf, type RoundKey, type RoundTiebreak } from "./round-maps";
 import { computeRecommendedRounds } from "./swiss";
-import { resolvePhaseQualifiers, type PhaseConfig } from "./tournament-phases";
+import { phasesWithEntrants, plannedEntrants } from "./tournament-format-source";
 import type { PhaseFormat, TournamentFormat, TournamentPhase, TournamentState } from "./types";
+
+export { phasesWithEntrants, plannedEntrants, tournamentFormatSource } from "./tournament-format-source";
 
 /** Ce que le plan lit du tournoi (carte et métadonnées de l'instantané). */
 export type RoundPlanInput = {
@@ -105,33 +107,6 @@ function enduranceRounds(input: RoundPlanInput): RoundKey[] {
     if (rounds >= 2) keys.push({ phaseId: 0, bracket: "THIRD_PLACE", roundNumber: PLAYOFF_ROUND_OFFSET + rounds - 1 });
   }
   return keys;
-}
-
-/** Ce qu'il faut d'une phase pour prévoir son effectif. */
-type ProjectablePhase = PhaseConfig & { entrants?: number | null; qualifiers?: number | null };
-
-/**
- * Phases dans l'ordre, chacune avec son effectif : celui figé à son lancement,
- * sinon celui que lui laissera la précédente. C'est lui qui situe la finale d'un
- * arbre pas encore tiré, donc le format qu'elle jouera (`singleFinalRound`).
- */
-export function phasesWithEntrants<T extends ProjectablePhase>(
-  phases: readonly T[],
-  entrants: number,
-): (T & { entrants: number })[] {
-  const ordered = [...phases].sort((a, b) => a.position - b.position);
-  let current = entrants;
-  return ordered.map((phase, index) => {
-    const phaseEntrants = phase.entrants ?? current;
-    current = phase.qualifiers ?? resolvePhaseQualifiers(phaseEntrants, phase, index === ordered.length - 1);
-    return { ...phase, entrants: phaseEntrants };
-  });
-}
-
-/** Effectif de départ retenu pour un plan : la capacité avant le coup d'envoi, les inscrites ensuite. */
-export function plannedEntrants(input: Pick<RoundPlanInput, "state" | "maxTeams" | "registeredTeams">): number {
-  const started = input.state === "RUNNING" || input.state === "FINISHED";
-  return started ? input.registeredTeams : Math.max(input.registeredTeams, input.maxTeams);
 }
 
 /** Tours du multi-phases : chaque phase selon son format, effectif déduit de la précédente. */
@@ -232,27 +207,6 @@ export function tiebreakTournamentFromRow(
       row.endurance_playoff_format_value ?? null,
     ),
     phases,
-  };
-}
-
-/** Ce que {@link tournamentFormatSource} lit d'une carte de tournoi. */
-type FormatSourceCard = Omit<MatchFormatSource, "phases"> &
-  Pick<RoundPlanInput, "state" | "maxTeams" | "registeredTeams">;
-
-/**
- * Source de la résolution du format pour un tournoi servi (instantané, fiche) :
- * la carte et ses phases, effectif prévu compris. Sans lui, la finale d'une
- * phase pas encore lancée s'annoncerait au format des demi-finales.
- */
-export function tournamentFormatSource<T extends ProjectablePhase & { id: number }>(
-  card: FormatSourceCard,
-  phases: readonly T[] | null,
-): TiebreakTournament {
-  return {
-    format: card.format,
-    matchFormat: card.matchFormat,
-    endurancePlayoffFormat: card.endurancePlayoffFormat,
-    phases: phases === null ? null : phasesWithEntrants(phases, plannedEntrants(card)),
   };
 }
 

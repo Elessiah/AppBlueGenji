@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "@jest/globals";
 import {
   computeGroupStandings,
   groupForfeitCancellable,
-  isAbandonForfeit,
   GROUP_TIEBREAK_BRACKET,
   groupFixtures,
   groupLetter,
@@ -19,6 +18,7 @@ import {
   type GroupTeam,
 } from "@/lib/shared/group-stage";
 import type { MatchFormat } from "@/lib/shared/match-format";
+import { isAbandonForfeit } from "@/lib/shared/tournament-rollback";
 
 const FT3: MatchFormat = { type: "FT", value: 3, maxMaps: 4, drawsAllowed: true };
 

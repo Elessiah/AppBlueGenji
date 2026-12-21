@@ -15,11 +15,18 @@
   font-size: 13px;
 }
 
+/* Une poule hors de l'écran n'est ni mise en page ni peinte avant d'approcher :
+   à 16 poules de 16 (1 920 cartes), la fiche s'ouvre presque deux fois plus vite.
+   Marge et retrait opposés : le confinement ne rogne pas les contours de focus. */
 .pool {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
 }
 
 .poolTitle {

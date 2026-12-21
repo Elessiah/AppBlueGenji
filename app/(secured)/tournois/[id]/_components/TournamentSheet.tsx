@@ -1,8 +1,7 @@
 "use client";
 
 import { deadlineRounds } from "../_lib/deadline-rounds";
-import { isAbandonForfeit } from "@/lib/shared/group-stage";
-import { tournamentFormatSource } from "@/lib/shared/round-plan";
+import { tournamentFormatSource } from "@/lib/shared/tournament-format-source";
 import { useTournamentPublished } from "../_lib/use-tournament-published";
 import { TERMS_ACCEPTANCE_REQUIRED, TERMS_REQUIRED_EVENT } from "@/lib/shared/terms-of-use";
 import { useCallback, useMemo, useState, useEffect, useRef, type ReactNode } from "react";
@@ -45,7 +44,7 @@ import { canOpenPlayerScoreDialog } from "@/lib/shared/player-score-report";
 import { isPreLaunchState } from "@/lib/shared/seeding";
 import { randomDrawStatus, type RandomDrawStatus } from "@/lib/shared/random-seeding";
 import { preLaunchRandomKey } from "../_lib/random-draw-text";
-import { planRoundRollback, type RollbackMatch } from "@/lib/shared/tournament-rollback";
+import { isAbandonForfeit, planRoundRollback, type RollbackMatch } from "@/lib/shared/tournament-rollback";
 import { canCancelForfeits, canForfeitTeam, requestForfeitCancellation } from "../_lib/forfeit";
 import { RulesHelpFab } from "@/components/rules/RulesHelpFab";
 import { PodiumTiersOff } from "@/components/podium-tiers";

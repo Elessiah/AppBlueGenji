@@ -11,8 +11,10 @@
  */
 import { forfeitMapCount, type MatchFormat } from "./match-format";
 import { GROUP_TIEBREAK_BRACKET } from "./match-format-resolution";
+import { resolveGroupCount } from "./phase-qualifiers";
 
 export { GROUP_TIEBREAK_BRACKET } from "./match-format-resolution";
+export { groupPhaseTarget, resolveGroupCount } from "./phase-qualifiers";
 
 /** Bornes des réglages, partagées par le formulaire et le serveur. */
 export const GROUP_COUNT_BOUNDS = { min: 2, max: 16 } as const;
@@ -23,21 +25,6 @@ export const GROUP_QUALIFIERS_BOUNDS = { min: 1, max: 15 } as const;
  * tous créés d'un coup. Une poule de 128 en demanderait 8 128.
  */
 export const GROUP_SIZE_MAX = 16;
-
-/** Cible totale d'une phase de poules : le produit des deux réglages, seule source. */
-export function groupPhaseTarget(groupCount: number, groupQualifiers: number): number {
-  return groupCount * groupQualifiers;
-}
-
-/**
- * Nombre **réel** de poules pour un effectif : celui demandé, ou moins si une
- * poule devait tomber sous deux équipes ou sous ses qualifiées. Il ne monte
- * jamais, la cible totale n'est donc jamais dépassée.
- */
-export function resolveGroupCount(entrants: number, groupCount: number, groupQualifiers: number): number {
-  const floor = Math.max(2, groupQualifiers);
-  return Math.max(1, Math.min(groupCount, Math.floor(entrants / floor)));
-}
 
 /** Équipes de la plus grande poule, pour un effectif donné. */
 export function largestGroupSize(entrants: number, groupCount: number, groupQualifiers: number): number {
@@ -439,21 +426,6 @@ export function rankGroupPhase(tables: readonly GroupTable[], qualifiers: number
     ...through.map((row, index) => ({ teamId: row.teamId, rank: index + 1, qualified: true })),
     ...out.map((row, index) => ({ teamId: row.teamId, rank: through.length + index + 1, qualified: false })),
   ];
-}
-
-/**
- * Rencontre que l'**abandon** d'une équipe a close (ou reclora) : le retour en
- * arrière ne la compte pas comme jouée et ne la rouvre pas. Un forfait isolé
- * prononcé par l'arbitrage contre une équipe toujours en lice n'en est pas un.
- */
-export function isAbandonForfeit(
-  match: Pick<GroupMatch, "team1Id" | "team2Id" | "forfeitTeamId" | "doubleForfeit" | "decided">,
-  hasAbandoned: (teamId: number) => boolean,
-): boolean {
-  if (!match.decided) return false;
-  if (match.forfeitTeamId !== null) return hasAbandoned(match.forfeitTeamId);
-  if (!match.doubleForfeit || match.team1Id === null || match.team2Id === null) return false;
-  return hasAbandoned(match.team1Id) && hasAbandoned(match.team2Id);
 }
 
 /**

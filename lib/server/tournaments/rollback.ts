@@ -42,7 +42,6 @@
  * entière demande une chose de plus, rouvrir, parce qu'une clôture, elle, ne se
  * rejoue pas.
  */
-import { isAbandonForfeit } from "@/lib/shared/group-stage";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ALL_MAP_SOURCES, clearMapSets } from "./match-maps";
 import { getDatabase } from "@/lib/server/database";
@@ -59,6 +58,7 @@ import { toPoster, type Poster, type PosterRow } from "./match-poster";
 import { pushTeamToTarget } from "./target-slot";
 import { PLAYOFF_ROUND_OFFSET } from "@/lib/shared/bg-survie/rounds";
 import {
+  isAbandonForfeit,
   planRoundRollback,
   rollbackStageLabelWithArticle,
   type RollbackMatch,
