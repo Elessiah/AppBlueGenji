@@ -7,7 +7,8 @@ import { MIN_PHASES } from "@/lib/shared/tournament-phases";
 import { Pill } from "@/components/cyber";
 import { fieldAria } from "@/lib/shared/field-errors";
 import { FieldErrorText } from "@/components/ui/field-error-text";
-import { phaseFieldId } from "./phase-form";
+import { phaseFieldId, switchPhase } from "./phase-form";
+import { GroupFields, PhaseFormatFields } from "./PhaseFormatFields";
 import { phaseFormatText, phaseSummaryText, useFormText } from "../_lib/form-text";
 import { checkboxCardChrome } from "../_lib/form-styles";
 import { NumberInput } from "@/components/ui/number-input";
@@ -118,6 +119,15 @@ export function PhaseCard({
   const errorText = (field: PhaseIssueField) => (
     <FieldErrorText fieldId={fieldId(field)} message={issue?.field === field ? issue.message : null} />
   );
+
+  const phaseFields = {
+    phase,
+    isLast,
+    disabled,
+    errorOf: (field: PhaseIssueField) => (issue?.field === field ? issue.message : null),
+    invalidAttrs,
+    onUpdate,
+  };
 
   return (
     <div
@@ -382,14 +392,12 @@ export function PhaseCard({
                 disabled={disabled}
                 value={phase.format}
                 onChange={(e) =>
-                  onUpdate({
-                    ...phase,
-                    format: e.target.value as PhaseFormat,
-                  })
+                  onUpdate(switchPhase(phase, e.target.value as PhaseFormat))
                 }
               >
-                {(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"] as const).map((value) => (
-                  <option key={value} value={value}>
+                {(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "GROUPS"] as const).map((value) => (
+                  // Des poules ne sacrent personne : jamais en dernière phase.
+                  <option key={value} value={value} disabled={value === "GROUPS" && isLast && phase.format !== "GROUPS"}>
                     {phaseFormatText(text, value)}
                   </option>
                 ))}
@@ -398,7 +406,9 @@ export function PhaseCard({
             </div>
 
             {/* Qualifier mode and value (hidden on last phase) */}
-            {!isLast && (
+            {phase.format === "GROUPS" && <GroupFields {...phaseFields} />}
+
+            {!isLast && phase.format !== "GROUPS" && (
               <>
                 <div className="field">
                   <label htmlFor={`phase-mode-${phase.position}`}>
@@ -442,6 +452,8 @@ export function PhaseCard({
                 </div>
               </>
             )}
+
+            <PhaseFormatFields {...phaseFields} />
 
             {/* Swiss rounds */}
             {phase.format === "SWISS" && (

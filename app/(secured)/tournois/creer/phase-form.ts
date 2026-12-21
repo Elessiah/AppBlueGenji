@@ -1,3 +1,4 @@
+import { isValidMatchMaxMaps, MATCH_FORMAT_BOUNDS, type MatchFormat, type MatchFormatType } from "@/lib/shared/match-format";
 import {
   PHASE_ERROR_MESSAGES,
   type PhaseConfig,
@@ -17,7 +18,50 @@ export function createDefaultPhase(position: number, format: PhaseFormat): Phase
     swissTotalRounds: null,
     survivalRoundsBeforeFirstCut: 3,
     survivalRoundsPerCut: 3,
+    groupCount: format === "GROUPS" ? DEFAULT_GROUP_COUNT : null,
+    groupQualifiers: format === "GROUPS" ? DEFAULT_GROUP_QUALIFIERS : null,
+    matchFormat: null,
+    finalFormat: null,
   };
+}
+
+/** Réglages proposés d'une phase de poules : deux poules, deux qualifiées chacune. */
+const DEFAULT_GROUP_COUNT = 2;
+const DEFAULT_GROUP_QUALIFIERS = 2;
+
+/** Change le format d'une phase ; les poules arrivent avec leurs réglages, qui restent en mémoire ensuite. */
+export function switchPhase(phase: PhaseConfig, format: PhaseFormat): PhaseConfig {
+  if (format !== "GROUPS") return { ...phase, format };
+  return {
+    ...phase,
+    format,
+    groupCount: phase.groupCount ?? DEFAULT_GROUP_COUNT,
+    groupQualifiers: phase.groupQualifiers ?? DEFAULT_GROUP_QUALIFIERS,
+  };
+}
+
+/**
+ * Passe un format de phase en `BO` ou `FT` : la valeur héritée est ramenée dans
+ * les bornes et la parité du nouveau type, plutôt que laissée à corriger.
+ */
+export function switchPhaseFormat(format: MatchFormat | null, type: MatchFormatType): MatchFormat {
+  const bounds = MATCH_FORMAT_BOUNDS[type];
+  let value = Math.min(Math.max(format?.value ?? DEFAULT_PHASE_FORMAT_VALUE, bounds.min), bounds.max);
+  if (type === "BO" && value % 2 === 0) value -= 1;
+  return patchPhaseFormat(format ?? { type, value }, { type, value });
+}
+
+const DEFAULT_PHASE_FORMAT_VALUE = 3;
+
+/**
+ * Modifie un format sans perdre ses réglages voisins. Le plafond de maps est la
+ * fenêtre du nul : il tombe avec lui, et quand le nouveau format le met hors
+ * bornes — le serveur refuserait un champ que le formulaire a masqué.
+ */
+export function patchPhaseFormat(format: MatchFormat, patch: Partial<MatchFormat>): MatchFormat {
+  const next: MatchFormat = { ...format, ...patch };
+  if (!next.drawsAllowed || !isValidMatchMaxMaps(next, next.maxMaps)) next.maxMaps = null;
+  return next;
 }
 
 export function movePhase(
@@ -55,6 +99,8 @@ export function phaseFormatLabel(format: PhaseFormat): string {
       return "Ronde suisse";
     case "SURVIVAL":
       return "Survie par coupes";
+    case "GROUPS":
+      return "Poules";
     default: {
       const _: never = format;
       return _;
@@ -62,11 +108,24 @@ export function phaseFormatLabel(format: PhaseFormat): string {
   }
 }
 
+/** Réglages de poules d'une phase, défauts compris. */
+export function groupSettings(phase: PhaseConfig): { groupCount: number; groupQualifiers: number } {
+  return {
+    groupCount: phase.groupCount ?? DEFAULT_GROUP_COUNT,
+    groupQualifiers: phase.groupQualifiers ?? DEFAULT_GROUP_QUALIFIERS,
+  };
+}
+
 export function phaseSummary(phase: PhaseConfig, isLast: boolean): string {
   const formatLabel = phaseFormatLabel(phase.format);
 
   if (isLast) {
     return `${formatLabel} — phase finale`;
+  }
+
+  if (phase.format === "GROUPS") {
+    const { groupCount, groupQualifiers } = groupSettings(phase);
+    return `${formatLabel} — ${groupCount} poule${groupCount > 1 ? "s" : ""}, ${groupQualifiers} qualifiée${groupQualifiers > 1 ? "s" : ""} par poule`;
   }
 
   if (phase.qualifierMode === "COUNT") {
@@ -100,6 +159,10 @@ const PHASE_FIELD_ID_PREFIX: Record<PhaseIssueField, string> = {
   swissTotalRounds: "phase-swiss",
   survivalRoundsBeforeFirstCut: "phase-survival-before",
   survivalRoundsPerCut: "phase-survival-per",
+  groupCount: "phase-group-count",
+  groupQualifiers: "phase-group-qualifiers",
+  matchFormat: "phase-match-format",
+  finalFormat: "phase-final-format",
 };
 
 /** `id` du contrôle d'un réglage de la phase `position` (1..n). */

@@ -55,7 +55,6 @@ import {
 import { visibleText } from "@/lib/shared/visible-text";
 import { shownTiebreakMap } from "@/lib/shared/match-maps";
 import { canPickMatchMap, firstBanOrder, roundMapsOf, roundTiebreakOf, shownMapName } from "@/lib/shared/round-maps";
-import { roundMaxMaps } from "@/lib/shared/round-plan";
 import type { BracketMatch, TournamentDetail } from "@/lib/shared/types";
 import { hasPerMapTargets } from "@/lib/shared/map-points";
 import { matchMaxMaps, type MatchFormat } from "@/lib/shared/match-format";
@@ -709,7 +708,8 @@ function MapsSection({
   // Une carte 1 réglée pour la manche (imposée ou pool) remplace la saisie libre.
   const firstSlotSet = (roundMapsOf(rules.rounds, match)?.slots.length ?? 0) > 0;
   // Un match en une seule carte n'a pas de « cartes suivantes » : la règle n'y dirait rien.
-  const singleMap = roundMaxMaps(detail.card, match.roundNumber) === 1;
+  const format = useMatchFormat(match);
+  const singleMap = format !== null && matchMaxMaps(format) === 1;
   const picking = canPick && editable;
   // Un match arbitré suit la règle de l'arbitre hôte (`firstBanTeamId`), pas
   // celle du tournoi : seul le côté qui bannit en premier décide de la ligne.

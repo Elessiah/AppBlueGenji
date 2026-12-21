@@ -62,7 +62,13 @@ export function launchErrorText(
 }
 
 /** Codes que la bascule de la planification par l'arbitrage formule elle-même (`REFEREE_SCHEDULING_ERRORS`). */
-const REFEREE_SCHEDULING_CODES = ["TOURNAMENT_NOT_FOUND", "TOURNAMENT_FINISHED", "INVALID_REFEREE_SCHEDULING", "TOO_MANY_REQUESTS"] as const;
+const REFEREE_SCHEDULING_CODES = [
+  "TOURNAMENT_NOT_FOUND",
+  "TOURNAMENT_FINISHED",
+  "INVALID_REFEREE_SCHEDULING",
+  "LAUNCH_PHASE_NEEDS_SCHEDULING",
+  "TOO_MANY_REQUESTS",
+] as const;
 
 /** Refus de la bascule (`refereeSchedulingErrorMessage`), dans la langue du texte. */
 export function refereeSchedulingErrorText(text: TournamentActionsText, code: string | null | undefined): string {

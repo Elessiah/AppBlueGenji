@@ -35,6 +35,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournoi introuvable.",
       "TOURNAMENT_FINISHED": "Le tournoi est terminé : l'option ne peut plus être modifiée.",
       "INVALID_REFEREE_SCHEDULING": "Valeur invalide pour la planification par l'arbitrage.",
+      "LAUNCH_PHASE_NEEDS_SCHEDULING": "Les poules et la phase de lancement demandent des horaires posés par l'arbitrage : la planification reste active.",
       "fallback": "La planification n'a pas pu être modifiée. Réessaie dans un instant."
     },
     "fields": {
@@ -287,11 +288,13 @@
       "SINGLE": "Élimination simple",
       "DOUBLE": "Double élimination",
       "SWISS": "Ronde suisse",
-      "SURVIVAL": "Survie par coupes"
+      "SURVIVAL": "Survie par coupes",
+      "GROUPS": "Poules"
     },
     "summaryFinal": "{format} — phase finale",
     "summaryCount": "{format} — {count, plural, one {# équipe} other {# équipes}}",
     "summaryPercent": "{format} — {value} % qualifiées",
+    "summaryGroups": "{format} — {groupCount, plural, one {# poule} other {# poules}}, {groupQualifiers, plural, one {# qualifiée} other {# qualifiées}} par poule",
     "issue": "Phase {index} — {message}",
     "fallbackError": "Erreur de configuration des phases.",
     "maxReached": "Maximum de phases atteint",
@@ -302,6 +305,7 @@
     "plan": {
       "phase": "Phase {position}",
       "teams": "{count, plural, one {# équipe} other {# équipes}}",
+      "groupedTeams": "{teams} en {groups, plural, one {# poule} other {# poules}}",
       "qualifiers": "{count, plural, one {# qualifiée} other {# qualifiées}}",
       "skipped": "{phase} — {format} : {teams} — ignorée ({reason})",
       "reasonTooFew": "effectif insuffisant",
@@ -327,6 +331,24 @@
     },
     "swissRounds": "Nombre de manches",
     "auto": "Automatique",
-    "autoHint": "Laissez vide pour automatique."
+    "autoHint": "Laissez vide pour automatique.",
+    "groupCount": "Nombre de poules",
+    "groupQualifiers": "Qualifiées par poule",
+    "matchFormat": "Format des matchs de la phase",
+    "matchFormatHint": "Sans réglage, la phase joue au format du tournoi, sans match nul. Les barrages de poule sont toujours en FT1.",
+    "matchFormatInherit": "Celui du tournoi",
+    "matchFormatValue": {
+      "BO": "Manches jouées au maximum (impair)",
+      "FT": "Manches à gagner"
+    },
+    "finalFormat": "Format de la finale",
+    "finalFormatHint": "Ne vaut que pour la finale : la petite finale garde le format de la phase.",
+    "finalFormatInherit": "Celui de la phase",
+    "finalFormatValue": {
+      "BO": "Finale : manches jouées au maximum (impair)",
+      "FT": "Finale : manches à gagner"
+    },
+    "draws": "Matchs nuls autorisés en poule",
+    "drawsHint": "Un match peut se clore sans vainqueur (2-2 en FT3) : chaque map compte quand même au classement."
   }
 }

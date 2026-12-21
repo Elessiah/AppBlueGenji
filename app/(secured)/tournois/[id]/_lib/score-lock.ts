@@ -1,5 +1,5 @@
 import { fromBracketMatch, lockedScoreMatchIds } from "@/lib/shared/match-lock";
-import type { BracketMatch, TournamentFormat } from "@/lib/shared/types";
+import type { BracketMatch, TournamentFormat, PhaseFormat } from "@/lib/shared/types";
 
 /**
  * Verrous de score d'un plateau, calculés **une fois par instantané**.
@@ -15,12 +15,12 @@ import type { BracketMatch, TournamentFormat } from "@/lib/shared/types";
  * formats (la vue d'une phase de multi-phases lit le plateau entier sous le
  * format de sa phase).
  */
-const cache = new WeakMap<readonly BracketMatch[], Map<TournamentFormat, Set<number>>>();
+const cache = new WeakMap<readonly BracketMatch[], Map<TournamentFormat | PhaseFormat, Set<number>>>();
 
 export function isMatchScoreLocked(
   matchId: number,
   allMatches: readonly BracketMatch[],
-  format: TournamentFormat,
+  format: TournamentFormat | PhaseFormat,
 ): boolean {
   let byFormat = cache.get(allMatches);
   if (!byFormat) {

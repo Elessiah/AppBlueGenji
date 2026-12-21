@@ -16,7 +16,7 @@ import {
   largestGroupSize,
   resolveGroupCount,
 } from "./group-stage";
-import { withoutDraws, type MatchFormat } from "./match-format";
+import { withoutDraws, type MatchFormat, isValidMatchFormat } from "./match-format";
 import type { PhaseFormat, PhaseQualifierMode } from "./types";
 
 export const MIN_PHASES = 2;
@@ -447,6 +447,9 @@ function findSinglePhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): P
     return issue("DOUBLE_MUST_BE_LAST_PHASE", i, "format");
   }
 
+  const badFormat = findPhaseFormatIssue(phase, i);
+  if (badFormat) return badFormat;
+
   if (phase.format === "GROUPS") return findGroupPhaseIssue(phase, i, isLast);
 
   // Qualifiants.
@@ -455,6 +458,15 @@ function findSinglePhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): P
   }
 
   return findRoundCountIssue(phase, i);
+}
+
+/** Formats de match propres à la phase, quand elle en a. */
+function findPhaseFormatIssue(phase: PhaseConfig, i: number): PhaseIssue | null {
+  const invalid = (format: MatchFormat | null | undefined) =>
+    Boolean(format) && !isValidMatchFormat(format?.type, format?.value);
+  if (invalid(phase.matchFormat)) return issue("INVALID_PHASE_MATCH_FORMAT", i, "matchFormat");
+  if (invalid(phase.finalFormat)) return issue("INVALID_PHASE_FINAL_FORMAT", i, "finalFormat");
+  return null;
 }
 
 /** Poules : jamais en dernier, et deux réglages dans leurs bornes. */
@@ -522,10 +534,14 @@ function findNonDecreasingQualifiers(phases: PhaseConfig[]): PhaseIssue | null {
   for (let i = 0; i + 2 < phases.length; i++) {
     const current = phases[i];
     const next = phases[i + 1];
+    // Lue par la règle commune : le formulaire garde sous des poules la
+    // qualification du format qu'elles ont remplacé.
+    const target = phaseQualification(current);
+    const nextTarget = phaseQualification(next);
     if (
-      current.qualifierMode === "COUNT" &&
-      next.qualifierMode === "COUNT" &&
-      current.qualifierValue <= next.qualifierValue
+      target.qualifierMode === "COUNT" &&
+      nextTarget.qualifierMode === "COUNT" &&
+      target.qualifierValue <= nextTarget.qualifierValue
     ) {
       // Des poules n'ont pas de champ « qualifiées au total » : leur nombre le fixe.
       return issue("NON_DECREASING_PHASE_QUALIFIERS", i + 1, next.format === "GROUPS" ? "groupCount" : "qualifierValue");

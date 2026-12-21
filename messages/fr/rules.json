@@ -147,6 +147,18 @@
       "legendEndurance": "Endurance restante",
       "legendDepleted": "Capital épuisé",
       "legendThirdPlace": "Petite finale"
+    },
+    "groups": {
+      "ariaLabel": "Poules : deux poules de quatre équipes, puis demi-finales croisées 1A contre 2B et 1B contre 2A, puis la finale.",
+      "pool": "Poule {letter}",
+      "semis": "Demi-finales",
+      "final": "Finale",
+      "seed1": "1ʳᵉ",
+      "seed2": "2ᵉ",
+      "seed3": "3ᵉ",
+      "seed4": "4ᵉ",
+      "legendQualified": "Qualifiées",
+      "legendOut": "Éliminées"
     }
   },
   "seedingRule": "Le seeding initial vient du classement du site : chaque équipe part de {basePoints} points, et chaque match en transfère du perdant au vainqueur — d'autant plus que le résultat était improbable. À sa clôture, un tournoi en redistribue à nouveau selon le classement final, d'autant plus que son plateau était relevé. Seed 1 = meilleure équipe.",
@@ -621,6 +633,90 @@
         }
       ]
     },
+    "GROUPS": {
+      "label": "Poules",
+      "tagline": "De petits groupes où toutes les équipes se rencontrent une fois ; les meilleures de chaque poule accèdent à la phase suivante.",
+      "facts": [
+        {
+          "label": "Poules",
+          "value": "2 à 16"
+        },
+        {
+          "label": "Matchs",
+          "value": "Chacune contre chacune"
+        },
+        {
+          "label": "Points",
+          "value": "+1 / −1 par map"
+        },
+        {
+          "label": "Égalités",
+          "value": "Barrage FT1"
+        }
+      ],
+      "principles": [
+        "Les poules ouvrent un tournoi multi-phases : elles ne sont jamais la dernière phase.",
+        "Chaque map compte : +1 point par map gagnée, −1 par map perdue, même dans un match perdu.",
+        "Les premières de chaque poule se qualifient ; les croisements évitent que deux équipes d'une même poule se retrouvent d'entrée."
+      ],
+      "diagramCaption": "Exemple : deux poules de quatre, deux qualifiées par poule, puis les demi-finales croisées 1A–2B et 1B–2A.",
+      "sections": [
+        {
+          "title": "Tirage et calendrier",
+          "body": [
+            "Les équipes sont réparties au lancement de la phase, selon l'ordre de départ, puis le tirage ne bouge plus."
+          ],
+          "bullets": [
+            "Répartition en serpentin : 1ʳᵉ en A, 2ᵉ et 3ᵉ en B, 4ᵉ et 5ᵉ en A, etc. Si l'ordre de départ est tiré au sort, les poules le sont aussi.",
+            "Les effectifs sont égaux à une équipe près.",
+            "Tous les matchs sont affichés dès le départ, manche par manche, et chaque affiche ne se joue qu'une fois.",
+            "Dans une poule impaire, une équipe se repose à chaque manche : ni match, ni point."
+          ]
+        },
+        {
+          "title": "Points",
+          "body": [
+            "Le classement additionne les maps, pas les victoires."
+          ],
+          "bullets": [
+            "Map gagnée : <b>+1</b>. Map perdue : <b>−1</b>. Une map nulle ne compte pas.",
+            "Match nul, si le tournoi l'autorise : seules ses maps comptent.",
+            "Forfait : le match est perdu au score plein. En FT3, −3 pour l'équipe absente et +3 pour l'autre.",
+            "Double forfait : −3 pour <b>chacune</b> en FT3."
+          ]
+        },
+        {
+          "title": "Égalités et barrages",
+          "body": [
+            "Une fois tous les matchs d'une poule joués, une égalité de points qui touche une place qualificative se règle par des barrages."
+          ],
+          "bullets": [
+            "Chaque équipe à égalité affronte les autres en FT1, sans match nul possible.",
+            "Une égalité entre qualifiées compte aussi : la place décide de l'adversaire suivante.",
+            "Aucun barrage pour une égalité entièrement sous la ligne de qualification.",
+            "Un barrage ne change pas les points de la poule.",
+            "Si l'égalité persiste après les barrages : points de maps des matchs entre ces équipes, puis maps gagnées, puis ordre de départ."
+          ]
+        },
+        {
+          "title": "Abandon",
+          "body": [
+            "Une équipe qui abandonne perd ses matchs restants au score plein ; ceux qu'elle a joués restent. Elle finit dernière de sa poule, sans barrage ni qualification."
+          ]
+        },
+        {
+          "title": "Suite du tournoi",
+          "body": [
+            "Les qualifiées sont ordonnées par place, puis par poule : 1A, 1B, 2A, 2B…"
+          ],
+          "bullets": [
+            "Avec deux poules et deux qualifiées par poule, les demi-finales sont 1A–2B et 1B–2A.",
+            "Les autres équipes sont classées par leur place dans la poule, puis par leurs points.",
+            "S'il n'y a pas assez d'équipes pour en éliminer, la phase de poules est sautée."
+          ]
+        }
+      ]
+    },
     "MULTI": {
       "label": "Tournoi multi-phases",
       "tagline": "Plusieurs phases enchaînées, chacune éliminant les plus faibles, jusqu'à la championne.",
@@ -652,7 +748,7 @@
         {
           "title": "Enchaînement des phases",
           "body": [
-            "Le tournoi se divise en une succession de phases numérotées. Chaque phase joue indépendamment dans son format (simple élimination, double élimination, suisse, survie par coupes) et établit son propre classement."
+            "Le tournoi se divise en une succession de phases numérotées. Chaque phase joue indépendamment dans son format (poules, simple élimination, double élimination, suisse, survie par coupes) et établit son propre classement."
           ],
           "bullets": [
             "Seules les qualifiées de la phase N accèdent à la phase N+1.",
@@ -676,6 +772,7 @@
             "La ronde suisse et la survie par coupes coupent naturellement l'effectif et peuvent commencer une cascade. La double élimination est autorisée uniquement en phase finale (elle demande trop de matchs pour être utilisée en amont)."
           ],
           "bullets": [
+            "Exemple viable : poules → simple élimination. Des poules ne peuvent pas être la dernière phase.",
             "Exemple viable : ronde suisse → survie par coupes → simple élimination.",
             "Exemple viable : simple élimination → double élimination (dernière phase).",
             "Non viable : ronde suisse → double élimination (sauf si c'est la dernière phase)."

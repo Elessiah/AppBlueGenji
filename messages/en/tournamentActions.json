@@ -210,7 +210,13 @@
     "buttonAria": "Cancel withdrawal of {name}",
     "frozen": "Locked",
     "frozenTitle": "A round has been played since the withdrawal: it can no longer be cancelled.",
-    "frozenShort": "(round played since)"
+    "frozenShort": "(round played since)",
+    "groupsBody": {
+      "TEAM": "The withdrawal is erased: the group matches it had forfeited reopen and the standings are recalculated.",
+      "SOLO": "The withdrawal is erased: the group matches it had forfeited reopen and the standings are recalculated."
+    },
+    "groupsFrozenTitle": "A tiebreaker of the group already has a score: the withdrawal can no longer be cancelled.",
+    "groupsFrozenShort": "(tiebreaker played since)"
   },
   "penaltyLift": {
     "success": "Penalty lifted: {name} gets back {points, plural, one {# point} other {# points}}.",
@@ -503,6 +509,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournament not found.",
       "TOURNAMENT_FINISHED": "The tournament is finished: this option can no longer be changed.",
       "INVALID_REFEREE_SCHEDULING": "Invalid value for referee scheduling.",
+      "LAUNCH_PHASE_NEEDS_SCHEDULING": "The group stage and the launch phase need times set by the referees: scheduling stays on.",
       "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
       "fallback": "Scheduling couldn't be changed. Try again in a moment."
     }
@@ -547,6 +554,9 @@
     "title": "Scheduling deadline",
     "bulkTitle": "Deadline for matches to schedule",
     "bulkScope": "{count, plural, =1 {1 match to schedule} other {# matches to schedule}}: the same deadline for all.",
+    "bulkTarget": "Matches concerned",
+    "bulkAll": "All matches to schedule ({count})",
+    "bulkRound": "{round} ({count})",
     "bulkHint": "Replaces the deadline already set on these matches; \"No deadline\" removes them. Matches already scheduled are left alone.",
     "hint": "Both teams must agree on a time before this date (Paris time), otherwise the match is closed as a double forfeit. They are told when it is set, then 24 h and 3 h before.",
     "day": "Day (Paris time)",

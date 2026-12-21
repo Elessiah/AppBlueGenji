@@ -1,5 +1,5 @@
 {
-  "count": 261,
+  "count": 268,
   "unknown": "L'action n'a pas abouti pour une raison inattendue. Si le problème persiste, préviens le staff.",
   "errors": {
     "ADMIN_RESOLVE_FAILED": "Erreur lors de la résolution du match.",
@@ -262,6 +262,13 @@
     "TOURNAMENT_NOT_OPEN_FOR_MESSAGES": "Les messages aux participants ne partent que pendant les inscriptions ou le tournoi en cours.",
     "INVALID_RECIPIENT_CATEGORIES": "Coche au moins une catégorie de destinataires.",
     "INVALID_STAFF_MESSAGE_REQUEST": "Demande de message invalide : recharge la page et réessaie.",
-    "STAFF_MESSAGE_UNAVAILABLE": "Messages aux participants momentanément indisponibles : réessaie plus tard."
+    "STAFF_MESSAGE_UNAVAILABLE": "Messages aux participants momentanément indisponibles : réessaie plus tard.",
+    "GROUPS_CANNOT_BE_LAST_PHASE": "Une phase de poules ne peut pas être la dernière.",
+    "INVALID_PHASE_GROUP_COUNT": "Nombre de poules invalide : 2 à 16 attendues.",
+    "INVALID_PHASE_GROUP_QUALIFIERS": "Qualifiées par poule invalides : 1 à 15 attendues.",
+    "PHASE_GROUP_TOO_LARGE": "Poules trop grandes : 16 équipes au plus par poule. Ajoute des poules.",
+    "INVALID_PHASE_MATCH_FORMAT": "Format de match de la phase invalide.",
+    "INVALID_PHASE_FINAL_FORMAT": "Format de la finale invalide.",
+    "LAUNCH_PHASE_NEEDS_SCHEDULING": "Avec des poules, la phase de lancement demande des horaires posés par l'arbitrage : active la planification, ou retire la phase de lancement."
   }
 }

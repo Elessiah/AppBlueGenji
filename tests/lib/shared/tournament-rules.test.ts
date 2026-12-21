@@ -30,9 +30,9 @@ const ROOT = join(__dirname, "..", "..", "..");
 const ALL_FORMATS: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"];
 
 describe("tournament-rules — intégrité du registre", () => {
-  it("couvre tous les formats de tournoi, sans doublon", () => {
+  it("couvre tous les formats de tournoi et les poules (format de phase), sans doublon", () => {
     const formats = TOURNAMENT_RULE_MODES.map((m) => m.format).sort();
-    expect(formats).toEqual([...ALL_FORMATS].sort());
+    expect(formats).toEqual([...ALL_FORMATS, "GROUPS"].sort());
   });
 
   it("expose des slugs uniques et utilisables en URL", () => {

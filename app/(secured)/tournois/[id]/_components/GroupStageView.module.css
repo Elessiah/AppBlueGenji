@@ -1,0 +1,183 @@
+/* Vue des poules (docs/features/GROUP_STAGE.md) : une section par poule, son
+   classement puis ses matchs. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--ink-quiet);
+  font-size: 13px;
+}
+
+.pool {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.poolTitle {
+  margin: 0;
+  font-size: 16px;
+  color: var(--blue-300);
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-quiet);
+}
+
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px 24px;
+}
+
+.ranking {
+  flex: 1 1 420px;
+  min-width: min(300px, 100%);
+  max-width: 600px;
+}
+
+.rounds {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: min(280px, 100%);
+}
+
+/* Toutes les colonnes prennent la largeur de leur contenu, sauf le nom : même
+   grille à sous-grilles que la ronde suisse. */
+.table {
+  display: grid;
+  grid-template-columns: auto minmax(6em, 1fr) auto auto auto auto;
+  column-gap: 10px;
+}
+
+.table[data-with-action] {
+  grid-template-columns: auto minmax(6em, 1fr) auto auto auto auto auto;
+}
+
+.group,
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.rows {
+  border: 1px solid var(--border, #444);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.row {
+  align-items: center;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.rows .row + .row {
+  border-top: 1px solid var(--border, #444);
+}
+
+/* Dernière place qualificative : la ligne se voit sans lire les statuts. */
+.rows .row[data-cut] {
+  border-bottom: 2px solid rgba(var(--blue-rgb), 0.6);
+}
+
+.row[data-mine] {
+  background: rgba(var(--blue-rgb), 0.06);
+}
+
+.head {
+  padding: 4px 10px;
+  color: var(--ink-quiet);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.end {
+  text-align: right;
+}
+
+.place {
+  color: var(--ink-quiet);
+  font-weight: 600;
+}
+
+.name {
+  display: flex;
+  min-width: 0;
+}
+
+.points {
+  font-weight: 700;
+}
+
+.secondary {
+  color: var(--ink-quiet);
+  font-size: 12px;
+}
+
+.outcome {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.outcome[data-outcome="QUALIFIED"] {
+  color: var(--teal-400);
+}
+
+.outcome[data-outcome="IN"] {
+  color: var(--blue-300);
+}
+
+.outcome[data-outcome="TIEBREAK"] {
+  color: var(--pink-400);
+}
+
+.outcome[data-outcome="FORFEIT"],
+.outcome[data-outcome="ELIMINATED"],
+.outcome[data-outcome="OUT"] {
+  color: var(--ink-quiet);
+}
+
+.action {
+  display: flex;
+}
+
+/* Sous 720 px, l'action passe sous le nom : même mise en page que la suisse. */
+@media (max-width: 720px) {
+  .table[data-with-action] {
+    grid-template-columns: auto minmax(6em, 1fr) auto auto auto auto;
+  }
+
+  .action {
+    grid-column: 2 / -1;
+    padding-top: 4px;
+  }
+
+  .action[role="columnheader"],
+  .action:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

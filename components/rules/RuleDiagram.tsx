@@ -485,6 +485,57 @@ function FunnelBox({ in: inCount, out: outCount, x, y }: Readonly<FunnelLevel>) 
   );
 }
 
+/** Deux poules de quatre, demi-finales croisées, finale (`docs/features/GROUP_STAGE.md`). */
+function GroupsDiagram({ t, locale }: DiagramProps) {
+  const places = [t.groups.seed1, t.groups.seed2, t.groups.seed3, t.groups.seed4];
+  const pools = [
+    { letter: "A", y: 34 },
+    { letter: "B", y: 184 },
+  ];
+  return (
+    <svg
+      className={styles.svg}
+      viewBox="0 0 760 310"
+      role="img"
+      aria-label={t.groups.ariaLabel}
+      style={{ color: LINE }}
+    >
+      <ArrowDefs />
+      {pools.map((pool) => (
+        <g key={pool.letter}>
+          <ColumnLabel x={20} y={pool.y - 14}>
+            {format(locale, t.groups.pool, { letter: pool.letter })}
+          </ColumnLabel>
+          {places.map((place, index) => (
+            <Box
+              key={place}
+              x={20}
+              y={pool.y + index * 28}
+              w={170}
+              h={24}
+              lines={[`${place} ${pool.letter}`]}
+              accent={index < 2 ? BLUE : LINE}
+            />
+          ))}
+        </g>
+      ))}
+
+      <ColumnLabel x={310} y={76}>{t.groups.semis}</ColumnLabel>
+      <Box x={310} y={90} w={150} h={48} lines={["1A", "2B"]} accent={BLUE} />
+      <Box x={310} y={190} w={150} h={48} lines={["1B", "2A"]} accent={BLUE} />
+      <Elbow from={[190, 46]} to={[310, 104]} color={BLUE} />
+      <Elbow from={[190, 224]} to={[310, 124]} color={BLUE} dashed />
+      <Elbow from={[190, 196]} to={[310, 204]} color={BLUE} />
+      <Elbow from={[190, 74]} to={[310, 224]} color={BLUE} dashed />
+
+      <ColumnLabel x={570} y={126}>{t.groups.final}</ColumnLabel>
+      <Box x={570} y={140} w={150} h={48} lines={["1A / 2B", "1B / 2A"]} accent={BLUE} />
+      <Elbow from={[460, 114]} to={[570, 154]} color={BLUE} />
+      <Elbow from={[460, 214]} to={[570, 174]} color={BLUE} />
+    </svg>
+  );
+}
+
 function MultiDiagram({ t, locale }: DiagramProps) {
   return (
     <svg
@@ -710,6 +761,7 @@ const DIAGRAMS: Record<RuleDiagram, (props: DiagramProps) => React.JSX.Element> 
   SWISS: SwissDiagram,
   SURVIVAL: SurvivalDiagram,
   MULTI: MultiDiagram,
+  GROUPS: GroupsDiagram,
   BG_SURVIE: BgSurvieDiagram,
 };
 
@@ -735,6 +787,10 @@ function legends(t: DiagramText): Record<RuleDiagram, { color: string; label: st
     MULTI: [
       { color: BLUE, label: t.multi.legendFlow },
       { color: LINE, label: t.multi.legendSize },
+    ],
+    GROUPS: [
+      { color: BLUE, label: t.groups.legendQualified },
+      { color: LINE, label: t.groups.legendOut },
     ],
     BG_SURVIE: [
       { color: BLUE, label: t.bgSurvie.legendEndurance },

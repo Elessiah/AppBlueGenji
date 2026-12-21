@@ -652,9 +652,13 @@ const CARD_FIELDS = {
 const PHASE_FIELDS = {
   entrants: "public",
   finishedAt: "public",
+  finalFormat: "public",
   format: "public",
+  groupCount: "public",
+  groupQualifiers: "public",
   hasThirdPlaceMatch: "public",
   id: "public",
+  matchFormat: "public",
   maxRounds: "public",
   name: "public",
   position: "public",
@@ -669,6 +673,8 @@ const PHASE_FIELDS = {
 } as const satisfies Record<keyof TournamentPhase, Disposition>;
 
 const PHASE_STANDING_FIELDS = {
+  forfeited: "public",
+  groupIndex: "public",
   logoUrl: "public",
   qualified: "public",
   rank: "public",

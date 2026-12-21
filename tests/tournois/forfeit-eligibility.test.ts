@@ -97,12 +97,12 @@ describe("abandon — câblage des vues à classement", () => {
   const page = read("app/(secured)/tournois/[id]/_components/TournamentSheet.tsx");
   const enduranceView = read("app/(secured)/tournois/[id]/_components/EnduranceView.tsx");
 
-  it("passe la règle d'éligibilité et l'action aux trois vues", () => {
+  it("passe la règle d'éligibilité et l'action aux quatre vues", () => {
     const wired = page.match(/canForfeit=\{canForfeit\}/g) ?? [];
     const handlers = page.match(/onForfeit=\{forfeitTeam\}/g) ?? [];
-    // Survie, Ronde suisse, BlueGenji Survie.
-    expect(wired).toHaveLength(3);
-    expect(handlers).toHaveLength(3);
+    // Survie, Ronde suisse, BlueGenji Survie, poules.
+    expect(wired).toHaveLength(4);
+    expect(handlers).toHaveLength(4);
   });
 
   it("n'offre l'abandon en BlueGenji Survie que sur une équipe encore en lice", () => {

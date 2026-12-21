@@ -11,6 +11,7 @@ export const ACCENT: Record<BracketType, string> = {
   LOWER: "var(--violet-400, #a78bfa)",
   GRAND: "var(--blue-300, #8fd5ff)",
   THIRD_PLACE: "var(--ink-mute, #93a3b2)",
+  GROUP_TIEBREAK: "var(--pink-400, #ff7ad9)",
 };
 
 /**

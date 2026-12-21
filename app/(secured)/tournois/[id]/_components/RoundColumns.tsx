@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import type { BracketMatch, TournamentFormat } from "@/lib/shared/types";
+import type { BracketMatch, TournamentFormat, PhaseFormat } from "@/lib/shared/types";
 import { MatchRow } from "./MatchRow";
 import { RoundMatchSections } from "./RoundMatchSections";
 import { isMatchScoreLocked } from "../_lib/score-lock";
@@ -94,13 +94,15 @@ export interface RoundColumnsProps {
   matches: BracketMatch[];
   allTournamentMatches: BracketMatch[];
   /** Format qui règle le verrou des scores. */
-  format: TournamentFormat;
+  format: TournamentFormat | PhaseFormat;
   /** Nom de la zone défilante (« Manches du tournoi — … »). */
   ariaLabel: string;
   /** Nom d'une colonne, suivi de son numéro : « Manche », « Ronde ». */
   roundNoun: string;
   /** Marques accolées à l'intitulé d'une manche, propres au format (« ⚖ Barrage »). */
   roundMarks: (roundNum: number) => string[];
+  /** Ligne posée sous les matchs d'une manche (équipe au repos d'une poule impaire). */
+  roundNote?: (roundNum: number) => ReactNode;
   adminResolvable: (m: BracketMatch) => boolean;
   onOpenAdminModal: (match: BracketMatch) => void;
   emptyLabel: string;
@@ -120,6 +122,7 @@ export function RoundColumns({
   ariaLabel,
   roundNoun,
   roundMarks,
+  roundNote,
   adminResolvable,
   onOpenAdminModal,
   emptyLabel,
@@ -225,6 +228,7 @@ export function RoundColumns({
                     );
                   }}
                 </RoundMatchSections>
+                {roundNote?.(roundNum)}
               </div>
             );
           })}

@@ -186,16 +186,16 @@ describe("page du tournoi — ce que dit la zone des matchs vide", () => {
     // Les deux emplacements passent par le libellé calculé : sans cela, l'un
     // des deux annoncerait encore des matchs « pour l'instant » absents.
     expect(source).not.toContain("Aucun match disponible pour l&apos;instant.");
-    expect(source.match(/\{noMatchesLabel\}/g)).toHaveLength(6);
+    expect(source.match(/\{noMatchesLabel\}/g)).toHaveLength(7);
   });
 
   it("le passe aussi aux vues qui affichent leurs propres manches", () => {
     // La Survie, la Ronde suisse et BlueGenji Survie ne passent pas par la zone
     // générique : sans ce relais, elles seraient les seules à promettre des
     // matchs à venir sur un tournoi clos sans avoir été joué.
-    // Cinq relais : les rondes seules d'une phase suisse close et les manches
+    // Six relais (poules comprises) : les rondes seules d'une phase suisse close et les manches
     // seules d'une phase survie close comptent aussi.
-    expect(source.match(/emptyLabel=\{noMatchesLabel\}/g)).toHaveLength(5);
+    expect(source.match(/emptyLabel=\{noMatchesLabel\}/g)).toHaveLength(6);
     for (const view of ["SurvivalView", "SwissView", "EnduranceView"]) {
       const component = readFileSync(
         join(__dirname, "..", "..", "app", "(secured)", "tournois", "[id]", "_components", `${view}.tsx`),

@@ -35,6 +35,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournament not found.",
       "TOURNAMENT_FINISHED": "The tournament is finished: this option can no longer be changed.",
       "INVALID_REFEREE_SCHEDULING": "Invalid value for referee scheduling.",
+      "LAUNCH_PHASE_NEEDS_SCHEDULING": "The group stage and the launch phase need times set by the referees: scheduling stays on.",
       "fallback": "Scheduling couldn't be changed. Try again in a moment."
     },
     "fields": {
@@ -287,11 +288,13 @@
       "SINGLE": "Single elimination",
       "DOUBLE": "Double elimination",
       "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)"
+      "SURVIVAL": "Survival (cuts)",
+      "GROUPS": "Group stage"
     },
     "summaryFinal": "{format} — final stage",
     "summaryCount": "{format} — {count, plural, one {# team} other {# teams}}",
     "summaryPercent": "{format} — {value}% qualify",
+    "summaryGroups": "{format} — {groupCount, plural, one {# group} other {# groups}}, {groupQualifiers, plural, one {# qualifier} other {# qualifiers}} per group",
     "issue": "Stage {index} — {message}",
     "fallbackError": "Stage configuration error.",
     "maxReached": "Maximum number of stages reached",
@@ -302,6 +305,7 @@
     "plan": {
       "phase": "Stage {position}",
       "teams": "{count, plural, one {# team} other {# teams}}",
+      "groupedTeams": "{teams} in {groups, plural, one {# group} other {# groups}}",
       "qualifiers": "{count, plural, one {# qualifies} other {# qualify}}",
       "skipped": "{phase} — {format}: {teams} — skipped ({reason})",
       "reasonTooFew": "not enough entrants",
@@ -327,6 +331,24 @@
     },
     "swissRounds": "Number of rounds",
     "auto": "Automatic",
-    "autoHint": "Leave empty for automatic."
+    "autoHint": "Leave empty for automatic.",
+    "groupCount": "Number of groups",
+    "groupQualifiers": "Qualifiers per group",
+    "matchFormat": "Match format of the stage",
+    "matchFormatHint": "Without a setting, the stage uses the tournament's format, with no draws. Group tiebreakers are always FT1.",
+    "matchFormatInherit": "The tournament's",
+    "matchFormatValue": {
+      "BO": "Maximum maps played (odd)",
+      "FT": "Maps to win"
+    },
+    "finalFormat": "Final format",
+    "finalFormatHint": "Only applies to the final: the third-place match keeps the stage format.",
+    "finalFormatInherit": "The stage's",
+    "finalFormatValue": {
+      "BO": "Final: maximum maps played (odd)",
+      "FT": "Final: maps to win"
+    },
+    "draws": "Draws allowed in the group stage",
+    "drawsHint": "A match can end without a winner (2-2 in FT3): each map still counts in the standings."
   }
 }

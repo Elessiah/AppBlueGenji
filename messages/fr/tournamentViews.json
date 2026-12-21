@@ -44,5 +44,30 @@
     "roundNoun": "Manche",
     "playInMark": "⚖ Barrage",
     "cutMark": "⚔ Coupe"
+  },
+  "groups": {
+    "summary": "{pools, plural, one {# poule} other {# poules}} · {qualifiers, plural, one {# qualifiée} other {# qualifiées}} par poule · {format}",
+    "hintSubject": "Classement des poules",
+    "hintPoints": "+1 point par map gagnée, −1 par map perdue. Un forfait vaut le score plein.",
+    "hintTies": "Poule terminée, une égalité qui touche une place qualificative se joue en barrages FT1.",
+    "pool": "Poule {letter}",
+    "roundNoun": "Manche",
+    "resting": "Repos :",
+    "tiebreaksTitle": "Barrages (FT1)",
+    "roundsLabel": "{pool} : manches — défilement horizontal",
+    "tiebreaksLabel": "{pool} : barrages — défilement horizontal",
+    "scrollLabel": "{pool} : classement — défilement horizontal",
+    "tableLabel": "Classement, {pool}",
+    "points": "Points : maps gagnées moins maps perdues",
+    "maps": "Maps gagnées-perdues",
+    "mapsShort": "Maps",
+    "outcomes": {
+      "QUALIFIED": "Qualifiée",
+      "ELIMINATED": "Éliminée",
+      "FORFEIT": "Forfait",
+      "TIEBREAK": "En barrage",
+      "IN": "En position",
+      "OUT": "En lice"
+    }
   }
 }

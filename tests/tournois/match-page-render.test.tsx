@@ -168,7 +168,7 @@ function render(
     </ToastProvider>
   );
   const withFormat = (
-    <MatchFormatProvider format={matchFormat} playoffFormat={null} tournamentFormat="SINGLE">
+    <MatchFormatProvider source={{ format: "SINGLE", matchFormat, endurancePlayoffFormat: null, phases: null }}>
       {body}
     </MatchFormatProvider>
   );

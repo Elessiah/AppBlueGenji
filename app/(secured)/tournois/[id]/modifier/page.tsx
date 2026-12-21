@@ -1,5 +1,6 @@
 "use client";
 
+import { launchPhaseNeedsScheduling } from "@/lib/shared/tournament-phases";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { LocaleLink, useLocaleRouter } from "@/components/i18n/locale-navigation";
@@ -104,6 +105,63 @@ function refusalText(
   return text.t("edit.fieldRefusal", { message, field: text.t(`edit.fields.${labeled}`) });
 }
 
+/** Corps de `PATCH /edit` : les seuls champs que la fenêtre laisse modifier. */
+function editBody(
+  values: TournamentFormValues,
+  editableFields: ReadonlySet<TournamentField>,
+): Record<string, unknown> {
+  const payload = toApiPayload(values);
+  const body: Record<string, unknown> = {};
+  for (const field of editableFields) {
+    if (field === "matchFormat") {
+      // `toApiPayload` aplatit le format de match en quatre clés
+      // (type, nombre de manches, plafond de maps, égalités) alors que
+      // la route d'édition n'en connaît qu'une, `matchFormat` : on les
+      // recompose ici plutôt que de recopier `payload.matchFormat`,
+      // qui n'existe pas.
+      body.matchFormat =
+        payload.matchFormatType === null
+          ? null
+          : {
+              type: payload.matchFormatType,
+              value: payload.matchFormatValue,
+              maxMaps: payload.matchFormatMaxMaps,
+              drawsAllowed: payload.matchFormatDraws,
+            };
+      continue;
+    }
+    if (field === "endurancePlayoffFormat") {
+      // Même recomposition, pour le format de l'arbre final de BG
+      // Survie. `null` = l'arbre reprend celui du tournoi.
+      body.endurancePlayoffFormat =
+        payload.endurancePlayoffFormatType === null
+          ? null
+          : {
+              type: payload.endurancePlayoffFormatType,
+              value: payload.endurancePlayoffFormatValue,
+            };
+      continue;
+    }
+    body[field] = payload[field];
+  }
+  return body;
+}
+
+/** Vrai quand les champs seraient refusés tant que la planification n'est pas allumée en base. */
+function planningGoesFirst(
+  values: Pick<TournamentFormValues, "format" | "phases" | "launchPhase" | "refereeScheduling">,
+  storedRefereeScheduling: boolean,
+): boolean {
+  return (
+    values.format === "MULTI" &&
+    values.refereeScheduling &&
+    launchPhaseNeedsScheduling(values.phases, {
+      launchPhase: values.launchPhase,
+      refereeScheduling: storedRefereeScheduling,
+    })
+  );
+}
+
 /**
  * Les trois bascules, envoyées **l'une après l'autre** (elles verrouillent
  * toutes la même ligne de tournoi : en parallèle, l'une perdrait le verrou) ;
@@ -114,6 +172,8 @@ async function saveToggles(
   editable: boolean,
   values: Pick<TournamentFormValues, "refereeScheduling" | "teamVoiceChannels" | "matchCheckIn">,
   text: TournamentFormText,
+  /** Planification déjà enregistrée, avant les champs : elle ne repart pas. */
+  savedPlanning: PromiseSettledResult<PlanningSaveResult> | null,
 ): Promise<
   [
     PromiseSettledResult<PlanningSaveResult> | null,
@@ -122,7 +182,9 @@ async function saveToggles(
   ]
 > {
   if (!editable) return [null, null, null];
-  const [planning] = await Promise.allSettled([saveRefereeScheduling(tournamentId, values.refereeScheduling, text)]);
+  const [planning] = savedPlanning
+    ? [savedPlanning]
+    : await Promise.allSettled([saveRefereeScheduling(tournamentId, values.refereeScheduling, text)]);
   const [voice] = await Promise.allSettled([saveSimpleToggle(tournamentId, "voice", values.teamVoiceChannels, text)]);
   const [checkIn] = await Promise.allSettled([saveSimpleToggle(tournamentId, "checkIn", values.matchCheckIn, text)]);
   return [planning, voice, checkIn];
@@ -284,44 +346,19 @@ export default function EditTournamentPage() {
         togglesEditable={planningEditable}
         tournamentState={loaded.state}
         onSubmit={async (values) => {
-          const payload = toApiPayload(values);
-          const body: Record<string, unknown> = {};
-          for (const field of editableFields) {
-            if (field === "matchFormat") {
-              // `toApiPayload` aplatit le format de match en quatre clés
-              // (type, nombre de manches, plafond de maps, égalités) alors que
-              // la route d'édition n'en connaît qu'une, `matchFormat` : on les
-              // recompose ici plutôt que de recopier `payload.matchFormat`,
-              // qui n'existe pas.
-              body.matchFormat =
-                payload.matchFormatType === null
-                  ? null
-                  : {
-                      type: payload.matchFormatType,
-                      value: payload.matchFormatValue,
-                      maxMaps: payload.matchFormatMaxMaps,
-                      drawsAllowed: payload.matchFormatDraws,
-                    };
-              continue;
-            }
-            if (field === "endurancePlayoffFormat") {
-              // Même recomposition, pour le format de l'arbre final de BG
-              // Survie. `null` = l'arbre reprend celui du tournoi.
-              body.endurancePlayoffFormat =
-                payload.endurancePlayoffFormatType === null
-                  ? null
-                  : {
-                      type: payload.endurancePlayoffFormatType,
-                      value: payload.endurancePlayoffFormatValue,
-                    };
-              continue;
-            }
-            body[field] = payload[field];
-          }
+          const body = editBody(values, editableFields);
 
           // Fenêtre fermée (tournoi lancé) : aucun champ à envoyer, la route
           // d'édition refuserait — seule la planification part.
           const fieldsSent = Object.keys(body).length > 0;
+
+          // Des poules avec phase de lancement exigent la planification par
+          // l'arbitrage : allumée dans le même envoi, elle part **avant** les
+          // champs, que la route refuserait sinon (`GROUP_STAGE.md`).
+          const planningFirst = planningEditable && planningGoesFirst(values, loaded.refereeScheduling);
+          const [savedPlanning] = fieldsSent && planningFirst
+            ? await Promise.allSettled([saveRefereeScheduling(tournamentId, true, text)])
+            : [null];
           if (fieldsSent) await saveEditableFields(tournamentId, body, text, errorsText);
 
           // La planification a sa route : bascule tenue sous verrou du
@@ -342,6 +379,7 @@ export default function EditTournamentPage() {
             planningEditable,
             values,
             text,
+            savedPlanning,
           );
           const planning = settledValue(planningResult, null);
           const voiceChanged = settledValue(voiceResult, false);

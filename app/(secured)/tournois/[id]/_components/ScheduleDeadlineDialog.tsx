@@ -1,5 +1,7 @@
 "use client";
 
+import { type DeadlineRound } from "../_lib/deadline-rounds";
+import { roundKeyId } from "@/lib/shared/round-maps";
 import { useMemo, useState } from "react";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { FieldErrorText } from "@/components/ui/field-error-text";
@@ -28,10 +30,47 @@ const NONE = "";
 /** Ce que la fenêtre écrit : un match, ou tous les matchs à planifier d'un tournoi. */
 export type ScheduleDeadlineTarget =
   | { kind: "match"; matchId: number; team1Name: string | null; team2Name: string | null; deadlineAt: string | null }
-  | { kind: "tournament"; tournamentId: number; count: number };
+  | {
+      kind: "tournament";
+      tournamentId: number;
+      count: number;
+      /** Tours qui attendent des horaires : à partir de deux, l'arbitrage peut n'en viser qu'un. */
+      rounds?: readonly DeadlineRound[];
+    };
 
 /** Matchs lus par la fenêtre : ouverture de la planification, et dates butoir de manche (saisie en masse). */
-type DialogMatch = OpenedAtMatch & { scheduleDeadlineAt: string | null };
+type DialogMatch = OpenedAtMatch & {
+  scheduleDeadlineAt: string | null;
+  bracket: string;
+  roundNumber: number;
+  phaseId?: number | null;
+};
+
+/** Les tours proposés au choix ; aucun quand un seul attend des horaires. */
+function roundChoices(target: ScheduleDeadlineTarget): readonly DeadlineRound[] {
+  return target.kind === "tournament" && target.rounds && target.rounds.length > 1 ? target.rounds : [];
+}
+
+/**
+ * Dates butoir en place qui se reposent, même à moins de 24 heures : celles du
+ * tour visé seulement, comme le serveur les cherche.
+ */
+function reapplicableDeadlines(
+  target: ScheduleDeadlineTarget,
+  matches: readonly DialogMatch[],
+  round: DeadlineRound | null,
+  now: number,
+): number[] {
+  if (target.kind !== "tournament") return [];
+  const own = round
+    ? matches.filter(
+        (match) =>
+          roundKeyId({ phaseId: match.phaseId ?? 0, bracket: match.bracket, roundNumber: match.roundNumber }) ===
+          roundKeyId(round.key),
+      )
+    : matches;
+  return roundScheduleDeadlines(own, now);
+}
 
 /** Le toast de réussite : un match, ou le nombre de matchs d'une saisie en masse. */
 function successText(t: ReturnType<typeof useActionsText>["t"], kind: ScheduleDeadlineTarget["kind"], cleared: boolean, count: number): string {
@@ -72,7 +111,10 @@ export function ScheduleDeadlineDialog({
   const [now] = useState(() => Date.now());
   // En masse : les dates butoir de manche en place, qui se reposent pour les matchs remplis depuis, même à moins de
   // 24 heures — proposées parmi les choix, sans être préremplies (celle d'une autre manche serait reprise par mégarde).
-  const [reapply] = useState<readonly number[]>(() => (target.kind === "tournament" ? roundScheduleDeadlines(matches, now) : []));
+  const choices = roundChoices(target);
+  const [roundId, setRoundId] = useState(NONE);
+  const round = choices.find((item) => roundKeyId(item.key) === roundId) ?? null;
+  const [reapply, setReapply] = useState<readonly number[]>(() => reapplicableDeadlines(target, matches, null, now));
   const current = target.kind === "match" && target.deadlineAt !== null ? Date.parse(target.deadlineAt) : null;
   const [suggested] = useState(() => suggestedScheduleDeadline(scheduleOpenedAt(matches, now, target.kind === "match" ? target.matchId : null), now));
   // Une date butoir en place déjà passée (ou à moins de 24 heures) ne se rejoue pas : on repart de la proposée.
@@ -81,7 +123,9 @@ export function ScheduleDeadlineDialog({
     () => deadlineEntryChoices(now, initial.fromCurrent ? initial.day : null, reapply),
     [now, initial.day, initial.fromCurrent, reapply],
   );
-  const [day, setDay] = useState<string>(days.includes(initial.day) ? initial.day : (days[0] ?? NONE));
+  const [pickedDay, setDay] = useState<string>(days.includes(initial.day) ? initial.day : (days[0] ?? NONE));
+  // Changer de tour retire les dates à reposer d'un autre : un jour qui n'est plus proposé glisse vers le premier.
+  const day = pickedDay === NONE || days.includes(pickedDay) ? pickedDay : (days[0] ?? NONE);
   const hours = useMemo(() => (day === NONE ? [] : deadlineEntryHours(day, now, reapply)), [day, now, reapply]);
   const [pickedHour, setHour] = useState<number>(initial.hour);
   // Aujourd'hui, les heures trop proches ne sont pas proposées : une heure choisie plus tôt glisse vers la première permise.
@@ -103,7 +147,10 @@ export function ScheduleDeadlineDialog({
       const response = await fetch(url, {
         method: target.kind === "match" ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ deadlineAt: at === null ? null : new Date(at).toISOString() }),
+        body: JSON.stringify({
+          deadlineAt: at === null ? null : new Date(at).toISOString(),
+          ...(round ? { round: round.key } : {}),
+        }),
       });
       const payload = (await response.json().catch(() => ({}))) as { error?: string; count?: number };
       if (!response.ok) {
@@ -139,13 +186,34 @@ export function ScheduleDeadlineDialog({
                 team1: target.team1Name ?? t("scheduleDeadline.tbd"),
                 team2: target.team2Name ?? t("scheduleDeadline.tbd"),
               })
-            : t("scheduleDeadline.bulkScope", { count: target.count })}
+            : t("scheduleDeadline.bulkScope", { count: round?.count ?? target.count })}
         </p>
         <InfoHint id="schedule-deadline-hint" subject={title}>
           <p>{t("scheduleDeadline.hint")}</p>
           {target.kind === "tournament" && <p>{t("scheduleDeadline.bulkHint")}</p>}
         </InfoHint>
       </InfoHintRow>
+      {target.kind === "tournament" && choices.length > 0 && (
+        <div className="field">
+          <label htmlFor="schedule-deadline-round">{t("scheduleDeadline.bulkTarget")}</label>
+          <select
+            id="schedule-deadline-round"
+            value={roundId}
+            onChange={(event) => {
+              const next = choices.find((item) => roundKeyId(item.key) === event.target.value) ?? null;
+              setRoundId(next ? roundKeyId(next.key) : NONE);
+              setReapply(reapplicableDeadlines(target, matches, next, now));
+            }}
+          >
+            <option value={NONE}>{t("scheduleDeadline.bulkAll", { count: target.count })}</option>
+            {choices.map((item) => (
+              <option key={roundKeyId(item.key)} value={roundKeyId(item.key)}>
+                {t("scheduleDeadline.bulkRound", { round: item.label, count: item.count })}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="field">
         <label htmlFor={FIELD_IDS.day}>{t("scheduleDeadline.day")}</label>
         <select

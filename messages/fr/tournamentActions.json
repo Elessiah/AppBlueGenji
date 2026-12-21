@@ -210,7 +210,13 @@
     "buttonAria": "Annuler l'abandon de {name}",
     "frozen": "Figé",
     "frozenTitle": "Une manche a été jouée depuis l'abandon : il ne s'annule plus.",
-    "frozenShort": "(manche jouée depuis)"
+    "frozenShort": "(manche jouée depuis)",
+    "groupsBody": {
+      "TEAM": "L'abandon est effacé : les matchs de poule qu'il avait fait perdre se rouvrent et le classement est recalculé.",
+      "SOLO": "L'abandon est effacé : les matchs de poule qu'il avait fait perdre se rouvrent et le classement est recalculé."
+    },
+    "groupsFrozenTitle": "Un barrage de la poule porte déjà un score : l'abandon ne s'annule plus.",
+    "groupsFrozenShort": "(barrage joué depuis)"
   },
   "penaltyLift": {
     "success": "Pénalité retirée : {name} récupère {points} point(s).",
@@ -503,6 +509,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournoi introuvable.",
       "TOURNAMENT_FINISHED": "Le tournoi est terminé : l'option ne peut plus être modifiée.",
       "INVALID_REFEREE_SCHEDULING": "Valeur invalide pour la planification par l'arbitrage.",
+      "LAUNCH_PHASE_NEEDS_SCHEDULING": "Les poules et la phase de lancement demandent des horaires posés par l'arbitrage : la planification reste active.",
       "TOO_MANY_REQUESTS": "Trop de demandes coup sur coup. Patiente quelques minutes avant de réessayer.",
       "fallback": "La planification n'a pas pu être modifiée. Réessaie dans un instant."
     }
@@ -547,6 +554,9 @@
     "title": "Date butoir de planification",
     "bulkTitle": "Date butoir des matchs à planifier",
     "bulkScope": "{count, plural, =1 {1 match à planifier} other {# matchs à planifier}} : la même date butoir pour tous.",
+    "bulkTarget": "Matchs visés",
+    "bulkAll": "Tous les matchs à planifier ({count})",
+    "bulkRound": "{round} ({count})",
     "bulkHint": "Remplace la date butoir déjà posée sur ces matchs ; « Aucune date butoir » les efface. Les matchs déjà programmés ne sont pas touchés.",
     "hint": "Les deux équipes doivent convenir d'un horaire avant cette date (heure de Paris), sinon le match est clos en double forfait. Elles sont prévenues à la pose, puis 24 h et 3 h avant.",
     "day": "Jour (heure de Paris)",

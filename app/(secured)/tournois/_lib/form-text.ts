@@ -1,3 +1,5 @@
+import { groupSettings } from "../creer/phase-form";
+import { resolveGroupCount } from "@/lib/shared/group-stage";
 import frTournamentForm from "@/messages/fr/tournamentForm.json";
 import {
   tournamentFormText,
@@ -113,6 +115,7 @@ export function phaseFormatText(text: TournamentFormText, format: PhaseFormat): 
 export function phaseSummaryText(text: TournamentFormText, phase: PhaseConfig, isLast: boolean): string {
   const format = phaseFormatText(text, phase.format);
   if (isLast) return text.t("phases.summaryFinal", { format });
+  if (phase.format === "GROUPS") return text.t("phases.summaryGroups", { format, ...groupSettings(phase) });
   if (phase.qualifierMode === "COUNT") return text.t("phases.summaryCount", { format, count: phase.qualifierValue });
   return text.t("phases.summaryPercent", { format, value: phase.qualifierValue });
 }
@@ -138,6 +141,13 @@ export function phasePlanText(text: TournamentFormText, plan: ResolvedPhase[]): 
       return t("phases.plan.skipped", { ...values, reason: phase.skipReason === null ? "" : reason });
     }
     if (index === plan.length - 1) return t("phases.plan.final", values);
-    return t("phases.plan.qualify", { ...values, qualifiers: t("phases.plan.qualifiers", { count: phase.qualifiers }) });
+    const teams =
+      phase.format === "GROUPS"
+        ? t("phases.plan.groupedTeams", {
+            teams: values.teams,
+            groups: resolveGroupCount(phase.entrants, phase.groupCount ?? 1, phase.groupQualifiers ?? 1),
+          })
+        : values.teams;
+    return t("phases.plan.qualify", { ...values, teams, qualifiers: t("phases.plan.qualifiers", { count: phase.qualifiers }) });
   });
 }

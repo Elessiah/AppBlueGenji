@@ -62,7 +62,7 @@ export function defaultSelectedPhaseId(
 export function visibleRulesFormat(
   card: { format: TournamentFormat },
   selectedPhase: TournamentPhase | null,
-): TournamentFormat {
+): TournamentFormat | PhaseFormat {
   if (card.format === "MULTI" && selectedPhase) {
     return selectedPhase.format;
   }

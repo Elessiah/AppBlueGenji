@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useState, type ReactNode, type SetStateAction }
 import { LocaleLink } from "@/components/i18n/locale-navigation";
 import { richNodes } from "@/components/i18n/shell-text";
 import type { TournamentFormat, TournamentGame, TournamentState } from "@/lib/shared/types";
-import { findPhaseIssue } from "@/lib/shared/tournament-phases";
+import { findPhaseIssue, findOversizedGroups, launchPhaseNeedsScheduling } from "@/lib/shared/tournament-phases";
 import { computeRecommendedRounds } from "@/lib/shared/swiss";
 import {
   DEFAULT_MATCH_FORMAT,
@@ -31,7 +31,7 @@ import { BusyLabel } from "@/components/ui/busy-label";
 import { useBusyGuard } from "@/lib/shared/hooks/useBusyGuard";
 import { CyberCard, CyberButton } from "@/components/cyber";
 import { conditionsText, formatExplainText, formatHintText, invalidFormatText, phaseIssueText, useFormText } from "../_lib/form-text";
-import { useErrorsText } from "../[id]/_lib/error-map";
+import { useErrorsText, mapError } from "../[id]/_lib/error-map";
 import { EARLY_EXIT_FIELD_ID, EARLY_EXIT_HINT_ID, FormatSettings } from "./FormatSettings";
 import { TournamentImagePicker } from "./TournamentImagePicker";
 import { RefereeSchedulingField } from "./RefereeSchedulingField";
@@ -322,7 +322,7 @@ export function TournamentForm({
     }
 
     // Validate phases for MULTI format
-    const phaseIssue = format === "MULTI" ? findPhaseIssue(phases) : null;
+    const phaseIssue = format === "MULTI" ? (findPhaseIssue(phases) ?? findOversizedGroups(maxTeams, phases)) : null;
     if (phaseIssue) {
       showError(phaseIssueText(text, errorsText, phaseIssue));
       // Le plan désigne lui-même le réglage fautif : `PhaseBuilder` déplie
@@ -330,6 +330,15 @@ export function TournamentForm({
       // d'édition, dont les champs désactivés ne prennent pas le focus :
       // la notification reste alors seule à parler.
       if (!locked("phases")) setPhaseFocusRequest((n) => n + 1);
+      return;
+    }
+
+    // Tous les matchs de poule naissent au départ : sans horaires posés par
+    // l'arbitrage, la phase de lancement ouvrirait toutes les manches à la fois.
+    if (format === "MULTI" && launchPhaseNeedsScheduling(phases, values)) {
+      const message = mapError("LAUNCH_PHASE_NEEDS_SCHEDULING", errorsText);
+      fieldErrors.flag("launchPhase", message);
+      showError(message);
       return;
     }
 
