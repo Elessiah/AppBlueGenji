@@ -58,8 +58,6 @@ export type EditableTournamentValues = {
   registrationCloseAt: string;
   startAt: string;
   hasThirdPlaceMatch: boolean;
-  survivalRoundsBeforeFirstCut: number | null;
-  survivalRoundsPerCut: number | null;
   swissTotalRounds: number | null;
   swissPointsWin: number | null;
   swissPointsDraw: number | null;
@@ -69,7 +67,7 @@ export type EditableTournamentValues = {
   enduranceLossDelta: number | null;
   endurancePlayoffSize: number | null;
   enduranceMaxRounds: number | null;
-  /** BG Survie : sortie « hors course » anticipée (option, éteinte par défaut). */
+  /** Tournoi annuel : sortie « hors course » anticipée (option, éteinte par défaut). */
   enduranceEarlyExit: boolean;
   /** Phase de lancement des matchs (option, éteinte par défaut). */
   launchPhase: boolean;
@@ -81,7 +79,7 @@ export type EditableTournamentValues = {
    * `docs/features/DUEL_ARCADE.md`).
    */
   mapPointTarget: number | null;
-  /** BG Survie : format de l'arbre final (`null` = celui du tournoi). */
+  /** Tournoi annuel : format de l'arbre final (`null` = celui du tournoi). */
   endurancePlayoffFormat: MatchFormat | null;
   /**
    * Conditions d'inscription, **aplaties** en trois champs éditables et non
@@ -111,7 +109,6 @@ async function loadEditRow(
       id, name, description, format, game, participant_type, max_teams, state,
       start_visibility_at, registration_open_at, registration_close_at, start_at,
       has_third_place_match,
-      survival_rounds_before_first_cut, survival_rounds_per_cut,
       swiss_total_rounds, swiss_points_win, swiss_points_draw, swiss_points_loss,
       endurance_start_points, endurance_win_delta, endurance_loss_delta,
       endurance_playoff_size, endurance_max_rounds, endurance_early_exit,
@@ -153,8 +150,6 @@ function toValues(
     registrationCloseAt: toIso(row.registration_close_at as Date)!,
     startAt: toIso(row.start_at as Date)!,
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
-    survivalRoundsBeforeFirstCut: num(row.survival_rounds_before_first_cut),
-    survivalRoundsPerCut: num(row.survival_rounds_per_cut),
     swissTotalRounds: num(row.swiss_total_rounds),
     swissPointsWin: num(row.swiss_points_win),
     swissPointsDraw: num(row.swiss_points_draw),
@@ -192,8 +187,7 @@ async function loadPhaseConfigs(
 ): Promise<PhaseConfig[]> {
   const [rows] = await connection.execute<RowDataPacket[]>(
     `SELECT position, name, format, qualifier_mode, qualifier_value,
-            has_third_place_match, swiss_total_rounds,
-            survival_rounds_before_first_cut, survival_rounds_per_cut
+            has_third_place_match, swiss_total_rounds
      FROM bg_tournament_phases
      WHERE tournament_id = ?
      ORDER BY position ASC`,
@@ -208,12 +202,6 @@ async function loadPhaseConfigs(
     qualifierValue: Number(row.qualifier_value),
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
     swissTotalRounds: row.swiss_total_rounds === null ? null : Number(row.swiss_total_rounds),
-    survivalRoundsBeforeFirstCut:
-      row.survival_rounds_before_first_cut === null
-        ? null
-        : Number(row.survival_rounds_before_first_cut),
-    survivalRoundsPerCut:
-      row.survival_rounds_per_cut === null ? null : Number(row.survival_rounds_per_cut),
   }));
 }
 
@@ -553,7 +541,6 @@ async function applyTournamentUpdate(
         start_visibility_at = ?, registration_open_at = ?,
         registration_close_at = ?, start_at = ?,
         has_third_place_match = ?,
-        survival_rounds_before_first_cut = ?, survival_rounds_per_cut = ?,
         swiss_total_rounds = ?, swiss_points_win = ?, swiss_points_draw = ?, swiss_points_loss = ?,
         endurance_start_points = ?, endurance_win_delta = ?, endurance_loss_delta = ?,
         endurance_playoff_size = ?, endurance_max_rounds = ?, endurance_early_exit = ?,
@@ -576,8 +563,6 @@ async function applyTournamentUpdate(
         new Date(next.registrationCloseAt),
         new Date(next.startAt),
         valid.hasThirdPlaceMatch ? 1 : 0,
-        valid.survivalRoundsBeforeFirstCut,
-        valid.survivalRoundsPerCut,
         valid.swissTotalRounds,
         valid.swissPointsWin ?? 3,
         valid.swissPointsDraw ?? 1,
@@ -744,8 +729,6 @@ function validateEditedValues(next: EditableTournamentValues): {
     participantType: next.participantType,
     maxTeams: next.maxTeams,
     hasThirdPlaceMatch: next.hasThirdPlaceMatch,
-    survivalRoundsBeforeFirstCut: next.survivalRoundsBeforeFirstCut ?? undefined,
-    survivalRoundsPerCut: next.survivalRoundsPerCut ?? undefined,
     swissTotalRounds: next.swissTotalRounds ?? undefined,
     swissPointsWin: next.swissPointsWin ?? undefined,
     swissPointsDraw: next.swissPointsDraw ?? undefined,

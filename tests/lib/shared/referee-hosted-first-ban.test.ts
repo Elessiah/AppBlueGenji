@@ -6,7 +6,7 @@ import { bracketMatch } from "../../helpers/bracket-match";
 /**
  * Premier ban d'un match dont l'arbitre désigné crée la partie
  * (`docs/features/MATCH_REFEREE.md`) : l'équipe de droite (équipe 2) bannit
- * la première, quelle que soit la règle du tournoi — en BlueGenji Survie,
+ * la première, quelle que soit la règle du tournoi — au Tournoi annuel,
  * phase finale, l'ordre de l'arbre, pas le classement.
  */
 describe("refereeHostedFirstBanTeamId", () => {

@@ -3,7 +3,7 @@ import { createTable } from "../declared-tables";
 
 /** Classements des moteurs à rejeu. */
 export async function createReplayStandingTables(db: Pool): Promise<void> {
-  // Les trois tables suivantes sont des **résultats**, pas des accumulateurs :
+  // Les tables suivantes sont des **résultats**, pas des accumulateurs :
   // chaque entretien les réécrit depuis l'historique des matchs. Seules les
   // décisions humaines y sont des *entrées* du rejeu — le seed initial et les
   // abandons (`status`, `forfeit_round` / `eliminated_round`).
@@ -31,25 +31,6 @@ export async function createReplayStandingTables(db: Pool): Promise<void> {
       CONSTRAINT fk_swiss_standings_tournament FOREIGN KEY (tournament_id)
         REFERENCES bg_tournaments(id) ON DELETE CASCADE,
       CONSTRAINT fk_swiss_standings_team FOREIGN KEY (team_id)
-        REFERENCES bg_teams(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-  `);
-
-  await createTable(db, `
-      CREATE TABLE IF NOT EXISTS bg_survival_standings (
-      tournament_id BIGINT NOT NULL,
-      phase_id BIGINT NOT NULL DEFAULT 0,
-      team_id BIGINT NOT NULL,
-      seed INT NOT NULL DEFAULT 0,
-      wins INT NOT NULL DEFAULT 0,
-      losses INT NOT NULL DEFAULT 0,
-      status ENUM('ACTIVE', 'ELIMINATED', 'FORFEIT') NOT NULL DEFAULT 'ACTIVE',
-      eliminated_round INT NULL,
-      \`rank\` INT NOT NULL DEFAULT 0,
-      PRIMARY KEY (tournament_id, phase_id, team_id),
-      CONSTRAINT fk_survival_standings_tournament FOREIGN KEY (tournament_id)
-        REFERENCES bg_tournaments(id) ON DELETE CASCADE,
-      CONSTRAINT fk_survival_standings_team FOREIGN KEY (team_id)
         REFERENCES bg_teams(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);

@@ -54,7 +54,7 @@ interface BracketSectionsProps {
   format: TournamentFormat;
   /**
    * Match d'arrivée du vainqueur, quand il ne se lit pas sur la ligne du match.
-   * Voir {@link BracketTree} : seul l'arbre final de BlueGenji Survie s'en sert.
+   * Voir {@link BracketTree} : seul l'arbre final du Tournoi annuel s'en sert.
    */
   resolveNextMatchId?: (slot: BracketSlotRef) => number | null;
   /**
@@ -62,7 +62,7 @@ interface BracketSectionsProps {
    * lit pas sur les matchs déjà posés.
    *
    * Un tableau à élimination naît entier : compter ses tours suffit. L'arbre
-   * final de BlueGenji Survie pousse un tour à la fois — à l'ouverture des
+   * final du Tournoi annuel pousse un tour à la fois — à l'ouverture des
    * play-offs, seuls les quarts existent, et les nommer d'après ce seul tour les
    * appelait « Finale ».
    */
@@ -121,7 +121,7 @@ export function BracketSections({
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
 
   // Le volet à ouvrir d'office **change en cours de tournoi** : le plateau
-  // avance, et l'arbre final de BlueGenji Survie voit même son découpage se
+  // avance, et l'arbre final du Tournoi annuel voit même son découpage se
   // réorganiser quand un tour s'ajoute (au-delà de trois tours, la « phase
   // finale » glisse d'une section à l'autre). Un état figé au montage laissait
   // alors naître repliée la section qui vient de recevoir le tour vivant, sans
@@ -171,7 +171,7 @@ export function BracketSections({
       : qualifyDestinationMatchId(sourceMatch);
     if (destId == null) return;
     // L'arrivée peut être un créneau **à pourvoir** : au-delà de trois tours, le
-    // premier volet d'un arbre de BlueGenji Survie annonce « Qualifié en demi-
+    // premier volet d'un arbre du Tournoi annuel annonce « Qualifié en demi-
     // finale » alors que ce tour n'est pas encore posé. Chercher la destination
     // parmi les seules rencontres rendait le badge inerte, sans rien dire.
     const destRound =

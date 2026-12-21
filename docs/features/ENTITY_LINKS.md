@@ -97,7 +97,7 @@ intercalé :
 
 ## Un lien de quatre pixels n'est pas cliquable
 
-Dans le classement d'une ronde suisse et d'une survie, le nom de l'engagé était
+Dans le classement d'une ronde suisse, le nom de l'engagé était
 le **seul** enfant flexible de la ligne (`flex: 1`, donc de base nulle) : toutes
 les autres colonnes portant une largeur fixe, il n'héritait que du reliquat.
 Avec le bouton « Abandonner » rendu et la colonne du classement figée à

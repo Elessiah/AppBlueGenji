@@ -30,8 +30,6 @@ export const ALL_TOURNAMENT_FIELDS = [
   "registrationCloseAt",
   "startAt",
   "hasThirdPlaceMatch",
-  "survivalRoundsBeforeFirstCut",
-  "survivalRoundsPerCut",
   "swissTotalRounds",
   "swissPointsWin",
   "swissPointsDraw",

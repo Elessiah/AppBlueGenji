@@ -39,7 +39,7 @@ Règles pures : `lib/shared/random-seeding.ts`. Écriture :
 - **Comment** : Fisher–Yates (`shuffleOrder`) sur `crypto.randomInt` — vrai aléa
   du système, sans biais de modulo. L'ordre tiré s'écrit dans
   `bg_tournament_registrations.seed` (1 à N) et pose `manual_seeding = 1` : tous
-  les moteurs (élimination, Suisse, Survie, BG Survie, Multi) le lisent alors tel
+  les moteurs (élimination, Suisse, Tournoi annuel, Multi) le lisent alors tel
   quel, sans code propre au tirage.
 - **Une seule fois** : `random_seeding_drawn_at` date le tirage. Un tirage ne
   vaut que s'il **suit** la clôture (`randomDrawStatus` : `OFF` / `PENDING` /

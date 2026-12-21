@@ -275,7 +275,7 @@ describe("encart du lien partagé", () => {
       maps: [],
     };
     const loadShare = jest.fn(async () => ({
-      card: tournamentCard({ id: 12, name: "BlueGenji Survie d'hiver" }),
+      card: tournamentCard({ id: 12, name: "Tournoi annuel d'hiver" }),
       share: { leader: null, matches: new Map([[34, summary]]) },
       stale: false,
     }));
@@ -288,7 +288,7 @@ describe("encart du lien partagé", () => {
     expect((meta.openGraph as { siteName?: string }).siteName).toBe("BlueGenji Esport");
     // L'onglet garde la forme d'avant : noms entiers, « contre », jamais de score.
     expect(meta.title).toEqual({
-      absolute: expect.stringMatching(/^Choco Pops contre Sl solearis · Quart de finale 3 — BlueGenji Survie/u),
+      absolute: expect.stringMatching(/^Choco Pops contre Sl solearis · Quart de finale 3 — Tournoi annuel/u),
     });
   });
 

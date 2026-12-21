@@ -45,8 +45,6 @@ class PhasesTestDatabase {
       max_teams: 128,
       bracket_size: null,
       has_third_place_match: 0,
-      survival_rounds_before_first_cut: null,
-      survival_rounds_per_cut: null,
       created_at: new Date(),
       organizer_user_id: 1,
       finished_at: null,
@@ -54,7 +52,6 @@ class PhasesTestDatabase {
       registration_open_at: new Date(),
       registration_close_at: new Date(),
       start_at: new Date(),
-      survival_current_round: 0,
     });
   }
 
@@ -72,10 +69,6 @@ class PhasesTestDatabase {
         qualifier_value: i === phaseCount ? 1 : Math.max(1, Math.floor(64 / Math.pow(2, i - 1))),
         has_third_place_match: 0,
         swiss_total_rounds: null,
-        survival_rounds_before_first_cut: null,
-        survival_rounds_per_cut: null,
-        survival_current_round: 0,
-        survival_barrage_rounds: 0,
         state: "PENDING",
         entrants: null,
         qualifiers: null,

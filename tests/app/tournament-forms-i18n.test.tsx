@@ -190,7 +190,7 @@ describe("français inchangé — les messages égalent les textes d'origine", (
       { ...createDefaultPhase(2, "SINGLE"), qualifierMode: "PERCENT", qualifierValue: 50 },
       createDefaultPhase(3, "DOUBLE"),
     ];
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"] as const) expect(phaseFormatText(FR_FORM_TEXT, format)).toBe(phaseFormatLabel(format));
+    for (const format of ["SINGLE", "DOUBLE", "SWISS"] as const) expect(phaseFormatText(FR_FORM_TEXT, format)).toBe(phaseFormatLabel(format));
     phases.forEach((phase, index) => expect(phaseSummaryText(FR_FORM_TEXT, phase, index === phases.length - 1)).toBe(phaseSummary(phase, index === phases.length - 1)));
     for (const count of [2, 6, 16, 64]) expect(phasePlanText(FR_FORM_TEXT, resolvePhasePlan(count, phases))).toEqual(describePhasePlan(resolvePhasePlan(count, phases)));
     const broken = [createDefaultPhase(1, "DOUBLE"), createDefaultPhase(2, "SINGLE")];
@@ -216,7 +216,7 @@ describe("français inchangé — les messages égalent les textes d'origine", (
     expect(frForm.form.referee.description).toBe(REFEREE_SCHEDULING_DESCRIPTION);
     expect(frForm.form.referee.warning).toBe(ENABLE_PLANNING_WHILE_RUNNING_WARNING);
     expect(frForm.edit.fields.maxTeams).toBe("Nombre de places");
-    expect(Object.keys(frForm.edit.fields)).toHaveLength(32);
+    expect(Object.keys(frForm.edit.fields)).toHaveLength(30);
   });
 
   it("image : modes, refus, réussites", () => {
@@ -352,7 +352,7 @@ describe("route et référencement", () => {
 // ─── Rendu anglais ───────────────────────────────────────────────────────────
 
 describe("rendu anglais — aucun français dans les formulaires", () => {
-  const formats: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "BG_SURVIE", "MULTI"];
+  const formats: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE", "MULTI"];
 
   it.each(formats)("création — %s", (format) => {
     const values = { ...defaultTournamentFormValues(), format, matchFormat: FT3_DRAWS, registrationMinPlayers: 5 };
@@ -442,7 +442,7 @@ it("pluriels français : 0 et 1 au singulier, comme `> 1`", () => {
   expect(fr(frForm.phases.plan.teams, { count: 2 })).toBe("2 équipes");
 });
 
-describe("BG Survie — case « sortie anticipée hors course »", () => {
+describe("Tournoi annuel — case « sortie anticipée hors course »", () => {
   const ui = (over: Partial<ReturnType<typeof defaultTournamentFormValues>> = {}) => (
     <TournamentForm
       mode="create"
@@ -499,8 +499,8 @@ describe("BG Survie — case « sortie anticipée hors course »", () => {
     expect(render("en", ui())).not.toContain("Unavailable with the “Free” match format");
   });
 
-  it("n'apparaît qu'en BG Survie", () => {
-    expect(render("en", ui({ format: "SURVIVAL" }))).not.toContain("endurance-early-exit");
+  it("n'apparaît qu'en Tournoi annuel", () => {
+    expect(render("en", ui({ format: "SWISS" }))).not.toContain("endurance-early-exit");
   });
 
   it("figée hors de la fenêtre complète, comme le reste du barème", () => {

@@ -3,7 +3,7 @@
 Le **seeding** est l'ordre des équipes inscrites à un tournoi. Il décide des
 appariements de la première manche dans tous les formats : haut de tableau
 contre bas de tableau en élimination et en ronde suisse, couples adjacents en
-survie, plateau initial en multi-phases.
+Tournoi annuel, plateau initial en multi-phases.
 
 Le staff (`can(user, "tournaments")`) le réordonne depuis la page du tournoi,
 avec des flèches ↑ / ↓, **jusqu'au coup d'envoi**.
@@ -87,7 +87,7 @@ Une fois le tournoi **lancé**, les matchs du tournoi font bouger les cotes,
 alors que le tirage, lui, est fait : la liste suit les **rangs figés au coup
 d'envoi** (`registrationsFollowFrozenDraw`, `orderByFrozenSeeds`). Le moteur les
 a écrits au lancement dans sa table d'état (`bg_swiss_standings`,
-`bg_survival_standings`, `bg_endurance_standings`, ou `bg_tournament_phase_teams`
+`bg_endurance_standings`, ou `bg_tournament_phase_teams`
 de la première phase peuplée) ; l'instantané les reprend des classements qu'il a
 déjà chargés (`frozenSeedsOf`), l'accueil les relit par
 `loadFrozenRankingSeeds` (`lib/server/tournaments/frozen-seeds.ts`, mêmes
@@ -170,7 +170,6 @@ dirait le même fait (`removalNotice`).
 | --- | --- | --- |
 | `SINGLE` / `DOUBLE` | ordre des seeds (déjà le cas avant) | idem |
 | `SWISS` | classement du site (`lib/shared/ranking.ts`) | ordre des seeds |
-| `SURVIVAL` | classement du site | ordre des seeds |
 | `BG_SURVIE` | classement du site | ordre des seeds |
 | `MULTI` (phase 1) | classement du site | ordre des seeds |
 
@@ -267,4 +266,4 @@ faire disparaître une équipe du tournoi. Ordre figé → `SEEDING_LOCKED`,
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Ordre de seeding réordonnable** (`lib/shared/seeding.ts` pur + `lib/server/tournaments/seeding.ts`) : le staff `tournaments` ordonne les inscrites **aux flèches ↑ / ↓** (le glisser-déposer a été retiré : sur téléphone, il se déclenchait en voulant faire défiler la liste), **jusqu'au coup d'envoi** (`RUNNING` → `STARTED`, refus `SEEDING_LOCKED_STARTED`) et jamais après une saisie de score (`SCORES_ENTERED`, même règle que `match-lock`). `bg_tournaments.manual_seeding` bascule Survie / Suisse / BG Survie / Multi du seeding par classement de site vers l'ordre saisi ; l'élimination lisait déjà `registrations.seed`. Les commandes vivent **sur les lignes de la liste des inscrites** (`RegistrationsPanel.tsx`, bloc « Inscriptions · ordre de départ »). La fenêtre d'édition est **dérivée du détail déjà reçu** (le serveur reste le juge, 409 sur écriture tardive, verrous du tournoi puis des matchs en toute première instruction) et le clic déplace la ligne tout de suite, corrigé ensuite par le flux. `TournamentSnapshot.seedingSource` (`MANUAL` / `RANKING` / `REGISTRATION`, règle unique `seedingSource()` partagée avec l'aperçu du plateau) dit si la liste triée par `seed` **est** le tirage : en `RANKING`, **avant le coup d'envoi** (`isPreLaunchState`), l'instantané range lui-même les inscrites selon le classement du site. Voir `docs/features/SEEDING_ORDER.md`.
+- **Ordre de seeding réordonnable** (`lib/shared/seeding.ts` pur + `lib/server/tournaments/seeding.ts`) : le staff `tournaments` ordonne les inscrites **aux flèches ↑ / ↓** (le glisser-déposer a été retiré : sur téléphone, il se déclenchait en voulant faire défiler la liste), **jusqu'au coup d'envoi** (`RUNNING` → `STARTED`, refus `SEEDING_LOCKED_STARTED`) et jamais après une saisie de score (`SCORES_ENTERED`, même règle que `match-lock`). `bg_tournaments.manual_seeding` bascule Suisse / Tournoi annuel / Multi du seeding par classement de site vers l'ordre saisi ; l'élimination lisait déjà `registrations.seed`. Les commandes vivent **sur les lignes de la liste des inscrites** (`RegistrationsPanel.tsx`, bloc « Inscriptions · ordre de départ »). La fenêtre d'édition est **dérivée du détail déjà reçu** (le serveur reste le juge, 409 sur écriture tardive, verrous du tournoi puis des matchs en toute première instruction) et le clic déplace la ligne tout de suite, corrigé ensuite par le flux. `TournamentSnapshot.seedingSource` (`MANUAL` / `RANKING` / `REGISTRATION`, règle unique `seedingSource()` partagée avec l'aperçu du plateau) dit si la liste triée par `seed` **est** le tirage : en `RANKING`, **avant le coup d'envoi** (`isPreLaunchState`), l'instantané range lui-même les inscrites selon le classement du site. Voir `docs/features/SEEDING_ORDER.md`.

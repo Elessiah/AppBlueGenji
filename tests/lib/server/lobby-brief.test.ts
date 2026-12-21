@@ -835,7 +835,7 @@ describe("dispatchLobbyBriefs", () => {
 
   it("suit l'hôte choisi, l'ordre de l'arbre (équipe 1 à gauche) et le cast", async () => {
     jest.mocked(readMatchCasters).mockResolvedValue(new Map([[40, [7]]]));
-    // Match 41 : demi-finale BG Survie, l'équipe 1 (« Nova ») est la moins bien
+    // Match 41 : demi-finale Tournoi annuel, l'équipe 1 (« Nova ») est la moins bien
     // classée mais vient du match 1 de l'arbre — elle joue à gauche.
     mockDb([
       { ...MATCH, host_team_id: 2 },

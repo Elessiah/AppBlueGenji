@@ -16,9 +16,8 @@ export const FORMAT_LABELS: Record<TournamentFormat, string> = {
   SINGLE: "Simple élimination",
   DOUBLE: "Double élimination",
   SWISS: "Ronde suisse",
-  SURVIVAL: "Survie par coupes",
   MULTI: "Multi-phases",
-  BG_SURVIE: "BlueGenji Survie",
+  BG_SURVIE: "Tournoi annuel",
 };
 
 export const GAME_LABELS: Record<TournamentGame, string> = {

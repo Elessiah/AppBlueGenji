@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — `applyEndurancePenalty` / `liftEndurancePenalty` :
+ * Tournoi annuel — `applyEndurancePenalty` / `liftEndurancePenalty` :
  * sanction d'arbitrage sur le capital d'endurance
  * (`lib/shared/endurance-penalty.ts`, `docs/features/ENDURANCE_PENALTIES.md`).
  * Elles n'écrivent **que** la table des pénalités, puis laissent le rejeu en
@@ -26,7 +26,7 @@ import { loadTournament } from "./tournament-row";
  * et `reconcileEndurance` réapparie de lui-même une manche déjà posée mais
  * jamais jouée — exactement comme après une correction de score.
  *
- * **Sur un tournoi en cours seulement**, comme l'abandon en Survie et en Ronde
+ * **Sur un tournoi en cours seulement**, comme l'abandon en Ronde
  * suisse. Depuis que la réconciliation rejoue aussi les tournois clos, une
  * sanction tardive ne serait plus muette — elle serait pire : elle réécrirait un
  * palmarès **déjà publié**, sans qu'aucune manche ne puisse plus être jouée pour

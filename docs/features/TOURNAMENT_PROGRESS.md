@@ -66,7 +66,7 @@ zéro), et `RUNNING` n'a pas de fin annoncée — d'où `playedRatio`.
 
 **La barre pleine est réservée au tournoi terminé.** Hors `FINISHED`, le
 remplissage est plafonné à 99 % : l'état ne bascule qu'à la finalisation, au
-prochain accès, et une survie tombée à une seule engagée afficherait sinon « En
+prochain accès, et un tournoi dont le dernier match vient de se clore afficherait sinon « En
 cours · 100 % » à côté d'un jalon « Terminé » encore à venir.
 
 ### `computeRunningRatio(input)`
@@ -78,16 +78,14 @@ famille de formats a sa propre mesure, faute d'une commune honnête :
 | --- | --- | --- |
 | `SINGLE`, `DOUBLE` | matchs joués / matchs du plateau | — (le plateau est connu dès le départ) |
 | `SWISS` | rondes jouées / `totalRounds` | une seule ronde est générée à la fois |
-| `SURVIVAL`, `BG_SURVIE` | éliminés / (effectif − 1) | ni le nombre de manches ni leur contenu ne sont connus d'avance (il dépend des coupes) |
+| `BG_SURVIE` | éliminés / (effectif − 1) | ni le nombre de manches ni leur contenu ne sont connus d'avance (il dépend des éliminations) |
 | `MULTI` | phases réglées / phases, affinées par la phase en cours **selon son propre format** | idem, phase par phase |
 
-Compter les matchs partout afficherait un tournoi de survie à **100 %** dès sa
+Compter les matchs partout afficherait un Tournoi annuel à **100 %** dès sa
 première manche : sa seule manche générée est intégralement jouée. La même règle
 vaut à l'intérieur d'un `MULTI` : la phase en cours est mesurée au format **de
 la phase** — matchs pour une phase d'élimination, rondes pour une phase suisse
-(`swissTotalRounds`, dont la numérotation repart à 1 à chaque phase), et rien du
-tout pour une phase de survie, qui n'expose à ce niveau ni nombre de manches ni
-classement : elle ne compte qu'une fois réglée.
+(`swissTotalRounds`, dont la numérotation repart à 1 à chaque phase).
 
 Une phase `SKIPPED` compte comme franchie — l'effectif était déjà sous la cible,
 il n'y avait rien à jouer (cf.
@@ -118,7 +116,7 @@ que l'afficher à l'envers.
 - Sur un écran étroit, la frise (780 px) **défile jusqu'à l'étape courante** au
   montage puis à chaque changement d'étape, jamais entre deux : sur mobile elle
   s'ouvrait sur « Masqué » et l'étape courante était hors champ. Mécanisme
-  partagé avec les rangées de manches de la Survie et de la Ronde suisse, qui
+  partagé avec les rangées de rondes de la Ronde suisse, qui
   s'ouvrent sur la dernière : `ScrollArea` reçoit un `revealKey` et défile
   jusqu'à l'élément marqué `data-scroll-reveal`, du plus petit défilement
   possible, marge du dégradé de bord comprise (`lib/shared/scroll-reveal.ts`).
@@ -127,4 +125,4 @@ que l'afficher à l'envers.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Frise de progression d'un tournoi** (`lib/shared/tournament-progress.ts` pur) : le bas de `/tournois/[id]` situe le tournoi sur son cycle de vie, de **masqué** à **terminé**. Six étapes là où `TournamentState` n'en connaît que quatre — l'état stocké ignore la visibilité, et `UPCOMING` recouvre aussi bien l'avant-ouverture des inscriptions que l'attente du coup d'envoi. L'étape courante croise les deux sources : les dates départagent les visages d'`UPCOMING`, l'état stocké impose un plancher pour `REGISTRATION`/`RUNNING`/`FINISHED` (un tournoi peut être clos à la main avant l'heure). Le remplissage est **indexé sur les étapes, pas sur le temps** (un sixième chacune), sans quoi une visibilité ouverte trois mois à l'avance écraserait tout le tournoi sur un centimètre. `computeRunningRatio` situe l'intérieur d'un tournoi en cours avec une mesure **par famille de formats** — matchs joués en élimination, rondes en suisse, éliminations en survie, phases en multi : compter les matchs partout afficherait une survie à 100 % dès sa première manche. Voir `docs/features/TOURNAMENT_PROGRESS.md`.
+- **Frise de progression d'un tournoi** (`lib/shared/tournament-progress.ts` pur) : le bas de `/tournois/[id]` situe le tournoi sur son cycle de vie, de **masqué** à **terminé**. Six étapes là où `TournamentState` n'en connaît que quatre — l'état stocké ignore la visibilité, et `UPCOMING` recouvre aussi bien l'avant-ouverture des inscriptions que l'attente du coup d'envoi. L'étape courante croise les deux sources : les dates départagent les visages d'`UPCOMING`, l'état stocké impose un plancher pour `REGISTRATION`/`RUNNING`/`FINISHED` (un tournoi peut être clos à la main avant l'heure). Le remplissage est **indexé sur les étapes, pas sur le temps** (un sixième chacune), sans quoi une visibilité ouverte trois mois à l'avance écraserait tout le tournoi sur un centimètre. `computeRunningRatio` situe l'intérieur d'un tournoi en cours avec une mesure **par famille de formats** — matchs joués en élimination, rondes en suisse, éliminations en Tournoi annuel, phases en multi : compter les matchs partout afficherait un Tournoi annuel à 100 % dès sa première manche. Voir `docs/features/TOURNAMENT_PROGRESS.md`.

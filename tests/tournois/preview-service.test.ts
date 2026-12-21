@@ -18,8 +18,6 @@ function tournament(overrides: Row = {}): TournamentRow {
     format: "SINGLE",
     state: "REGISTRATION",
     manual_seeding: 0,
-    survival_rounds_before_first_cut: null,
-    survival_rounds_per_cut: null,
     ...overrides,
   } as unknown as TournamentRow;
 }
@@ -155,13 +153,7 @@ describe("loadTournamentPreview", () => {
     expect(entrantsSql()).not.toContain("ORDER BY COALESCE(r.seed");
   });
 
-  it("ordonne une survie par le classement du site", async () => {
-    mockQueries(entrantRows(["Alpha", "Beta"]));
-
-    expect((await run(tournament({ format: "SURVIVAL" })))?.seedingSource).toBe("RANKING");
-  });
-
-  it("ordonne une BlueGenji Survie par le classement du site", async () => {
+  it("ordonne un Tournoi annuel par le classement du site", async () => {
     mockQueries(entrantRows(["Alpha", "Beta"]));
 
     const preview = await run(tournament({ format: "BG_SURVIE" }));
@@ -172,7 +164,7 @@ describe("loadTournamentPreview", () => {
     expect(entrantsSql()).not.toContain("ORDER BY COALESCE(r.seed");
   });
 
-  it("garde l'ordre saisi à la main d'une BlueGenji Survie", async () => {
+  it("garde l'ordre saisi à la main d'un Tournoi annuel", async () => {
     mockQueries(entrantRows(["Alpha", "Beta"]));
 
     const preview = await run(tournament({ format: "BG_SURVIE", manual_seeding: 1 }));
@@ -184,7 +176,7 @@ describe("loadTournamentPreview", () => {
   it("fait primer l'ordre saisi à la main sur le classement du site", async () => {
     mockQueries(entrantRows(["Alpha", "Beta"]));
 
-    const preview = await run(tournament({ format: "SURVIVAL", manual_seeding: 1 }));
+    const preview = await run(tournament({ format: "SWISS", manual_seeding: 1 }));
 
     expect(preview?.seedingSource).toBe("MANUAL");
     expect(entrantsSql()).toContain("ORDER BY COALESCE(r.seed, 1000000), r.registered_at ASC");
@@ -201,21 +193,7 @@ describe("loadTournamentPreview", () => {
     expect(preview?.rounds).toBe(6);
   });
 
-  it("reprend la cadence des coupes de la survie", async () => {
-    mockQueries(entrantRows(["Alpha", "Beta"]));
-
-    const preview = await run(
-      tournament({
-        format: "SURVIVAL",
-        survival_rounds_before_first_cut: 1,
-        survival_rounds_per_cut: 2,
-      }),
-    );
-
-    expect(preview?.notes.join(" ")).toContain("après 1 manche, puis toutes les 2 manches");
-  });
-
-  it("reprend l'effectif de play-offs de la BlueGenji Survie", async () => {
+  it("reprend l'effectif de play-offs du Tournoi annuel", async () => {
     mockQueries(entrantRows(["Alpha", "Beta"]), settingsRows({ endurance_playoff_size: 4 }));
 
     const preview = await run(tournament({ format: "BG_SURVIE" }));
@@ -241,8 +219,6 @@ describe("loadTournamentPreview", () => {
         qualifier_value: 2,
         has_third_place_match: 0,
         swiss_total_rounds: 3,
-        survival_rounds_before_first_cut: null,
-        survival_rounds_per_cut: null,
       }),
       phaseRow({
         position: 2,
@@ -252,8 +228,6 @@ describe("loadTournamentPreview", () => {
         qualifier_value: 1,
         has_third_place_match: 1,
         swiss_total_rounds: null,
-        survival_rounds_before_first_cut: null,
-        survival_rounds_per_cut: null,
       }),
     ]);
 

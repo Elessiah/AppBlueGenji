@@ -40,7 +40,7 @@ describe("TournamentForm — tournoi lancé", () => {
     expect(editableFieldsForWindow("LOCKED").size).toBe(0);
   });
 
-  it.each<[TournamentFormat]>([["SINGLE"], ["DOUBLE"], ["SWISS"], ["SURVIVAL"], ["BG_SURVIE"], ["MULTI"]])(
+  it.each<[TournamentFormat]>([["SINGLE"], ["DOUBLE"], ["SWISS"], ["BG_SURVIE"], ["MULTI"]])(
     "ne laisse que les cases de planification, de salons vocaux et de check-in modifiables (%s)",
     (format) => {
       const enabled = enabledFields(renderLocked(format));

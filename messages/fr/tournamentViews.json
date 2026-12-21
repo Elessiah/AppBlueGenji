@@ -29,20 +29,5 @@
     "roundsLabel": "Rondes du tournoi — défilement horizontal",
     "roundNoun": "Ronde",
     "lastRound": "⚑ Dernière"
-  },
-  "survival": {
-    "summary": "Manche {round} · {count, plural, one {# équipe} other {# équipes}} en lice",
-    "everyRound": "à chaque manche",
-    "everyN": "toutes les {count} manches",
-    "cadence": "Coupe {every}",
-    "cadenceFirst": "1re coupe à la manche {round}, puis {every}",
-    "nextCut": "Prochaine coupe : round {round}",
-    "playIn": "Barrage d'équilibrage au round 1",
-    "playInNote": "⚖ Barrage : le perdant du match est éliminé.",
-    "atRisk": "⚠ Bord de tableau : {count, plural, one {# équipe éliminée} other {# équipes éliminées}} à la prochaine coupe.",
-    "roundsLabel": "Manches du tournoi — défilement horizontal",
-    "roundNoun": "Manche",
-    "playInMark": "⚖ Barrage",
-    "cutMark": "⚔ Coupe"
   }
 }

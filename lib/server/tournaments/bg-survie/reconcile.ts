@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — `reconcileEndurance` **rejoue** tout depuis l'historique,
+ * Tournoi annuel — `reconcileEndurance` **rejoue** tout depuis l'historique,
  * persiste le classement, puis enchaîne la manche suivante ou bascule en
  * play-offs (`docs/features/BG_SURVIE_MODE.md`).
  */
@@ -89,8 +89,8 @@ export async function reconcileEndurance(
   // Une correction de score en amont réécrit le classement : la manche courante,
   // si elle est déjà posée mais pas entamée, décrit alors des appariements
   // périmés (voire une équipe éliminée entre-temps). On la défait pour la
-  // reformer depuis le classement rejoué — c'est ce que font déjà la Survie et
-  // la Ronde suisse.
+  // reformer depuis le classement rejoué — c'est ce que fait déjà la
+  // Ronde suisse.
   //
   // Une manche défaite n'est pas « une manche en cours » : elle n'a jamais été
   // jouée. On repart donc de la précédente, et la décision qui suit est la même

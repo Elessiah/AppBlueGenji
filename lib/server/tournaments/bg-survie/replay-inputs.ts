@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — ce que le rejeu lit en base : les matchs de la phase
+ * Tournoi annuel — ce que le rejeu lit en base : les matchs de la phase
  * qualificative, les pénalités et les abandons (`docs/features/BG_SURVIE_MODE.md`).
  */
 

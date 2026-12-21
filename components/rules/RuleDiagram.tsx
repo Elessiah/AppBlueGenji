@@ -16,7 +16,7 @@ import { ScrollArea } from "@/components/cyber";
 const BLUE = "var(--blue-500)";
 /** Bracket bas, rangée des perdants : violet néon (aucune teinte chaude, DESIGN_SYSTEM.md). */
 const LOWER = "var(--violet-400)";
-/** Zone de coupe : rose néon — le rouge est réservé au direct (`.pill-live`). */
+/** Capital épuisé : rose néon — le rouge est réservé au direct (`.pill-live`). */
 const CUT = "var(--pink-400)";
 const INK = "var(--ink)";
 const MUTE = "var(--ink-mute)";
@@ -351,115 +351,6 @@ function SwissDiagram({ t, locale }: DiagramProps) {
   );
 }
 
-function SurvivalDiagram({ t, locale }: DiagramProps) {
-  const rows = (count: number, x: number, y: number, cutFrom: number, prefix: string) =>
-    Array.from({ length: count }, (_, i) => {
-      const inCut = i >= cutFrom;
-      return (
-        <g key={`${prefix}-${i}`}>
-          <rect
-            x={x}
-            y={y + i * 26}
-            width={150}
-            height={22}
-            rx={5}
-            fill={inCut ? "rgba(var(--pink-400-rgb), 0.1)" : SURFACE}
-            stroke={inCut ? CUT : LINE}
-            strokeWidth={1.1}
-          />
-          <text x={x + 9} y={y + i * 26 + 15} fill={MUTE} fontSize={11} fontFamily={MONO}>
-            {i + 1}
-          </text>
-          <text x={x + 26} y={y + i * 26 + 15} fill={inCut ? CUT : INK} fontSize={11} fontFamily={MONO}>
-            {format(locale, t.team, { name: String.fromCodePoint(65 + i) })}
-          </text>
-        </g>
-      );
-    });
-
-  return (
-    <svg
-      className={styles.svg}
-      viewBox="0 0 700 330"
-      role="img"
-      aria-label={t.survival.ariaLabel}
-      style={{ color: LINE }}
-    >
-      <ArrowDefs />
-
-      <ColumnLabel x={20} y={18}>{t.survival.standings}</ColumnLabel>
-      {rows(8, 20, 30, 6, "r1")}
-
-      {/* Appariements par paires adjacentes. */}
-      {[0, 1, 2, 3].map((p) => (
-        <g key={p}>
-          <path
-            d={`M 176 ${43 + p * 52} L 192 ${43 + p * 52} L 192 ${69 + p * 52} L 176 ${69 + p * 52}`}
-            fill="none"
-            stroke={BLUE}
-            strokeWidth={1.2}
-          />
-          <text x={198} y={60 + p * 52} fill={BLUE} fontSize={11} fontFamily={MONO}>
-            {t.survival.versus}
-          </text>
-        </g>
-      ))}
-
-      <text x={244} y={40} fill={MUTE} fontSize={11} fontFamily={MONO}>
-        {t.survival.pairing}
-      </text>
-      <text x={244} y={58} fill={MUTE} fontSize={11} fontFamily={MONO}>
-        {t.survival.reseed}
-      </text>
-      <line
-        x1={244}
-        y1={76}
-        x2={244}
-        y2={210}
-        stroke={LINE}
-        strokeWidth={1.1}
-        strokeDasharray="3 3"
-      />
-      <text x={244} y={230} fill={CUT} fontSize={11} fontFamily={MONO}>
-        {t.survival.cutLine1}
-      </text>
-      <text x={244} y={248} fill={CUT} fontSize={11} fontFamily={MONO}>
-        {t.survival.cutLine2}
-      </text>
-
-      <Elbow from={[352, 150]} to={[400, 150]} color={BLUE} />
-
-      <ColumnLabel x={412} y={18}>{t.survival.nextRound}</ColumnLabel>
-      {rows(6, 412, 30, 4, "r2")}
-
-      <text x={412} y={222} fill={MUTE} fontSize={11} fontFamily={MONO}>
-        {t.survival.untilChampion}
-      </text>
-
-      {/* Encart barrage. */}
-      <rect
-        x={412}
-        y={240}
-        width={264}
-        height={62}
-        rx={8}
-        fill="rgba(var(--violet-400-rgb), 0.08)"
-        stroke={LOWER}
-        strokeWidth={1.2}
-      />
-      <text x={426} y={260} fill={LOWER} fontSize={11} fontFamily={MONO} letterSpacing="0.08em">
-        {t.survival.oddTitle}
-      </text>
-      <text x={426} y={278} fill={MUTE} fontSize={11} fontFamily={MONO}>
-        {t.survival.oddLine1}
-      </text>
-      <text x={426} y={294} fill={MUTE} fontSize={11} fontFamily={MONO}>
-        {t.survival.oddLine2}
-      </text>
-    </svg>
-  );
-}
-
 type FunnelLevel = { in: number; out: number; x: number; y: number };
 
 function FunnelBox({ in: inCount, out: outCount, x, y }: Readonly<FunnelLevel>) {
@@ -511,7 +402,7 @@ function MultiDiagram({ t, locale }: DiagramProps) {
         {t.multi.swiss}
       </text>
       <text x={300} y={135} fill={BLUE} fontSize={11} fontFamily={MONO} textAnchor="middle" letterSpacing="0.05em">
-        {t.multi.survival}
+        {t.multi.single}
       </text>
       <text x={500} y={135} fill={BLUE} fontSize={11} fontFamily={MONO} textAnchor="middle" letterSpacing="0.05em">
         {t.multi.double}
@@ -567,7 +458,7 @@ function MultiDiagram({ t, locale }: DiagramProps) {
 }
 
 /**
- * Mode « BlueGenji Survie » : capital d'endurance qui monte et descend, puis
+ * Mode « Tournoi annuel » : capital d'endurance qui monte et descend, puis
  * arbre à 8 dont les affrontements suivent le tableau imposé.
  */
 function BgSurvieDiagram({ t, locale }: DiagramProps) {
@@ -708,7 +599,6 @@ const DIAGRAMS: Record<RuleDiagram, (props: DiagramProps) => React.JSX.Element> 
   SINGLE: SingleEliminationDiagram,
   DOUBLE: DoubleEliminationDiagram,
   SWISS: SwissDiagram,
-  SURVIVAL: SurvivalDiagram,
   MULTI: MultiDiagram,
   BG_SURVIE: BgSurvieDiagram,
 };
@@ -726,11 +616,6 @@ function legends(t: DiagramText): Record<RuleDiagram, { color: string; label: st
     SWISS: [
       { color: BLUE, label: t.swiss.legendTop },
       { color: LOWER, label: t.swiss.legendBottom },
-    ],
-    SURVIVAL: [
-      { color: BLUE, label: t.survival.legendPairing },
-      { color: CUT, label: t.survival.legendCut },
-      { color: LOWER, label: t.survival.legendPlayIn },
     ],
     MULTI: [
       { color: BLUE, label: t.multi.legendFlow },

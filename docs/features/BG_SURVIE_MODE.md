@@ -1,11 +1,22 @@
-# Mode « BlueGenji Survie » (`BG_SURVIE`)
+# Mode « Tournoi annuel » (`BG_SURVIE`)
 
 Format de tournoi en deux temps : une phase qualificative où chaque équipe use
 un **capital d'endurance**, puis une phase éliminatoire à huit dont le tableau
 est imposé.
 
-Il coexiste avec l'ancien mode `SURVIVAL` (coupes des deux dernières), qui reste
-inchangé : ce sont deux formats distincts.
+> **Nom.** Le mode s'affichait « BlueGenji Survie » ; il se dit désormais
+> « Tournoi annuel » (« Annual Tournament » en anglais). Seuls les identifiants
+> internes gardent l'ancien nom : `BG_SURVIE`, les dossiers `bg-survie/`, ce
+> fichier. L'ancienne adresse `/regles/bluegenji-survie` redirige (308) vers
+> `/regles/tournoi-annuel`, en français comme sous `/en` (`next.config.ts`,
+> `OLD_RULES_REDIRECTS`), comme son image d'aperçu `/og/<langue>/rules-….png`
+> (`OLD_RULES_IMAGE_REDIRECTS`).
+>
+> **Ancien format `SURVIVAL`** (« Survie par coupes ») : supprimé. `/regles/survie`
+> redirige (308) vers `/regles`. Sa migration
+> (`lib/server/database/recent-schema-changes.ts`) est gardée : elle ne s'applique
+> que si aucun tournoi ni aucune phase n'est encore à ce format ; sinon le filet
+> `schema-check.ts` le signale au démarrage (`docs/DATABASE_SCHEMA.md`).
 
 ## Phase qualificative — l'endurance
 
@@ -37,7 +48,7 @@ carte conserve la mesure fondée sur les équipes sorties.
 - Appariement par couples adjacents (1 vs 2, 3 vs 4…), la mieux classée du
   couple à **gauche** (`team1`).
 - Effectif impair : la dernière du classement **ne joue pas** et son capital
-  reste intact. Contrairement au mode Survie, aucune victoire d'office.
+  reste intact. Contrairement à la Ronde suisse, aucune victoire d'office.
 - La phase s'arrête dès que l'effectif actif retombe à `endurance_playoff_size`,
   ou — si le tournoi fixe un plafond — à la manche `endurance_max_rounds`, au
   premier des deux. Sans plafond (`NULL`, le comportement de tous les
@@ -102,7 +113,7 @@ La sortie avant la fin (point 2) est une **option du tournoi**,
 `bg_tournaments.endurance_early_exit` (`TINYINT(1) NOT NULL DEFAULT 0`), lue en
 `EnduranceConfig.earlyExit`. Case « Sortie anticipée « hors course » » (même
 nom que la ligne des réglages et la liste des champs modifiés) du formulaire de
-création / d'édition (BG Survie seulement), **décochée par défaut**.
+création / d'édition (Tournoi annuel seulement), **décochée par défaut**.
 
 - **Décochée** : aucune équipe n'est « hors course » avant la dernière manche.
   La phase s'arrête comme avant sur un capital à zéro, un effectif retombé à la
@@ -135,7 +146,7 @@ création / d'édition (BG Survie seulement), **décochée par défaut**.
   cours de qualification) se rejouerait d'elle-même — la coupe apparaît ou se
   défait, le capital ne bouge pas.
 - La valeur est un **booléen strict** côté API (`INVALID_ENDURANCE_EARLY_EXIT`,
-  rattaché à la case) ; hors BG Survie elle est écrite à `0`.
+  rattaché à la case) ; hors Tournoi annuel elle est écrite à `0`.
 - L'aperçu de la manche suivante (`withEliminationCut`,
   `lib/shared/endurance-next-round/outcomes.ts`) suit la même option.
 
@@ -242,7 +253,7 @@ clôt la rencontre en cours de l'équipe partie avant de réconcilier, précisé
 pour que la manche puisse se terminer.
 
 Une **manche périmée** — posée mais jamais jouée, dont une correction de score en
-amont a réécrit les appariements — est défaite, comme en Survie et en Ronde
+amont a réécrit les appariements — est défaite, comme en Ronde
 suisse. Elle ne fait pas sortir pour autant : elle n'a jamais été jouée, la
 décision qui suit est donc celle d'après une manche terminée, prise sur la
 manche précédente. La défaire puis sortir laissait le tournoi **sans manche et
@@ -293,17 +304,17 @@ Trois précisions qui ne sont pas des détails :
   équipe qui ne l'a pas disputé, qui ne se voit plus, le choix est fait.
 
 Ce dernier garde-fou manquait côté serveur : `checkDownstreamMatchesHaveNoScores`
-rangeait `SURVIVAL` et `SWISS` avec les formats sans liens de bracket, mais pas
+rangeait `SWISS` avec les formats sans liens de bracket, mais pas
 `BG_SURVIE` — qui retombait donc sur les liens `next_winner_match_id` /
 `next_loser_match_id`, que son moteur ne renseigne jamais, et n'opposait
 **aucun** verrou. L'interface, elle, masquait bien le bouton d'édition
-(`lib/shared/match-lock.ts` classe les trois formats ensemble) : la règle
+(`lib/shared/match-lock.ts` classe les deux formats ensemble) : la règle
 existait à l'écran et pas en base.
 
 ## Classement de départ
 
 Il vient du **classement du site** (la cote Elo, par le chargeur unique
-`loadEntrantsBySiteRanking`), comme en Survie et en Ronde suisse : seed 1 =
+`loadEntrantsBySiteRanking`), comme en Ronde suisse : seed 1 =
 meilleure cote au lancement. Si l'arbitre a **réordonné** les inscrites
 (`manual_seeding = 1`, voir `SEEDING_ORDER.md`), son ordre prime.
 
@@ -324,14 +335,14 @@ suivent sans code propre.
 | Classement | table `bg_endurance_standings` |
 | Vue | `app/(secured)/tournois/[id]/_components/EnduranceView.tsx` |
 | Volets de manche + arbre des play-offs | `ENDURANCE_ROUND_PANELS.md` |
-| Verrouillage | `lib/shared/match-lock.ts` (format traité comme la Survie) |
+| Verrouillage | `lib/shared/match-lock.ts` (format traité comme la Ronde suisse) |
 | Chiffre d'un forfait | `lib/shared/match-format.ts` (`forfeitMapCount`) |
 | Plafond de manches | `enduranceEliminationCut` / `roundLimitReached` (`lib/shared/bg-survie/qualification.ts`) |
 | Relecture de l'arbre | `repairPlayoffBracket` (`lib/server/tournaments/bg-survie/playoffs.ts`) |
 | Pénalités d'arbitrage | `ENDURANCE_PENALTIES.md` (`lib/shared/endurance-penalty.ts`, table `bg_endurance_penalties`) |
 | Aperçu de la manche suivante (arbitrage) | `ENDURANCE_NEXT_ROUND_PREVIEW.md` (`lib/shared/endurance-next-round/`) |
 | Lecture d'un match en résultat rejouable | `enduranceMatchOutcome` (`lib/shared/bg-survie/match-outcome.ts`) |
-| Règles publiques | `/regles/bluegenji-survie` |
+| Règles publiques | `/regles/tournoi-annuel` |
 
 ### Où vit quoi
 
@@ -366,7 +377,7 @@ Orchestration, `lib/server/tournaments/bg-survie/` (lecture et écriture de la b
 | `penalties.ts` | `applyEndurancePenalty`, `liftEndurancePenalty`. |
 | `meta.ts` | `loadEnduranceMeta` : barème, classement, historique, journal des sanctions. |
 
-Comme la Survie et la Ronde suisse, **tout est rejoué** depuis l'historique des
+Comme la Ronde suisse, **tout est rejoué** depuis l'historique des
 matchs (`replayEndurance`) : endurance, éliminations et classement sont dérivés,
 jamais accumulés. Corriger un score défait donc l'élimination qu'il avait
 provoquée. Seules les **décisions humaines** sont stockées en entrée : le
@@ -383,8 +394,8 @@ transaction du score, et 128 allers-retours y tenaient les verrous d'autant.
 
 Si une correction de score change le classement alors que la manche courante est
 posée mais **pas encore entamée**, ses appariements sont périmés : ils sont
-détruits et reformés depuis le classement rejoué — comme le font déjà la Survie
-et la Ronde suisse. La même relecture vaut pour l'arbre final
+détruits et reformés depuis le classement rejoué — comme le fait déjà la
+Ronde suisse. La même relecture vaut pour l'arbre final
 (`repairPlayoffBracket`, voir plus haut). Au-delà, `match-lock` interdit la
 correction : toute manche ultérieure portant une saisie verrouille les
 précédentes, play-offs compris.
@@ -435,8 +446,8 @@ tournoi entier.
 | Au classement | capital amputé du score plein | « Forfait (Mn) », et « Forfait — retirée » dans la colonne « MANCHE n » |
 
 Le premier est ouvert à tous les formats de tournoi ; le second n'a de sens que
-là où l'on reste en lice sans être éliminé par une défaite (Survie, Ronde
-suisse, BlueGenji Survie — `FORMATS_WITH_FORFEIT`).
+là où l'on reste en lice sans être éliminé par une défaite (Ronde
+suisse, Tournoi annuel — `FORMATS_WITH_FORFEIT`).
 
 ## Cases manche par manche — la source des vues du classement
 
@@ -482,7 +493,7 @@ manche (`ENDURANCE_RANKING_VIEWS.md`, § Graphique).
 
 ## Retrait du tournoi (abandon / forfait général)
 
-Pris en charge comme en Survie et en Ronde suisse : le capital tombe à 0,
+Pris en charge comme en Ronde suisse : le capital tombe à 0,
 l'équipe sort, le classement est rejoué et la manche suivante réappariée.
 
 Le match en cours de l'équipe partie est **clos** au passage, attribué à son
@@ -498,7 +509,7 @@ la décision humaine (`FORFEIT`) prime sur la conséquence mécanique
 Le retrait se déclare depuis le classement de la vue du mode
 (`EnduranceView`) : un représentant de l'engagé pour sa propre équipe — le bouton
 dit alors « Abandonner » —, l'arbitrage (`can(user, "tournaments")`) pour
-n'importe laquelle — le bouton dit « Forfait ». Mêmes règles que la Survie et la
+n'importe laquelle — le bouton dit « Forfait ». Mêmes règles que la
 Ronde suisse, portées par `_lib/forfeit.ts` et
 `POST /api/tournaments/[id]/forfeit`.
 
@@ -522,7 +533,7 @@ qui fasse avancer l'arbre.
 
 ### Et à un tournoi en cours
 
-`forfeitSurvivalTeam` et `forfeitSwissTeam` refusent tous deux un tournoi qui
+`forfeitSwissTeam` refuse un tournoi qui
 n'est pas `RUNNING` ; la garde manquait au seul mode endurance. Le contrôle des
 play-offs ci-dessus ne la remplace pas : un tournoi **clos faute de qualifiées**
 garde `endurance_playoffs_started` à 0 (`startEndurancePlayoffs` le finit sur
@@ -533,13 +544,12 @@ courante close — pour un tournoi que plus personne ne joue. L'interface refusa
 déjà (`canForfeitTeam` exige `RUNNING`) : il n'y avait que le serveur à
 convaincre, pour qui appelle la route directement.
 
-Le contrôle d'état passe **avant** celui des play-offs, comme dans les deux
-autres modes : sur un tournoi terminé — qui a presque toujours son arbre lancé —
+Le contrôle d'état passe **avant** celui des play-offs : sur un tournoi terminé — qui a presque toujours son arbre lancé —
 « le tournoi n'est pas en cours » est le vrai motif, et c'est celui que
 l'interface affiche (`TOURNAMENT_NOT_RUNNING` → 400).
 
-La ligne du tournoi est lue **sous verrou** (`FOR UPDATE`), comme dans les deux
-autres modes : une lecture ordinaire sert l'instantané de la transaction, qui
+La ligne du tournoi est lue **sous verrou** (`FOR UPDATE`), comme en Ronde
+suisse : une lecture ordinaire sert l'instantané de la transaction, qui
 peut dater d'avant la clôture du tournoi par une transaction voisine — le
 capitaine qui abandonne pendant que le dernier score se valide passerait la
 garde. Une lecture verrouillante rend la dernière version validée et fait
@@ -567,7 +577,7 @@ même état, la prennent aussi.
 ## Interactions avec le reste du moteur
 
 - **Verrouillage des scores** — `dependentMatches` range `BG_SURVIE` avec la
-  Survie et la Ronde suisse : sans lien de bracket, toute manche ultérieure
+  Ronde suisse : sans lien de bracket, toute manche ultérieure
   dépend des précédentes.
 - **Finalisation générique** — `finalizeTournamentIfDone` ignore ce format, qui
   écrit lui-même son podium ; sinon un instant où tous les matchs sont terminés
@@ -583,4 +593,4 @@ même état, la prennent aussi.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Mode `BG_SURVIE` (« BlueGenji Survie »)** : capital d'**endurance** (9 par défaut, réglable) — +1 par map gagnée, −1 par map perdue (un 3-0 déplace donc trois points, un 3-2 un seul : le barème n'est **pas** par match), **élimination immédiate à 0**. Un **forfait** vaut le score plein du format du tournoi (FT3 → 3-0, `forfeitMapCount`), et non un match blanc : les colonnes de score étant `NULL` sur un forfait arbitré, le barème se dérive du format. L'abandon se déclare depuis le classement d'`EnduranceView`, par un représentant de l'engagé ou par `can(user, "tournaments")`. Classement relu avant chaque manche (endurance puis **ordre du classement précédent**, pas le seed), appariement par couples adjacents, la mieux classée à gauche ; effectif impair → la dernière ne joue pas (aucune victoire d'office). La phase qualificative s'arrête à 8 équipes — ou, si le tournoi fixe un **plafond de manches** (`endurance_max_rounds`, `NULL` = aucun, comportement d'origine), à la manche dite : les 8 premières du classement sont alors qualifiées, **toutes les autres sortent**, capital en poche. Sous plafond, et **si le tournoi coche l'option** `endurance_early_exit` (décochée par défaut, éteinte sur les tournois d'avant), une équipe qui ne peut plus **mathématiquement** rejoindre le plateau est écartée sans attendre — critère volontairement conservateur (le **plancher** de `playoffSize` adversaires doit dépasser strictement son **plafond**, plafond de maps tiré du format de match ; en **saisie libre**, rien n'est acquis et personne n'est jamais écarté d'avance), et **abandonné** s'il laisserait un effectif impair *à qui il reste des manches* — un effectif impair fait chômer une équipe, et on ne prive pas une équipe en course pour sortir des condamnées qui le resteront la manche suivante. D'où un statut à part, `OUT_OF_CONTENTION` (« Hors course ») : l'écartée **garde son capital**, et « Éliminée » à côté de neuf points serait un contresens. Tout cela vit dans `replayEndurance` (`enduranceEliminationCut`), donc se défait avec une correction de score ou le retrait du plafond ; `reconcileEndurance` n'a **aucune branche** pour le plafond (le rejeu ayant ramené l'effectif à la cible, la bascule habituelle suffit), seul `generateEnduranceRound` garde un `roundLimitReached` pour qu'aucun chemin ne pose une manche de trop. Puis arbre imposé **8v4 / 6v2 / 1v5 / 3v7** + petite finale (manches numérotées à partir de 1000). Classement de départ = **classement du site** (cote Elo, `loadEntrantsBySiteRanking`) comme la Survie et la Ronde suisse, sauf si le staff a réordonné les inscrites (`manual_seeding`). `reconcileEndurance` ne décide **rien au milieu d'une manche** : la fin de la manche courante (`roundIsComplete`) conditionne aussi bien l'appariement de la suivante que la bascule en play-offs — un seul score faisant tomber l'effectif actif sur la cible lançait sinon l'arbre en laissant les autres rencontres de la manche ouvertes à jamais. Une manche **périmée** (posée, jamais jouée, aux appariements réécrits par une correction en amont) est défaite puis *retombe sur cette même décision* : la défaire et sortir laissait le tournoi sans manche et sans arbre dès que la correction achevait la qualification. **L'arbre final se relit de la même façon** (`repairPlayoffBracket`) : `finalizePlayoffsIfDone` ne sait que *poser* le tour suivant, si bien qu'une fois les demies créées, corriger le vainqueur d'un quart n'en changeait plus les participantes — elles continuaient d'annoncer une équipe qui venait de perdre. Les tours de play-off sont donc parcourus du premier au dernier, chacun confronté à ce qui le décrit (le **classement** pour le premier via `planPlayoffFirstRound`, les **vainqueurs du tour amont** pour les suivants via `planNextPlayoffRound`) ; le premier tour périmé est réécrit — **sur place** quand le plan garde la même forme, un identifiant de match étant une adresse publique (lien profond, diffusion, horaire) — et tout ce qui en descendait est supprimé, faute de base. Un tour portant la moindre saisie n'est **jamais** réécrit. Poser l'arbre et le réparer passent par les mêmes fonctions pures et le même écrivain (`writePlayoffRound`) : une réparation ne peut pas produire un autre tableau qu'un lancement. Logique pure `lib/shared/bg-survie/`, orchestration `lib/server/tournaments/bg-survie/`, table `bg_endurance_standings`, rejeu complet comme la Survie. **Deux forfaits à ne pas confondre** : sur **une manche** (arbitrage, depuis le dialogue de score — l'équipe reste en lice, la manche est comptée au score plein du format par `forfeitMapCount`, désormais **écrit en base** par `adminResolveMatch` et non laissé à `NULL`) et sur **tout le reste du tournoi** (`POST /api/tournaments/[id]/forfeit` — capital à 0, plus jamais appariée ; refusé hors `RUNNING` comme en Survie et en Ronde suisse, et le contrôle d'état passe **avant** celui des play-offs — un tournoi clos faute de qualifiées garde `endurance_playoffs_started` à 0, si bien que l'abandon s'écrivait sur une archive). Le classement se lit aussi **manche par manche** (`replayEnduranceDetailed`, jamais stocké, rang et bilan par manche compris) dans les vues du classement (`ENDURANCE_RANKING_VIEWS.md`) : une équipe retirée y porte « Forfait — retirée » à la place d'une rencontre. Distinct de `SURVIVAL`, qui reste inchangé. Voir `docs/features/BG_SURVIE_MODE.md`.
+- **Mode `BG_SURVIE` (« Tournoi annuel »)** : capital d'**endurance** (9 par défaut, réglable) — +1 par map gagnée, −1 par map perdue (un 3-0 déplace donc trois points, un 3-2 un seul : le barème n'est **pas** par match), **élimination immédiate à 0**. Un **forfait** vaut le score plein du format du tournoi (FT3 → 3-0, `forfeitMapCount`), et non un match blanc : les colonnes de score étant `NULL` sur un forfait arbitré, le barème se dérive du format. L'abandon se déclare depuis le classement d'`EnduranceView`, par un représentant de l'engagé ou par `can(user, "tournaments")`. Classement relu avant chaque manche (endurance puis **ordre du classement précédent**, pas le seed), appariement par couples adjacents, la mieux classée à gauche ; effectif impair → la dernière ne joue pas (aucune victoire d'office). La phase qualificative s'arrête à 8 équipes — ou, si le tournoi fixe un **plafond de manches** (`endurance_max_rounds`, `NULL` = aucun, comportement d'origine), à la manche dite : les 8 premières du classement sont alors qualifiées, **toutes les autres sortent**, capital en poche. Sous plafond, et **si le tournoi coche l'option** `endurance_early_exit` (décochée par défaut, éteinte sur les tournois d'avant), une équipe qui ne peut plus **mathématiquement** rejoindre le plateau est écartée sans attendre — critère volontairement conservateur (le **plancher** de `playoffSize` adversaires doit dépasser strictement son **plafond**, plafond de maps tiré du format de match ; en **saisie libre**, rien n'est acquis et personne n'est jamais écarté d'avance), et **abandonné** s'il laisserait un effectif impair *à qui il reste des manches* — un effectif impair fait chômer une équipe, et on ne prive pas une équipe en course pour sortir des condamnées qui le resteront la manche suivante. D'où un statut à part, `OUT_OF_CONTENTION` (« Hors course ») : l'écartée **garde son capital**, et « Éliminée » à côté de neuf points serait un contresens. Tout cela vit dans `replayEndurance` (`enduranceEliminationCut`), donc se défait avec une correction de score ou le retrait du plafond ; `reconcileEndurance` n'a **aucune branche** pour le plafond (le rejeu ayant ramené l'effectif à la cible, la bascule habituelle suffit), seul `generateEnduranceRound` garde un `roundLimitReached` pour qu'aucun chemin ne pose une manche de trop. Puis arbre imposé **8v4 / 6v2 / 1v5 / 3v7** + petite finale (manches numérotées à partir de 1000). Classement de départ = **classement du site** (cote Elo, `loadEntrantsBySiteRanking`) comme la Ronde suisse, sauf si le staff a réordonné les inscrites (`manual_seeding`). `reconcileEndurance` ne décide **rien au milieu d'une manche** : la fin de la manche courante (`roundIsComplete`) conditionne aussi bien l'appariement de la suivante que la bascule en play-offs — un seul score faisant tomber l'effectif actif sur la cible lançait sinon l'arbre en laissant les autres rencontres de la manche ouvertes à jamais. Une manche **périmée** (posée, jamais jouée, aux appariements réécrits par une correction en amont) est défaite puis *retombe sur cette même décision* : la défaire et sortir laissait le tournoi sans manche et sans arbre dès que la correction achevait la qualification. **L'arbre final se relit de la même façon** (`repairPlayoffBracket`) : `finalizePlayoffsIfDone` ne sait que *poser* le tour suivant, si bien qu'une fois les demies créées, corriger le vainqueur d'un quart n'en changeait plus les participantes — elles continuaient d'annoncer une équipe qui venait de perdre. Les tours de play-off sont donc parcourus du premier au dernier, chacun confronté à ce qui le décrit (le **classement** pour le premier via `planPlayoffFirstRound`, les **vainqueurs du tour amont** pour les suivants via `planNextPlayoffRound`) ; le premier tour périmé est réécrit — **sur place** quand le plan garde la même forme, un identifiant de match étant une adresse publique (lien profond, diffusion, horaire) — et tout ce qui en descendait est supprimé, faute de base. Un tour portant la moindre saisie n'est **jamais** réécrit. Poser l'arbre et le réparer passent par les mêmes fonctions pures et le même écrivain (`writePlayoffRound`) : une réparation ne peut pas produire un autre tableau qu'un lancement. Logique pure `lib/shared/bg-survie/`, orchestration `lib/server/tournaments/bg-survie/`, table `bg_endurance_standings`, rejeu complet comme la Ronde suisse. **Deux forfaits à ne pas confondre** : sur **une manche** (arbitrage, depuis le dialogue de score — l'équipe reste en lice, la manche est comptée au score plein du format par `forfeitMapCount`, désormais **écrit en base** par `adminResolveMatch` et non laissé à `NULL`) et sur **tout le reste du tournoi** (`POST /api/tournaments/[id]/forfeit` — capital à 0, plus jamais appariée ; refusé hors `RUNNING` comme en Ronde suisse, et le contrôle d'état passe **avant** celui des play-offs — un tournoi clos faute de qualifiées garde `endurance_playoffs_started` à 0, si bien que l'abandon s'écrivait sur une archive). Le classement se lit aussi **manche par manche** (`replayEnduranceDetailed`, jamais stocké, rang et bilan par manche compris) dans les vues du classement (`ENDURANCE_RANKING_VIEWS.md`) : une équipe retirée y porte « Forfait — retirée » à la place d'une rencontre. Voir `docs/features/BG_SURVIE_MODE.md`.

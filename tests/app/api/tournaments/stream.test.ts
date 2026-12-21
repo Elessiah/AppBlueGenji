@@ -69,7 +69,6 @@ function snapshotWith(registrations: { teamId: number }[]): TournamentSnapshot {
     card: { id: 5, participantType: "TEAM", state: "RUNNING" },
     matches: [],
     registrations,
-    survival: null,
     swiss: null,
     endurance: null,
     phases: null,

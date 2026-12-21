@@ -47,8 +47,6 @@
     },
     "mode": {
       "thirdPlace": "Petite finale",
-      "roundsBeforeFirstCut": "Manches avant la 1ʳᵉ coupe",
-      "roundsPerCut": "Manches entre deux coupes",
       "swissRounds": "Nombre de rondes",
       "swissRoundsAtLaunch": "Fixé au lancement",
       "scoring": "Barème",
@@ -66,9 +64,6 @@
       "phasePercent": "{value} % qualifiées",
       "phaseCount": "{count, plural, one {# qualifiée} other {# qualifiées}}",
       "phaseSwissRounds": "{count, plural, one {# ronde} other {# rondes}}",
-      "phaseFirstCut": "1ʳᵉ coupe après {count, plural, one {# manche} other {# manches}}",
-      "phaseEveryRound": "puis à chaque manche",
-      "phaseEveryN": "puis toutes les {count} manches",
       "phaseThirdPlace": "petite finale"
     }
   },

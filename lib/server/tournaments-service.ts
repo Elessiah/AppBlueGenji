@@ -84,9 +84,9 @@ export {
   getTournamentDetail,
   reportMatchScorePublic,
   adminResolveMatchPublic,
-  // Abandon (Survie / Ronde suisse)
+  // Abandon (Ronde suisse)
   forfeitTournamentTeamPublic as forfeitTournamentTeam,
-  // Pénalités d'endurance (BlueGenji Survie)
+  // Pénalités d'endurance (Tournoi annuel)
   applyEndurancePenaltyPublic as applyEndurancePenalty,
   liftEndurancePenaltyPublic as liftEndurancePenalty,
   // Édition

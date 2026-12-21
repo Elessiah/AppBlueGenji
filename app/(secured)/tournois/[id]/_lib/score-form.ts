@@ -343,7 +343,7 @@ export function decideScoreForm(
   }
 
   // `checkMatchScores` porte **toute** la règle, égalité comprise : c'est lui
-  // qui sait qu'une qualification de « BlueGenji Survie » peut se clore sur un
+  // qui sait qu'une qualification de « Tournoi annuel » peut se clore sur un
   // 2-2, et un second test `team1 === team2` posé ici aurait rouvert le refus
   // que le format vient d'ouvrir — l'interface et le serveur auraient divergé.
   const decisive = checkMatchScores(format, team1, team2, { decisive: true });

@@ -26,8 +26,6 @@ export function tournamentCard(overrides: Partial<TournamentCard> = {}): Tournam
     registrationCloseAt: "2026-05-10T10:00:00.000Z",
     startAt: "2026-05-12T10:00:00.000Z",
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     teamVoiceChannels: false,
     matchCheckIn: true,
     randomSeeding: false,

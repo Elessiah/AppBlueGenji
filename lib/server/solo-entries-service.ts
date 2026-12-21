@@ -3,7 +3,7 @@
  *
  * Un **tournoi individuel** (`bg_tournaments.participant_type = 'SOLO'`) fait
  * s'inscrire les joueurs eux-mêmes. Le moteur de tournoi, lui, ne sait manier
- * que des engagés identifiés par un `team_id` : plateaux, survie, ronde suisse,
+ * que des engagés identifiés par un `team_id` : plateaux, ronde suisse,
  * endurance et multi-phases pointent tous vers `bg_teams`. Plutôt que de
  * dupliquer ce modèle, un joueur qui s'inscrit à un tournoi individuel reçoit
  * une **entrée solo** — une ligne `bg_teams` qui le représente, portant

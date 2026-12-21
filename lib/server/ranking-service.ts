@@ -3,7 +3,7 @@
  *
  * Toutes les vues qui affichent des « points d'équipe » ou qui seedent sur le
  * classement passent par ici : l'annuaire `/equipes`, la place au classement de
- * la fiche, le leaderboard de la landing, et le seeding de la Survie, de la
+ * la fiche, le leaderboard de la landing, et le seeding de la
  * Ronde suisse, du Multi-phases et de l'aperçu du plateau.
  *
  * Le module ne calcule rien : il **collecte** les rencontres comptées
@@ -21,7 +21,7 @@
  * elles lisent maintenant l'état rejoué, comme les autres vues.
  *
  * Rien n'est stocké pour autant — c'est la propriété que le projet tient partout
- * (`replaySurvival`, `replaySwiss`) : le classement est une **fonction pure** des
+ * (`replayEndurance`, `replaySwiss`) : le classement est une **fonction pure** des
  * matchs comptés, de leurs vainqueurs et de leurs dates. Une correction de score
  * s'y répercute seule, et rien ne reste accroché à un total accumulé.
  *
@@ -474,7 +474,7 @@ type EntrantRow = RowDataPacket & { team_id: number; team_name: string };
 /**
  * Inscrites d'un tournoi, **dans l'ordre du classement du site**.
  *
- * Porte du seeding par classement : Survie, Ronde suisse, BG Survie,
+ * Porte du seeding par classement : Ronde suisse, Tournoi annuel,
  * Multi-phases et l'aperçu du plateau l'appellent tous. Son tri est
  * `rankEntrantsBySiteRanking`, que l'instantané d'un tournoi applique aussi,
  * directement, aux inscrites qu'il a déjà lues (liste rangée par le classement

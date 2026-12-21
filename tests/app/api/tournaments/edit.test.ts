@@ -37,8 +37,6 @@ const values: EditableTournamentValues = {
   registrationCloseAt: "2026-05-10T10:00:00.000Z",
   startAt: "2026-05-12T10:00:00.000Z",
   hasThirdPlaceMatch: false,
-  survivalRoundsBeforeFirstCut: null,
-  survivalRoundsPerCut: null,
   swissTotalRounds: null,
   swissPointsWin: null,
   swissPointsDraw: null,

@@ -559,7 +559,7 @@ export function buildMatchWithdrawnNotice(context: MatchReminderContext, locale:
  * @returns Le libellé en français.
  */
 export function matchRoundLabel(bracket: string, roundNumber: number, swiss = false): string {
-  // L'arbre final de BlueGenji Survie numérote ses tours à partir de
+  // L'arbre final du Tournoi annuel numérote ses tours à partir de
   // `PLAYOFF_ROUND_OFFSET` : affiché tel quel, le journal passait de
   // « Manche 5 » à « Manche 1000 ». Même libellé que le retour en arrière.
   if (isEndurancePlayoffRound(roundNumber) && bracket !== "THIRD_PLACE") {

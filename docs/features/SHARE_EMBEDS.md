@@ -55,7 +55,7 @@ de replay publics).
   **redirigent** (307, `redirects` de `next.config.ts`) vers la nouvelle : un
   lien déjà collé ne perd pas son image.
 - Tournoi : jeu, état, nom, équipe victorieuse (rang final 1) ou en tête
-  (seule première d'un classement suisse / Survie / BlueGenji Survie après un
+  (seule première d'un classement suisse / Tournoi annuel après un
   match joué), à défaut la description ; faits format, effectif, échéance ; le
   logo de l'équipe en tête occupe le motif.
 - Match : tournoi et place du match, logos et noms des deux engagés, score —
@@ -108,17 +108,17 @@ plus « Manche n · Match m » (`lib/shared/share-round.ts`) : « Quart de final
 de `tournament.json`, même `stageKey` — déplacé dans `lib/shared/bracket-stage.ts`).
 - `buildShareRounds` (dans le résumé, donc dans l'empreinte `?v=` de l'image) nomme
   chaque tableau (par phase et par `bracket`) depuis son dernier tour ; l'arbre final
-  de BlueGenji Survie sur le même compte que la fiche (`endurancePlayoffRoundCount`
+  du Tournoi annuel sur le même compte que la fiche (`endurancePlayoffRoundCount`
   avec les cases à pourvoir `endurancePlayoffGhostSlots` tant que le tournoi vit —
   une paire vidée par double forfait raccourcit l'arbre —, tous deux dans
   `lib/shared/bg-survie/playoff-rounds.ts`), et sa finale y est « Grande Finale »
   comme sur la fiche (`grandFinalLabel`).
 - Premiers tours d'un grand tableau : « Manche 1 · Match 7 », le numéro étant le **rang
   du tour dans son tableau** (celui de la colonne de la fiche), jamais le numéro brut
-  du moteur (1000 et plus dans l'arbre final de BlueGenji Survie) ; modes à classement :
+  du moteur (1000 et plus dans l'arbre final du Tournoi annuel) ; modes à classement :
   « Ronde 3 · Match 2 » (suisse, `bracket.swissRoundN`, tenu égal à `swiss.roundNoun`
-  par un test : la page d'un match n'a pas les textes des vues), « Manche 4 · Match 1 » (Survie,
-  qualification de BlueGenji Survie) — « Round » en anglais. Le numéro du match n'est
+  par un test : la page d'un match n'a pas les textes des vues), « Manche 4 · Match 1 »
+  (qualification du Tournoi annuel) — « Round » en anglais. Le numéro du match n'est
   écrit que si le nom seul est ambigu (jamais pour une finale).
 - L'en-tête de la page du match (ligne de situation) porte le même nom
   (`buildShareRounds` sur les seuls matchs de sa phase, recalculé seulement quand leur forme change : `phaseRoundShapeKey`).
@@ -127,7 +127,7 @@ de `tournament.json`, même `stageKey` — déplacé dans `lib/shared/bracket-st
   Les stades où un match porte son numéro (« Quart de finale 2 ») y sont listés une fois (`AMBIGUOUS_MATCH_STAGES`).
   « Petite finale » en minuscule partout (`bracket.stage.thirdPlace`, comme le plateau d'Endurance).
 - Match absent du résumé (encart de repli) : « Manche n · Match m » (`fallbackRoundLabel`),
-  « Phase finale · Manche k · Match m » dans l'arbre final de BlueGenji Survie (k : rang du tour, jamais « Manche 1001 » ; deux tours restent distincts). Ce repli ne sert
+  « Phase finale · Manche k · Match m » dans l'arbre final du Tournoi annuel (k : rang du tour, jamais « Manche 1001 » ; deux tours restent distincts). Ce repli ne sert
   que quand la réponse publique n'est pas lue (tournoi non publié, lecture en échec ou
   refusée par le plafond) : nommer le tour demande tous les matchs du tournoi, soit
   précisément la lecture qui manque — la refaire à part contournerait le plafond.

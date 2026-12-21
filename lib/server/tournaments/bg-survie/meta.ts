@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — métadonnées d'affichage : barème, manche courante,
+ * Tournoi annuel — métadonnées d'affichage : barème, manche courante,
  * classement complet, historique manche par manche et journal des sanctions
  * (`docs/features/BG_SURVIE_MODE.md`).
  */

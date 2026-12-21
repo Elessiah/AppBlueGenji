@@ -1,5 +1,5 @@
 /**
- * Pénalités d'endurance du mode « BlueGenji Survie » — la forme d'une sanction.
+ * Pénalités d'endurance du mode « Tournoi annuel » — la forme d'une sanction.
  *
  * Le règlement laisse l'arbitrage retirer des points d'endurance à un engagé
  * (retard au coup d'envoi, joueur non éligible aligné, conduite antisportive) :

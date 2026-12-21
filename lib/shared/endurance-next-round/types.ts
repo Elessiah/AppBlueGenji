@@ -1,5 +1,5 @@
 /**
- * Aperçu de la manche suivante d'un tournoi « BlueGenji Survie » — types
+ * Aperçu de la manche suivante d'un tournoi « Tournoi annuel » — types
  * partagés par le calcul (`preview.ts`) et par l'interface
  * (`docs/features/ENDURANCE_NEXT_ROUND_PREVIEW.md`).
  */

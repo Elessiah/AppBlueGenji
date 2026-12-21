@@ -180,8 +180,7 @@
         "TEAM": "Withdraw with my team",
         "SOLO": "Withdraw from the tournament"
       },
-      "otherAriaSwiss": "Withdraw: declare {name}'s withdrawal",
-      "otherAriaSurvival": "Withdraw: declare {name}'s withdrawal"
+      "otherAriaSwiss": "Withdraw: declare {name}'s withdrawal"
     },
     "endurance": {
       "selfTitle": {

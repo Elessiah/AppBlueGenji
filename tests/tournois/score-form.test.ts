@@ -256,7 +256,7 @@ describe("scoreBlockerText (français)", () => {
 });
 
 describe("decideScoreForm — égalités autorisées", () => {
-  /** Le format du règlement BG Survie : premier à 3, égalité possible. */
+  /** Le format du règlement Tournoi annuel : premier à 3, égalité possible. */
   const QUALIF: MatchFormat = { type: "FT", value: 3, drawsAllowed: true };
 
   function state(score1: string, score2: string): ScoreFormState {

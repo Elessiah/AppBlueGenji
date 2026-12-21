@@ -8,8 +8,8 @@ import { runOnceForBody } from "@/lib/server/idempotency";
 import { enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 
 /**
- * Inflige une pénalité de points d'endurance à un engagé (mode « BlueGenji
- * Survie », `docs/features/ENDURANCE_PENALTIES.md`).
+ * Inflige une pénalité de points d'endurance à un engagé (mode « Tournoi
+ * annuel », `docs/features/ENDURANCE_PENALTIES.md`).
  *
  * **Arbitrage uniquement** (`tournaments`) : c'est une sanction, pas un geste
  * d'engagé. Un représentant d'équipe peut déclarer *son* abandon, il ne se

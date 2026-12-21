@@ -24,13 +24,6 @@ import { planEnduranceRound } from "@/lib/shared/bg-survie/standings";
 import type { MatchFormat } from "@/lib/shared/match-format";
 import { computeDeepStats, type StatsMatch, type StatsTournament } from "@/lib/shared/stats";
 import {
-  planSurvivalRound,
-  rankActiveTeams,
-  replaySurvival,
-  type ReplaySurvivalInput,
-  type SurvivalMatchOutcome,
-} from "@/lib/shared/survival";
-import {
   computeTiebreaks,
   DEFAULT_SWISS_POINTS,
   rankSwiss,
@@ -98,7 +91,7 @@ function teamIdOrStray(r: Rng, teams: { teamId: number }[]): number {
   return r.pick(teams).teamId;
 }
 
-// ─── BlueGenji Survie ────────────────────────────────────────────────────────
+// ─── Tournoi annuel ──────────────────────────────────────────────────────────
 
 const ENDURANCE_FORMATS: (MatchFormat | null | undefined)[] = [
   undefined,
@@ -252,102 +245,6 @@ function simulatedEnduranceInput(r: Rng, index: number): ReplayEnduranceInput {
   return input;
 }
 
-// ─── Survie par coupes ───────────────────────────────────────────────────────
-
-function survivalSchedule(r: Rng) {
-  return {
-    roundsBeforeFirstCut: r.pick([0, 1, 1, 2, 3]),
-    roundsPerCut: r.pick([0, 1, 1, 2, 3]),
-    barrageRounds: r.pick([0, 0, 1, 2]),
-    targetTeams: r.pick([undefined, 1, 2, 4]),
-  };
-}
-
-function randomSurvivalInput(r: Rng, index: number): ReplaySurvivalInput {
-  const teams = teamsOf(SIZES[index % SIZES.length]);
-  const rounds = r.int(0, 9);
-  const matches: SurvivalMatchOutcome[] = [];
-  for (let round = 1; round <= rounds; round += 1) {
-    const count = r.int(0, Math.max(1, Math.ceil(teams.length / 2)));
-    for (let i = 0; i < count; i += 1) {
-      const isBye = r.chance(0.1);
-      const doubleForfeit = !isBye && r.chance(0.1);
-      matches.push({
-        round,
-        completed: !r.chance(0.12),
-        winnerTeamId: doubleForfeit || r.chance(0.05) ? null : teamIdOrStray(r, teams),
-        loserTeamId: isBye || doubleForfeit || r.chance(0.05) ? null : teamIdOrStray(r, teams),
-        isBye,
-        doubleForfeitTeamIds: doubleForfeit
-          ? [teamIdOrStray(r, teams), teamIdOrStray(r, teams)]
-          : r.pick([undefined, null]),
-      });
-    }
-  }
-  return {
-    teams,
-    matches,
-    forfeits: Array.from({ length: r.int(0, 3) }, () => ({ teamId: teamIdOrStray(r, teams), round: r.int(-1, rounds + 1) })),
-    lastRound: r.int(0, rounds + 2),
-    ...survivalSchedule(r),
-  };
-}
-
-/** Issue tirée d'un appariement de survie : double forfait ou victoire. */
-function playedSurvivalMatch(
-  r: Rng,
-  round: number,
-  completed: boolean,
-  teamAId: number,
-  teamBId: number,
-): SurvivalMatchOutcome {
-  if (r.chance(0.08)) {
-    return { round, completed, winnerTeamId: null, loserTeamId: null, isBye: false, doubleForfeitTeamIds: [teamAId, teamBId] };
-  }
-  const aWins = r.chance(0.55);
-  return {
-    round,
-    completed,
-    winnerTeamId: aWins ? teamAId : teamBId,
-    loserTeamId: aWins ? teamBId : teamAId,
-    isBye: false,
-  };
-}
-
-/** Fin de manche : victoire d'office éventuelle, puis forfait tiré. */
-function closeSurvivalRound(
-  r: Rng,
-  input: ReplaySurvivalInput,
-  byeTeamId: number | null,
-  active: { teamId: number }[],
-  round: number,
-) {
-  if (byeTeamId !== null) {
-    input.matches.push({ round, completed: true, winnerTeamId: byeTeamId, loserTeamId: null, isBye: true });
-  }
-  if (r.chance(0.12) && active.length > 0) input.forfeits.push({ teamId: r.pick(active).teamId, round });
-}
-
-function simulatedSurvivalInput(r: Rng, index: number): ReplaySurvivalInput {
-  const teams = teamsOf(SIZES[index % SIZES.length]);
-  const input: ReplaySurvivalInput = { teams, matches: [], forfeits: [], lastRound: 0, ...survivalSchedule(r) };
-  const totalRounds = r.int(1, 14);
-  for (let round = 1; round <= totalRounds; round += 1) {
-    const active = rankActiveTeams(replaySurvival(input));
-    if (active.length <= (input.targetTeams ?? 1)) break;
-    const plan = planSurvivalRound(active, { allowBarrage: round <= input.barrageRounds });
-    input.lastRound = round;
-    const unfinished = round === totalRounds && r.chance(0.3);
-    for (const { teamAId, teamBId } of plan.pairings) {
-      if (teamBId === null) continue;
-      const completed = !(unfinished && r.chance(0.5));
-      input.matches.push(playedSurvivalMatch(r, round, completed, teamAId, teamBId));
-    }
-    closeSurvivalRound(r, input, plan.byeTeamId, active, round);
-  }
-  return input;
-}
-
 // ─── Ronde suisse ────────────────────────────────────────────────────────────
 
 const TIEBREAKER_SETS: (SwissTiebreaker[] | undefined)[] = [
@@ -430,7 +327,7 @@ function randomStatsInput(r: Rng, index: number): { matches: StatsMatch[]; tourn
       tournamentId: r.int(1, 5),
       tournamentName: "T",
       game: r.pick(["OW", "MR"] as const),
-      format: r.pick(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"] as const),
+      format: r.pick(["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"] as const),
       bracket: r.pick(["UPPER", "LOWER", "GRAND", "THIRD_PLACE"] as const),
       playedAt: r.pick(PLAYED_AT),
       opponentTeamId: opponent,
@@ -461,14 +358,12 @@ function randomPhases(r: Rng, valid: boolean): PhaseConfig[] {
     const weird = !valid && r.chance(0.15);
     return {
       position: weird && r.chance(0.3) ? i + 2 : i + 1,
-      format: (weird && r.chance(0.3) ? "MULTI" : r.pick(["SINGLE", "SINGLE", "SWISS", "SURVIVAL", "DOUBLE"])) as PhaseConfig["format"],
+      format: (weird && r.chance(0.3) ? "MULTI" : r.pick(["SINGLE", "SINGLE", "SWISS", "DOUBLE"])) as PhaseConfig["format"],
       name: null,
       qualifierMode: (weird && r.chance(0.2) ? "OTHER" : r.pick(["COUNT", "PERCENT"])) as PhaseConfig["qualifierMode"],
       qualifierValue: r.pick([0, 1, 2, 3, 4, 6, 8, 12, 16, 33, 50, 75, 99, 100, 120]),
       hasThirdPlaceMatch: r.chance(0.5),
       swissTotalRounds: r.pick([null, 1, 5, 20, 21, 0, "3" as unknown as number]),
-      survivalRoundsBeforeFirstCut: r.pick([null, 1, 50, 51, 0, "2" as unknown as number]),
-      survivalRoundsPerCut: r.pick([null, 1, 50, 51, 0, "2" as unknown as number]),
     };
   });
 }
@@ -500,14 +395,6 @@ describe("caractérisation du moteur pur", () => {
 
   it("replayEnduranceDetailed — tournois simulés manche par manche", () => {
     expect(runCases(CASES, simulatedEnduranceInput, replayWithoutRoundRecord)).toMatchSnapshot();
-  });
-
-  it("replaySurvival — historiques aléatoires", () => {
-    expect(runCases(CASES, randomSurvivalInput, replaySurvival)).toMatchSnapshot();
-  });
-
-  it("replaySurvival — tournois simulés manche par manche", () => {
-    expect(runCases(CASES, simulatedSurvivalInput, replaySurvival)).toMatchSnapshot();
   });
 
   it("replaySwiss, computeTiebreaks et rankSwiss", () => {
@@ -557,8 +444,6 @@ describe("caractérisation du moteur pur", () => {
         qualifierValue: 4,
         hasThirdPlaceMatch: false,
         swissTotalRounds: 5,
-        survivalRoundsBeforeFirstCut: null,
-        survivalRoundsPerCut: null,
         ...first,
       },
       {
@@ -569,8 +454,6 @@ describe("caractérisation du moteur pur", () => {
         qualifierValue: 1,
         hasThirdPlaceMatch: false,
         swissTotalRounds: null,
-        survivalRoundsBeforeFirstCut: null,
-        survivalRoundsPerCut: null,
       },
     ];
     const odd = (value: unknown): number => value as number;
@@ -584,12 +467,7 @@ describe("caractérisation du moteur pur", () => {
     expect(code({ qualifierMode: "PERCENT", qualifierValue: odd("abc") })).toBe("INVALID_PHASE_QUALIFIER");
     expect(code({ swissTotalRounds: Number.NaN })).toBe("INVALID_PHASE_SWISS_ROUNDS");
     expect(code({ swissTotalRounds: odd(undefined) })).toBe("INVALID_PHASE_SWISS_ROUNDS");
-    expect(code({ format: "SURVIVAL", survivalRoundsPerCut: Number.NaN })).toBe(
-      "INVALID_PHASE_SURVIVAL_ROUNDS",
-    );
-    expect(code({ format: "SURVIVAL", survivalRoundsBeforeFirstCut: odd("2") })).toBe(
-      "INVALID_PHASE_SURVIVAL_ROUNDS",
-    );
+    expect(code({ swissTotalRounds: odd("2") })).toBe("INVALID_PHASE_SWISS_ROUNDS");
   });
 
   it("les générateurs couvrent les cas visés", () => {
@@ -612,11 +490,5 @@ describe("caractérisation du moteur pur", () => {
     const issues = new Set<string>();
     for (let i = 0; i < CASES * 2; i += 1) issues.add(findPhaseIssue(randomPhases(rng(i + 1), i % 3 === 0))?.code ?? "OK");
     expect(issues.size).toBeGreaterThanOrEqual(7);
-
-    let survivalEliminated = 0;
-    for (let i = 0; i < CASES; i += 1) {
-      survivalEliminated += replaySurvival(simulatedSurvivalInput(rng(i + 1), i)).filter((s) => s.status === "ELIMINATED").length;
-    }
-    expect(survivalEliminated).toBeGreaterThan(0);
   });
 });

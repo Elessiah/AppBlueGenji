@@ -22,8 +22,6 @@ function phase(overrides: Partial<PhaseConfig> = {}): PhaseConfig {
     qualifierValue: 50,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: 3,
-    survivalRoundsPerCut: 3,
     ...overrides,
   };
 }
@@ -41,17 +39,6 @@ describe("phase-form — createDefaultPhase", () => {
     expect(p.qualifierMode).toBe("PERCENT");
     expect(p.qualifierValue).toBe(50);
     expect(p.hasThirdPlaceMatch).toBe(false);
-  });
-
-  it("fixe qualifierValue à 100 pour SURVIVAL", () => {
-    const p = createDefaultPhase(1, "SURVIVAL");
-    expect(p.qualifierValue).toBe(100);
-  });
-
-  it("initialise les cadences SURVIVAL à 3", () => {
-    const p = createDefaultPhase(1, "SURVIVAL");
-    expect(p.survivalRoundsBeforeFirstCut).toBe(3);
-    expect(p.survivalRoundsPerCut).toBe(3);
   });
 
   it("génère une phase validable avec validatePhases quand couplée à une phase finale", () => {
@@ -157,10 +144,10 @@ describe("phase-form — removePhase", () => {
 describe("phase-form — addPhase", () => {
   it("ajoute une phase avec une position cohérente", () => {
     const phases = [phase({ position: 1 }), phase({ position: 2 })];
-    const added = addPhase(phases, "SURVIVAL");
+    const added = addPhase(phases, "SWISS");
     expect(added).toHaveLength(3);
     expect(added[2].position).toBe(3);
-    expect(added[2].format).toBe("SURVIVAL");
+    expect(added[2].format).toBe("SWISS");
   });
 
   it("ajoute avec le bon format", () => {
@@ -187,10 +174,6 @@ describe("phase-form — phaseFormatLabel", () => {
 
   it('retourne "Ronde suisse" pour SWISS', () => {
     expect(phaseFormatLabel("SWISS")).toBe("Ronde suisse");
-  });
-
-  it('retourne "Survie par coupes" pour SURVIVAL', () => {
-    expect(phaseFormatLabel("SURVIVAL")).toBe("Survie par coupes");
   });
 });
 
@@ -221,7 +204,7 @@ describe("phase-form — phaseSummary", () => {
   });
 
   it("fonctionne avec chaque format", () => {
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS"] as const) {
       const p = phase({ format, qualifierMode: "COUNT", qualifierValue: 4 });
       const summary = phaseSummary(p, false);
       expect(summary).toMatch(/— 4 équipes$/);
@@ -239,7 +222,6 @@ describe("phase-form — phaseErrorMessage", () => {
       "INVALID_PHASE_QUALIFIER",
       "NON_DECREASING_PHASE_QUALIFIERS",
       "INVALID_PHASE_SWISS_ROUNDS",
-      "INVALID_PHASE_SURVIVAL_ROUNDS",
     ];
     for (const code of codes) {
       const msg = phaseErrorMessage(code);
@@ -283,8 +265,6 @@ describe("phase-form — phaseFieldId", () => {
     expect(phaseFieldId(1, "format")).toBe("phase-format-1");
     expect(phaseFieldId(2, "qualifierValue")).toBe("phase-qualifier-2");
     expect(phaseFieldId(3, "swissTotalRounds")).toBe("phase-swiss-3");
-    expect(phaseFieldId(4, "survivalRoundsBeforeFirstCut")).toBe("phase-survival-before-4");
-    expect(phaseFieldId(5, "survivalRoundsPerCut")).toBe("phase-survival-per-5");
   });
 });
 

@@ -26,14 +26,13 @@ describe("nom accessible des boutons d'abandon", () => {
       expect(withName(actions.forfeitCancel.buttonAria)).toContain(visibleCancel);
     });
 
-    it(`${locale} : le nom d'« Abandonner » contient son texte visible, en Survie comme en suisse`, () => {
-      expect(withName(actions.forfeit.button.otherAriaSurvival)).toContain(visibleForfeit);
+    it(`${locale} : le nom d'« Abandonner » contient son texte visible en Ronde suisse`, () => {
       expect(withName(actions.forfeit.button.otherAriaSwiss)).toContain(visibleForfeit);
       expect(actions.forfeit.button.selfAria.TEAM).toContain(visibleForfeit);
       expect(actions.forfeit.button.selfAria.SOLO).toContain(visibleForfeit);
     });
 
-    it(`${locale} : en BG Survie, le nom de « Forfait » commence par son libellé, celui d'« Abandonner » le contient`, () => {
+    it(`${locale} : en Tournoi annuel, le nom de « Forfait » commence par son libellé, celui d'« Abandonner » le contient`, () => {
       expect(withName(actions.forfeit.endurance.otherTitle).startsWith(actions.forfeit.endurance.other)).toBe(true);
       expect(actions.forfeit.endurance.selfAria).toContain(visibleForfeit);
     });
@@ -50,7 +49,7 @@ describe("nom accessible des boutons d'abandon", () => {
       expect(actions.forfeit.button.selfTitle.TEAM).toMatch(team);
     });
 
-    it(`${locale} : pas de majuscule après les deux-points de l'infobulle BG Survie`, () => {
+    it(`${locale} : pas de majuscule après les deux-points de l'infobulle Tournoi annuel`, () => {
       for (const title of [actions.forfeit.endurance.selfTitle.TEAM, actions.forfeit.endurance.selfTitle.SOLO]) {
         expect(title).toMatch(/: [a-zà-ÿ]/);
       }
@@ -87,12 +86,7 @@ describe("estompage des lignes sorties du classement", () => {
   // À 0,55, le texte discret (`--ink-quiet`) d'une ligne sortie tombait vers
   // 3:1 sur le fond du tableau ; à 0,8, le chiffre de défaite
   // (`--result-loss-ink`) restait vers 4,1:1 sur la ligne du lecteur. Le
-  // plancher est 0,9, partout (Survie, suisse, BG Survie `ROW_OPACITY`).
-  const survival = readFileSync(
-    join(__dirname, "..", "..", "app/(secured)/tournois/[id]/_components/SurvivalView.tsx"),
-    "utf8",
-  );
-
+  // plancher est 0,9, partout (suisse, Tournoi annuel `ROW_OPACITY`).
   const swiss = readFileSync(
     join(__dirname, "..", "..", "app/(secured)/tournois/[id]/_components/SwissView.tsx"),
     "utf8",
@@ -129,9 +123,8 @@ describe("estompage des lignes sorties du classement", () => {
 
   const fadeOf = (source: string, pattern: RegExp): number => Number(pattern.exec(source)?.[1]);
 
-  it("estompe les lignes sorties (Survie, suisse, BG Survie) sans passer sous 4,5:1", () => {
+  it("estompe les lignes sorties (suisse, Tournoi annuel) sans passer sous 4,5:1", () => {
     const fades = [
-      fadeOf(survival, /opacity: team\.status === "ELIMINATED" \? ([\d.]+) : 1,/),
       fadeOf(swiss, /const FORFEIT_FADE: CSSProperties = \{ opacity: ([\d.]+) \};/),
       fadeOf(endurance, /ELIMINATED: ([\d.]+),/),
       fadeOf(endurance, /FORFEIT: ([\d.]+),\s*\};/),

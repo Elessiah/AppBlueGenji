@@ -231,7 +231,7 @@ describe("parseMatchFormat — réglages facultatifs", () => {
 describe("tournamentMatchFormat — quel format pour quelle manche", () => {
   const PLAYOFF: MatchFormat = { type: "FT", value: 3 };
 
-  it("sépare qualification et arbre final en BlueGenji Survie", () => {
+  it("sépare qualification et arbre final au Tournoi annuel", () => {
     expect(tournamentMatchFormat("BG_SURVIE", QUALIF, PLAYOFF, 3)).toBe(QUALIF);
     expect(tournamentMatchFormat("BG_SURVIE", QUALIF, PLAYOFF, PLAYOFF_ROUND_OFFSET)).toBe(PLAYOFF);
   });
@@ -251,7 +251,7 @@ describe("tournamentMatchFormat — quel format pour quelle manche", () => {
   });
 
   it("ferme les égalités partout ailleurs, quelle que soit la manche", () => {
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI"]) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS", "MULTI"]) {
       expect(matchAllowsDraw(tournamentMatchFormat(format, QUALIF, null, 2))).toBe(false);
       expect(matchAllowsDraw(tournamentMatchFormat(format, QUALIF, null, 1500))).toBe(false);
     }

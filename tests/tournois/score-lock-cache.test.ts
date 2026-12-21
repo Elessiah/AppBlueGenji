@@ -71,7 +71,7 @@ describe("câblage dans les vues du plateau", () => {
     // une carte qui peut ne pas exister.
     ["BracketTree.tsx", "format", "slot.id"],
     ["EnduranceRoundPanels.tsx", "format", "match.id"],
-    // Survie et ronde suisse : colonnes communes, format passé par la vue.
+    // Ronde suisse : colonnes de manches, format passé par la vue.
     ["RoundColumns.tsx", "format", "match.id"],
   ] as const;
 
@@ -83,9 +83,7 @@ describe("câblage dans les vues du plateau", () => {
       );
       expect(source).not.toMatch(/allMatches=/);
     }
-    for (const [file, format] of [["SurvivalView.tsx", '"SURVIVAL"'], ["SwissView.tsx", '"SWISS"']]) {
-      expect(readSource(`app/(secured)/tournois/[id]/_components/${file}`)).toContain(`format=${format}`);
-    }
+    expect(readSource("app/(secured)/tournois/[id]/_components/SwissView.tsx")).toContain('format="SWISS"');
     expect(row).not.toMatch(/allMatches/);
     expect(row).not.toMatch(/isScoreEditLocked\(/);
   });

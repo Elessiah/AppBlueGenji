@@ -11,7 +11,7 @@ import frRules from "@/messages/fr/rules.json";
  * fonctionne : c'est ce rendu-là qui est vérifié ici.
  */
 describe("RulesToc", () => {
-  const mode = ruleModeBySlug("bluegenji-survie")!;
+  const mode = ruleModeBySlug("tournoi-annuel")!;
   const outline = rulesPageOutline(mode, { hasTournamentSettings: true, labels: frRules.toc });
   const html = renderToStaticMarkup(
     <RulesToc entries={outline} label={frRules.toc.label} heading={frRules.toc.heading} />,

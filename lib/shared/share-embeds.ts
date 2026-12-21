@@ -81,7 +81,7 @@ export type TournamentShareSummary = {
 /** Ce que le résumé lit de la réponse publique. */
 export type ShareSummarySource = Pick<
   TournamentSnapshot,
-  "card" | "soloUserIds" | "registrations" | "matches" | "swiss" | "survival" | "endurance" | "mapRules" | "phases"
+  "card" | "soloUserIds" | "registrations" | "matches" | "swiss" | "endurance" | "mapRules" | "phases"
 >;
 
 function sideOf(
@@ -211,7 +211,7 @@ function leaderOf(snapshot: ShareSummarySource, logos: ReadonlyMap<number, strin
   }
   if (snapshot.card.state !== "RUNNING" || !snapshot.matches.some(isMatchPlayed)) return null;
   const top =
-    soleTop(snapshot.swiss?.standings) ?? soleTop(snapshot.survival?.standings) ?? soleTop(snapshot.endurance?.standings);
+    soleTop(snapshot.swiss?.standings) ?? soleTop(snapshot.endurance?.standings);
   if (!top) return null;
   const side = sideOf(snapshot, logos, top.teamId, top.teamName);
   return side.solo ? null : { kind: "LEADER", side };
@@ -224,7 +224,7 @@ function leaderOf(snapshot: ShareSummarySource, logos: ReadonlyMap<number, strin
  *
  * L'équipe « en tête » : la vainqueure d'un tournoi terminé (rang final 1),
  * sinon, en cours et après au moins un match joué, la première d'un
- * classement (suisse, Survie, BlueGenji Survie) — jamais sur une égalité, ni
+ * classement (suisse, Tournoi annuel) — jamais sur une égalité, ni
  * pour un arbre à élimination, qui n'a pas de « première » avant sa finale.
  */
 export function buildTournamentShareSummary(snapshot: ShareSummarySource): TournamentShareSummary {

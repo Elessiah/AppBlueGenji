@@ -26,8 +26,6 @@ const card = (overrides: Partial<TournamentCard> = {}): TournamentCard =>
     registrationCloseAt: new Date(CLOSE).toISOString(),
     startAt: new Date(START).toISOString(),
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     ...overrides,

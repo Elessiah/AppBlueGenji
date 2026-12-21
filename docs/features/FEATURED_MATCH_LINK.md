@@ -51,10 +51,10 @@ second littéral `match-<id>` ailleurs dans `app/`, `components/` et `lib/`.
 
 ## 3. L'ancre côté fiche : `MatchRow`, passage unique
 
-L'identifiant est posé **dans `MatchRow`**, et nulle part ailleurs. Les quatre
-vues du plateau (arbre d'élimination, survie, ronde suisse, endurance) rendent
+L'identifiant est posé **dans `MatchRow`**, et nulle part ailleurs. Les trois
+vues du plateau (arbre d'élimination, ronde suisse, endurance) rendent
 toutes leurs cartes par ce composant : l'ancre y est donc universelle sans
-qu'aucune vue ait à y penser — la poser dans une vue, c'est l'oublier dans trois.
+qu'aucune vue ait à y penser — la poser dans une vue, c'est l'oublier dans deux.
 
 ## 4. Le défilement : `useMatchAnchor`
 
@@ -128,7 +128,7 @@ montage ne trouverait jamais rien. Le hook **guette** (`setTimeout` toutes les
 100 ms — et non `requestAnimationFrame`, qui n'est plus servi quand l'onglet
 passe en arrière-plan) et **renonce au bout de 20 s**. Un identifiant qui ne
 désigne aucun match de ce tournoi — manche d'un autre tournoi, plateau régénéré
-depuis, manche qualificative masquée par les play-offs d'une BG Survie — ne
+depuis, manche qualificative masquée par les play-offs d'un Tournoi annuel — ne
 laisse donc pas une boucle derrière lui : la page reste simplement en haut.
 
 **Le match dort dans un volet replié.** Un gros tableau est découpé en
@@ -155,7 +155,7 @@ et un rechargement doit redéfiler au même endroit. C'est aussi pourquoi
 
 `MatchAnchorProvider` (`_lib/match-anchor-context.tsx`) diffuse par contexte,
 comme `LiveProvider` et `IssueReportProvider` : les cartes sont rendues depuis
-quatre vues, et faire descendre en props un identifiant qui ne concerne qu'une
+trois vues, et faire descendre en props un identifiant qui ne concerne qu'une
 carte sur cent obligerait chacune à relayer une valeur dont elle n'a que faire.
 
 **Deux contextes plutôt qu'un objet**, parce que la cible et le surlignage n'ont
@@ -206,7 +206,7 @@ les tournois : « FR · SEED 1 » / « FR · SEED 4 », et un bloc « CARTE EN C
   et la case du pied sert maintenant l'affordance du lien.
 - Les **seeds sont lus en base** (`bg_tournament_registrations.seed`), mais
   seulement là où cette colonne **est** le tirage. Elle porte l'ordre
-  d'inscription ; en Suisse, en Survie et en multi-phases, le moteur seede depuis
+  d'inscription ; en Suisse, en Tournoi annuel et en multi-phases, le moteur seede depuis
   le classement du site (`seedingSource` / `isSeedOrderEffective`,
   `lib/shared/seeding.ts`, voir `docs/features/SEEDING_ORDER.md`). Y afficher un
   seed serait la même invention qu'avant, avec un chiffre plus crédible : la
@@ -406,4 +406,4 @@ comme 12 spectateurs de la diffusion, même sans diffusion.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Lien profond vers un match** (`lib/shared/match-anchor.ts` pur) : la carte « en cours » de l'accueil mettait un match en avant sans y mener — le visiteur devait ensuite retrouver la manche à la main dans un plateau qui peut compter 127 cartes. La carte entière mène désormais à `/tournois/[id]#match-[matchId]` (plaque `.cardOverlay`, mêmes trois étages d'empilement que les cartes d'annuaire), et la fiche s'ouvre **défilée sur ce match**, surligné trois secondes. Le préfixe de l'ancre est un **contrat entre deux pages** qui ne partagent rien d'autre : un `match-<id>` recopié à la main dériverait sans qu'un test s'en aperçoive, et la panne serait muette — le lien mènerait simplement en haut de la page ; d'où l'écriture unique (`matchAnchorId` / `tournamentMatchHref` / `parseMatchAnchor`), et un refus strict de tout ce qui n'est pas un entier positif en base 10, le fragment revenant du navigateur. L'ancre est posée dans **`MatchRow`**, passage unique des quatre vues du plateau : la poser dans une vue, c'est l'oublier dans trois. Deux pièges, tenus par `useMatchAnchor` : le plateau **arrive par le flux SSE** (on guette la cible, `setTimeout` et non `requestAnimationFrame` — l'onglet peut être en arrière-plan —, et on renonce au bout de 20 s), et le match peut vivre dans un `<ScrollArea>` horizontal ou dans une phase non affichée (`scrollIntoView` en `block`/`inline: "center"` fait défiler tous les conteneurs ancestraux ; `phaseRevealingMatch` bascule la phase, **une seule fois par cible**, sinon un clic du lecteur sur une autre phase serait défait à chaque instantané). Le bouton de direct de la carte n'apparaît que sur un match **réellement à l'antenne** (`LIVE`, jamais `SCHEDULED`). Voir `docs/features/FEATURED_MATCH_LINK.md`.
+- **Lien profond vers un match** (`lib/shared/match-anchor.ts` pur) : la carte « en cours » de l'accueil mettait un match en avant sans y mener — le visiteur devait ensuite retrouver la manche à la main dans un plateau qui peut compter 127 cartes. La carte entière mène désormais à `/tournois/[id]#match-[matchId]` (plaque `.cardOverlay`, mêmes trois étages d'empilement que les cartes d'annuaire), et la fiche s'ouvre **défilée sur ce match**, surligné trois secondes. Le préfixe de l'ancre est un **contrat entre deux pages** qui ne partagent rien d'autre : un `match-<id>` recopié à la main dériverait sans qu'un test s'en aperçoive, et la panne serait muette — le lien mènerait simplement en haut de la page ; d'où l'écriture unique (`matchAnchorId` / `tournamentMatchHref` / `parseMatchAnchor`), et un refus strict de tout ce qui n'est pas un entier positif en base 10, le fragment revenant du navigateur. L'ancre est posée dans **`MatchRow`**, passage unique des trois vues du plateau : la poser dans une vue, c'est l'oublier dans deux. Deux pièges, tenus par `useMatchAnchor` : le plateau **arrive par le flux SSE** (on guette la cible, `setTimeout` et non `requestAnimationFrame` — l'onglet peut être en arrière-plan —, et on renonce au bout de 20 s), et le match peut vivre dans un `<ScrollArea>` horizontal ou dans une phase non affichée (`scrollIntoView` en `block`/`inline: "center"` fait défiler tous les conteneurs ancestraux ; `phaseRevealingMatch` bascule la phase, **une seule fois par cible**, sinon un clic du lecteur sur une autre phase serait défait à chaque instantané). Le bouton de direct de la carte n'apparaît que sur un match **réellement à l'antenne** (`LIVE`, jamais `SCHEDULED`). Voir `docs/features/FEATURED_MATCH_LINK.md`.

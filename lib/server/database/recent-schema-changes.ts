@@ -258,7 +258,7 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     `ALTER TABLE bg_recruitment_ads ADD COLUMN title_en VARCHAR(140) NULL AFTER title`,
     `ALTER TABLE bg_recruitment_ads ADD COLUMN roles_en VARCHAR(200) NULL AFTER roles`,
     `ALTER TABLE bg_recruitment_ads ADD COLUMN body_en TEXT NULL AFTER body`,
-    // BlueGenji Survie — sortie « hors course » anticipée devenue une option,
+    // Tournoi annuel — sortie « hors course » anticipée devenue une option,
     // décochée par défaut : le défaut 0 l'éteint sur tout tournoi existant,
     // sans autre migration. Décision de l'utilisateur (2026-10-12) : aucune
     // équipe n'était encore « hors course » en production au déploiement.
@@ -719,6 +719,29 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     // à côté des empreintes qu'il permet de recalculer. La table, retirée du
     // `CREATE TABLE`, est effacée des bases qui tournent ; no-op ailleurs.
     `DROP TABLE IF EXISTS bg_audience_salts`,
+    // Mode « Survie par coupes » supprimé : sa valeur de `format`, ses
+    // colonnes et son classement partent — **seulement** si aucun tournoi ni
+    // aucune phase ne le porte encore (`survivalLeftoverUnused`), sans quoi
+    // l'`ENUM` resserré viderait leur format. Un `ALTER` par table, d'un bloc :
+    // tout part, ou rien, et le passage se rejoue.
+    ...["bg_tournaments", "bg_tournament_phases"].map((table) => ({
+      when: survivalLeftoverUnused(columnTypeContains(table, "format", "LIKE '%''SURVIVAL''%'")),
+      steps: [
+        `ALTER TABLE ${table}
+           MODIFY COLUMN format ${table === "bg_tournaments" ? "ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE')" : "ENUM('SINGLE', 'DOUBLE', 'SWISS')"} NOT NULL,
+           DROP COLUMN survival_rounds_before_first_cut,
+           DROP COLUMN survival_rounds_per_cut,
+           DROP COLUMN survival_current_round,
+           DROP COLUMN survival_barrage_rounds`,
+      ],
+    })),
+    {
+      when: survivalLeftoverUnused(
+        `SELECT 1 FROM information_schema.TABLES
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bg_survival_standings'`,
+      ),
+      steps: [`DROP TABLE IF EXISTS bg_survival_standings`],
+    },
   ];
 
   for (const change of RECENT_SCHEMA_CHANGES) await applySchemaChange(db, change);
@@ -805,6 +828,15 @@ const columnTypeContains = (table: string, column: string, fragment: string) =>
   `SELECT 1 FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '${table}' AND COLUMN_NAME = '${column}'
       AND COLUMN_TYPE ${fragment}`;
+
+/**
+ * Lecture `when` : `leftover` rend une ligne **et** plus aucun tournoi ni
+ * aucune phase n'est au format « Survie par coupes ».
+ */
+const survivalLeftoverUnused = (leftover: string) =>
+  `${leftover}
+      AND NOT EXISTS (SELECT 1 FROM bg_tournaments WHERE format = 'SURVIVAL')
+      AND NOT EXISTS (SELECT 1 FROM bg_tournament_phases WHERE format = 'SURVIVAL')`;
 
 /** Lecture `when` : la table `table` existe et n'a pas (encore) la clé étrangère `constraint`. */
 const foreignKeyMissing = (table: string, constraint: string) =>

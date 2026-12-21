@@ -29,7 +29,7 @@ describe("forme courte d'une ligne figée", () => {
   it("la ligne figée lit la forme courte, jamais le motif complet", () => {
     const row = source("ForfeitRowAction.tsx");
     expect(row).toContain('<span className="sr-only"> {props.note}</span>');
-    for (const file of ["SwissView.tsx", "SurvivalView.tsx", "EnduranceView.tsx"]) {
+    for (const file of ["SwissView.tsx", "EnduranceView.tsx"]) {
       const view = source(file);
       expect(view).toContain('note: a("forfeitCancel.frozenShort")');
       expect(view).not.toMatch(/title: a\("forfeitCancel\.frozenTitle"\)/);

@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — avancement des manches qualificatives lu en base : saisies
+ * Tournoi annuel — avancement des manches qualificatives lu en base : saisies
  * déjà portées, manche close, appariements périmés (`docs/features/BG_SURVIE_MODE.md`).
  */
 
@@ -18,7 +18,7 @@ import { withShortLockWait } from "../lock-wait";
  * (réappariement d'une manche d'endurance périmée, verrous du retrait d'une
  * pénalité, de l'annulation d'un abandon et de la correction d'arbitrage, et
  * les bornes que l'interface reçoit pour ne pas proposer un geste que le
- * serveur refusera), et pour le réappariement de la survie et de la ronde
+ * serveur refusera), et pour le réappariement de la ronde
  * suisse (`roundHasScoreInput`). Le report en attente se lit sur ses dates, comme le verrou
  * d'arbitrage (`admin.ts`). Les deux engagées en place écartent l'exemption,
  * que le moteur pose d'office (score 1-0, seconde place vide), et les matchs
@@ -38,7 +38,7 @@ export const HAS_SCORE_INPUT_SQL = `(team1_id IS NOT NULL AND team2_id IS NOT NU
 /**
  * Un match de la manche porte-t-il déjà une saisie ? Une manche générée mais
  * non entamée peut être réappariée sans rien détruire ; dès qu'une saisie y
- * est portée, elle est figée. Même règle pour l'endurance, la survie et la
+ * est portée, elle est figée. Même règle pour l'endurance et la
  * ronde suisse (phase `phaseId`, 0 hors multi-phases).
  *
  * `lock` : lecture **verrouillante**, à prendre juste avant de défaire la

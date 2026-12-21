@@ -5,7 +5,7 @@ import { connectionMock, fakeConnection } from "../../helpers/sql-double";
 
 jest.mock("@/lib/server/tournaments/bg-survie/penalties");
 
-// Pénalités de fin de simulation du seed (BlueGenji Survie) : le seed est le
+// Pénalités de fin de simulation du seed (Tournoi annuel) : le seed est le
 // seul contrôle réel du SQL, une erreur inattendue ne doit pas s'y taire.
 
 const TOURNAMENT_ID = 42;

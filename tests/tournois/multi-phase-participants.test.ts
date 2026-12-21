@@ -7,10 +7,8 @@ jest.mock("@/lib/server/tournaments/phases-repository");
 jest.mock("@/lib/server/tournaments/bot-logs");
 jest.mock("@/lib/server/tournaments/byes");
 jest.mock("@/lib/server/tournaments/swiss");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/bracket-generator");
 jest.mock("@/lib/server/ranking-service");
-jest.mock("@/lib/shared/survival", () => ({ computeFinalRanks: jest.fn() }));
 
 import { reconcilePhases } from "@/lib/server/tournaments/phases";
 import { finishTournament, getRegistrationRows, loadTournamentRow } from "@/lib/server/tournaments/repository";
@@ -26,8 +24,6 @@ import {
   updatePhaseResolution,
 } from "@/lib/server/tournaments/phases-repository";
 import { loadSwissRanking, reconcileSwiss } from "@/lib/server/tournaments/swiss";
-import { reconcileSurvival } from "@/lib/server/tournaments/survival";
-import { computeFinalRanks } from "@/lib/shared/survival";
 import type { PhaseRow, TournamentRow } from "@/lib/server/tournaments/_internal";
 import { phaseRow, registrationRow, tournamentRow } from "../helpers/tournament-rows";
 import { type SqlMock, fakeConnection } from "../helpers/sql-double";
@@ -44,7 +40,7 @@ import { type SqlMock, fakeConnection } from "../helpers/sql-double";
  * par index, pouvait prendre une place et rentrer dans la phase suivante.
  *
  * Le moteur des phases et le classement d'un tableau tournent ici **pour de
- * vrai** ; seuls les moteurs Suisse et Survie (qui rendent un ordre déjà
+ * vrai** ; seul le moteur Suisse (qui rend un ordre déjà
  * restreint à la phase), le générateur de tableau et la base sont simulés. La
  * base simulée rejoue les requêtes du tableau sur une liste de matchs en
  * mémoire, et le reste du classement **suit la jointure écrite dans le SQL** :
@@ -288,12 +284,6 @@ function swissPhaseDone(order: number[]) {
   jest.mocked(loadSwissRanking).mockResolvedValue(order);
 }
 
-/** Une phase Survie close, dont le moteur rend ce classement. */
-function survivalPhaseDone(order: number[]) {
-  jest.mocked(reconcileSurvival).mockResolvedValue({ done: true, standings: [] });
-  jest.mocked(computeFinalRanks).mockReturnValue(new Map(order.map((teamId, i) => [teamId, i + 1])));
-}
-
 describe("phase à élimination après une Ronde suisse (deux phases)", () => {
   beforeEach(() => {
     phases = [
@@ -388,7 +378,7 @@ describe("Ronde suisse, puis double élimination finale à exemption et double f
 });
 
 /**
- * Plan à trois phases : Survie, élimination simple **intermédiaire** (bracket
+ * Plan à trois phases : Ronde suisse, élimination simple **intermédiaire** (bracket
  * tronqué à une manche), double élimination finale. Le tableau intermédiaire
  * compte trois engagées : la tête de série passe par exemption, les deux
  * autres s'affrontent.
@@ -397,16 +387,16 @@ describe("Ronde suisse, puis double élimination finale à exemption et double f
  * de finale, donc pas de podium. Les qualifiées sont les gagnantes de cette
  * manche, quel que soit l'ordre où la base rend ses rencontres.
  */
-describe("Survie, puis élimination simple tronquée, puis double élimination (trois phases)", () => {
+describe("Ronde suisse, puis élimination simple tronquée, puis double élimination (trois phases)", () => {
   function plan(secondMatch: Match, byeFirst = true) {
     phases = [
-      phase({ id: 41, position: 1, format: "SURVIVAL", qualifier_value: 3, state: "RUNNING", entrants: 8, qualifiers: 3 }),
+      phase({ id: 41, position: 1, format: "SWISS", qualifier_value: 3, state: "RUNNING", entrants: 8, qualifiers: 3 }),
       phase({ id: 42, position: 2, format: "SINGLE", qualifier_value: 2, entrants: 3, qualifiers: 2, max_rounds: 1 }),
       phase({ id: 43, position: 3, format: "DOUBLE", qualifier_value: 1, entrants: 2, qualifiers: 1 }),
     ];
     currentPhaseId = 41;
     seedFirstPhase(41);
-    survivalPhaseDone([1, 2, 3, 4, 5, 6, 7, 8]);
+    swissPhaseDone([1, 2, 3, 4, 5, 6, 7, 8]);
     const bye: Match = { phaseId: 42, bracket: "UPPER", round: 1, team1: 1, team2: null, winner: 1 };
     matches = [
       ...(byeFirst ? [bye, secondMatch] : [secondMatch, bye]),
@@ -421,7 +411,7 @@ describe("Survie, puis élimination simple tronquée, puis double élimination (
     await reconcilePhases(TOURNAMENT_ID, conn());
 
     // Battue sur 0 V – 1 D, l'équipe 3 est 3ᵉ de la phase — et non derrière les
-    // cinq sorties de Survie, toutes à 0 V – 0 D dans ce tableau.
+    // cinq sorties de la Ronde suisse, toutes à 0 V – 0 D dans ce tableau.
     expect(savedResults(42)).toEqual([
       { teamId: 1, rank: 1, qualified: true },
       { teamId: 2, rank: 2, qualified: true },
@@ -453,14 +443,14 @@ describe("Survie, puis élimination simple tronquée, puis double élimination (
       phaseId: 42, bracket: "UPPER", round: 1, team1: 2, team2: 3, winner: null, doubleForfeit: true,
     };
 
-    it("ne qualifie aucune équipe sortie en Survie à la place laissée libre", async () => {
+    it("ne qualifie aucune équipe sortie en Ronde suisse à la place laissée libre", async () => {
       plan(doubleForfeit);
 
       await reconcilePhases(TOURNAMENT_ID, conn());
 
       // Cible de 2 : la seconde place revient à une équipe du double forfait,
       // qui n'est jamais qualifiée. Elle n'est pas repêchée — et surtout pas par
-      // une sortie de Survie, sans match dans ce tableau.
+      // une sortie de la Ronde suisse, sans match dans ce tableau.
       // Sans podium (tableau tronqué), les rangs se suivent.
       expect(savedResults(42)).toEqual([
         { teamId: 1, rank: 1, qualified: true },
@@ -476,7 +466,7 @@ describe("Survie, puis élimination simple tronquée, puis double élimination (
 
     it("écarte encore une équipe étrangère à la phase que le classement lui rendrait", async () => {
       // Seconde garde : même si le classement du tableau ramenait les sorties de
-      // Survie, la qualification ne compte que les équipes de la phase.
+      // la Ronde suisse, la qualification ne compte que les équipes de la phase.
       looseRest = true;
       plan(doubleForfeit);
 

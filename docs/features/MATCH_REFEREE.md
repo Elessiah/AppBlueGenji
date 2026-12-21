@@ -185,7 +185,7 @@ sinon l'équipe 1, celle affichée en haut. L'hôte joue à **gauche** ; l'autre
 équipe **bannit la première** (`firstBanTeamId`, `null` tant qu'un adversaire
 manque).
 
-**BlueGenji Survie, phase finale : l'ordre de l'arbre, pas le classement.** Le
+**Tournoi annuel, phase finale : l'ordre de l'arbre, pas le classement.** Le
 règlement veut que « l'équipe affichée au-dessus » prenne le side gauche ;
 l'arbre pose le vainqueur du match 1 en équipe 1 de sa demi-finale
 (`planNextPlayoffRound`), il joue donc à gauche même s'il était moins bien

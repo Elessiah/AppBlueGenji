@@ -63,8 +63,6 @@ function card(overrides: Partial<TournamentCard> = {}): TournamentCard {
     registrationCloseAt: "2026-08-20T18:00:00.000Z",
     startAt: "2026-08-25T18:00:00.000Z",
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     liveUrl: null,

@@ -106,7 +106,7 @@ export const MatchRow = memo(function MatchRow({
   return (
     <div
       // Ancre du lien profond `/tournois/[id]#match-[id]`, posée ici parce que
-      // `MatchRow` est le passage unique de toutes les vues (arbre, survie,
+      // `MatchRow` est le passage unique de toutes les vues (arbre,
       // suisse, endurance) : une carte de match a donc toujours son identifiant,
       // sans qu'aucune vue ait à y penser.
       id={matchAnchorId(match.id)}

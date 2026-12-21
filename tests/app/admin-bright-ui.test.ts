@@ -61,7 +61,6 @@ const AMBER_WARNINGS: Record<string, string> = {
   "app/(secured)/tournois/[id]/_components/RollbackRoundDialog.tsx": "retour en arrière",
   "app/(secured)/tournois/[id]/_components/RoundColumns.tsx": "« Abandonner », forfait",
   "app/(secured)/tournois/[id]/_components/ScoreDialog.module.css": "désaccord, forfait",
-  "app/(secured)/tournois/[id]/_components/SurvivalView.tsx": "forfait, zone d'élimination",
   "app/(secured)/tournois/[id]/_components/SwissView.tsx": "forfait",
   "app/(secured)/tournois/[id]/_components/TournamentImageDialog.tsx": "avertissement d'image",
   "app/(secured)/tournois/[id]/modifier/page.tsx": "tournoi terminé / champs verrouillés",

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 jest.mock("@/lib/server/database");
 jest.mock("@/lib/server/tournaments/notifications");
 jest.mock("@/lib/server/tournaments/bot-logs");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/swiss");
 jest.mock("@/lib/server/tournaments/bg-survie/reconcile");
 jest.mock("@/lib/server/tournaments/phases");
@@ -13,7 +12,6 @@ import { cancelTournamentForfeit } from "@/lib/server/tournaments/forfeit-cancel
 import { getDatabase } from "@/lib/server/database";
 import { flushBotLogs } from "@/lib/server/tournaments/bot-logs";
 import { publishStandingsReplayedEvent, publishUpdatedEvent } from "@/lib/server/tournaments/notifications";
-import { reconcileSurvival } from "@/lib/server/tournaments/survival";
 import { reconcileSwiss } from "@/lib/server/tournaments/swiss";
 import { reconcileEndurance } from "@/lib/server/tournaments/bg-survie/reconcile";
 import { reconcilePhases } from "@/lib/server/tournaments/phases";
@@ -53,7 +51,7 @@ function setup(options: {
       ? null
       : {
           name: "BlueGenji Open",
-          format: "SURVIVAL",
+          format: "SWISS",
           state: "RUNNING",
           participant_type: "TEAM",
           endurance_playoffs_started: 0,
@@ -120,7 +118,7 @@ describe("cancelTournamentForfeit", () => {
     expect(bound).toBeGreaterThan(connection.execute.mock.invocationCallOrder[later - 1]);
     expect(bound).toBeLessThan(connection.execute.mock.invocationCallOrder[later]);
     expect(restore).toBeLessThan(connection.execute.mock.invocationCallOrder[later + 1]);
-    expect(restore).toBeLessThan(jest.mocked(reconcileSurvival).mock.invocationCallOrder[0]);
+    expect(restore).toBeLessThan(jest.mocked(reconcileSwiss).mock.invocationCallOrder[0]);
   });
 
   // Revue perf #542 : le verrou du tournoi est la lecture verrouillée de sa
@@ -184,17 +182,17 @@ describe("cancelTournamentForfeit", () => {
     expect(sqls[2]).toMatch(/^SELECT format FROM bg_tournament_phases WHERE id = \? LIMIT 1 FOR UPDATE$/);
   });
 
-  it("cancel_survival_reactivatesReplaysAndPublishesSnapshotAfterCommit", async () => {
+  it("cancel_swiss_reactivatesReplaysAndPublishesSnapshotAfterCommit", async () => {
     const { sqls, params, connection } = setup();
 
     const result = await cancelTournamentForfeit(7, 102);
 
-    const update = sqls.findIndex((sql) => sql.startsWith("UPDATE bg_survival_standings"));
+    const update = sqls.findIndex((sql) => sql.startsWith("UPDATE bg_swiss_standings"));
     expect(sqls[update]).toBe(
-      "UPDATE bg_survival_standings SET status = 'ACTIVE', eliminated_round = NULL WHERE tournament_id = ? AND phase_id = ? AND team_id = ?",
+      "UPDATE bg_swiss_standings SET status = 'ACTIVE', forfeit_round = NULL WHERE tournament_id = ? AND phase_id = ? AND team_id = ?",
     );
     expect(params[update]).toEqual([7, 0, 102]);
-    expect(reconcileSurvival).toHaveBeenCalledWith(7, fakeConnection(connection), { phaseId: 0 });
+    expect(reconcileSwiss).toHaveBeenCalledWith(7, fakeConnection(connection), { phaseId: 0 });
     expect(reconcilePhases).not.toHaveBeenCalled();
     expect(flushBotLogs).toHaveBeenCalled();
     // Le rejeu réécrit le classement d'endurance et peut reposer la manche
@@ -220,7 +218,7 @@ describe("cancelTournamentForfeit", () => {
 
     const read = sqls.findIndex((sql) => sql.startsWith("SELECT status,"));
     expect(sqls[read]).toBe(
-      "SELECT status, eliminated_round AS forfeit_round FROM bg_survival_standings WHERE tournament_id = ? AND phase_id = ? AND team_id = ? LIMIT 1 FOR UPDATE",
+      "SELECT status, forfeit_round AS forfeit_round FROM bg_swiss_standings WHERE tournament_id = ? AND phase_id = ? AND team_id = ? LIMIT 1 FOR UPDATE",
     );
     expect(params[read]).toEqual([7, 0, 102]);
   });
@@ -249,12 +247,12 @@ describe("cancelTournamentForfeit", () => {
   it("cancel_deadlockOnReplay_retriesWholeTransactionAndPublishesOnce", async () => {
     const { connection } = setup();
     const deadlock = Object.assign(new Error("Deadlock found when trying to get lock"), { code: "ER_LOCK_DEADLOCK" });
-    jest.mocked(reconcileSurvival).mockRejectedValueOnce(deadlock);
+    jest.mocked(reconcileSwiss).mockRejectedValueOnce(deadlock);
 
     const result = await cancelTournamentForfeit(7, 102);
 
     expect(result.entrantName).toBe("Team Nova");
-    expect(reconcileSurvival).toHaveBeenCalledTimes(2);
+    expect(reconcileSwiss).toHaveBeenCalledTimes(2);
     expect(connection.rollback).toHaveBeenCalledTimes(1);
     expect(connection.commit).toHaveBeenCalledTimes(1);
     expect(connection.release).toHaveBeenCalledTimes(2);
@@ -279,7 +277,7 @@ describe("cancelTournamentForfeit", () => {
     expect(attempt).toBe(2);
     expect(connection.rollback).toHaveBeenCalledTimes(2);
     expect(connection.commit).not.toHaveBeenCalled();
-    expect(reconcileSurvival).not.toHaveBeenCalled();
+    expect(reconcileSwiss).not.toHaveBeenCalled();
   });
 
   it("cancel_otherLockError_propagatesWithoutRetry", async () => {
@@ -340,7 +338,7 @@ describe("cancelTournamentForfeit", () => {
   it("cancel_rollbackFailsAfterDeadlock_stillRetries", async () => {
     const { connection } = setup();
     const deadlock = Object.assign(new Error("Deadlock found when trying to get lock"), { code: "ER_LOCK_DEADLOCK" });
-    jest.mocked(reconcileSurvival).mockRejectedValueOnce(deadlock);
+    jest.mocked(reconcileSwiss).mockRejectedValueOnce(deadlock);
     const rollbackLog = jest.spyOn(console, "error").mockImplementation(() => undefined);
     connection.rollback.mockRejectedValueOnce(new Error("Connection lost: The server closed the connection."));
 
@@ -366,15 +364,6 @@ describe("cancelTournamentForfeit", () => {
     await cancelTournamentForfeit(7, 102);
 
     expect(sqls.some((sql) => /^(UPDATE|DELETE|INSERT).*bg_matches/.test(sql))).toBe(false);
-  });
-
-  it("cancel_swiss_clearsForfeitRound", async () => {
-    const { sqls, connection } = setup({ head: { format: "SWISS" } });
-
-    await cancelTournamentForfeit(7, 102);
-
-    expect(sqls.find((sql) => sql.startsWith("UPDATE bg_swiss_standings"))).toContain("forfeit_round = NULL");
-    expect(reconcileSwiss).toHaveBeenCalledWith(7, fakeConnection(connection), { phaseId: 0 });
   });
 
   it("cancel_bgSurvie_replaysEnduranceWithoutPhase", async () => {

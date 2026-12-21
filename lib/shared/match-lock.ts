@@ -127,7 +127,7 @@ export function hasScoreInput(match: MatchScoreState): boolean {
  * · Élimination simple / double : les matchs cibles du vainqueur et du perdant,
  *   **à travers** les rencontres que le moteur a closes d'office (exemptions,
  *   matchs fantômes) — voir {@link bracketDependents}.
- * · Survie / ronde suisse / BlueGenji Survie : pas de liens de bracket — les
+ * · Ronde suisse / Tournoi annuel : pas de liens de bracket — les
  *   appariements du round suivant sont recalculés à partir du classement, donc
  *   tout round ultérieur dépend du résultat.
  */
@@ -153,7 +153,7 @@ export function dependentMatches(
     format === "MULTI" ? (phaseFormat ?? "SINGLE") : format;
 
   let intraPhase: MatchScoreState[];
-  if (effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE") {
+  if (effective === "SWISS" || effective === "BG_SURVIE") {
     intraPhase = samePhase.filter((m) => m.roundNumber > match.roundNumber);
   } else {
     intraPhase = bracketDependents(match, samePhase);
@@ -244,7 +244,7 @@ export function lockedScoreMatchIds(
 ): Set<number> {
   const effective: TournamentFormat | PhaseFormat =
     format === "MULTI" ? (phaseFormat ?? "SINGLE") : format;
-  const roundBased = effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE";
+  const roundBased = effective === "SWISS" || effective === "BG_SURVIE";
 
   // Rang de phase le plus élevé portant une saisie, et, par rang, la manche la
   // plus tardive qui en porte une.

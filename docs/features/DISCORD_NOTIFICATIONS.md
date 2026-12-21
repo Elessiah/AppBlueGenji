@@ -145,8 +145,8 @@ même étiquette que l'annonce qu'il remplace. Chemins couverts :
   l'avaient (`withoutSettledLater` : `pushTeamToTarget` et la cascade
   laissent les marques de ces manches au retour en arrière, qui les efface si
   l'affiche d'arrivée a changé) ;
-- manches **supprimées** par le moteur — ronde suisse ou de Survie
-  réappariée, manche de BlueGenji Survie défaite, arbre final refait, plateau
+- manches **supprimées** par le moteur — ronde suisse
+  réappariée, manche du Tournoi annuel défaite, arbre final refait, plateau
   périmé reconstruit — et rencontres d'arbre final réécrites sur place.
 
 Avant chaque `DELETE FROM bg_matches` du moteur, `noteDeletedMatches` (même
@@ -205,7 +205,7 @@ lancement préviendra, comme après un retrait ; les autres lisent « Match
 retiré de ton programme ». Accepté : la nouvelle rencontre n'a aucune marque,
 le balayage l'annonce donc comme un « Match programmé » 48 h avant (au même
 horaire, un doublon plutôt qu'un silence ; à un autre, « Horaire du match
-retiré » puis l'annonce du nouveau). Une rencontre d'arbre final de BlueGenji Survie
+retiré » puis l'annonce du nouveau). Une rencontre d'arbre final du Tournoi annuel
 réécrite avec les mêmes engagées dans l'autre sens n'est pas « changée » (paire
 non ordonnée, comme au retour en arrière). L'étiquette reste celle de l'ancienne
 rencontre (l'avis remplace son annonce sur l'appareil) ; le lien du push mène à
@@ -559,7 +559,7 @@ consomme le palier. C'est le bon sens du risque — un rappel manqué se rattrap
 palier suivant, un rappel envoyé en boucle ne se rattrape pas.
 
 La table suit la manche (`ON DELETE CASCADE`) : un plateau régénéré —
-réappariement d'une ronde suisse, correction de score en survie — efface ses
+réappariement d'une ronde suisse, correction de score en Tournoi annuel — efface ses
 matchs, donc ses rappels ; les engagées qui en tenaient l'horaire sont
 prévenues (`noteDeletedMatches`, ci-dessus).
 

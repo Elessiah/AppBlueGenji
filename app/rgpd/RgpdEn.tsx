@@ -449,7 +449,7 @@ export function RgpdEn({
             bracket, scores, rankings, names of the teams and usernames of the players taking part, usernames of a
             match&apos;s casters — what streams already show — and of its prod, as well as team logos and, for a solo
             tournament, the avatar of each player taking part (unless they hid it) and their internal account
-            number, which carries their podium mark, and BlueGenji Survival penalties (entrant, round, points),
+            number, which carries their podium mark, and Annual Tournament penalties (entrant, round, points),
             without their reason or the referee who imposed them. The score of each map is shown there, and since
             November 2026 its replay code too (see above). Each match has its own page there
             (<code>/suivre/tournois/…/matchs/…</code>), and the “Share” button of a tournament or a match gives

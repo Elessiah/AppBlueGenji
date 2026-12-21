@@ -19,8 +19,6 @@ function tournamentPhase(overrides: Partial<TournamentPhase> = {}): TournamentPh
     qualifierValue: 50,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: 3,
-    survivalRoundsPerCut: 3,
     entrants: null,
     qualifiers: null,
     maxRounds: null,
@@ -33,10 +31,6 @@ function tournamentPhase(overrides: Partial<TournamentPhase> = {}): TournamentPh
 describe("phase-view — phaseFormatLabel", () => {
   it('retourne "Ronde suisse" pour SWISS', () => {
     expect(phaseFormatLabel("SWISS")).toBe("Ronde suisse");
-  });
-
-  it('retourne "Survie par coupes" pour SURVIVAL', () => {
-    expect(phaseFormatLabel("SURVIVAL")).toBe("Survie par coupes");
   });
 
   it('retourne "Double élimination" pour DOUBLE', () => {
@@ -201,7 +195,7 @@ describe("phase-view — visibleRulesFormat", () => {
 
   it("fonctionne avec tous les formats de phase", () => {
     const card = { format: "MULTI" as TournamentFormat };
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS"] as const) {
       const selectedPhase = tournamentPhase({ format });
       expect(visibleRulesFormat(card, selectedPhase)).toBe(format);
     }

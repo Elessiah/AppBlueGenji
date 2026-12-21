@@ -205,8 +205,8 @@ describe("reconcileEndurance — bascule en play-offs", () => {
  * immobilisait : une correction de score achève la qualification alors que la
  * manche suivante est déjà posée, mais pas encore jouée.
  *
- * La manche périmée est défaite — c'est la règle de la Survie et de la Ronde
- * suisse. Elle ne doit pas pour autant faire sortir : la manche défaite n'a
+ * La manche périmée est défaite — c'est la règle de la Ronde suisse.
+ * Elle ne doit pas pour autant faire sortir : la manche défaite n'a
  * jamais été jouée, la décision est donc celle qui suit une manche terminée.
  * Sortir laissait le tournoi sans manche **et** sans arbre, et rien ne l'aurait
  * repris — `reconcileEndurance` n'étant atteignable que depuis un report de

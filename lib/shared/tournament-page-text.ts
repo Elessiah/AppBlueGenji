@@ -21,7 +21,7 @@ export const FR_TOURNAMENT_PAGE_MESSAGES: TournamentSheetMessages = frTournament
 
 /**
  * Le français du paquet, typé sur **toutes** les clés : une clé d'une vue
- * (`swiss.*`, `survival.*`, `endurance.*`) n'y est pas et se rend telle quelle —
+ * (`swiss.*`, `endurance.*`) n'y est pas et se rend telle quelle —
  * une vue lit son texte par `useTournamentViewText(FR_VIEWS_TEXT)`.
  */
 function frPageText(view: TournamentViewMessages): TournamentPageText {

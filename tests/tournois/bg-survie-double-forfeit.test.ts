@@ -10,7 +10,7 @@ import {
 } from "@/lib/server/tournaments/repository";
 
 /**
- * L'arbre final d'une BlueGenji Survie face au double forfait, **en cascade** :
+ * L'arbre final d'un Tournoi annuel face au double forfait, **en cascade** :
  * une demi-finale close sans qualifiée fait naître une finale et une petite
  * finale déjà jouées (exemptions), et l'entretien doit enchaîner jusqu'à la
  * clôture sans attendre un score que personne n'a à saisir.
@@ -158,7 +158,7 @@ function makeBoard(matches: MatchRow[], state = "RUNNING") {
   };
 }
 
-describe("BlueGenji Survie — double forfait dans l'arbre final", () => {
+describe("Tournoi annuel — double forfait dans l'arbre final", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });

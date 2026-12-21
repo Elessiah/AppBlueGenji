@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — lecture d'un match en résultat rejouable, et maps à porter
+ * Tournoi annuel — lecture d'un match en résultat rejouable, et maps à porter
  * au compte de chaque équipe (`docs/features/BG_SURVIE_MODE.md`).
  *
  * Module pur : aucune dépendance base de données.

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 jest.mock("@/lib/server/tournaments/repository");
 
 import { reconcileEndurance } from "@/lib/server/tournaments/bg-survie/reconcile";
-import { reconcileSurvival } from "@/lib/server/tournaments/survival";
 import { reconcileSwiss } from "@/lib/server/tournaments/swiss";
 import { createMatch, finishTournament } from "@/lib/server/tournaments/repository";
 import type { SqlMock } from "../helpers/sql-double";
@@ -14,13 +13,13 @@ import type { SqlMock } from "../helpers/sql-double";
  * `adminResolveMatch` n'a aucune garde d'état, et c'est un choix : corriger une
  * archive doit rester possible, `finishTournament` prévoyant explicitement le
  * rejeu de sa finalisation (`state <> 'FINISHED'` en fait une opération à effet
- * unique). Mais les trois modes à classement — BlueGenji Survie, Survie, Ronde
+ * unique). Mais les deux modes à classement — Tournoi annuel, Ronde
  * suisse — sortaient en tête de leur réconciliation sur un tournoi `FINISHED` :
  * `winner_team_id` changeait bien en base, le podium et `final_rank` restaient
  * sur l'ancienne championne, et la page — qui rejoue toujours — contredisait le
  * palmarès stocké.
  *
- * Les trois se comportent désormais pareil, et c'est ce que ce fichier tient :
+ * Les deux se comportent désormais pareil, et c'est ce que ce fichier tient :
  * **le classement se rejoue, le tournoi ne se rouvre pas.** Aucune manche,
  * aucune ronde, aucun tour d'arbre n'est reposé sur un tournoi clos.
  */
@@ -50,7 +49,7 @@ function writtenRanks(conn: { execute: SqlMock }): Map<number, number> {
       ranks.set(Number(values[2]), Number(values[0]));
       continue;
     }
-    // Survie et suisse : un CASE team_id WHEN ? THEN ? par équipe, suivi du
+    // Ronde suisse : un CASE team_id WHEN ? THEN ? par équipe, suivi du
     // tournoi et de la liste des équipes — seules les paires du CASE comptent.
     const pairs = (String(sql).match(/WHEN \? THEN \?/g) ?? []).length;
     for (let index = 0; index < pairs * 2; index += 2) {
@@ -208,92 +207,6 @@ describe("reconcileEndurance sur un tournoi terminé", () => {
     );
     // Surtout : la qualification ne reprend pas, aucune manche n'est reposée à
     // un tournoi terminé.
-    expect(posedAnything(conn)).toBe(false);
-  });
-});
-
-describe("reconcileSurvival sur un tournoi terminé", () => {
-  function survivalAnswers(winner: number, loser: number): [string, unknown][] {
-    return [
-      [
-        "FROM bg_tournaments WHERE id = ?",
-        [
-          [
-            {
-              format: "SURVIVAL",
-              state: "FINISHED",
-              survival_rounds_before_first_cut: 1,
-              survival_rounds_per_cut: 1,
-              survival_current_round: 1,
-              survival_barrage_rounds: 0,
-            },
-          ],
-        ],
-      ],
-      [
-        "FROM bg_survival_standings",
-        [
-          [1, 2].map((teamId) => ({
-            team_id: teamId,
-            seed: teamId,
-            wins: 0,
-            losses: 0,
-            status: "ACTIVE",
-            eliminated_round: null,
-            has_bye: 0,
-          })),
-        ],
-      ],
-      [
-        "SELECT round_number, status, winner_team_id",
-        [
-          [
-            {
-              round_number: 1,
-              status: "COMPLETED",
-              winner_team_id: winner,
-              loser_team_id: loser,
-              is_bye: 0,
-            },
-          ],
-        ],
-      ],
-    ];
-  }
-
-  it("réécrit le classement final depuis la manche corrigée", async () => {
-    const conn = makeConn(survivalAnswers(2, 1));
-
-    const result = await reconcileSurvival(7, conn);
-
-    expect(result.done).toBe(true);
-    expect(writtenRanks(conn)).toEqual(
-      new Map([
-        [2, 1],
-        [1, 2],
-      ]),
-    );
-    expect(finishTournament).toHaveBeenCalled();
-  });
-
-  it("suit la correction dans l'autre sens", async () => {
-    const conn = makeConn(survivalAnswers(1, 2));
-
-    await reconcileSurvival(7, conn);
-
-    expect(writtenRanks(conn)).toEqual(
-      new Map([
-        [1, 1],
-        [2, 2],
-      ]),
-    );
-  });
-
-  it("ne repose aucune manche", async () => {
-    const conn = makeConn(survivalAnswers(2, 1));
-
-    await reconcileSurvival(7, conn);
-
     expect(posedAnything(conn)).toBe(false);
   });
 });

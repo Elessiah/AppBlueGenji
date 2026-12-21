@@ -496,6 +496,29 @@ n'a plus de colonne `id` (clé primaire `(match_id, offset_key)`) ; une version
 antérieure la lit (marque `STAFF`, marque `TOLD`). Avant de revenir en deçà :
 `ALTER TABLE bg_match_reminders DROP PRIMARY KEY, ADD COLUMN id BIGINT AUTO_INCREMENT PRIMARY KEY FIRST, ADD UNIQUE KEY uniq_bg_match_reminders (match_id, offset_key)`.
 
+**Retrait du format `SURVIVAL` : contrôle avant, geste sur la base au retour.**
+Avant de déployer, vérifier qu'aucun tournoi ni aucune phase n'est à ce format
+(les supprimer sinon : le moteur ne sait plus les jouer ni les afficher) :
+`SELECT id, 'tournoi' FROM bg_tournaments WHERE format = 'SURVIVAL' UNION ALL SELECT id, 'phase' FROM bg_tournament_phases WHERE format = 'SURVIVAL'`.
+Une version antérieure lit les colonnes `survival_*` dans la liste et la fiche de
+**tous** les tournois. Avant de revenir en deçà, les rendre aux deux tables (la
+table `bg_survival_standings`, elle, est recréée au démarrage de cette version) :
+
+```sql
+ALTER TABLE bg_tournaments
+  MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL', 'MULTI', 'BG_SURVIE') NOT NULL,
+  ADD COLUMN survival_rounds_before_first_cut INT NULL,
+  ADD COLUMN survival_rounds_per_cut INT NULL,
+  ADD COLUMN survival_current_round INT NOT NULL DEFAULT 0,
+  ADD COLUMN survival_barrage_rounds INT NOT NULL DEFAULT 0;
+ALTER TABLE bg_tournament_phases
+  MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL') NOT NULL,
+  ADD COLUMN survival_rounds_before_first_cut INT NULL,
+  ADD COLUMN survival_rounds_per_cut INT NULL,
+  ADD COLUMN survival_current_round INT NOT NULL DEFAULT 0,
+  ADD COLUMN survival_barrage_rounds INT NOT NULL DEFAULT 0;
+```
+
 **Messages du serveur en anglais.** Chaque connexion du pool règle
 `lc_messages = 'en_US'` (`lib/server/database.ts`) : `fail()` reconnaît
 l'interblocage et le délai de verrou sur le texte anglais du moteur, et rend

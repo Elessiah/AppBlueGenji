@@ -853,7 +853,7 @@ async function refereeAlertExists(
  * la réservation précède un envoi hors transaction.
  *
  * La table suit la manche (`ON DELETE CASCADE`) : un plateau régénéré —
- * réappariement d'une ronde suisse, correction de score en survie — efface ses
+ * réappariement d'une ronde suisse, correction de score au Tournoi annuel — efface ses
  * matchs, donc ses réservations.
  *
  * @returns L'identifiant de la ligne réservée (c'est à nous d'alerter), ou

@@ -1,4 +1,4 @@
-/** Tours d'un arbre final de BlueGenji Survie (partagés par la fiche et les aperçus). */
+/** Tours d'un arbre final du Tournoi annuel (partagés par la fiche et les aperçus). */
 import type { BracketMatch } from "../types";
 import { playoffNextRoundPositions } from "./playoffs";
 

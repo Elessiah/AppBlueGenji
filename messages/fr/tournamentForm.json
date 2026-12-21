@@ -49,8 +49,6 @@
       "registrationCloseAt": "Fin inscriptions",
       "startAt": "Début tournoi",
       "hasThirdPlaceMatch": "Petite finale",
-      "survivalRoundsBeforeFirstCut": "Manches avant la première coupe",
-      "survivalRoundsPerCut": "Manches entre les coupes",
       "swissTotalRounds": "Nombre de rondes",
       "swissPointsWin": "Points par victoire",
       "swissPointsDraw": "Points par nul",
@@ -105,8 +103,7 @@
       "SINGLE": "Simple élimination",
       "DOUBLE": "Double élimination",
       "SWISS": "Ronde suisse",
-      "SURVIVAL": "Survie par coupes",
-      "BG_SURVIE": "BlueGenji Survie (endurance)",
+      "BG_SURVIE": "Tournoi annuel",
       "MULTI": "Multi-phases"
     },
     "participantType": "Type de participants",
@@ -237,6 +234,7 @@
   },
   "settings": {
     "endurancePoints": "Capital d'endurance",
+    "enduranceExplain": "Chacun part avec un capital d'endurance : une map gagnée l'augmente, une map perdue l'entame, et à zéro c'est l'élimination. À l'effectif des play-offs, ou au bout des manches prévues, un arbre final désigne le vainqueur.",
     "endurancePointsHint": "Points de départ de chaque équipe. À 0, elle est éliminée.",
     "enduranceWin": "Points par victoire de map",
     "enduranceLoss": "Points par défaite de map",
@@ -262,11 +260,6 @@
       "BO": "Play-offs : manches jouées (impair)",
       "FT": "Play-offs : manches à gagner"
     },
-    "survivalFirstCut": "Manches avant la première coupe",
-    "survivalFirstCutHint": "Laisse le classement se former avant la première élimination.",
-    "survivalRounds": "Manches entre les coupes suivantes",
-    "survivalRoundsHint": "Cadence appliquée après la première coupe.",
-    "survivalExplain": "Toutes les équipes s'affrontent par paires selon leur classement ; à chaque coupe, les deux dernières sont éliminées, jusqu'à la championne. Nombre d'inscrites impair : un barrage entre les deux dernières ouvre le tournoi, sans victoire d'office.",
     "swissRounds": "Nombre de rondes",
     "swissRecommended": {
       "TEAM": "Recommandé pour {count} équipes : {rounds, plural, one {# ronde} other {# rondes}}.",
@@ -286,8 +279,7 @@
     "formats": {
       "SINGLE": "Élimination simple",
       "DOUBLE": "Double élimination",
-      "SWISS": "Ronde suisse",
-      "SURVIVAL": "Survie par coupes"
+      "SWISS": "Ronde suisse"
     },
     "summaryFinal": "{format} — phase finale",
     "summaryCount": "{format} — {count, plural, one {# équipe} other {# équipes}}",

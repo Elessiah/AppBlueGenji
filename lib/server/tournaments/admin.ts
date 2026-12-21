@@ -66,7 +66,7 @@ function toMatchScoreState(row: DependentMatchRow): MatchScoreState {
  * les participants d'un match déjà entamé.
  *
  * La liste des matchs dépendants suit le format : liens de bracket en
- * élimination simple/double, rounds ultérieurs en survie et en ronde suisse (où
+ * élimination simple/double, rounds ultérieurs en ronde suisse et en Tournoi annuel (où
  * les appariements sont recalculés depuis le classement). Voir
  * `lib/shared/match-lock.ts`, partagé avec l'interface.
  */
@@ -121,15 +121,15 @@ function dependentsHaveScoreInput(
 ): Promise<boolean> {
   if (current.format === "MULTI") return multiPhaseDependentsHaveInput(connection, current, matchId);
 
-  // Survie, ronde suisse et BlueGenji Survie n'ont aucun lien de bracket : les
+  // Ronde suisse et Tournoi annuel n'ont aucun lien de bracket : les
   // appariements de tout tour ultérieur sont recalculés depuis le classement (ou,
   // en play-off d'endurance, depuis les vainqueurs du tour amont), donc tout ce
   // qui suit dépend de ce résultat. Sans `BG_SURVIE` ici, le mode retombait sur
   // la branche des liens `next_*_match_id` — que son moteur ne renseigne jamais —
   // et le serveur n'opposait donc **aucun** verrou, là où l'interface masquait
   // pourtant le bouton d'édition (`lib/shared/match-lock.ts` classe bien les
-  // trois formats ensemble).
-  if (current.format === "SURVIVAL" || current.format === "SWISS" || current.format === "BG_SURVIE") {
+  // deux formats ensemble).
+  if (current.format === "SWISS" || current.format === "BG_SURVIE") {
     return laterRoundsHaveInput(connection, current);
   }
   return bracketDependentsHaveInput(connection, current, matchId);
@@ -289,7 +289,7 @@ async function bracketDependentsHaveInput(
  * fait compter partout de la même façon — bilan de maps des fiches, affichage
  * de la manche, barème d'endurance — sans que chaque lecteur ait à redécouvrir
  * la règle. Le chiffre lui-même vit dans `repository.ts`, partagé avec les
- * abandons des trois modes qui en connaissent un.
+ * abandons des deux modes qui en connaissent un.
  */
 async function forfeitScores(
   connection: PoolConnection,

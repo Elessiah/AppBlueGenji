@@ -10,7 +10,7 @@
  *
  * L'ordre reproduit exactement celui qu'appliquerait le moteur au démarrage :
  * même chargeur de classement du site (`loadEntrantsBySiteRanking`) que
- * `initializeSwissTournament`, `initializeSurvivalTournament` et
+ * `initializeSwissTournament` et
  * `initializeMultiTournament`, et même lecture de `manual_seeding`. Un aperçu
  * qui divergerait du tirage réel serait pire que pas d'aperçu du tout.
  */
@@ -98,12 +98,6 @@ async function loadPhaseConfigs(
     qualifierValue: Number(row.qualifier_value),
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
     swissTotalRounds: row.swiss_total_rounds === null ? null : Number(row.swiss_total_rounds),
-    survivalRoundsBeforeFirstCut:
-      row.survival_rounds_before_first_cut === null
-        ? null
-        : Number(row.survival_rounds_before_first_cut),
-    survivalRoundsPerCut:
-      row.survival_rounds_per_cut === null ? null : Number(row.survival_rounds_per_cut),
   }));
 }
 
@@ -154,14 +148,6 @@ export async function loadTournamentPreview(
       settings[0]?.swiss_total_rounds === null || settings[0]?.swiss_total_rounds === undefined
         ? null
         : Number(settings[0].swiss_total_rounds),
-    survivalRoundsBeforeFirstCut:
-      tournament.survival_rounds_before_first_cut === null
-        ? null
-        : Number(tournament.survival_rounds_before_first_cut),
-    survivalRoundsPerCut:
-      tournament.survival_rounds_per_cut === null
-        ? null
-        : Number(tournament.survival_rounds_per_cut),
     endurancePlayoffSize:
       settings[0]?.endurance_playoff_size === null || settings[0]?.endurance_playoff_size === undefined
         ? null

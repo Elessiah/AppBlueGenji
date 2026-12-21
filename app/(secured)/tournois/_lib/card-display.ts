@@ -3,7 +3,7 @@
  *
  * Quatre composants de carte recopiaient la même dérivation, et la recopiaient
  * faux : `format === "DOUBLE" ? … : "Élimination simple"` annonçait une ronde
- * suisse, une survie ou un multi-phases comme une élimination simple, deux
+ * suisse, un Tournoi annuel ou un multi-phases comme une élimination simple, deux
  * fois par carte. Tout ce qui se déduit d'une carte passe donc par ici, et le
  * libellé d'un format par `FORMAT_LABELS`, la table de la fiche.
  */
@@ -16,8 +16,8 @@ import { FR_TOURNAMENTS_TEXT, type TournamentsText } from "@/lib/shared/tourname
 /**
  * Action d'une carte « en cours », selon ce que la fiche montre d'abord : un
  * arbre pour l'élimination, un classement pour les modes qui en tiennent un.
- * « Voir bracket » partout promettait un arbre à la ronde suisse et à la
- * survie, qui n'en ont pas.
+ * « Voir bracket » partout promettait un arbre à la ronde suisse, qui
+ * n'en a pas.
  */
 export function runningCardAction(format: TournamentFormat, text: TournamentsText = FR_TOURNAMENTS_TEXT): string {
   switch (format) {
@@ -25,7 +25,6 @@ export function runningCardAction(format: TournamentFormat, text: TournamentsTex
     case "DOUBLE":
       return text.t("cards.actions.bracket");
     case "SWISS":
-    case "SURVIVAL":
     case "BG_SURVIE":
       return text.t("cards.actions.standings");
     default:

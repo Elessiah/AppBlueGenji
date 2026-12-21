@@ -85,7 +85,7 @@ describe("boardActionLabel", () => {
   });
 
   it("ne propose jamais l'inscription sur un tournoi lancé", () => {
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"] as const) {
       expect(boardActionLabel(card("RUNNING", { format, registeredTeams: 2 }), RUNNING_AT)).not.toBe(
         "S'inscrire",
       );
@@ -96,7 +96,6 @@ describe("boardActionLabel", () => {
     ["SINGLE", "Voir le bracket"],
     ["DOUBLE", "Voir le bracket"],
     ["SWISS", "Suivre le tournoi"],
-    ["SURVIVAL", "Suivre le tournoi"],
     ["BG_SURVIE", "Suivre le tournoi"],
     ["MULTI", "Suivre le tournoi"],
   ])("un tournoi %s en cours propose « %s »", (format, expected) => {

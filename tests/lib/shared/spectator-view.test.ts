@@ -39,8 +39,6 @@ import type {
   EnduranceStandingRow,
   MatchCaster,
   MatchScoreReport,
-  SurvivalMeta,
-  SurvivalStandingRow,
   SwissMeta,
   SwissStandingRow,
   TournamentCard,
@@ -490,7 +488,6 @@ const SNAPSHOT_FIELDS = {
   mapRules: "public",
   // Marche du podium d'une entrée solo (public, déclaré au RGPD).
   soloUserIds: "public",
-  survival: "public",
   swiss: "public",
   version: "public",
 } as const satisfies Record<keyof TournamentSnapshot, Disposition>;
@@ -640,8 +637,6 @@ const CARD_FIELDS = {
   startAt: "public",
   startVisibilityAt: "public",
   state: "public",
-  survivalRoundsBeforeFirstCut: "public",
-  survivalRoundsPerCut: "public",
   teamVoiceChannels: "public",
   matchCheckIn: "public",
   // Règle du tournoi et date du tirage au sort (RANDOM_SEEDING.md) : publiques.
@@ -663,8 +658,6 @@ const PHASE_FIELDS = {
   qualifiers: "public",
   startedAt: "public",
   state: "public",
-  survivalRoundsBeforeFirstCut: "public",
-  survivalRoundsPerCut: "public",
   swissTotalRounds: "public",
 } as const satisfies Record<keyof TournamentPhase, Disposition>;
 
@@ -676,27 +669,6 @@ const PHASE_STANDING_FIELDS = {
   teamId: "public",
   teamName: "public",
 } as const satisfies Record<keyof TournamentPhaseStanding, Disposition>;
-
-const SURVIVAL_FIELDS = {
-  barrageRounds: "public",
-  cancellableForfeitTeamIds: "public",
-  currentRound: "public",
-  roundsBeforeFirstCut: "public",
-  roundsPerCut: "public",
-  standings: "public",
-} as const satisfies Record<keyof SurvivalMeta, Disposition>;
-
-const SURVIVAL_ROW_FIELDS = {
-  eliminatedRound: "public",
-  logoUrl: "public",
-  losses: "public",
-  rank: "public",
-  seed: "public",
-  status: "public",
-  teamId: "public",
-  teamName: "public",
-  wins: "public",
-} as const satisfies Record<keyof SurvivalStandingRow, Disposition>;
 
 const SWISS_FIELDS = {
   cancellableForfeitTeamIds: "public",
@@ -767,8 +739,6 @@ describe("inventaire des types recopiés en bloc", () => {
       CARD_FIELDS,
       PHASE_FIELDS,
       PHASE_STANDING_FIELDS,
-      SURVIVAL_FIELDS,
-      SURVIVAL_ROW_FIELDS,
       SWISS_FIELDS,
       SWISS_ROW_FIELDS,
       ENDURANCE_ROW_FIELDS,

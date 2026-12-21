@@ -172,19 +172,9 @@ describe("mapError — refus du formulaire de tournoi", () => {
     expect(message).toBe(mapError("NON_DECREASING_PHASE_QUALIFIERS"));
   });
 
-  it("nomme la première coupe dans la cadence de survie, que le code couvre aussi en phase", () => {
-    expect(mapError("INVALID_SURVIVAL_ROUNDS")).toMatch(/première/);
-  });
-
-  it("distingue la cadence de survie de sa première coupe", () => {
-    expect(mapError("INVALID_SURVIVAL_ROUNDS")).not.toBe(mapError("INVALID_SURVIVAL_FIRST_CUT"));
-  });
-
   it("formule les codes partagés tournoi / phase sans parler d'une phase", () => {
-    // `INVALID_SWISS_ROUNDS` et `INVALID_SURVIVAL_ROUNDS` sortent aussi pour un
-    // tournoi sans phases : une phrase qui parlerait de phase y serait fausse.
+    // `INVALID_SWISS_ROUNDS` sort aussi pour un tournoi sans phases : une phrase qui parlerait de phase y serait fausse.
     expect(mapError("INVALID_SWISS_ROUNDS")).not.toMatch(/phase/i);
-    expect(mapError("INVALID_SURVIVAL_ROUNDS")).not.toMatch(/phase/i);
   });
 });
 

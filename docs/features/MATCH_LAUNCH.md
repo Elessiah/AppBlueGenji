@@ -275,7 +275,7 @@ côté arbitrage) ; le forfait reste ouvert. Voir `MATCH_PLANNING.md`.
 
 - **`launch_pairing` rattache l'état à un appariement** (`"team1:team2"`,
   `launchPairingKey`). Le moteur réécrit parfois les équipes d'un match **sur
-  place** — arbre de play-offs d'une BG Survie réparé après une correction,
+  place** — arbre de play-offs d'un Tournoi annuel réparé après une correction,
   créneau d'élimination vidé puis regarni. Sans empreinte, la nouvelle équipe
   héritait du « Prêt » de l'ancienne, et un match lancé d'office sans saisie
   restait lancé pour un appariement qui n'avait jamais été appelé. À la lecture,
@@ -283,7 +283,7 @@ côté arbitrage) ; le forfait reste ouvert. Voir `MATCH_PLANNING.md`.
   `adoptCurrentPairing` l'efface en base avant d'écrire l'empreinte neuve. Le
   caster, lui, reste : il s'est inscrit sur le match, pas sur un appariement.
 
-- `host_team_id` `NULL` = équipe 1 (en BlueGenji Survie, phase finale aussi :
+- `host_team_id` `NULL` = équipe 1 (en Tournoi annuel, phase finale aussi :
   ordre de l'arbre) ; une valeur qui ne désigne plus une des deux engagées (appariement
   corrigé) retombe sur cette même règle (`matchHostTeamId`,
   `lib/shared/match-referee.ts`).

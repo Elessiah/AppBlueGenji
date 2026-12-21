@@ -15,7 +15,7 @@ describe("applyTiebreakCases", () => {
 
     expect(execute).toHaveBeenCalledTimes(SEED_TIEBREAK_CASES.length);
     expect(execute.mock.calls[0]?.[1]).toEqual(["Busan", "Test - BO3 Élimination", PLAYOFF_ROUND_OFFSET]);
-    expect(execute.mock.calls[1]?.[1]).toEqual(["Ilios", "Test - BG Survie BO5 Égalités Départage", PLAYOFF_ROUND_OFFSET]);
+    expect(execute.mock.calls[1]?.[1]).toEqual(["Ilios", "Test - Tournoi Annuel BO5 Égalités Départage", PLAYOFF_ROUND_OFFSET]);
   });
 
   it("applyTiebreakCases_caseNotFound_throwsSeedTiebreakCaseMissing", async () => {

@@ -11,7 +11,6 @@ function connectionReturning(rows: unknown[]) {
 describe("loadFrozenRankingSeeds", () => {
   it.each<[TournamentFormat, string]>([
     ["SWISS", "bg_swiss_standings"],
-    ["SURVIVAL", "bg_survival_standings"],
     ["BG_SURVIE", "bg_endurance_standings"],
   ])("relit en %s le rang écrit au coup d'envoi dans %s", async (format, table) => {
     const { conn, query } = connectionReturning([

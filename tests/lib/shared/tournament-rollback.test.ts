@@ -276,7 +276,7 @@ describe("planRoundRollback — formats à classement", () => {
   });
 });
 
-describe("planRoundRollback — BlueGenji Survie", () => {
+describe("planRoundRollback — Tournoi annuel", () => {
   const qualification = rankingRounds([1, 2], 2);
   const semis = [
     match({ id: 10, roundNumber: PLAYOFF_ROUND_OFFSET }),

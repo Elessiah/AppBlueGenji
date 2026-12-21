@@ -35,7 +35,7 @@ type MatchOverrides = {
 };
 
 /**
- * Connexion factice servant un match de « BlueGenji Survie », seul mode où
+ * Connexion factice servant un match de « Tournoi annuel », seul mode où
  * l'égalité est enregistrable (`lib/server/tournaments/validation.ts`).
  */
 function fakeConnection({ launchPhase = 1, ...overrides }: MatchOverrides = {}): {

@@ -62,6 +62,21 @@ const OLD_TOURNAMENT_IMAGE_REDIRECTS = (["", "/suivre"] as const).flatMap((area)
   })),
 );
 
+/**
+ * Pages de règles parties : le Tournoi annuel s'appelait « BlueGenji Survie »,
+ * et la Survie par coupes n'existe plus — son adresse mène à la liste des modes.
+ */
+const OLD_RULES_REDIRECTS = (["", "/en"] as const).flatMap((prefix) => [
+  { source: `${prefix}/regles/bluegenji-survie`, destination: `${prefix}/regles/tournoi-annuel`, permanent: true },
+  { source: `${prefix}/regles/survie`, destination: `${prefix}/regles`, permanent: true },
+]);
+
+/** Leurs images d'aperçu : un message déjà partagé redemande encore l'ancienne adresse. */
+const OLD_RULES_IMAGE_REDIRECTS = (["fr", "en"] as const).flatMap((locale) => [
+  { source: `/og/${locale}/rules-bluegenji-survie.png`, destination: `/og/${locale}/rules-tournoi-annuel.png`, permanent: false },
+  { source: `/og/${locale}/rules-survie.png`, destination: `/og/${locale}/rules.png`, permanent: false },
+]);
+
 const nextConfig: NextConfig = {
   /**
    * Ne pas annoncer le serveur qui rend la page.
@@ -156,7 +171,7 @@ const nextConfig: NextConfig = {
    * vit, elle change avec le tournoi.
    */
   async redirects() {
-    return OLD_TOURNAMENT_IMAGE_REDIRECTS;
+    return [...OLD_TOURNAMENT_IMAGE_REDIRECTS, ...OLD_RULES_REDIRECTS, ...OLD_RULES_IMAGE_REDIRECTS];
   },
 
   /**

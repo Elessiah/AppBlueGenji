@@ -15,7 +15,7 @@
  *   « sans décision » : rien ne bascule d'office (le staff est seulement averti
  *   au lancement).
  * - **Hôte** : celui que le staff a choisi, sinon l'équipe 1 (ordre de l'arbre
- *   en BlueGenji Survie, phase finale). Il prend le côté gauche ; l'autre
+ *   en Tournoi annuel, phase finale). Il prend le côté gauche ; l'autre
  *   équipe bannit la première.
  */
 import { identityBlockIsDiscordOnly, identityComplete, type CasterIdentity } from "./match-launch";
@@ -91,7 +91,7 @@ export function normalizeFirstMap(raw: unknown): string | null {
 /**
  * Équipe hôte du match (côté gauche en jeu) : celle que le staff a désignée
  * (si elle joue encore le match), sinon l'équipe 1 — l'engagée affichée en
- * haut. En BlueGenji Survie, phase finale, c'est donc l'**ordre de l'arbre**
+ * haut. En Tournoi annuel, phase finale, c'est donc l'**ordre de l'arbre**
  * qui décide, pas le classement : le vainqueur du match 1 joue à gauche de sa
  * demi-finale même s'il était moins bien classé (règlement, phase éliminatoire).
  */

@@ -11,7 +11,6 @@ jest.mock("@/lib/server/tournaments/bracket-generator");
 jest.mock("@/lib/server/tournaments/byes");
 jest.mock("@/lib/server/tournaments/finalization");
 jest.mock("@/lib/server/tournaments/swiss");
-jest.mock("@/lib/server/tournaments/survival");
 
 import { initializeMultiTournament } from "@/lib/server/tournaments/phases";
 import {

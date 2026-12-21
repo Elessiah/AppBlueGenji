@@ -6,7 +6,8 @@ import { RuleDiagramFigure } from "@/components/rules/RuleDiagram";
 import frRules from "@/messages/fr/rules.json";
 
 // Schéma multi-phases de /regles : le trophée ne recouvre plus le dernier
-// entonnoir (x 420–580), et le mode à coupes porte son nom complet.
+// entonnoir (x 420–580), et chaque phase
+// porte le nom de son format.
 
 function renderMulti(): string {
   return renderToStaticMarkup(
@@ -45,14 +46,14 @@ describe("RuleDiagramFigure — MULTI", () => {
     expect(html).not.toContain('points="545,80');
   });
 
-  it("multiDiagram_frLabel_rendersFullName", () => {
+  it("multiDiagram_frLabels_nameEachPhaseFormat", () => {
     const html = renderMulti();
 
-    expect(html).toContain(">SURVIE PAR COUPES</text>");
+    for (const label of ["RONDE SUISSE", "ÉLIM. SIMPLE", "DOUBLE ÉLIM."]) expect(html).toContain(`>${label}</text>`);
   });
 });
 
-/** Toutes les valeurs texte d'un catalogue, clés exclues (`"survival": {…}` est un nom de clé). */
+/** Toutes les valeurs texte d'un catalogue, clés exclues. */
 function catalogueStrings(locale: "fr" | "en"): string[] {
   const dir = path.join(process.cwd(), "messages", locale);
   const strings: string[] = [];
@@ -60,31 +61,21 @@ function catalogueStrings(locale: "fr" | "en"): string[] {
     if (typeof value === "string") strings.push(value);
     else if (value && typeof value === "object") Object.values(value).forEach(walk);
   };
-  // `tournamentErrors.json` attend sa décision : son français est verrouillé à
-  // l'octet (`tournament-errors-fr-before-lot8b.json`), entrée d'ERREUR.txt.
-  const files = readdirSync(dir).filter((name) => name.endsWith(".json") && name !== "tournamentErrors.json");
+  const files = readdirSync(dir).filter((name) => name.endsWith(".json"));
   for (const file of files) {
     walk(JSON.parse(readFileSync(path.join(dir, file), "utf8")));
   }
   return strings;
 }
 
-// Glossaire I18N.md : le mode à coupes se nomme « Survie par coupes » /
-// « Survival (cuts) », jamais « Survie » seul, à côté de « BlueGenji Survie ».
-describe("nom du mode à coupes dans les catalogues", () => {
-  it("frCatalogues_cutMode_neverBareSurvie", () => {
-    const bare = catalogueStrings("fr").filter((text) =>
-      /(?<!BlueGenji )\b[Ss](?:urvie|URVIE)\b(?! par coupes| PAR COUPES)/.test(text),
-    );
-
-    expect(bare).toEqual([]);
+// Glossaire I18N.md : BG_SURVIE se nomme « Tournoi annuel » / « Annual
+// Tournament » ; ni son ancien nom ni celui du mode retiré ne restent dans un texte.
+describe("anciens noms de modes dans les catalogues", () => {
+  it("frCatalogues_oldModeNames_absent", () => {
+    expect(catalogueStrings("fr").filter((text) => /\bsurvie\b/i.test(text))).toEqual([]);
   });
 
-  it("enCatalogues_cutMode_neverBareSurvival", () => {
-    const bare = catalogueStrings("en").filter((text) =>
-      /(?<!BlueGenji's )\b[Ss](?:urvival|URVIVAL)\b(?! \(cuts\)| \(CUTS\))/.test(text),
-    );
-
-    expect(bare).toEqual([]);
+  it("enCatalogues_oldModeNames_absent", () => {
+    expect(catalogueStrings("en").filter((text) => /\bsurvival\b/i.test(text))).toEqual([]);
   });
 });

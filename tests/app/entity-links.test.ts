@@ -94,7 +94,6 @@ describe("Page de tournoi — engagés cliquables", () => {
   const files: Record<string, string> = {
     "MatchRow.tsx": "app/(secured)/tournois/[id]/_components/MatchRow.tsx",
     "PhaseStandingsTable.tsx": "app/(secured)/tournois/[id]/_components/PhaseStandingsTable.tsx",
-    "SurvivalView.tsx": "app/(secured)/tournois/[id]/_components/SurvivalView.tsx",
     "SwissView.tsx": "app/(secured)/tournois/[id]/_components/SwissView.tsx",
     "EnduranceView.tsx": "app/(secured)/tournois/[id]/_components/EnduranceView.tsx",
     "RegistrationsPanel.tsx": "app/(secured)/tournois/[id]/_components/RegistrationsPanel.tsx",
@@ -123,11 +122,9 @@ describe("Page de tournoi — engagés cliquables", () => {
     expect(code).not.toContain("`/joueurs/${");
   });
 
-  it("nomme la championne d'une survie et d'une ronde suisse par un lien", () => {
-    // Les deux vues passent par le bandeau commun de `RoundColumns`.
-    for (const path of [files["SurvivalView.tsx"], files["SwissView.tsx"]]) {
-      expect(stripComments(read(path))).toContain("{champion && <ChampionBanner champion={champion} />}");
-    }
+  it("nomme la championne d'une ronde suisse par un lien", () => {
+    // La vue passe par le bandeau commun de `RoundColumns`.
+    expect(stripComments(read(files["SwissView.tsx"]))).toContain("{champion && <ChampionBanner champion={champion} />}");
     const code = stripComments(read("app/(secured)/tournois/[id]/_components/RoundColumns.tsx"));
     const banner = code.slice(code.indexOf('t("match.champion")'));
     expect(banner.slice(0, 200)).toContain("<EntrantName teamId={champion.teamId}");
@@ -154,7 +151,7 @@ describe("Page de tournoi — engagés cliquables", () => {
 /**
  * Un lien large de quatre pixels n'est pas cliquable.
  *
- * Dans le classement d'une ronde suisse et d'une survie, le nom de l'engagé
+ * Dans le classement d'une ronde suisse, le nom de l'engagé
  * était le **seul** enfant flexible de la ligne, en `flex: 1` — donc de base
  * nulle. Toutes les autres colonnes portant une largeur fixe, il n'héritait que
  * du reliquat : quatre pixels une fois le bouton « Abandonner » rendu, la
@@ -162,38 +159,25 @@ describe("Page de tournoi — engagés cliquables", () => {
  * ligne, disparaissait au profit de ses statistiques.
  */
 describe("Classements — le nom de l'engagé garde sa place", () => {
-  const views = {
-    SwissView: "app/(secured)/tournois/[id]/_components/SwissView.tsx",
-    SurvivalView: "app/(secured)/tournois/[id]/_components/SurvivalView.tsx",
-  };
+  const code = read("app/(secured)/tournois/[id]/_components/SwissView.tsx");
 
-  for (const [name, path] of Object.entries(views)) {
-    it(`${name} donne au nom une base non nulle`, () => {
-      const code = read(path);
-      if (name === "SwissView") {
-        // Le classement suisse est une grille (tâche 9 d'`ACCESSIBILITE.md`) :
-        // le nom y est la seule piste élastique, avec un plancher qui suit la
-        // police, et les autres colonnes n'ont plus de largeur figée. Les pistes
-        // vivent dans la feuille, pour que la requête média étroite les règle.
-        expect(code).toContain("className={styles.swissTable}");
-        expect(read("app/(secured)/tournois/[id]/_components/RankingViews.module.css")).toContain(
-          "minmax(6em, 1fr)",
-        );
-        return;
-      }
-      // `flex: 1` vaut `flex: 1 1 0%` : le nom ne pèse alors rien dans la
-      // négociation d'espace et se fait rogner en premier.
-      expect(code).toContain('flex: "1 1 72px"');
-    });
+  it("SwissView donne au nom une base non nulle", () => {
+    // Le classement suisse est une grille (tâche 9 d'`ACCESSIBILITE.md`) :
+    // le nom y est la seule piste élastique, avec un plancher qui suit la
+    // police, et les autres colonnes n'ont plus de largeur figée. Les pistes
+    // vivent dans la feuille, pour que la requête média étroite les règle.
+    expect(code).toContain("className={styles.swissTable}");
+    expect(read("app/(secured)/tournois/[id]/_components/RankingViews.module.css")).toContain(
+      "minmax(6em, 1fr)",
+    );
+  });
 
-    it(`${name} laisse la colonne du classement prendre l'espace libre`, () => {
-      const code = read(path);
-      const col = code.slice(code.indexOf("flex: \"1 1"), code.indexOf("flex: \"1 1") + 90);
-      // Bornée : la colonne des rondes, à côté, doit garder de quoi s'afficher.
-      expect(col).toMatch(/maxWidth: \d+/);
-      expect(code).not.toMatch(/flex: "0 0 (400|340)px"/);
-    });
-  }
+  it("SwissView laisse la colonne du classement prendre l'espace libre", () => {
+    const col = code.slice(code.indexOf("flex: \"1 1"), code.indexOf("flex: \"1 1") + 90);
+    // Bornée : la colonne des rondes, à côté, doit garder de quoi s'afficher.
+    expect(col).toMatch(/maxWidth: \d+/);
+    expect(code).not.toMatch(/flex: "0 0 (400|340)px"/);
+  });
 });
 
 describe("Cartes d'annuaire — deux destinations, sans ancre imbriquée", () => {

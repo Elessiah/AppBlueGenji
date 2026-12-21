@@ -3,7 +3,7 @@ import frTournamentEnduranceChart from "@/messages/fr/tournamentEnduranceChart.j
 import { frTournamentViewText } from "@/lib/shared/tournament-page-text";
 
 /**
- * Français du graphique de BlueGenji Survie : ses clés (`endurance.chart*`)
+ * Français du graphique du Tournoi annuel : ses clés (`endurance.chart*`)
  * ne partent qu'avec son morceau, volet ouvert ; il lit aussi celles de la vue
  * (`endurance.penaltyBadge*`), déjà chargées avec elle.
  */

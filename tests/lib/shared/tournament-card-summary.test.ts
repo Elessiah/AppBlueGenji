@@ -20,7 +20,6 @@ function source(overrides: Partial<RunningProgressSource> = {}): RunningProgress
     swissCurrentRound: 0,
     currentPhaseId: null,
     matchCounts: [],
-    survivalStatuses: [],
     enduranceStatuses: [],
     enduranceCurrentRound: 0,
     enduranceMaxRounds: null,
@@ -112,19 +111,19 @@ describe("runningProgressFrom", () => {
     expect(ratio).toBeCloseTo(1 / 4);
   });
 
-  it("mesure une survie à ses éliminations, jamais à ses matchs", () => {
+  it("mesure un Tournoi annuel sans plafond à ses éliminations, jamais à ses matchs", () => {
     const ratio = runningProgressFrom(
       source({
-        format: "SURVIVAL",
+        format: "BG_SURVIE",
         // Même une manche entièrement jouée n'annonce pas 100 %.
         matchCounts: [{ phaseId: 0, roundNumber: 1, total: 3, completed: 3 }],
-        survivalStatuses: ["ACTIVE", "ACTIVE", "ELIMINATED", "FORFEIT", "ACTIVE"],
+        enduranceStatuses: ["ACTIVE", "ACTIVE", "ELIMINATED", "FORFEIT", "ACTIVE"],
       }),
     );
     expect(ratio).toBeCloseTo(2 / 4);
   });
 
-  it("mesure une BG Survie à ses sorties, hors course compris", () => {
+  it("mesure un Tournoi annuel à ses sorties, hors course compris", () => {
     const ratio = runningProgressFrom(
       source({
         format: "BG_SURVIE",

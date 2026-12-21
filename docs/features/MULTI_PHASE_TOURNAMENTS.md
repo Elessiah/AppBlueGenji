@@ -4,16 +4,15 @@ Format composite : un tournoi est une **suite ordonnée de phases**, chacune jou
 dans son propre format, chacune ne transmettant que ses **qualifiées** à la
 suivante. La dernière phase désigne la championne.
 
-Exemple de référence — 128 équipes : ronde suisse qui réduit à 64, survie qui
+Exemple de référence — 128 équipes : ronde suisse qui réduit à 64, élimination simple qui
 réduit à 16, double élimination finale.
 
 ## Règles
 
 1. **Phases** — de 2 à 8 (`MIN_PHASES` / `MAX_PHASES`). Chaque phase a un format
-   parmi `SWISS`, `SURVIVAL`, `SINGLE`, `DOUBLE`, ses propres réglages (cadence de
-   survie, nombre de manches suisses, petite finale) et sa cible de qualification.
+   parmi `SWISS`, `SINGLE`, `DOUBLE`, ses propres réglages (nombre de manches suisses, petite finale) et sa cible de qualification.
 2. **Seeding** — la phase 1 est seedée par le **classement du site**, au barème
-   partagé de `lib/shared/ranking.ts` (le même que la survie et le leaderboard de
+   partagé de `lib/shared/ranking.ts` (le même que la Ronde suisse et le leaderboard de
    la landing). Chaque phase suivante est seedée par le **rang obtenu dans la
    phase précédente** : seed 1 = meilleure qualifiée, et non plus le classement
    de site initial.
@@ -36,15 +35,10 @@ réduit à 16, double élimination finale.
 5. **Double élimination** — autorisée **uniquement en phase finale**
    (`DOUBLE_MUST_BE_LAST_PHASE`). Son tableau des perdants est un repêchage, pas
    un mécanisme de coupe : l'utiliser comme phase qualificative n'a pas de sens.
-6. **Survie qualificative** — la survie coupe **à sa cadence** (deux équipes par
-   coupe, une seule en effectif impair), le nombre de qualifiées servant de
-   **plancher** : `teamsToEliminate` ne descend jamais sous la cible. Elle ne
-   saute donc pas directement au seuil — la cadence réglée par l'organisateur
-   garde son sens.
-7. **Effectif dégénéré** — dès qu'une phase reçoit 0 ou 1 équipe, elle est sautée
+6. **Effectif dégénéré** — dès qu'une phase reçoit 0 ou 1 équipe, elle est sautée
    (`TOO_FEW_TEAMS`). Si toutes les phases le sont, le tournoi se clôt
    immédiatement (rang 1 à l'unique inscrite le cas échéant).
-8. **Classement final** — les équipes sont ordonnées par la **phase la plus
+7. **Classement final** — les équipes sont ordonnées par la **phase la plus
    avancée atteinte** (décroissant), puis par leur **rang dans cette phase**. Les
    équipes sorties en phase 1 sont donc dernières.
 
@@ -56,8 +50,8 @@ elle est déduite du rang (`normalizePhaseConfigs`). Cela évite qu'une position
 erronée contredise l'ordre affiché à l'écran.
 
 Chaque entrée : `format`, `qualifierMode` (`COUNT` | `PERCENT`), `qualifierValue`,
-et selon le format `swissTotalRounds`, `survivalRoundsBeforeFirstCut`,
-`survivalRoundsPerCut`, `hasThirdPlaceMatch`.
+et selon le format `swissTotalRounds`,
+`hasThirdPlaceMatch`.
 
 Une valeur qui n'est pas un nombre fini est refusée comme une valeur hors
 bornes (`findPhaseIssue`, champ désigné) : `normalizePhaseConfigs` convertit
@@ -70,7 +64,7 @@ Codes d'erreur (400) : `MISSING_PHASES`, `INVALID_PHASE_FORMAT`,
 (deux phases `COUNT` consécutives dont la seconde qualifie autant ou plus que la
 première — comparaison qui ne porte jamais sur la **dernière** phase, dont la
 cible n'est jamais lue, ni sur `PERCENT`, dont l'assiette rétrécit d'une phase à
-l'autre), `INVALID_SURVIVAL_ROUNDS`, `INVALID_SWISS_ROUNDS`.
+l'autre), `INVALID_PHASE_SWISS_ROUNDS`.
 
 ## Architecture
 
@@ -92,7 +86,7 @@ l'autre), `INVALID_SURVIVAL_ROUNDS`, `INVALID_SWISS_ROUNDS`.
 | `bg_tournament_phase_teams` | Roster d'une phase : `seed`, `rank` obtenu, `qualified` |
 | `bg_tournaments.current_phase_id` | Phase active |
 | `bg_matches.phase_id` | Rattachement d'un match à sa phase (**0** = tournoi sans phases) |
-| `bg_swiss_standings` / `bg_survival_standings` | `phase_id` ajouté à la clé primaire — une même équipe peut jouer plusieurs phases |
+| `bg_swiss_standings` | `phase_id` ajouté à la clé primaire — une même équipe peut jouer plusieurs phases |
 
 Le sentinelle `phase_id = 0` est ce qui rend la migration sans risque : tous les
 tournois existants le portent, et chaque requête scopée par phase les retrouve
@@ -132,7 +126,7 @@ des matchs `PENDING` sans adversaire, la phase n'était jamais complète et le
 tournoi ne se terminait jamais.
 
 Le classement d'une phase provient **toujours du moteur** de cette phase
-(`computeFinalRanks` en survie, `loadSwissRanking` en suisse,
+(`loadSwissRanking` en suisse,
 `rankEliminationPhase` en bracket) — jamais de l'ordre des standings en base, qui
 reste l'ordre de seeding tant que les rangs ne sont pas écrits.
 
@@ -181,7 +175,7 @@ Une équipe sortie à une phase antérieure est classée par **sa** phase
 `lib/shared/match-lock.ts` applique deux règles cumulées :
 
 - **intra-phase** — la règle du format **de la phase** (liens de bracket en
-  élimination, tout round ultérieur en survie et en suisse) ;
+  élimination, toute ronde ultérieure en suisse) ;
 - **inter-phases** — toute phase **ultérieure** dépend de celle-ci, puisque son
   plateau est constitué de ses qualifiées.
 
@@ -209,7 +203,7 @@ diverger.
   l'assistance (`aria-hidden`) et hors du parcours clavier (`tabIndex={-1}`)
   puisqu'il ne fait que redire l'intitulé.
 - **Détail** (`app/(secured)/tournois/[id]/`) — timeline horizontale des phases ;
-  la phase sélectionnée pilote la vue affichée (survie, bracket ou suisse) et le
+  la phase sélectionnée pilote la vue affichée (bracket ou suisse) et le
   **bouton flottant d'aide**, qui renvoie aux règles du mode réellement à l'écran
   (`visibleRulesFormat`).
   Une phase **suisse** n'est jamais dessinée en arbre à élimination (qui nommait
@@ -218,14 +212,7 @@ diverger.
   que de la **phase en cours** (`rankingMetaIsSelectedPhase`) ; close, elle
   montre ses rondes seules (`SwissRounds`) puis son classement de phase
   (`PhaseStandingsBlock`).
-  Une phase **survie** suit la même règle, pour la même raison (l'instantané ne
-  porte `detail.survival` que de la phase en cours) : en cours, la vue survie
-  complète ; close, ses manches seules (`SurvivalRounds`) puis son classement de
-  phase. Sans cette garde, une phase survie close s'affichait sous le classement
-  de la phase survie en cours, ou retombait dans un arbre à élimination. Les
-  manches d'une phase close n'ont pas de marques de coupe ni de barrage : le
-  nombre de manches de barrage n'est connu que de la phase en cours, et une
-  cadence décalée d'une manche marquerait la mauvaise. Aucune extension de
+  Aucune extension de
   l'instantané n'a été nécessaire : le classement d'une phase close y voyage
   déjà (`phaseStandings`).
 - **Règles publiques** — `/regles/multi-phases`.
@@ -246,4 +233,4 @@ diverger.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Format `MULTI` (multi-phases)** : suite ordonnée de 2 à 8 phases, chacune dans son propre format (`SWISS`/`SURVIVAL`/`SINGLE`/`DOUBLE`), ne transmettant que ses qualifiées à la suivante — la dernière désigne la championne. La qualification se règle par phase, **en nombre fixe** (l'effectif réel étant déjà sous la cible, la phase est **sautée** : c'est le cas du tournoi sous-rempli) ou **en pourcentage** (la cible s'adapte à l'effectif). Une phase `SINGLE` intermédiaire arrondit sa cible à la puissance de deux inférieure et joue un bracket tronqué ; `DOUBLE` n'est autorisé qu'en phase finale. Le plan restant est **re-résolu à chaque fin de phase** avec le nombre réel de qualifiées, si bien qu'un abandon peut faire sauter une phase ultérieure. Logique pure dans `lib/shared/tournament-phases.ts`, orchestration dans `lib/server/tournaments/phases.ts` (`initializeMultiTournament` → `startPhase` → `reconcilePhases` → `finalizeMultiTournament`). Comme les trois modes à classement, `reconcilePhases` **relit un tournoi clos** — corriger la finale doit se voir au palmarès ; le mode en sortait par **deux** gardes et non une (l'état du tournoi *et* celui de la phase courante, close elle aussi), si bien qu'il a fallu accepter l'état terminal aux deux, et **seulement lui** : sur un `FINISHED`, la phase courante doit être `FINISHED`. Le classement de cette phase est réécrit et la finalisation rejouée, mais rien n'est reposé — ni redatage de la clôture de phase, ni re-résolution du plan restant, ni démarrage de phase. Relire la seule phase courante suffit : `match-lock` ne laisse corrigible que la dernière manche de la dernière phase. Les matchs portent un `phase_id` (**0** = tournoi sans phases, ce qui laisse tous les formats existants inchangés). Voir `docs/features/MULTI_PHASE_TOURNAMENTS.md`.
+- **Format `MULTI` (multi-phases)** : suite ordonnée de 2 à 8 phases, chacune dans son propre format (`SWISS`/`SINGLE`/`DOUBLE`), ne transmettant que ses qualifiées à la suivante — la dernière désigne la championne. La qualification se règle par phase, **en nombre fixe** (l'effectif réel étant déjà sous la cible, la phase est **sautée** : c'est le cas du tournoi sous-rempli) ou **en pourcentage** (la cible s'adapte à l'effectif). Une phase `SINGLE` intermédiaire arrondit sa cible à la puissance de deux inférieure et joue un bracket tronqué ; `DOUBLE` n'est autorisé qu'en phase finale. Le plan restant est **re-résolu à chaque fin de phase** avec le nombre réel de qualifiées, si bien qu'un abandon peut faire sauter une phase ultérieure. Logique pure dans `lib/shared/tournament-phases.ts`, orchestration dans `lib/server/tournaments/phases.ts` (`initializeMultiTournament` → `startPhase` → `reconcilePhases` → `finalizeMultiTournament`). Comme les modes à classement, `reconcilePhases` **relit un tournoi clos** — corriger la finale doit se voir au palmarès ; le mode en sortait par **deux** gardes et non une (l'état du tournoi *et* celui de la phase courante, close elle aussi), si bien qu'il a fallu accepter l'état terminal aux deux, et **seulement lui** : sur un `FINISHED`, la phase courante doit être `FINISHED`. Le classement de cette phase est réécrit et la finalisation rejouée, mais rien n'est reposé — ni redatage de la clôture de phase, ni re-résolution du plan restant, ni démarrage de phase. Relire la seule phase courante suffit : `match-lock` ne laisse corrigible que la dernière manche de la dernière phase. Les matchs portent un `phase_id` (**0** = tournoi sans phases, ce qui laisse tous les formats existants inchangés). Voir `docs/features/MULTI_PHASE_TOURNAMENTS.md`.

@@ -61,7 +61,7 @@ valider le score final ou un forfait (aucune remise à zéro par match
 n'existe ; le retour en arrière du tournoi en est une, plus large).
 
 **Abandon du tournoi** (décision du 2026-10-20, close). Le verrou vise le
-forfait **du match** ; l'abandon du tournoi (Survie, Ronde suisse, BG Survie,
+forfait **du match** ; l'abandon du tournoi (Ronde suisse, Tournoi annuel,
 phase MULTI) reste ouvert pendant un litige et clôt la manche en litige comme
 une défaite de l'équipe qui abandonne — elle concède, personne d'autre n'y
 perd. Comportement inchangé, voulu ; /regles le dit (FR + EN : « Abandonner le
@@ -160,7 +160,7 @@ remplace plus, à l'échéance, ce que l'arbitre a noté.
 « Enregistrer » ne clôt jamais un match : la sauvegarde ne lance aucune
 réconciliation de classement et ne publie que le plateau
 (`publishMatchUpdatedEvent`, ERREUR.txt EF-15). Dans les formats qui
-rebâtissent leurs manches (Survie, ronde suisse, endurance, phases :
+rebâtissent leurs manches (ronde suisse, endurance, phases :
 `ROUND_REBUILDING_FORMATS`, `tournaments/index.ts`), elle prend pourtant le
 verrou du tournoi **en toute première instruction** de sa transaction, puis celui du
 match (ordre des réconciliations, de l'annulation d'un abandon, du retrait

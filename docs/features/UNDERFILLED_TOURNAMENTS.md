@@ -11,7 +11,7 @@ engagées n'en produit aucun : passé en `RUNNING`, il y resterait indéfiniment
 sans rien à jouer ni à clore.
 
 Chaque format s'en sortait à sa manière — l'élimination dans
-`createBracketIfMissing`, la Survie, la Ronde suisse et « BlueGenji Survie » dans
+`createBracketIfMissing`, la Ronde suisse et le Tournoi annuel dans
 leur réconciliation — sauf **à zéro engagée** : là, `reconcileSwiss` et
 `reconcileEndurance` abandonnent sur un classement vide, et leur tournoi restait
 « en cours » pour toujours. Plutôt qu'une rustine de plus par format, la règle
@@ -66,7 +66,7 @@ qui attend encore son plateau.
   sauter une *phase* trop petite reste l'affaire de `resolvePhasePlan`
   ([MULTI_PHASE_TOURNAMENTS](MULTI_PHASE_TOURNAMENTS.md)).
 - Jeu de test : « Départ Sans Inscrit » (Ronde suisse, 0 engagée) et « Départ à
-  Une Seule Engagée » (BlueGenji Survie, 1 engagée) sont insérés « en cours » et
+  Une Seule Engagée » (Tournoi annuel, 1 engagée) sont insérés « en cours » et
   sans match — le seed ne simule rien en dessous de deux engagées — puis clos par
   la première synchronisation. C'est le contrôle en conditions réelles de la
   règle.
@@ -78,4 +78,4 @@ qui attend encore son plateau.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Tournoi sans adversaires** : un tournoi qui atteint son coup d'envoi avec **0 ou 1 engagée** ne passe pas « en cours » — il est clos sur-le-champ (l'unique engagée, s'il y en a une, est déclarée première). `finalizeUnderfilledTournament` (`lib/server/tournaments/finalization.ts`) est appelée par `syncTournamentState` **avant toute initialisation de format**, sur l'état *calculé* (`RUNNING`) et non sur la seule bascule depuis les inscriptions — un tournoi repasse par `UPCOMING` entre la clôture des inscriptions et l'heure de début, et un tournoi déjà `RUNNING` doit être rattrapé pareillement. Sans cette règle, chaque format doit connaître le cas dégénéré, et un plateau **sans aucune** engagée reste « en cours » à jamais en Suisse comme en BG Survie (leur réconciliation abandonne sur un classement vide) : c'est la fin des matchs qui clôt un tournoi, et il n'y en a aucun. Voir `docs/features/UNDERFILLED_TOURNAMENTS.md`.
+- **Tournoi sans adversaires** : un tournoi qui atteint son coup d'envoi avec **0 ou 1 engagée** ne passe pas « en cours » — il est clos sur-le-champ (l'unique engagée, s'il y en a une, est déclarée première). `finalizeUnderfilledTournament` (`lib/server/tournaments/finalization.ts`) est appelée par `syncTournamentState` **avant toute initialisation de format**, sur l'état *calculé* (`RUNNING`) et non sur la seule bascule depuis les inscriptions — un tournoi repasse par `UPCOMING` entre la clôture des inscriptions et l'heure de début, et un tournoi déjà `RUNNING` doit être rattrapé pareillement. Sans cette règle, chaque format doit connaître le cas dégénéré, et un plateau **sans aucune** engagée reste « en cours » à jamais en Suisse comme en Tournoi annuel (leur réconciliation abandonne sur un classement vide) : c'est la fin des matchs qui clôt un tournoi, et il n'y en a aucun. Voir `docs/features/UNDERFILLED_TOURNAMENTS.md`.

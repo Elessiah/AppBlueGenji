@@ -78,7 +78,7 @@ Exceptions :
   (`RegistrationsPanel`, `PodiumTiersOffWhen off={showActions}`) —
   des outils, pas une vitrine.
 - **Ligne en retrait** (`data-podium-muted` : perdant d'un match dans
-  `MatchRow`, équipe éliminée ou forfait dans les classements Survie, Suisse et
+  `MatchRow`, équipe éliminée ou forfait dans les classements Suisse et
   Endurance, et dans les vues du classement de l'Endurance) : la marche garde son repère (couronne, losange) mais quitte
   dégradé, lueur, mouvement et graisse — sinon le nom distancé brillerait plus
   fort que les autres.
@@ -92,7 +92,7 @@ Exceptions :
   historique d'équipes.
 - **Vainqueur d'un match** : sans lueur — le fond teinté turquoise de la ligne
   ferait tomber violets et rose sous 4,5:1 sous la lueur.
-- **Graisse en ligne** des classements Suisse et Survie : `standingNameWeight`
+- **Graisse en ligne** du classement Suisse : `standingNameWeight`
   (700 pour l'engagé du lecteur, 500 ailleurs) ne l'impose pas à une marche
   affichée, qui porte la sienne ; une marche éteinte (ligne en retrait)
   reprend les 500 de ses voisins.

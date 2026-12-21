@@ -29,8 +29,6 @@ function card(id: number, name: string, format: TournamentFormat = "SINGLE"): To
     registrationCloseAt: "2026-08-10T00:00:00.000Z",
     startAt: "2026-08-20T00:00:00.000Z",
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     liveUrl: null,
@@ -487,7 +485,7 @@ describe("getLandingLive — fiche des engagés du match", () => {
  * sur tous les matchs de tous les tournois. Les remplacer par la colonne
  * `bg_tournament_registrations.seed` ne suffit pas : cette colonne porte l'ordre
  * d'inscription, qui n'est le **tirage** que dans les formats qui seedent depuis
- * elle. En Suisse, en Survie, en BG Survie et en multi-phases, le moteur seede
+ * elle. En Suisse, en Tournoi annuel et en multi-phases, le moteur seede
  * depuis le classement du site et fige ce rang au coup d'envoi : c'est lui
  * qu'on annonce (`loadFrozenRankingSeeds`), jamais l'ordre d'arrivée.
  */
@@ -517,11 +515,10 @@ describe("getLandingLive — seeds du match mis en avant", () => {
   it("annonce le seed figé au coup d'envoi dans les formats seedés par le classement", async () => {
     const tables = {
       SWISS: "bg_swiss_standings",
-      SURVIVAL: "bg_survival_standings",
       BG_SURVIE: "bg_endurance_standings",
       MULTI: "bg_tournament_phase_teams",
     };
-    for (const format of ["SWISS", "SURVIVAL", "BG_SURVIE", "MULTI"] as const) {
+    for (const format of ["SWISS", "BG_SURVIE", "MULTI"] as const) {
       clearCache();
       const query = await mockDbWithFrozenSeeds(
         [matchRow({ team1_seed: 1, team2_seed: 2 })],
@@ -594,7 +591,7 @@ describe("getLandingLive — seeds du match mis en avant", () => {
     expect(live?.currentMatch?.team2Seed).toBe(8);
   });
 
-  it("rend son seed à une BG Survie réordonnée à la main", async () => {
+  it("rend son seed à un Tournoi annuel réordonné à la main", async () => {
     await mockDb([matchRow({ team1_seed: 4, team2_seed: 5, manual_seeding: 1 })]);
 
     const live = await liveFrom(buckets([card(1, "Coupe A", "BG_SURVIE")]));

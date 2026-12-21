@@ -12,7 +12,7 @@ La fenêtre est déterminée d'abord par l'**état**, puis par la **visibilité*
 
 **Condition :** `state !== "RUNNING" AND state !== "FINISHED" AND startVisibilityAt > maintenant()`
 
-Tout est modifiable : nom, jeu, format, barèmes, réglages de survie ou de suisse, phases du format MULTI. Le staff peut réécrire le tournoi de zéro jusqu'à ce qu'il passe la visibilité.
+Tout est modifiable : nom, jeu, format, barèmes, réglages de suisse ou d'endurance, phases du format MULTI. Le staff peut réécrire le tournoi de zéro jusqu'à ce qu'il passe la visibilité.
 
 ### 2. `RESTRICTED` — Tournoi annoncé mais pas lancé
 
@@ -37,7 +37,7 @@ Seuls onze champs survivent à la publication (`RESTRICTED_FIELDS`) :
   changer le format (ou les phases d'un MULTI) efface les réglages de tour que
   le nouveau format ne joue plus.
 
-Tout ce qui change la **structure** du tournoi est verrouillé : format, jeu, barèmes, réglages. Changez une `Survie` en `Double élimination` une fois que le tournoi est lisible, et vous démentez l'annonce lue par les équipes.
+Tout ce qui change la **structure** du tournoi est verrouillé : format, jeu, barèmes, réglages. Changez une `Ronde suisse` en `Double élimination` une fois que le tournoi est lisible, et vous démentez l'annonce lue par les équipes.
 
 ### 3. `LOCKED` — Tournoi en cours ou terminé
 
@@ -47,7 +47,7 @@ Plus rien : l'arbitrage des scores prend le relais. L'état prime : un tournoi l
 
 ## Pourquoi c'est la **visibilité** qui verrouille, pas le nombre d'inscrits
 
-Changer le format ou le jeu en silence après l'annonce brise la confiance — même à zéro inscription. L'annonce est un contrat public : « ce sera une Survie ». Un tournoi peut être visible depuis des semaines sans aucune inscription (c'est normal pendant les périodes creuses) ; une équipe qui découvre le tournoi vendredi sait ce qu'elle s'apprête à jouer. S'il devient `DOUBLE` samedi, elle s'inscrit à autre chose.
+Changer le format ou le jeu en silence après l'annonce brise la confiance — même à zéro inscription. L'annonce est un contrat public : « ce sera une Ronde suisse ». Un tournoi peut être visible depuis des semaines sans aucune inscription (c'est normal pendant les périodes creuses) ; une équipe qui découvre le tournoi vendredi sait ce qu'elle s'apprête à jouer. S'il devient `DOUBLE` samedi, elle s'inscrit à autre chose.
 
 Le seuil est donc le seuil public : une date, qui change une seule fois, qui est annoncée, et sur laquelle on peut compter.
 

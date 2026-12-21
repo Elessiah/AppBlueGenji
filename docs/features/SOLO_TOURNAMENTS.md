@@ -5,7 +5,7 @@ Un tournoi peut se jouer **par équipes** (comportement historique) ou
 une équipe.
 
 Le choix se fait à la création, indépendamment du format de bracket : simple et
-double élimination, ronde suisse, survie, BlueGenji Survie et multi-phases
+double élimination, ronde suisse, Tournoi annuel et multi-phases
 fonctionnent à l'identique dans les deux modes.
 
 ## Modèle

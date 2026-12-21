@@ -841,7 +841,7 @@ défait pas** — une seule transaction, verrous dans l'ordre tournois
   match, sont retirées (`withdrawSoloRegistrationsOn`). L'entrée d'un tournoi
   `RUNNING` **jamais jouée** perd ses matchs restants par forfait **après** le
   commit (`forfeitSoloEntriesAfterCommit` : `forfeitTournamentTeam` pour
-  SURVIVAL/SWISS/BG_SURVIE — une entrée déjà hors course ou absente du
+  SWISS/BG_SURVIE — une entrée déjà hors course ou absente du
   classement n'est pas une erreur : un match déjà apparié qui l'attend encore
   est tranché match par match, comme dans un arbre —,
   sinon `forfeitDeletedEntryMatch` match par match : sous `lockTournamentRow`
@@ -1172,8 +1172,8 @@ depuis la demande. Un doublon (course) retombe sur un tirage.
   sert au retrait par le staff, à la demande et à l'effacement (`eraseAccount`).
 - **Forfait sans match ouvert** : une entrée est forfaitable si elle a un match
   `PENDING`/`READY` dont **les deux** places sont prises, ou un classement
-  `ACTIVE` (suisse et survie à la phase courante — `current_phase_id` en
-  `MULTI` —, BG Survie avant ses phases finales) : l'abandon la retire d'une
+  `ACTIVE` (suisse à la phase courante — `current_phase_id` en
+  `MULTI` —, Tournoi annuel avant ses phases finales) : l'abandon la retire d'une
   ronde qui n'est pas encore tirée. La passe horaire met de côté (30 min, doublé à chaque échec, 6 h au plus)
   (`SETTLE_IDLE_MS`, au plus mille comptes en mémoire) un compte dont le
   passage n'a rien fait, ou a échoué.

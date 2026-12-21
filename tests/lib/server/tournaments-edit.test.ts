@@ -32,8 +32,6 @@ function hiddenRow(over: Record<string, unknown> = {}) {
     registration_close_at: new Date(future.getTime() + HOUR),
     start_at: new Date(future.getTime() + 2 * HOUR),
     has_third_place_match: 0,
-    survival_rounds_before_first_cut: null,
-    survival_rounds_per_cut: null,
     swiss_total_rounds: null,
     swiss_points_win: 3,
     swiss_points_draw: 1,
@@ -236,8 +234,6 @@ describe("updateTournament", () => {
           qualifierValue: 8,
           hasThirdPlaceMatch: false,
           swissTotalRounds: 4,
-          survivalRoundsBeforeFirstCut: null,
-          survivalRoundsPerCut: null,
         },
         {
           position: 2,
@@ -247,8 +243,6 @@ describe("updateTournament", () => {
           qualifierValue: 1,
           hasThirdPlaceMatch: false,
           swissTotalRounds: null,
-          survivalRoundsBeforeFirstCut: null,
-          survivalRoundsPerCut: null,
         },
       ],
     });
@@ -279,8 +273,6 @@ describe("updateTournament", () => {
         qualifier_value: 4,
         has_third_place_match: 0,
         swiss_total_rounds: 3,
-        survival_rounds_before_first_cut: null,
-        survival_rounds_per_cut: null,
       },
       {
         position: 2,
@@ -290,8 +282,6 @@ describe("updateTournament", () => {
         qualifier_value: 1,
         has_third_place_match: 0,
         swiss_total_rounds: null,
-        survival_rounds_before_first_cut: null,
-        survival_rounds_per_cut: null,
       },
     ];
 
@@ -360,7 +350,7 @@ describe("phase de lancement des matchs", () => {
   });
 });
 
-describe("sortie anticipée « hors course » (BG Survie)", () => {
+describe("sortie anticipée « hors course » (Tournoi annuel)", () => {
   const bgsRow = (over: Record<string, unknown> = {}) =>
     hiddenRow({ format: "BG_SURVIE", endurance_max_rounds: 5, ...over });
 
@@ -590,8 +580,6 @@ describe("updateTournament — format Duel / Arcade", () => {
           qualifierValue: 8,
           hasThirdPlaceMatch: false,
           swissTotalRounds: 4,
-          survivalRoundsBeforeFirstCut: null,
-          survivalRoundsPerCut: null,
         },
         {
           position: 2,
@@ -601,8 +589,6 @@ describe("updateTournament — format Duel / Arcade", () => {
           qualifierValue: 1,
           hasThirdPlaceMatch: false,
           swissTotalRounds: null,
-          survivalRoundsBeforeFirstCut: null,
-          survivalRoundsPerCut: null,
         },
       ],
     });

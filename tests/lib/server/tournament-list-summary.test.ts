@@ -159,25 +159,23 @@ describe("loadCardSummaries", () => {
     });
   });
 
-  it("lit les manches de BG Survie et les tables utiles aux autres formats", async () => {
+  it("mesure un Tournoi annuel sans plafond à ses éliminations, sans lire ses manches", async () => {
     const { execute, pool } = database({
       "FROM bg_tournaments": [
         { id: 1, swiss_total_rounds: null, swiss_current_round: 0, current_phase_id: null },
         { id: 2, swiss_total_rounds: null, swiss_current_round: 0, current_phase_id: null },
       ],
-      bg_survival_standings: [
+      bg_endurance_standings: [
         { tournament_id: 1, status: "ACTIVE" },
         { tournament_id: 1, status: "ELIMINATED" },
         { tournament_id: 1, status: "ACTIVE" },
-      ],
-      bg_endurance_standings: [
         { tournament_id: 2, status: "ACTIVE" },
         { tournament_id: 2, status: "OUT_OF_CONTENTION" },
       ],
     });
 
     const summaries = await loadCardSummaries(pool, [
-      card({ id: 1, state: "RUNNING", format: "SURVIVAL" }),
+      card({ id: 1, state: "RUNNING", format: "BG_SURVIE" }),
       card({ id: 2, state: "RUNNING", format: "BG_SURVIE" }),
     ]);
 
@@ -185,13 +183,13 @@ describe("loadCardSummaries", () => {
     // Les tournois sans plafond n'ont pas besoin de lire leurs manches.
     expect(sql.some((query) => query.includes("FROM bg_matches"))).toBe(false);
     expect(sql.some((query) => query.includes("bg_tournament_phases"))).toBe(false);
-    expect(sql.find((query) => query.includes("bg_survival_standings"))).toMatch(/phase_id = 0/);
+    expect(sql.filter((query) => query.includes("bg_endurance_standings"))).toHaveLength(1);
 
     expect(summaries.get(1)?.runningProgress).toBeCloseTo(1 / 2);
     expect(summaries.get(2)?.runningProgress).toBe(1);
   });
 
-  it("ne lit les matchs de BG Survie que si les manches sont plafonnées", async () => {
+  it("ne lit les matchs du Tournoi annuel que si les manches sont plafonnées", async () => {
     const { execute, pool } = database({
       "FROM bg_tournaments": [
         {

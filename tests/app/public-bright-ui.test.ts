@@ -26,7 +26,7 @@ describe("teintes des modes de tournoi", () => {
     }
   });
 
-  it("distingue deux modes voisins dans l'ordre du registre (cinq néons pour six modes)", () => {
+  it("distingue deux modes voisins dans l'ordre du registre (quatre néons pour cinq modes)", () => {
     expect(RULE_MODE_TONE.SINGLE).not.toBe(RULE_MODE_TONE.DOUBLE);
     for (let i = 1; i < TOURNAMENT_RULE_MODES.length; i++) {
       expect(RULE_MODE_TONE[TOURNAMENT_RULE_MODES[i].diagram]).not.toBe(
@@ -35,8 +35,12 @@ describe("teintes des modes de tournoi", () => {
     }
   });
 
-  it("définit chaque teinte, texte et fond, dans la feuille commune des règles", () => {
-    for (const [tone, { ink, rgb }] of Object.entries(TONE_TOKENS)) {
+  it("définit chaque teinte employée, et elles seules, dans la feuille commune des règles", () => {
+    const used = [...new Set(Object.values(RULE_MODE_TONE))].sort();
+    const defined = Array.from(TONES_CSS.matchAll(/\.tone\[data-tone="(\w+)"\]/g), (match) => match[1]).sort();
+    expect(defined).toEqual(used);
+    for (const tone of used) {
+      const { ink, rgb } = TONE_TOKENS[tone];
       const block = TONES_CSS.match(new RegExp(`\\.tone\\[data-tone="${tone}"\\]\\s*\\{([^}]*)\\}`))![1];
       expect(block).toContain(`var(${ink})`);
       expect(block).toContain(`var(${rgb})`);

@@ -235,9 +235,8 @@ export const FORMAT_STAT_LABELS: Record<TournamentFormat, string> = {
   SINGLE: "Simple élim.",
   DOUBLE: "Double élim.",
   SWISS: "Ronde suisse",
-  SURVIVAL: "Survie par coupes",
   MULTI: "Multi-phases",
-  BG_SURVIE: "BlueGenji Survie",
+  BG_SURVIE: "Tournoi annuel",
 };
 
 /** Clé `YYYY-MM` d'une date, en temps universel (comparable et stable). */

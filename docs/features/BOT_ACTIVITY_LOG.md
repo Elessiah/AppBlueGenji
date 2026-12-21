@@ -24,14 +24,14 @@ jamais le site en retour.
 | Inscription | `✅ Inscription — « … » (#12) : Alpha. 3/16 équipes.` | `registerTeam` (joueur ou staff) |
 | Retrait d'un engagé | `➖ Inscription retirée — « … » (#12) : Alpha, par … (#3). 2/16 équipes.` | `DELETE /api/admin/tournaments/[id]/registrations/[teamId]` |
 | Abandon | `🚪 Abandon — « … » (#12) : Alpha quitte la compétition.` | `forfeitTournamentTeamPublic` |
-| Coup d'envoi | `🚀 Coup d'envoi — « … » (#12) : 8 équipes, Survie.` | bascule vers `RUNNING` |
+| Coup d'envoi | `🚀 Coup d'envoi — « … » (#12) : 8 équipes, Ronde suisse.` | bascule vers `RUNNING` |
 | Fin d'un match | `🏁 Match terminé — « … » (#12) · Manche 2 : Alpha 2–1 Bêta.` | `finalizeMatch` |
 | Clôture | `🏆 Tournoi terminé — « … » (#12) : Alpha l'emporte.` | `finishTournament` |
 | Clôture sans adversaires | `🚫 Tournoi clos faute d'adversaires — « … » (#12) : aucun engagement.` | `finalizeUnderfilledTournament` |
 | Suppression définitive | `🗑️ Tournoi supprimé définitivement — « … » (#12), par … (#3).` | `DELETE /api/admin/tournaments/[id]` |
 
 Le libellé de manche vient de `matchRoundLabel`, partagé avec les rappels, les
-signalements et les alertes arbitre. L'arbre final de BlueGenji Survie numérote
+signalements et les alertes arbitre. L'arbre final du Tournoi annuel numérote
 ses tours à partir de `PLAYOFF_ROUND_OFFSET` (1000) : ils s'annoncent donc
 « Play-offs · tour N », compté depuis 1, et non « Manche 1000 » juste après la
 « Manche 5 » de la qualification. Une manche de ronde suisse (tournoi `SWISS`
@@ -207,7 +207,7 @@ nulle part ailleurs :
   `./byes`, et les moteurs à classement posent leurs matchs de forfait
   eux-mêmes : ni les uns ni les autres n'encombrent le journal.
 - `finishTournament` (`./repository`) est le seul point de clôture d'un tournoi,
-  quel que soit le format qui la décide (élimination, survie, ronde suisse,
+  quel que soit le format qui la décide (élimination, ronde suisse,
   endurance, phases).
 - `createOrGetGoogleUser` et `createOrGetDiscordUser` (`lib/server/users/sign-in.ts`)
   sont les deux seules naissances d'un compte, et l'annonce est posée sur leur

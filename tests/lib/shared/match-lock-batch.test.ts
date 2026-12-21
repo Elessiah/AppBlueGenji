@@ -78,7 +78,7 @@ describe("lockedScoreMatchIds — cas écrits", () => {
       match({ id: 2, decided: true, winnerTeamId: 20, roundNumber: 2 }),
       match({ id: 3, roundNumber: 3 }),
     ];
-    for (const format of ["SURVIVAL", "SWISS", "BG_SURVIE"] as const) {
+    for (const format of ["SWISS", "BG_SURVIE"] as const) {
       expect(lockedScoreMatchIds(all, format)).toEqual(new Set([1]));
     }
   });
@@ -170,13 +170,11 @@ describe("lockedScoreMatchIds — équivalence avec isScoreEditLocked", () => {
     ["SINGLE", undefined],
     ["DOUBLE", undefined],
     ["SWISS", undefined],
-    ["SURVIVAL", undefined],
     ["BG_SURVIE", undefined],
     ["MULTI", undefined],
     ["MULTI", "SINGLE"],
     ["MULTI", "DOUBLE"],
     ["MULTI", "SWISS"],
-    ["MULTI", "SURVIVAL"],
   ];
 
   it.each(cases)("rend exactement la règle match par match — %s / %s", (format, phaseFormat) => {

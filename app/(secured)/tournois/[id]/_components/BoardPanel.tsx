@@ -37,8 +37,8 @@ interface BoardPanelProps {
  * Volet repliable d'un plateau de tournoi.
  *
  * Le chrome (chevron, titre, pastilles, marque du lecteur, `aria-expanded` /
- * `aria-controls`) était écrit dans `BracketSections` ; les manches de BlueGenji
- * Survie en demandent exactement le même, et deux copies auraient divergé au
+ * `aria-controls`) était écrit dans `BracketSections` ; les manches du Tournoi
+ * annuel en demandent exactement le même, et deux copies auraient divergé au
  * premier réglage. Ce composant ne porte **que** l'habillage : ce qu'un volet
  * contient et lequel s'ouvre restent la décision de l'appelant.
  */

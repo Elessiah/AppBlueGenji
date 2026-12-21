@@ -12,7 +12,7 @@ interface PhaseStandingsBlockProps {
 /**
  * Classement d'une phase terminée d'un tournoi multi-phases, sous son plateau.
  *
- * Un seul composant pour les trois vues qui l'affichent (survie, ronde suisse,
+ * Un seul composant pour les vues qui l'affichent (ronde suisse,
  * élimination) : recopié trois fois, le bloc portait un `<div>` pour titre et
  * s'intitulait « Classement » dans une branche, « Qualifiées » dans les deux
  * autres, pour le même contenu. Le tableau liste **toutes** les engagées de la

@@ -90,7 +90,7 @@ describe("normalizeVisitPath", () => {
 
   it("écarte la query string et le fragment", () => {
     expect(normalizeVisitPath("/tournois?state=RUNNING&page=2")).toBe("/tournois");
-    expect(normalizeVisitPath("/regles#survival")).toBe("/regles");
+    expect(normalizeVisitPath("/regles#swiss")).toBe("/regles");
     expect(normalizeVisitPath("https://bluegenji.fr/joueurs?id=3#top")).toBe("/joueurs");
   });
 

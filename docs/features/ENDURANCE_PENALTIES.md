@@ -1,4 +1,4 @@
-# Pénalités d'endurance (mode « BlueGenji Survie »)
+# Pénalités d'endurance (mode « Tournoi annuel »)
 
 L'arbitrage peut retirer des points d'endurance à un engagé : retard au coup
 d'envoi, joueur non éligible aligné, conduite antisportive. La sanction pèse sur
@@ -63,8 +63,8 @@ prononcée au coup d'envoi doit peser dès le premier appariement.
 
 ## La fenêtre : la phase qualificative, et rien d'autre
 
-**Un tournoi en cours** (`TOURNAMENT_NOT_RUNNING`, 400), comme l'abandon en
-Survie et en Ronde suisse. Ce n'est pas une précaution de forme : depuis que la
+**Un tournoi en cours** (`TOURNAMENT_NOT_RUNNING`, 400), comme
+l'abandon. Ce n'est pas une précaution de forme : depuis que la
 réconciliation rejoue aussi les tournois clos (voir
 `FINISHED_TOURNAMENT_RECONCILIATION.md`), une sanction tardive ne serait pas
 ignorée — elle **réécrirait un palmarès déjà publié**, sans qu'aucune manche ne
@@ -97,7 +97,7 @@ avait été sanctionnée.
 Le retrait est le **seul geste du mode qui agit sur le passé** : il est refusé
 dès qu'une manche **postérieure** à la sanction porte la moindre saisie
 (`ENDURANCE_ROUND_ALREADY_PLAYED`, 409). C'est la règle de
-`lib/shared/match-lock.ts`, transposée : en survie, sans lien de bracket, toute
+`lib/shared/match-lock.ts`, transposée : dans ce mode, sans lien de bracket, toute
 manche ultérieure dépend des précédentes.
 
 Les manches postérieures se lisent **verrouillées** (`laterRoundHasScoreInput`,
@@ -208,7 +208,7 @@ table manquerait rendrait sinon tous les tournois indéboulonnables.
 ## Une base sans la table
 
 La même création avalée vaut pour les lectures : une base privée de
-`bg_endurance_penalties` doit continuer de jouer ses tournois BG Survie, une
+`bg_endurance_penalties` doit continuer de jouer ses Tournois annuels, une
 sanction perdue valant mieux qu'un report de score en erreur. Aucune sanction
 n'ayant pu y être posée, la lire vide est exact
 (`rowsOrEmptyIfMissingTable`, `lib/server/mysql-errors.ts`) :

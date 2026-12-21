@@ -27,7 +27,7 @@ import { tournamentRow } from "../../helpers/tournament-rows";
  * être rétrogradé, sorti du roster, ou n'être jamais passé par l'interface (le
  * corps de la requête porte un `teamId`). Ce contrôle-ci est donc le seul qui
  * fasse foi — et le geste, lui, ne se défait pas : l'équipe quitte le tournoi,
- * capital à zéro en BG Survie.
+ * capital à zéro en Tournoi annuel.
  *
  * Rien ne l'exerçait : le test de la route moque `forfeitTournamentTeam` en
  * entier, si bien qu'effacer la garde entière laissait la suite verte. Voir
