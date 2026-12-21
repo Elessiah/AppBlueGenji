@@ -25,7 +25,7 @@ const PHASE_ID = 7;
  * Connexion factice : le strict nécessaire pour amener `reconcilePhases`
  * jusqu'au test de complétude d'une phase à élimination.
  */
-function fakeConnection(options: { phaseFormat: "SINGLE" | "DOUBLE" | "SWISS"; phaseState?: string }) {
+function fakeConnection(options: { phaseFormat: "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL"; phaseState?: string }) {
   const order: string[] = [];
 
   const phaseRow = {
@@ -110,6 +110,15 @@ describe("reconcilePhases — byes d'une phase à élimination", () => {
     await reconcilePhases(TOURNAMENT_ID, conn);
 
     expect(tryAutoResolveByes).not.toHaveBeenCalled();
+  });
+
+  it("ne juge pas comme un plateau une phase restée au format SURVIVAL retiré", async () => {
+    const { conn, order } = fakeConnection({ phaseFormat: "SURVIVAL" });
+
+    await reconcilePhases(TOURNAMENT_ID, conn);
+
+    expect(tryAutoResolveByes).not.toHaveBeenCalled();
+    expect(order).toEqual([]);
   });
 
   it("ne fait rien tant que la phase courante n'est pas lancée", async () => {

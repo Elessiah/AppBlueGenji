@@ -378,6 +378,17 @@ describe("finalizeTournamentIfDone", () => {
     },
   );
 
+  it("ne clôt ni ne classe un tournoi resté au format SURVIVAL retiré, même tous matchs joués", async () => {
+    route(/^SELECT format FROM bg_tournaments/, [{ format: "SURVIVAL" }]);
+    route(/AND winner_team_id IS NULL/, [{ c: 0 }]);
+    route(/^SELECT COUNT/, [{ c: 4 }]);
+
+    await finalizeTournamentIfDone(conn(), 5);
+
+    expect(finishTournament).not.toHaveBeenCalled();
+    expect(sqlCalls().some((c) => c.sql.startsWith("UPDATE"))).toBe(false);
+  });
+
   it("ne clôt pas un tableau encore en cours", async () => {
     route(/^SELECT format FROM bg_tournaments/, [{ format: "SINGLE" }]);
     route(/AND winner_team_id IS NULL/, [{ c: 2 }]);

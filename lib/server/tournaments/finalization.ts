@@ -353,9 +353,9 @@ export async function finalizeTournamentIfDone(
     [tournamentId],
   );
   const format = formatRows[0]?.format;
-  if (format === "SWISS" || format === "MULTI" || format === "BG_SURVIE") {
-    return;
-  }
+  // Liste d'autorisation : un tournoi resté à un format retiré (`SURVIVAL`) que
+  // la migration gardée a laissé en base ne reçoit jamais un faux podium.
+  if (format !== "SINGLE" && format !== "DOUBLE") return;
 
   const phaseId = 0;
   const isComplete = await isEliminationPhaseComplete(connection, tournamentId, phaseId);

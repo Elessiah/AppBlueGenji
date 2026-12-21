@@ -318,6 +318,11 @@ function evaluatePhase(
   if (currentPhase.format === "SWISS") {
     return evaluateSwissPhase(tournamentId, conn, currentPhaseId);
   }
+  // Phase restée à un format retiré (`SURVIVAL`, gardée par la migration) : elle
+  // ne se juge pas comme un plateau, qui qualifierait sur un faux classement.
+  if (currentPhase.format !== "SINGLE" && currentPhase.format !== "DOUBLE") {
+    return Promise.resolve(strictOutcome(false));
+  }
   return evaluateEliminationPhase(tournamentId, conn, currentPhase, currentPhaseId, finished);
 }
 

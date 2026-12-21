@@ -114,8 +114,11 @@ import { GETI_RETENTION_DAYS, GETI_RETENTION_MAX_DAYS } from "@/lib/shared/geti/
  * décembre, déployé la nuit du 15 au 16 (1 h – 5 h, heure de Paris) : le texte
  * porte le jour de la mise en ligne, le 16, comme `PRIVACY_LAST_UPDATED_*` de
  * la politique du bot. Déploiement glissé d'une nuit : les deux passent au 17.
+ * Renommage du mode « BlueGenji Survie » en « Tournoi annuel » (fiche T03) :
+ * texte seul, aucun traitement changé, donc aucune entrée `PRIVACY_CHANGES` ;
+ * lendemain de la mise en ligne supposée le 21 décembre.
  */
-export const REGISTER_UPDATED_AT = "2026-12-16";
+export const REGISTER_UPDATED_AT = "2026-12-22";
 
 /**
  * Durées appliquées par le serveur, et déclarées ici : `lib/server/auth.ts` et

@@ -170,7 +170,8 @@ s'appliquent que si **aucun tournoi ni aucune phase** n'est encore à ce format
 `ALTER` par table, d'un bloc : tout part, ou rien. S'il en reste, rien n'est
 touché, et le filet ci-dessous le signale à chaque démarrage (colonne qui devait
 partir) ; une fois ces tournois supprimés, le démarrage suivant joue la
-migration. Le moteur ne connaît plus ce format : contrôle à faire **avant** le
+migration. Le moteur ne connaît plus ce format (il ne clôt ni ne classe un tournoi
+ou une phase qui y serait resté) : contrôle à faire **avant** le
 déploiement, et retour arrière, dans `docs/DEPLOYMENT.md` § Base de données.
 
 `bg_matches.launched_at` n'est **pas** dans la liste, et c'est volontaire : son

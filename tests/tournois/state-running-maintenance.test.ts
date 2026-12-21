@@ -154,9 +154,9 @@ describe("syncTournamentState — entretien d'un tournoi en cours", () => {
       join(__dirname, "..", "..", "lib", "server", "tournaments", "finalization.ts"),
       "utf8",
     );
-    for (const format of ["SWISS", "MULTI", "BG_SURVIE"]) {
-      expect(source).toMatch(new RegExp(`format === "${format}"`));
-    }
+    // Liste d'autorisation : seuls les deux formats à plateau sont clos ici
+    // (comportement, format par format : `elimination-finalization.test.ts`).
+    expect(source).toContain(`if (format !== "SINGLE" && format !== "DOUBLE") return;`);
   });
 
   it("renvoie null pour un tournoi inconnu", async () => {
