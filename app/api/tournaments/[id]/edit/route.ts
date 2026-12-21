@@ -1,3 +1,4 @@
+import { PHASE_ERROR_CODES } from "@/lib/server/tournaments/validation";
 import { ACCOUNT_READ_RULE, enforceRateLimit, STAFF_WRITE_RULE } from "@/lib/server/api-guard";
 import { getCurrentUser } from "@/lib/server/auth";
 import type { RateLimitRule } from "@/lib/server/rate-limit";
@@ -105,7 +106,7 @@ function updateFailureResponse(error: unknown): Response {
   if (message.startsWith("INVALID_") || message.startsWith("MISSING_") ||
       message === "MAX_TEAMS_CANNOT_DECREASE" ||
       message === "REGISTRATION_CLOSE_IN_PAST" ||
-      message === "DOUBLE_MUST_BE_LAST_PHASE") {
+      PHASE_ERROR_CODES.has(message)) {
     return fail(message, 400);
   }
 

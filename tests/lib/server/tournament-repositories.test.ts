@@ -98,7 +98,7 @@ describe("repository — lectures", () => {
 
     const { sql, params } = lastCall();
     expect(sql).toContain(
-      "ORDER BY COALESCE(p.position, 0) ASC, FIELD(m.bracket, 'UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE') ASC, m.round_number ASC, m.match_number ASC",
+      "ORDER BY COALESCE(p.position, 0) ASC, FIELD(m.bracket, 'UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK') ASC, m.round_number ASC, m.match_number ASC",
     );
     expect(sql).toContain("WHERE m.tournament_id = ?");
     expect(params).toEqual([5]);

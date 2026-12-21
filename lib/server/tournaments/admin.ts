@@ -21,6 +21,7 @@ import { assertForfeitBelongsToMatch, assertMatchSavable, mapEntryOf } from "./s
 
 interface DependentMatchRow extends RowDataPacket {
   id: number;
+  bracket?: string;
   round_number: number;
   team1_id: number | null;
   team2_id: number | null;
@@ -33,7 +34,7 @@ interface DependentMatchRow extends RowDataPacket {
   team2_reported_at: string | null;
 }
 
-const DEPENDENT_COLUMNS = `id, round_number, team1_id, team2_id, team1_score, team2_score,
+const DEPENDENT_COLUMNS = `id, bracket, round_number, team1_id, team2_id, team1_score, team2_score,
    winner_team_id, forfeit_team_id, double_forfeit, status, team1_reported_at, team2_reported_at`;
 
 /** Mêmes colonnes, qualifiées par l'alias `m` (requêtes avec jointure). */
@@ -44,6 +45,7 @@ const DEPENDENT_COLUMNS_M = DEPENDENT_COLUMNS.split(",")
 function toMatchScoreState(row: DependentMatchRow): MatchScoreState {
   return {
     id: Number(row.id),
+    bracket: row.bracket,
     roundNumber: Number(row.round_number),
     team1Id: row.team1_id === null ? null : Number(row.team1_id),
     team2Id: row.team2_id === null ? null : Number(row.team2_id),
@@ -301,7 +303,7 @@ async function forfeitScores(
     connection,
     tournamentId,
     forfeitTeamId === Number(match.team1_id),
-    Number(match.round_number),
+    matchRoundKey(match),
   );
 }
 
@@ -393,7 +395,6 @@ async function checkAdminMaps(
   const { format, game, refereeScheduling, pointTarget, pointTargets } = await loadTournamentMatchRules(
     connection,
     Number(match.tournament_id),
-    Number(match.round_number),
     matchRoundKey(match),
   );
   assertScoreEntryOpen(match, refereeScheduling);

@@ -10,6 +10,10 @@
  * dialogue de score s'il le faut. Le défaire ici aurait obligé à rouvrir une
  * manche que le tournoi a peut-être déjà dépassée.
  *
+ * **Exception, les poules** (`docs/features/GROUP_STAGE.md`) : l'abandon y perd
+ * d'un coup tous les matchs restants. Les laisser perdus rendrait l'annulation
+ * sans effet ; ils se rouvrent donc, et eux seuls (`cancelGroupForfeit`).
+ *
  * Rien n'est recalculé à la main : les trois moteurs relisent les abandons
  * depuis le statut stocké, si bien qu'effacer le statut suffit à rendre
  * victoires, capital et rang à ce que les matchs disent.
@@ -20,7 +24,7 @@ import { toParticipantType, type ParticipantType } from "@/lib/shared/participan
 import { laterRoundsHaveScoreInput } from "./bg-survie/round-progress";
 import { discardBotLogs, flushBotLogs } from "./bot-logs";
 import { retryOnDeadlock } from "./deadlock-retry";
-import { publishStandingsReplayedEvent } from "./notifications";
+import { publishStandingsReplayedEvent, publishUpdatedEvent } from "./notifications";
 import { releaseWithServerLockWait, rollbackKeepingError } from "./lock-wait";
 
 /** Ce que l'annulation a produit, pour la ligne de journal et le message rendu. */
@@ -134,6 +138,21 @@ export async function cancelTournamentForfeit(
   return retryOnDeadlock(() => cancelTournamentForfeitOnce(tournamentId, teamId));
 }
 
+function cancelledForfeit(
+  tournamentId: number,
+  tournament: TournamentHead,
+  teamId: number,
+  entrantName: string,
+): CancelledForfeit {
+  return {
+    tournamentId,
+    tournamentName: tournament.name,
+    teamId,
+    entrantName,
+    participantType: toParticipantType(tournament.participant_type),
+  };
+}
+
 /** Une tentative d'annulation, dans sa propre transaction. */
 async function cancelTournamentForfeitOnce(
   tournamentId: number,
@@ -181,6 +200,20 @@ async function cancelTournamentForfeitOnce(
     if (tournament.state !== "RUNNING") throw new Error("TOURNAMENT_NOT_RUNNING");
 
     const { engineFormat, phaseId } = await resolveEngine(connection, tournament);
+    if (engineFormat === "GROUPS") {
+      const team = teamRows[0];
+      if (!team) throw new Error("TEAM_NOT_IN_TOURNAMENT");
+      const { cancelGroupForfeit } = await import("./groups");
+      await cancelGroupForfeit(connection, tournamentId, phaseId, teamId);
+      const { reconcilePhases } = await import("./phases");
+      await reconcilePhases(tournamentId, connection);
+      await connection.commit();
+      flushBotLogs(connection);
+      // Ici des résultats **changent** (les matchs perdus d'office se rouvrent) :
+      // bilans et classement du site sont à relire aussi.
+      publishUpdatedEvent(tournamentId);
+      return cancelledForfeit(tournamentId, tournament, teamId, team.name);
+    }
     if (!isEngineFormat(engineFormat)) throw new Error("FORMAT_WITHOUT_FORFEIT");
     if (engineFormat === "BG_SURVIE" && Number(tournament.endurance_playoffs_started) === 1) {
       throw new Error("ENDURANCE_PLAYOFFS_STARTED");
@@ -248,13 +281,7 @@ async function cancelTournamentForfeitOnce(
     // des comptes : ils restent en cache.
     publishStandingsReplayedEvent(tournamentId);
 
-    return {
-      tournamentId,
-      tournamentName: tournament.name,
-      teamId,
-      entrantName: team.name,
-      participantType: toParticipantType(tournament.participant_type),
-    };
+    return cancelledForfeit(tournamentId, tournament, teamId, team.name);
   } catch (error) {
     // ROLLBACK raté : l'erreur d'origine reste, la connexion est détruite.
     await rollbackKeepingError(connection);

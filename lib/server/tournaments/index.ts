@@ -11,6 +11,7 @@ import type {
   TournamentSnapshot,
   TournamentState,
   TournamentViewerContext,
+  PhaseFormat,
 } from "@/lib/shared/types";
 import { getDatabase, withConnection, type SqlParams } from "@/lib/server/database";
 import { getUserActiveTeam } from "@/lib/server/teams/roster";
@@ -619,12 +620,16 @@ export async function createTournament(
     if (payload.format === "MULTI" && payload.phases) {
       // Le payload HTTP ne porte pas les positions (c'est l'ordre du tableau qui
       // fait foi) : on normalise avant de valider et d'insérer.
-      const { normalizePhaseConfigs, validatePhases } = await import(
+      const { normalizePhaseConfigs, phasePlanError } = await import(
         "@/lib/shared/tournament-phases"
       );
       const phases = normalizePhaseConfigs(payload.phases);
 
-      const error = validatePhases(phases);
+      const error = phasePlanError(phases, {
+        maxTeams: payload.maxTeams,
+        launchPhase: payload.launchPhase === true,
+        refereeScheduling: payload.refereeScheduling === true,
+      });
       if (error) {
         throw new Error(error);
       }
@@ -1868,18 +1873,19 @@ export async function adminSaveMatchScoresPublic(
 
 /**
  * Formats dont une réconciliation peut **détruire** une manche non close pour
- * la réapparier (Survie, ronde suisse, endurance, phases) : seule cette
+ * la réapparier (Survie, ronde suisse, endurance, barrages de poule, phases) : seule cette
  * destruction impose à « Enregistrer » le verrou du tournoi avant celui du
  * match. En élimination, aucune réconciliation ne touche un match non clos.
  * Un tournoi multi-phases se juge sur la phase **du match** : sa phase
  * d'élimination n'a rien à rebâtir (`MULTI` reste verrouillant si la phase est
  * introuvable).
  */
-const ROUND_REBUILDING_FORMATS: ReadonlySet<TournamentFormat> = new Set<TournamentFormat>([
+const ROUND_REBUILDING_FORMATS: ReadonlySet<TournamentFormat | PhaseFormat> = new Set<TournamentFormat | PhaseFormat>([
   "SURVIVAL",
   "SWISS",
   "BG_SURVIE",
   "MULTI",
+  "GROUPS",
 ]);
 
 /**
@@ -2147,6 +2153,9 @@ async function runForfeitEngine(connection: PoolConnection, tournamentId: number
   } else if (engineFormat === "SWISS") {
     const { forfeitSwissTeam } = await import("./swiss");
     await forfeitSwissTeam(tournamentId, teamId, connection, forfeitPhaseId);
+  } else if (engineFormat === "GROUPS") {
+    const { forfeitGroupTeam } = await import("./groups");
+    await forfeitGroupTeam(connection, forfeitPhaseId, teamId);
   } else if (engineFormat === "BG_SURVIE") {
     const { forfeitEnduranceTeam } = await import("./bg-survie/forfeit");
     await forfeitEnduranceTeam(tournamentId, teamId, connection);

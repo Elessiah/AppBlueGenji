@@ -10,7 +10,7 @@ const STATUSES: Readonly<Record<string, number>> = {
   TOURNAMENT_NOT_FOUND: 404,
 };
 
-const BRACKETS = new Set(["UPPER", "LOWER", "GRAND", "THIRD_PLACE"]);
+const BRACKETS = new Set(["UPPER", "LOWER", "GRAND", "THIRD_PLACE", "GROUP_TIEBREAK"]);
 
 /**
  * Autogestion de toute une manche, d'un geste (`docs/features/MATCH_REFEREE.md`).

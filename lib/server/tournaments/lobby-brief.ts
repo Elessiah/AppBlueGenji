@@ -53,6 +53,7 @@
  * « Mon profil » le coupe, et seul un tag Discord certifié le reçoit ; le push a
  * son propre sujet.
  */
+import { joinedFormatSource, joinedMatchFormatSql, type JoinedMatchFormatRow } from "./match-format-source";
 import { failureDiagnostic } from "@/lib/server/failure-reason";
 import {
   clipMapPointTargets,
@@ -90,9 +91,10 @@ import {
   parseStoredSlots,
   parseStoredTiebreak,
   resolveMatchMaps,
+  type RoundKey,
 } from "@/lib/shared/round-maps";
-import { roundAllowsTiebreak, roundMaxMaps, tiebreakTournamentFromRow } from "@/lib/shared/round-plan";
-import type { PhaseFormat, TournamentFormat } from "@/lib/shared/types";
+import { roundAllowsTiebreak, roundMaxMaps } from "@/lib/shared/round-plan";
+import type { TournamentFormat } from "@/lib/shared/types";
 import { streamUrlCandidatesSql } from "./match-casters";
 import { firstAnnounceableUrl } from "@/lib/shared/live-announcements";
 import { formatLobbyBriefDm } from "./lobby-brief-dm";
@@ -177,7 +179,7 @@ const LOBBY_BRIEF_WINDOW_MINUTES = LAUNCH_AUTO_DELAY_MINUTES + 5;
  */
 const LOBBY_BRIEF_LATE_MINUTES = LOBBY_BRIEF_WINDOW_MINUTES;
 
-export type LobbyBriefRow = RowDataPacket & {
+export type LobbyBriefRow = RowDataPacket & JoinedMatchFormatRow & {
   id: number;
   tournament_id: number;
   tournament_name: string;
@@ -223,14 +225,7 @@ export type LobbyBriefRow = RowDataPacket & {
   round_point_target?: number | null;
   round_point_targets?: string | null;
   phase_id?: number | null;
-  phase_format?: PhaseFormat | null;
   tournament_format?: TournamentFormat | null;
-  match_format_type?: "BO" | "FT" | null;
-  match_format_value?: number | null;
-  match_format_max_maps?: number | null;
-  match_format_draws?: number | null;
-  endurance_playoff_format_type?: "BO" | "FT" | null;
-  endurance_playoff_format_value?: number | null;
   /**
    * Côté déjà réservé, lu par le balayage seul (`sideBriefedSql`) : ni
    * réservation rejouée, ni destinataires relus pour lui. Absent : non.
@@ -249,6 +244,11 @@ function briefKickoff(state: string | null | undefined): LobbyBriefKickoff {
   return state === "PASSED" || state === "UNSCHEDULED" ? state : "SOON";
 }
 
+/** Tour du match du brief. */
+function briefRound(row: LobbyBriefRow): RoundKey {
+  return { phaseId: Number(row.phase_id ?? 0), bracket: String(row.bracket), roundNumber: Number(row.round_number) };
+}
+
 /**
  * Map de départage annoncée au brief : celle du tour, si le tour s'y prête
  * encore (format relu avec le match, `roundAllowsTiebreak`) ; `null` sinon.
@@ -256,14 +256,8 @@ function briefKickoff(state: string | null | undefined): LobbyBriefKickoff {
 export function briefTiebreakMap(row: LobbyBriefRow): string | null {
   const map = parseStoredTiebreak(row.round_tiebreak_map);
   if (map === null || !row.tournament_format) return null;
-  const phaseId = Number(row.phase_id ?? 0);
-  const allowed = roundAllowsTiebreak(
-    tiebreakTournamentFromRow(
-      { ...row, format: row.tournament_format },
-      row.phase_format ? [{ id: phaseId, format: row.phase_format }] : null,
-    ),
-    { phaseId, bracket: String(row.bracket), roundNumber: Number(row.round_number) },
-  );
+  const round = briefRound(row);
+  const allowed = roundAllowsTiebreak(joinedFormatSource(row, row.tournament_format, round.phaseId), round);
 
   return allowed ? map : null;
 }
@@ -281,7 +275,8 @@ export function briefPointTarget(row: LobbyBriefRow): number | null {
 /** Cartes au plus d'un match de ce tour (`roundMaxMaps`), `null` en score libre ou format inconnu. */
 export function briefMaxMaps(row: LobbyBriefRow): number | null {
   if (!row.tournament_format) return null;
-  return roundMaxMaps(tiebreakTournamentFromRow({ ...row, format: row.tournament_format }, null), Number(row.round_number));
+  const round = briefRound(row);
+  return roundMaxMaps(joinedFormatSource(row, row.tournament_format, round.phaseId), round);
 }
 
 /**
@@ -345,14 +340,13 @@ const BRIEF_COLUMNS = `m.id, m.tournament_id, t.name AS tournament_name, t.parti
             rm.map_point_target AS round_point_target,
             rm.map_point_targets AS round_point_targets,
             m.phase_id, t.format AS tournament_format,
-            (SELECT p.format FROM bg_tournament_phases p WHERE p.id = m.phase_id) AS phase_format,
-            t.match_format_type, t.match_format_value, t.match_format_max_maps, t.match_format_draws,
-            t.endurance_playoff_format_type, t.endurance_playoff_format_value`;
+            ${joinedMatchFormatSql("t", "p")}`;
 
 const BRIEF_FROM = `FROM bg_matches m
        JOIN bg_tournaments t ON t.id = m.tournament_id AND t.state = 'RUNNING'
        JOIN bg_teams t1 ON t1.id = m.team1_id
        JOIN bg_teams t2 ON t2.id = m.team2_id
+       LEFT JOIN bg_tournament_phases p ON p.id = m.phase_id
        LEFT JOIN bg_tournament_round_maps rm ON rm.tournament_id = m.tournament_id AND rm.phase_id = m.phase_id
          AND rm.bracket = m.bracket AND rm.round_number = m.round_number`;
 

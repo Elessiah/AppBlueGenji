@@ -1,3 +1,6 @@
+import { laterRoundsHaveScoreInput } from "./bg-survie/round-progress";
+import { type RankedGroupTeam } from "@/lib/shared/group-stage";
+import { groupPhaseOutcomeChanged, reconcileGroupPhase, startGroupPhase } from "./groups";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { SqlParams } from "@/lib/server/database";
 import { resolvePhasePlan } from "@/lib/shared/tournament-phases";
@@ -169,6 +172,8 @@ export async function startPhase(
   if (phase.format === "SWISS") {
     await initializeSwissTournament(tournamentId, conn, { phaseId, teamIds });
     await generateSwissRound(tournamentId, conn, phaseId);
+  } else if (phase.format === "GROUPS") {
+    await startGroupPhase(conn, tournamentId, phase, teamIds);
   } else if (phase.format === "SURVIVAL") {
     await initializeSurvivalTournament(tournamentId, conn, { phaseId, teamIds });
     await generateSurvivalRound(tournamentId, conn, phaseId);
@@ -213,6 +218,11 @@ export async function reconcilePhases(tournamentId: number, conn: PoolConnection
   const target = await loadReconcilablePhase(tournamentId, conn);
   if (!target) return;
   const { phases, currentPhase, currentPhaseId, finished } = target;
+
+  if (!finished && (await reopenCorrectedGroupPhase(tournamentId, conn, phases, currentPhase))) {
+    await reconcilePhases(tournamentId, conn);
+    return;
+  }
 
   // Vérifie si la phase est complète selon son format
   const outcome = await evaluatePhase(tournamentId, conn, currentPhase, currentPhaseId, finished);
@@ -293,6 +303,47 @@ async function loadReconcilablePhase(
   return { phases, currentPhase, currentPhaseId, finished };
 }
 
+/**
+ * Règle 10 des poules (`docs/features/GROUP_STAGE.md`) : un score de poule
+ * corrigé alors que la phase suivante est lancée mais **vierge** peut changer
+ * les qualifiées, leur ordre, ou rouvrir un barrage. La phase de poules est
+ * alors rouverte et la suivante défaite ; la réconciliation reprend de là. Une
+ * phase suivante qui porte une saisie verrouille les poules (`match-lock`) :
+ * rien à relire.
+ *
+ * @returns `true` si la phase de poules a été rouverte.
+ */
+async function reopenCorrectedGroupPhase(
+  tournamentId: number,
+  conn: PoolConnection,
+  phases: readonly PhaseRow[],
+  currentPhase: PhaseRow,
+): Promise<boolean> {
+  const previous = phases.findLast(
+    (phase) => Number(phase.position) < Number(currentPhase.position) && phase.state === "FINISHED",
+  );
+  if (previous?.format !== "GROUPS") return false;
+  const phaseId = Number(currentPhase.id);
+  if (await laterRoundsHaveScoreInput(conn, { tournamentId, phaseId, afterRound: 0 })) return false;
+  if (!(await groupPhaseOutcomeChanged(conn, tournamentId, previous))) return false;
+  // Relu sous verrou avant de défaire : un report en cours y est invisible à l'image.
+  if (await laterRoundsHaveScoreInput(conn, { tournamentId, phaseId, afterRound: 0, lock: true })) return false;
+
+  const { deleteMatches, reopenPhases } = await import("./rollback");
+  const [doomed] = await conn.execute<(RowDataPacket & { id: number })[]>(
+    `SELECT id FROM bg_matches WHERE tournament_id = ? AND phase_id = ?`,
+    [tournamentId, phaseId],
+  );
+  await deleteMatches(conn, doomed.map((row) => Number(row.id)));
+  await reopenPhases(
+    conn,
+    tournamentId,
+    Number(previous.position),
+    phases.map((phase) => ({ id: Number(phase.id), position: Number(phase.position), format: phase.format })),
+  );
+  return true;
+}
+
 /** Verdict du moteur d'une phase : est-elle complète, et dans quel ordre ? */
 type PhaseOutcome = {
   isDone: boolean;
@@ -304,6 +355,8 @@ type PhaseOutcome = {
    */
   eliminationRanks: Map<number, number>;
   doubleForfeited: Set<number>;
+  /** Poules : rang et qualification viennent du classement **par poule**, pas d'un index. */
+  ranked?: RankedGroupTeam[];
   /** Phase tronquée : équipes qui n'ont pas gagné la dernière manche jouée. */
   outOfContention: Set<number>;
 };
@@ -325,7 +378,18 @@ function evaluatePhase(
   if (currentPhase.format === "SWISS") {
     return evaluateSwissPhase(tournamentId, conn, currentPhaseId);
   }
+  if (currentPhase.format === "GROUPS") return evaluateGroupPhase(tournamentId, conn, currentPhase);
   return evaluateEliminationPhase(tournamentId, conn, currentPhase, currentPhaseId, finished);
+}
+
+async function evaluateGroupPhase(
+  tournamentId: number,
+  conn: PoolConnection,
+  currentPhase: PhaseRow,
+): Promise<PhaseOutcome> {
+  const ranked = await reconcileGroupPhase(conn, tournamentId, currentPhase);
+  if (ranked === null) return strictOutcome(false);
+  return { ...strictOutcome(true, ranked.map((entry) => entry.teamId)), ranked };
 }
 
 async function evaluateSurvivalPhase(
@@ -413,6 +477,7 @@ async function rankPhaseStandings(
   currentPhase: PhaseRow,
   outcome: PhaseOutcome,
 ): Promise<{ teamId: number; rank: number; qualified: boolean }[]> {
+  if (outcome.ranked) return outcome.ranked;
   // Phase terminée. Le classement vient du **moteur de la phase** (survie, ronde
   // suisse ou bracket) : surtout pas de l'ordre des standings en base, qui est
   // encore l'ordre de seeding tant que `savePhaseResults` n'a pas écrit les rangs.
@@ -460,6 +525,8 @@ function toPhaseConfig(p: PhaseRow) {
     swissTotalRounds: p.swiss_total_rounds,
     survivalRoundsBeforeFirstCut: p.survival_rounds_before_first_cut,
     survivalRoundsPerCut: p.survival_rounds_per_cut,
+    groupCount: p.group_count ?? null,
+    groupQualifiers: p.group_qualifiers ?? null,
   };
 }
 

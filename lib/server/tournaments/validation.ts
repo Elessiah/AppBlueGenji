@@ -9,6 +9,7 @@
  * Le module ne connaît pas HTTP : il rend un **code d'erreur**, que l'appelant
  * traduit en statut (`fail(code, 400)`) ou en exception.
  */
+import { GROUP_COUNT_BOUNDS, GROUP_QUALIFIERS_BOUNDS, groupPhaseTarget } from "@/lib/shared/group-stage";
 import {
   isValidMatchFormat,
   isValidMatchMaxMaps,
@@ -38,9 +39,44 @@ type RawPhase = {
   swissTotalRounds?: number | null;
   survivalRoundsBeforeFirstCut?: number | null;
   survivalRoundsPerCut?: number | null;
+  groupCount?: number | null;
+  groupQualifiers?: number | null;
+  matchFormat?: unknown;
+  finalFormat?: unknown;
 };
 
-const PHASE_FORMATS = new Set(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"]);
+const PHASE_FORMATS = new Set(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "GROUPS"]);
+
+/**
+ * Format de match propre à une phase (ou à sa finale), tel qu'envoyé : absent,
+ * ou un objet `{ type, value, maxMaps?, drawsAllowed? }`. Les égalités et le
+ * plafond ne se jugent que là où ils seront lus : dans des poules.
+ */
+function isValidPhaseFormat(raw: unknown, withDraws: boolean): boolean {
+  if (raw === undefined || raw === null) return true;
+  if (typeof raw !== "object") return false;
+  const { type, value, maxMaps, drawsAllowed } = raw as Partial<Record<keyof MatchFormat, unknown>>;
+  if (!isValidMatchFormat(type, value)) return false;
+  if (!withDraws) return true;
+  if (drawsAllowed !== undefined && drawsAllowed !== null && typeof drawsAllowed !== "boolean") return false;
+  if (maxMaps === undefined || maxMaps === null) return true;
+  const format: MatchFormat = { type: type as MatchFormat["type"], value: Number(value), drawsAllowed: drawsAllowed === true };
+  return isValidMatchMaxMaps(format, maxMaps) && !matchMaxMapsNeedsDraws(format, maxMaps);
+}
+
+/** Réglages de poules d'une phase brute, ou ses deux formats de match, hors bornes. */
+function rawPhaseFormatError(phase: RawPhase): string | null {
+  const groups = phase.format === "GROUPS";
+  if (groups && !withinBounds(phase.groupCount, GROUP_COUNT_BOUNDS)) return "INVALID_PHASE_GROUP_COUNT";
+  if (groups && !withinBounds(phase.groupQualifiers, GROUP_QUALIFIERS_BOUNDS)) return "INVALID_PHASE_GROUP_QUALIFIERS";
+  if (!isValidPhaseFormat(phase.matchFormat, groups)) return "INVALID_PHASE_MATCH_FORMAT";
+  if (!isValidPhaseFormat(phase.finalFormat, false)) return "INVALID_PHASE_FINAL_FORMAT";
+  return null;
+}
+
+function withinBounds(value: unknown, bounds: { min: number; max: number }): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= bounds.min && value <= bounds.max;
+}
 
 function isPositiveInt(value: unknown): boolean {
   return Number.isInteger(Number(value)) && Number(value) >= 1;
@@ -59,11 +95,27 @@ function isPositiveInt(value: unknown): boolean {
 function validateRawPhases(phases: unknown): string | null {
   if (!Array.isArray(phases) || phases.length === 0) return "MISSING_PHASES";
 
-  const list = phases as RawPhase[];
+  const raw = phases as RawPhase[];
 
-  if (list.some((phase) => !phase || !PHASE_FORMATS.has(String(phase.format)))) {
+  if (raw.some((phase) => !phase || !PHASE_FORMATS.has(String(phase.format)))) {
     return "INVALID_PHASE_FORMAT";
   }
+  if (raw.at(-1)?.format === "GROUPS") return "GROUPS_CANNOT_BE_LAST_PHASE";
+  for (const phase of raw) {
+    const formatError = rawPhaseFormatError(phase);
+    if (formatError) return formatError;
+  }
+  // Poules : la cible de qualification est le produit de leurs deux réglages.
+  const list = raw.map(
+    (phase): RawPhase =>
+      phase.format === "GROUPS"
+        ? {
+            ...phase,
+            qualifierMode: "COUNT",
+            qualifierValue: groupPhaseTarget(Number(phase.groupCount), Number(phase.groupQualifiers)),
+          }
+        : phase,
+  );
   if (list.some((phase, i) => phase.format === "DOUBLE" && i !== list.length - 1)) {
     return "DOUBLE_MUST_BE_LAST_PHASE";
   }
@@ -152,6 +204,13 @@ export const PHASE_ERROR_CODES: ReadonlySet<string> = new Set([
   "NON_DECREASING_PHASE_QUALIFIERS",
   "INVALID_PHASE_SWISS_ROUNDS",
   "INVALID_PHASE_SURVIVAL_ROUNDS",
+  "GROUPS_CANNOT_BE_LAST_PHASE",
+  "INVALID_PHASE_GROUP_COUNT",
+  "INVALID_PHASE_GROUP_QUALIFIERS",
+  "PHASE_GROUP_TOO_LARGE",
+  "INVALID_PHASE_MATCH_FORMAT",
+  "INVALID_PHASE_FINAL_FORMAT",
+  "LAUNCH_PHASE_NEEDS_SCHEDULING",
 ]);
 
 export type TournamentInputBody = {

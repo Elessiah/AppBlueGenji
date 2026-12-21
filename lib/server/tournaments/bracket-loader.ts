@@ -21,7 +21,7 @@ const MINI_BRACKET_TTL_MS = 15_000;
 export const MINI_BRACKET_SIZE = 4;
 
 /** Ordre des tableaux : le principal d'abord, comme sur la fiche du tournoi. */
-const BRACKET_ORDER: readonly BracketType[] = ["UPPER", "LOWER", "GRAND", "THIRD_PLACE"];
+const BRACKET_ORDER: readonly BracketType[] = ["UPPER", "LOWER", "GRAND", "THIRD_PLACE", "GROUP_TIEBREAK"];
 
 /** Un match du tournoi, tel que la vignette le lit (`bg_matches` + noms de `bg_teams`). */
 export type MiniBracketRow = {

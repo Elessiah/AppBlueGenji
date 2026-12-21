@@ -24,6 +24,7 @@
  * l'entrée ({@link invalidateTournamentSnapshot}). Personne ne lit donc un
  * score périmé.
  */
+import { resolveMatchFormat, type MatchFormatSource } from "@/lib/shared/match-format-resolution";
 import {
   clipMapPointTargets,
   effectiveMapPointTargets,
@@ -32,7 +33,6 @@ import {
   type RoundPointTarget,
 } from "@/lib/shared/map-points";
 import type { MatchFormat } from "@/lib/shared/match-format";
-import { tournamentMatchFormat } from "@/lib/shared/bg-survie/rounds";
 import { isTransactionAborted } from "@/lib/server/mysql-errors";
 import { failureReason } from "@/lib/server/failure-reason";
 import { createHash } from "node:crypto";
@@ -76,9 +76,21 @@ import { ACTIONABLE_EXPIRED_REPORT_SQL } from "./score-report-sql";
 import { localUploadUrl } from "@/lib/shared/uploads";
 import { pickChampion } from "@/lib/shared/tournament-card-summary";
 import { computeRunningRatio } from "@/lib/shared/tournament-progress";
-import { applyMapRules, roundKeyId, type RoundTiebreak, type TournamentMapRules } from "@/lib/shared/round-maps";
+import {
+  applyMapRules,
+  roundKeyId,
+  type RoundTiebreak,
+  type TournamentMapRules,
+  type RoundKey,
+} from "@/lib/shared/round-maps";
 import { loadMapRules } from "./round-maps";
-import { applicableTiebreaks, indexBuiltRounds, roundMaxMaps, withoutUnbuiltRounds } from "@/lib/shared/round-plan";
+import {
+  applicableTiebreaks,
+  indexBuiltRounds,
+  roundMaxMaps,
+  withoutUnbuiltRounds,
+  tournamentFormatSource,
+} from "@/lib/shared/round-plan";
 import { forgetLiveRefereeNames, withoutRefereeKeys } from "./referee-names";
 import { loadTournamentVoiceInfos } from "./match-voice";
 
@@ -454,7 +466,7 @@ export function attachPointTargets(
   roundTargets: ReadonlyArray<RoundPointTarget> | null | undefined,
   roundMapTargets?: ReadonlyArray<RoundMapPointTargets> | null,
   /** Cartes au plus d'un match du tour (`roundMaxMaps`) : un réglage au-delà n'est pas servi. */
-  maxMaps: (roundNumber: number) => number | null = () => null,
+  maxMaps: (round: RoundKey) => number | null = () => null,
 ): void {
   if (tournamentTarget == null) return;
   // Un index des réglages de tour, bâti une fois : une recherche linéaire par
@@ -475,7 +487,7 @@ export function attachPointTargets(
     if (perMap === undefined) {
       perMap = effectiveMapPointTargets(
         match.mapPointTarget,
-        clipMapPointTargets(configured, maxMaps(match.roundNumber)),
+        clipMapPointTargets(configured, maxMaps(match)),
       );
       resolved.set(id, perMap);
     }
@@ -493,15 +505,16 @@ export function attachPointTargets(
  */
 function attachDisplayScores(
   matches: BracketMatch[],
-  card: Pick<TournamentCard, "format" | "matchFormat" | "endurancePlayoffFormat">,
+  source: MatchFormatSource,
 ): void {
-  // Le format ne dépend que du numéro de manche : une résolution par manche.
-  const formats = new Map<number, MatchFormat | null>();
+  // Une résolution par tour (phase, tableau, manche) : ses matchs la partagent.
+  const formats = new Map<string, MatchFormat | null>();
   for (const match of matches) {
-    let format = formats.get(match.roundNumber);
+    const id = roundKeyId(match);
+    let format = formats.get(id);
     if (format === undefined) {
-      format = tournamentMatchFormat(card.format, card.matchFormat, card.endurancePlayoffFormat, match.roundNumber);
-      formats.set(match.roundNumber, format);
+      format = resolveMatchFormat(source, match);
+      formats.set(id, format);
     }
     const score = singleMapDisplayScore(match, format);
     if (score) match.displayScore = score;
@@ -685,12 +698,8 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
     );
     // Map de départage : celles des seuls tours éligibles (play-offs à format
     // défini) — un réglage resté d'un format changé depuis n'est pas montré.
-    const activeTiebreaks = applicableTiebreaks(storedMapRules.tiebreaks, {
-      format: card.format,
-      matchFormat: card.matchFormat,
-      endurancePlayoffFormat: card.endurancePlayoffFormat,
-      phases: phasesDetail?.phases ?? null,
-    });
+    const formatSource = tournamentFormatSource(card, phasesDetail?.phases ?? null);
+    const activeTiebreaks = applicableTiebreaks(storedMapRules.tiebreaks, formatSource);
     // Les inactives restent portées : le staff peut les retirer (`RoundMapsDialog`).
     // Champ omis quand rien n'est périmé (le cas courant) : les spectateurs ne le portent pas.
     const mapRules = {
@@ -708,10 +717,10 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
       ), mapRules),
       await loadMapsByMatch(connection, matchIds),
     );
-    attachPointTargets(mappedMatches, card.mapPointTarget, mapRules.pointTargets, mapRules.mapPointTargets, (roundNumber) =>
-      roundMaxMaps(card, roundNumber),
+    attachPointTargets(mappedMatches, card.mapPointTarget, mapRules.pointTargets, mapRules.mapPointTargets, (round) =>
+      roundMaxMaps(formatSource, round),
     );
-    attachDisplayScores(mappedMatches, card);
+    attachDisplayScores(mappedMatches, formatSource);
     // Salons vocaux d'équipe : une lecture pour tout le plateau, aucune
     // option éteinte, hors tournoi en cours ni avant sa publication (`docs/features/MATCH_VOICE.md`).
     // Dans l'instantané commun — l'état de chaque salon, jamais qui —, servi

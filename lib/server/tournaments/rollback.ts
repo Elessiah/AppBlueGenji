@@ -43,6 +43,7 @@
  * entière demande une chose de plus, rouvrir, parce qu'une clôture, elle, ne se
  * rejoue pas.
  */
+import { isAbandonForfeit } from "@/lib/shared/group-stage";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ALL_MAP_SOURCES, clearMapSets } from "./match-maps";
 import { getDatabase } from "@/lib/server/database";
@@ -111,6 +112,10 @@ interface RollbackMatchRow extends RowDataPacket {
   round_number: number;
   phase_id: number;
   phase_position: number | null;
+  phase_format?: PhaseFormat | null;
+  /** Poules : l'engagée a abandonné la phase (`bg_tournament_phase_teams.status`). */
+  team1_gone?: number | null;
+  team2_gone?: number | null;
   team1_id: number | null;
   team2_id: number | null;
   team1_score: number | null;
@@ -133,6 +138,15 @@ interface RollbackMatchRow extends RowDataPacket {
  * deux tableaux ne se comparent pas.
  */
 function toRollbackMatch(row: RollbackMatchRow): RollbackMatch {
+  const match = toMatchState(row);
+  if (row.phase_format !== "GROUPS") return { ...match, phaseFormat: row.phase_format ?? null };
+  const gone = new Set<number>();
+  if (Number(row.team1_gone ?? 0) === 1 && match.team1Id !== null) gone.add(match.team1Id);
+  if (Number(row.team2_gone ?? 0) === 1 && match.team2Id !== null) gone.add(match.team2Id);
+  return { ...match, phaseFormat: "GROUPS", abandonForfeit: isAbandonForfeit(match, (teamId) => gone.has(teamId)) };
+}
+
+function toMatchState(row: RollbackMatchRow): RollbackMatch {
   return {
     id: Number(row.id),
     bracket: row.bracket,
@@ -173,9 +187,12 @@ async function loadRollbackMatches(
             m.team1_id, m.team2_id, m.team1_score, m.team2_score,
             m.winner_team_id, m.forfeit_team_id, m.double_forfeit, m.status,
             m.team1_reported_at, m.team2_reported_at,
-            m.next_winner_match_id, m.next_loser_match_id
+            m.next_winner_match_id, m.next_loser_match_id,
+            p.format AS phase_format, pt1.status = 'FORFEIT' AS team1_gone, pt2.status = 'FORFEIT' AS team2_gone
      FROM bg_matches m
      LEFT JOIN bg_tournament_phases p ON p.id = m.phase_id
+     LEFT JOIN bg_tournament_phase_teams pt1 ON pt1.phase_id = m.phase_id AND pt1.team_id = m.team1_id
+     LEFT JOIN bg_tournament_phase_teams pt2 ON pt2.phase_id = m.phase_id AND pt2.team_id = m.team2_id
      WHERE m.tournament_id = ?`,
     [tournamentId],
   );
@@ -203,7 +220,7 @@ const ID_CHUNK = 200;
  * une rencontre à un seul camp (bye) doit retomber sur `PENDING`, faute de quoi
  * elle s'annoncerait jouable sans adversaire.
  */
-async function clearMatchResults(
+export async function clearMatchResults(
   connection: PoolConnection,
   matchIds: readonly number[],
 ): Promise<void> {
@@ -456,7 +473,7 @@ function nullableNumber(value: number | null): number | null {
  * (`./deletion.ts`) : les contraintes ne sont posées qu'à la création des tables,
  * et une base installée plus tôt ne les a jamais gagnées.
  */
-async function deleteMatches(
+export async function deleteMatches(
   connection: PoolConnection,
   matchIds: readonly number[],
 ): Promise<void> {
@@ -618,13 +635,13 @@ async function rewindEndurancePlayoffs(
  * qualifications — ils seront réécrits quand elle s'achèvera de nouveau, et les
  * laisser afficherait des qualifiées que plus rien ne désigne.
  */
-async function reopenPhases(
+export async function reopenPhases(
   connection: PoolConnection,
   tournamentId: number,
-  plan: RollbackPlan,
+  targetPosition: number,
   phases: readonly RollbackPhase[],
 ): Promise<void> {
-  const target = phases.find((phase) => phase.position === plan.stage.phaseRank);
+  const target = phases.find((phase) => phase.position === targetPosition);
   if (target === undefined) return;
 
   const later = phases.filter((phase) => phase.position > target.position);
@@ -722,7 +739,7 @@ async function applyRollback(
 
   await rewindRoundCursor(connection, tournamentId, format, plan, phases);
   await rewindEndurancePlayoffs(connection, tournamentId, format);
-  await reopenPhases(connection, tournamentId, plan, phases);
+  await reopenPhases(connection, tournamentId, plan.stage.phaseRank, phases);
   return { posters, held };
 }
 

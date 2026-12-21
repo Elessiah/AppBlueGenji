@@ -35,6 +35,7 @@ function roundText({ t, locale }: LandingText, match: LandingLiveMatch): string 
 function phaseText(text: LandingText, match: LandingLiveMatch): string {
   if (text.locale === "fr") return inferPhaseLabel(match);
   if (match.round.kind === "round") return text.t("live.phase.round", { n: String(match.round.number) });
+  if (match.round.kind === "groupTiebreak") return text.t("live.phase.groupTiebreak");
   if (match.round.kind === "quarter") return text.t("live.phase.knockout");
   return text.t("live.phase.final");
 }

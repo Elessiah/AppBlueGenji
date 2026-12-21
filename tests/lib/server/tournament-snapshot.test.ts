@@ -58,7 +58,7 @@ import { getDatabase } from "@/lib/server/database";
 import { loadMapsByMatch } from "@/lib/server/tournaments/match-maps";
 import { loadMatchCasters, loadMatchStreams } from "@/lib/server/tournaments/match-casters";
 import { loadMapRules } from "@/lib/server/tournaments/round-maps";
-import { EMPTY_MAP_RULES } from "@/lib/shared/round-maps";
+import { EMPTY_MAP_RULES, type RoundKey } from "@/lib/shared/round-maps";
 import { loadSwissMeta } from "@/lib/server/tournaments/swiss";
 import { loadSurvivalMeta } from "@/lib/server/tournaments/survival";
 import { loadEnduranceMeta } from "@/lib/server/tournaments/bg-survie/meta";
@@ -1052,7 +1052,7 @@ describe("attachPointTargets", () => {
 
   it("attachPointTargets_noPerMapSettings_neverResolvesMaxMaps", () => {
     const matches = [1, 2, 3].map((roundNumber) => bracketMatch({ phaseId: 0, bracket: "UPPER", roundNumber }));
-    const maxMaps = jest.fn<(roundNumber: number) => number | null>(() => 3);
+    const maxMaps = jest.fn<(round: RoundKey) => number | null>(() => 3);
 
     attachPointTargets(matches, 5, [], [], maxMaps);
 
@@ -1062,7 +1062,7 @@ describe("attachPointTargets", () => {
 
   it("attachPointTargets_manyMatchesOneRound_resolvesOnceAndSharesArray", () => {
     const matches = [1, 2, 3].map(() => bracketMatch({ phaseId: 0, bracket: "UPPER", roundNumber: 1 }));
-    const maxMaps = jest.fn<(roundNumber: number) => number | null>(() => 3);
+    const maxMaps = jest.fn<(round: RoundKey) => number | null>(() => 3);
 
     attachPointTargets(matches, 5, [], [{ ...ROUND_ONE, targets: [null, 3] }], maxMaps);
 
