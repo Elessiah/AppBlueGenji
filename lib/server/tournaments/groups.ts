@@ -139,7 +139,13 @@ async function loadGroupTeams(conn: PoolConnection, phaseId: number): Promise<St
  * parallèle : deux derniers scores validés ensemble ne se verraient pas dans
  * l'image de leur transaction, aucun des deux ne trouverait la poule finie, et
  * plus rien ne la relirait. La lecture verrouillante voit le score commité, ou
- * forme avec lui un interblocage que `retryOnDeadlock` rejoue.
+ * forme avec lui un interblocage que `retryOnDeadlock` rejoue. Les écritures de
+ * score prennent le tournoi d'abord (`beginMatchWrite`, `./index`) : entre elles,
+ * ce croisement n'arrive pas.
+ *
+ * `FORCE INDEX` : dès que la phase pèse lourd dans la table, l'optimiseur
+ * parcourt la clé primaire, et une lecture verrouillante verrouille **tout ce
+ * qu'elle parcourt** — les matchs de tous les autres tournois.
  */
 async function loadGroupMatches(
   conn: PoolConnection,
@@ -166,7 +172,8 @@ async function loadGroupMatches(
     conn.execute<Row[]>(
       `SELECT id, bracket, round_number, match_number, status, team1_id, team2_id, team1_score, team2_score,
               winner_team_id, forfeit_team_id, double_forfeit, team1_reported_at, team2_reported_at
-         FROM bg_matches WHERE tournament_id = ? AND phase_id = ?
+         FROM bg_matches FORCE INDEX (idx_bg_matches_phase_round)
+        WHERE tournament_id = ? AND phase_id = ?
         ORDER BY id FOR UPDATE`,
       [tournamentId, phaseId],
     ),

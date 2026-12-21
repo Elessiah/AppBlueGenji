@@ -340,9 +340,10 @@ export async function setTournamentScheduleDeadlines(
         if (deadlineAt !== null && (!tournament.refereeScheduling || tournament.state === "FINISHED")) {
           throw new Error("SCHEDULE_DEADLINE_NOT_ALLOWED");
         }
-        // Table seule sous verrou (MariaDB : ni jointure ni `FOR UPDATE OF`).
+        // Table seule sous verrou (MariaDB : ni jointure ni `FOR UPDATE OF`). `FORCE INDEX` : un gros
+        // tournoi ferait parcourir, donc verrouiller, la table entière (`GROUP_STAGE.md` § Verrous).
         const [rows] = await connection.execute<DeadlineRow[]>(
-          `SELECT ${MATCH_COLUMNS} FROM bg_matches
+          `SELECT ${MATCH_COLUMNS} FROM bg_matches FORCE INDEX (idx_bg_matches_phase_round)
             WHERE tournament_id = ? AND is_bye = 0 AND status <> 'COMPLETED'${scope.sql}
             FOR UPDATE`,
           [tournamentId, ...scope.params],

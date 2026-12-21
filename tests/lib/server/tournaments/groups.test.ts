@@ -92,7 +92,9 @@ class World {
     }
     if (sql.startsWith("UPDATE bg_matches SET status = 'COMPLETED'")) return this.forfeit(sql, params);
     if (sql.includes("FROM bg_tournament_phase_teams")) return [this.teams.map((row) => ({ ...row }))];
-    if (sql.includes("FROM bg_matches")) return [this.matches.map((row) => ({ ...row }))];
+    // Lecture verrouillante : sans l'index imposé, une grosse phase ferait
+    // verrouiller la table entière (`GROUP_STAGE.md` § Verrous).
+    if (sql.includes("FROM bg_matches FORCE INDEX (idx_bg_matches_phase_round)")) return [this.matches.map((row) => ({ ...row }))];
     throw new Error(`requête inattendue : ${sql}`);
   }
 

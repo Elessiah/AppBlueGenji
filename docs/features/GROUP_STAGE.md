@@ -138,6 +138,7 @@ l'Elo et des remplaçants.
 | `lib/shared/group-stage.ts` | Règles pures : tirage, calendrier, points, classement, barrages, qualification, abandon |
 | `lib/shared/match-format-resolution.ts` | Format d'un match (phase, tableau, round), forfaits compris |
 | `lib/shared/tournament-phases.ts` | Réglages, bornes et refus (`findPhaseIssue`, `findOversizedGroups`, `phasePlanError`, `launchPhaseNeedsScheduling`) |
+| `lib/shared/phase-qualifiers.ts`, `tournament-format-source.ts` | Qualifiées et effectif prévu d'une phase, seule part des poules que **toute** fiche de tournoi charge : ne pas y importer `group-stage` ni `round-plan` (chargés avec leurs écrans) |
 | `lib/shared/match-lock.ts`, `tournament-rollback.ts` | Verrous et retour en arrière |
 | `lib/server/tournaments/groups.ts` | Lancement, réconciliation, abandon et son annulation |
 | `lib/server/tournaments/phases.ts` | Clôture de la phase, qualification par poule, réouverture après correction |
@@ -160,9 +161,21 @@ jamais `SURVIVAL`. Seule exception, provisoire : une base où un tournoi ou une 
 est encore à ce format retiré le garde **avec** `GROUPS`, jusqu'au démarrage qui suit
 sa suppression.
 
-Les matchs et le tirage de la phase se relisent **sous verrou** (`FOR UPDATE`,
-table seule) : deux derniers scores validés ensemble ne se verraient pas dans
-l'image de leur transaction, et aucun ne clorait la poule.
+## Verrous
+
+- **Relecture sous verrou** des matchs et du tirage de la phase (`FOR UPDATE`, table
+  seule) : deux derniers scores validés ensemble ne se verraient pas dans l'image de
+  leur transaction, et aucun ne clorait la poule.
+- **Tournoi d'abord** (`beginMatchWrite`) pour tout résultat d'un match d'une phase
+  `GROUPS`. Les matchs s'y jouent en parallèle : le match d'abord, chaque paire de
+  scores simultanés s'interbloquait, et dès 8 saisies ensemble une sur quatre
+  échouait malgré les trois essais de `retryOnDeadlock`. Les scores d'une même phase
+  passent donc un par un (20 ms environ chacun) ; ceux des autres tournois et
+  « Prêt » n'attendent pas. Les autres formats gardent leur ordre.
+- **`FORCE INDEX (idx_bg_matches_phase_round)`** sur les lectures verrouillantes d'une
+  phase ou d'un tournoi entier : quand il pèse lourd dans `bg_matches`, l'optimiseur
+  parcourt la clé primaire, et InnoDB verrouille tout ce qu'il parcourt — les matchs
+  de **tous** les tournois.
 
 ## Refus
 

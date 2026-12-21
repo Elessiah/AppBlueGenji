@@ -783,7 +783,7 @@ describe("setTournamentScheduleDeadlines", () => {
   ];
   const tournamentRoutes = (refereeScheduling: number): Route[] => [
     [/FROM bg_tournaments/, () => [[{ referee_scheduling: refereeScheduling, state: "RUNNING" }]]],
-    [/FROM bg_matches\s+WHERE tournament_id/, () => [rows]],
+    [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [rows]],
   ];
   const updatedIds = () => executed(connection, /UPDATE bg_matches SET schedule_deadline_at/).map(([, params]) => (params as unknown[])[1]);
 
@@ -813,7 +813,7 @@ describe("setTournamentScheduleDeadlines", () => {
     const round = { phaseId: 9, roundNumber: 2 };
     await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW, round)).resolves.toBe(1);
 
-    const [sql, params] = executed(connection, /FROM bg_matches\s+WHERE tournament_id/)[0];
+    const [sql, params] = executed(connection, /FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/)[0];
     expect(sql).toContain("AND phase_id = ? AND round_number = ?");
     expect(sql).not.toContain("bracket = ?");
     expect(params).toEqual([10, 9, 2]);
@@ -833,13 +833,13 @@ describe("setTournamentScheduleDeadlines", () => {
 
     await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW);
 
-    expect(executed(connection, /FROM bg_matches\s+WHERE tournament_id/)[0][1]).toEqual([10]);
+    expect(executed(connection, /FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/)[0][1]).toEqual([10]);
   });
 
   it("setTournamentScheduleDeadlines_sameDeadlineAlreadySet_notRewritten", async () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43, schedule_deadline_at: null })]]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43, schedule_deadline_at: null })]]],
     ]);
 
     // Les deux matchs visés portent la date butoir : le compte les dit tous deux.
@@ -851,7 +851,7 @@ describe("setTournamentScheduleDeadlines", () => {
   it("setTournamentScheduleDeadlines_allAlreadySet_returnsTargetedCountWithoutEvent", async () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43 })]]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43 })]]],
     ]);
 
     await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW)).resolves.toBe(2);
@@ -863,7 +863,7 @@ describe("setTournamentScheduleDeadlines", () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
       [
-        /FROM bg_matches\s+WHERE tournament_id/,
+        /FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/,
         () => [
           [
             row({ id: 40 }),
@@ -1057,7 +1057,7 @@ describe("setTournamentScheduleDeadlines : écritures groupées", () => {
     const rows = Array.from({ length: WRITE_CHUNK * 2 + 5 }, (_, index) => row({ id: 2000 + index, schedule_deadline_at: null }));
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [rows]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [rows]],
     ]);
 
     await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW)).resolves.toBe(rows.length);
@@ -1317,7 +1317,7 @@ describe("revue sécurité 1 : avis remis, réservations, traces", () => {
     it("setTournamentScheduleDeadlines_changed_publishesCountLog", async () => {
       routeSql(connection, [
         [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING", name: "Coupe" }]]],
-        [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40, schedule_deadline_at: null }), row({ id: 41, schedule_deadline_at: null })]]],
+        [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40, schedule_deadline_at: null }), row({ id: 41, schedule_deadline_at: null })]]],
       ]);
 
       await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW);
@@ -1329,7 +1329,7 @@ describe("revue sécurité 1 : avis remis, réservations, traces", () => {
     it("setTournamentScheduleDeadlines_unchanged_auditOnly", async () => {
       routeSql(connection, [
         [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING", name: "Coupe" }]]],
-        [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40 })]]],
+        [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40 })]]],
       ]);
 
       await setTournamentScheduleDeadlines(10, new Date(DEADLINE).toISOString(), ACTOR, NOW);
@@ -1554,7 +1554,7 @@ describe("revue sécurité 2 : date butoir des remises, bot injoignable, gestes 
     ];
     const roundRoutes = (matches: SweepRow[]): Route[] => [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [matches]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [matches]],
     ];
     const updatedIds = () => executed(connection, /UPDATE bg_matches SET schedule_deadline_at/).map(([, params]) => (params as unknown[])[1]);
 

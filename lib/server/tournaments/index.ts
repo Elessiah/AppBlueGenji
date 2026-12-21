@@ -1743,6 +1743,29 @@ export async function forfeitUnreadyLaunchesPublic(
   return forfeits;
 }
 
+/** Rendu par l'écriture de `runPlayerMatchWrite` quand rien n'a été écrit. */
+const NOTHING_WRITTEN = Symbol("nothing-written");
+
+/**
+ * Ouvre la transaction d'un résultat. Match d'une phase de **poules** : verrou
+ * du tournoi en toute première instruction. Ses rounds se jouent en parallèle et
+ * la réconciliation y relit toute la phase sous verrou (`./groups`) ; le match
+ * d'abord, deux scores saisis ensemble s'interbloquaient à coup sûr, et au-delà
+ * de quelques-uns le rejeu ne suffisait plus (`GROUP_STAGE.md` § Verrous). Les
+ * autres formats gardent leur ordre. La phase est lue **hors transaction** : elle
+ * n'ouvre aucune image avant le verrou.
+ */
+async function beginMatchWrite(connection: PoolConnection, matchId: number): Promise<void> {
+  const [rows] = await connection.execute<(RowDataPacket & { tournament_id: number })[]>(
+    `SELECT m.tournament_id FROM bg_matches m
+       JOIN bg_tournament_phases p ON p.id = m.phase_id AND p.format = 'GROUPS'
+      WHERE m.id = ? LIMIT 1`,
+    [matchId],
+  );
+  await connection.beginTransaction();
+  if (rows[0]) await lockTournamentRow(connection, Number(rows[0].tournament_id));
+}
+
 /**
  * Transaction d'une écriture de résultat **par un engagé** (report de score,
  * forfait sur sa manche), suivie de la chaîne qui en tire les conséquences :
@@ -1750,9 +1773,6 @@ export async function forfeitUnreadyLaunchesPublic(
  * phases, clôture du tournoi. Écrite une fois : un chemin joueur qui oublierait
  * une réconciliation laisserait la manche suivante non appariée.
  */
-/** Rendu par l'écriture de `runPlayerMatchWrite` quand rien n'a été écrit. */
-const NOTHING_WRITTEN = Symbol("nothing-written");
-
 async function runPlayerMatchWrite(
   tournamentId: number,
   // Un id, ou sa lecture après l'écriture quand c'est elle qui le choisit (`null` : aucun match touché).
@@ -1769,7 +1789,9 @@ async function runPlayerMatchWrite(
   const connection = await db.getConnection();
 
   try {
-    await connection.beginTransaction();
+    // Un id choisi pendant l'écriture : ces gestes prennent déjà le tournoi d'abord.
+    if (typeof matchId === "number") await beginMatchWrite(connection, matchId);
+    else await connection.beginTransaction();
 
     if ((await write(connection)) === NOTHING_WRITTEN) {
       await connection.commit();
@@ -1923,9 +1945,10 @@ async function adminSaveMatchScoresOnce(
     // n'est pas verrouillé pendant cette attente, et aucune image n'est ouverte
     // avant (pas d'`ER_CHECKREAD`).
     //
-    // Restent inversés les gestes qui prennent le match puis le tournoi : report
-    // d'un engagé, forfait déclaré par une équipe (`runPlayerMatchWrite`),
-    // « Valider le résultat » et correction d'arbitrage. Sur le **même** match,
+    // Restent inversés, hors poules (`beginMatchWrite`), les gestes qui prennent
+    // le match puis le tournoi : report d'un engagé, forfait déclaré par une
+    // équipe (`runPlayerMatchWrite`), « Valider le résultat » et correction
+    // d'arbitrage. Sur le **même** match,
     // ils forment avec « Enregistrer » un interblocage que le moteur rompt
     // (« Enregistrer », qui n'a rien écrit, est la victime désignée) et que
     // `retryOnDeadlock` rejoue. Un report dont l'image précède cette saisie peut
@@ -2364,7 +2387,7 @@ async function adminResolveMatchOnce(
   const connection = await db.getConnection();
 
   try {
-    await connection.beginTransaction();
+    await beginMatchWrite(connection, matchId);
 
     // Lecture **verrouillante** (table seule, MariaDB) — la même ligne que
     // `adminResolveMatch` verrouille ensuite : le litige se lit sur l'état que
