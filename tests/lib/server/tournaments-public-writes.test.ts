@@ -774,11 +774,12 @@ describe("adminResolveMatchPublic", () => {
   };
 
   it("lit le litige sous verrou, sans jointure, avant de trancher", async () => {
+    connection.execute.mockResolvedValueOnce([[], undefined]);
     connection.execute.mockResolvedValue([[disputedHead], undefined]);
 
     await adminResolveMatchPublic(70, { forfeitTeamId: 3 }, actor);
 
-    // Le premier appel lit la phase, hors transaction (`beginMatchWrite`).
+    // Hors poules : le premier appel lit la phase, hors transaction (`beginMatchWrite`).
     const [sql] = connection.execute.mock.calls[1];
     expect(String(sql)).toMatch(/FROM bg_matches WHERE id = \? LIMIT 1 FOR UPDATE$/);
     expect(String(sql)).not.toMatch(/JOIN/);
@@ -889,7 +890,7 @@ describe("résultat d'un match de poule — verrou du tournoi d'abord", () => {
     connection.execute.mockImplementation(async (sql) =>
       String(sql).includes("p.format = 'GROUPS'") && !found
         ? [[], undefined]
-        : [[{ tournament_id: 8 }], undefined],
+        : [[{ tournament_id: 8, phase_id: 5 }], undefined],
     );
   }
   const writes: [string, () => Promise<unknown>, () => number][] = [
@@ -915,6 +916,20 @@ describe("résultat d'un match de poule — verrou du tournoi d'abord", () => {
     expect(phaseRead).toBeLessThan(order(connection.beginTransaction));
     expect(lock).toBeGreaterThan(order(connection.beginTransaction));
     for (const call of [...inTransaction, engineAt()]) expect(call).toBeGreaterThan(lock);
+    // Puis les matchs de la phase, avant toute lecture ordinaire : un « Prêt »
+    // validé après la naissance de l'image ferait refuser leur relecture.
+    const [sql, params] = connection.execute.mock.calls[1];
+    expect(String(sql)).toMatch(/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id = \? AND phase_id = \? FOR UPDATE$/);
+    expect(params).toEqual([8, 5]);
+  });
+
+  it("score d'un engagé : un match d'un autre tournoi ne verrouille pas ce dernier", async () => {
+    poolPhase(false);
+    await reportMatchScorePublic(9, 70, 12, mapsFor(3, 1));
+
+    const [sql, params] = connection.execute.mock.calls[0];
+    expect(String(sql)).toContain("AND m.tournament_id = ?");
+    expect(params).toEqual([70, 9]);
   });
 
   it.each(writes)("%s : hors poules, le tournoi n'est pas verrouillé d'abord", async (_name, write, engineAt) => {

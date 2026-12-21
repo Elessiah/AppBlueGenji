@@ -166,12 +166,19 @@ sa suppression.
 - **Relecture sous verrou** des matchs et du tirage de la phase (`FOR UPDATE`, table
   seule) : deux derniers scores validés ensemble ne se verraient pas dans l'image de
   leur transaction, et aucun ne clorait la poule.
-- **Tournoi d'abord** (`beginMatchWrite`) pour tout résultat d'un match d'une phase
-  `GROUPS`. Les matchs s'y jouent en parallèle : le match d'abord, chaque paire de
-  scores simultanés s'interbloquait, et dès 8 saisies ensemble une sur quatre
-  échouait malgré les trois essais de `retryOnDeadlock`. Les scores d'une même phase
-  passent donc un par un (20 ms environ chacun) ; ceux des autres tournois et
-  « Prêt » n'attendent pas. Les autres formats gardent leur ordre.
+- **Tournoi d'abord, puis les matchs de la phase** (`beginMatchWrite`,
+  `lockGroupPhaseMatches`), avant toute lecture ordinaire, pour tout résultat d'un
+  match d'une phase `GROUPS`. Les matchs s'y jouent en parallèle : le match d'abord,
+  chaque paire de scores simultanés s'interbloquait, et dès 8 saisies ensemble une sur
+  quatre échouait malgré les trois essais de `retryOnDeadlock`. Les matchs verrouillés
+  plus tard, un « Prêt » validé pendant la saisie la faisait refuser (`ER_CHECKREAD`).
+  Les scores d'une même phase passent donc un par un (20 ms environ chacun), et un
+  « Prêt » attend la saisie en cours ; les autres tournois n'attendent pas.
+- **L'entretien passif suit le même ordre** pendant une phase de poules (instantané et
+  balayage, `CURRENT_GROUP_PHASE_SQL`) : la validation d'office d'un report prenait le
+  match d'abord. L'avis de date butoir aussi (tournoi en partage, puis match). Les
+  autres formats, et la phase qui suit les poules, gardent leur ordre : une correction
+  de poule qui y croise un score s'interbloque une fois, puis se rejoue.
 - **`FORCE INDEX (idx_bg_matches_phase_round)`** sur les lectures verrouillantes d'une
   phase ou d'un tournoi entier : quand il pèse lourd dans `bg_matches`, l'optimiseur
   parcourt la clé primaire, et InnoDB verrouille tout ce qu'il parcourt — les matchs

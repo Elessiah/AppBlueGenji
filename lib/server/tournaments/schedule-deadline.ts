@@ -50,7 +50,7 @@ import { adminResolveMatch } from "./admin";
 import { markDeadlineForfeit } from "./bot-logs";
 import { retryOnDeadlock } from "./deadlock-retry";
 import { publishMatchUpdatedEvent } from "./notifications";
-import { lockTournamentRow } from "./registration";
+import { lockTournamentRow, lockTournamentRowShared } from "./registration";
 import { startPeriodicClock } from "@/lib/server/periodic-clock";
 import { transact } from "./transaction";
 
@@ -858,7 +858,10 @@ async function applySweepAction(
   // date échue, et une date changée efface tous les avis : aucun état atteignable ne les réunit).
   // Une seule transaction : l'effacement des anciens avis et la réservation des nouveaux ne se
   // séparent pas (un arrêt entre les deux laisserait un match sans aucun avis, donc jamais armé).
+  // Tournoi (partagé) puis match : la réservation relit l'un et l'autre sous verrou, et prise dans l'ordre
+  // inverse, elle s'interbloquait avec chaque score de poule (`GROUP_STAGE.md` § Verrous).
   const claimed = await transact(connection, async () => {
+    await lockTournamentRowShared(connection, Number(row.tournament_id));
     if (sent.stale) {
       await connection.execute(
         `DELETE FROM bg_schedule_deadline_notices WHERE match_id = ? AND NOT (pairing <=> ?) AND notice_key <> ?`,

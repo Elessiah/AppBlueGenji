@@ -18,7 +18,7 @@ jest.mock("@/lib/server/tournaments/bot-logs", () => ({
 jest.mock("@/lib/server/site-url", () => ({ siteCanonicalBase: () => "https://bluegenji.test" }));
 jest.mock("@/lib/server/tournaments/notifications", () => ({ publishMatchUpdatedEvent: jest.fn() }));
 jest.mock("@/lib/server/tournaments/admin", () => ({ adminResolveMatch: jest.fn() }));
-jest.mock("@/lib/server/tournaments/registration", () => ({ lockTournamentRow: jest.fn() }));
+jest.mock("@/lib/server/tournaments/registration", () => ({ lockTournamentRow: jest.fn(), lockTournamentRowShared: jest.fn() }));
 jest.mock("@/lib/server/tournaments/deadlock-retry", () => ({
   retryOnDeadlock: <T>(write: () => Promise<T>) => write(),
 }));
@@ -32,7 +32,7 @@ import { markDeadlineForfeit } from "@/lib/server/tournaments/bot-logs";
 import { adminResolveMatch } from "@/lib/server/tournaments/admin";
 import { forfeitMissedScheduleDeadlinePublic } from "@/lib/server/tournaments/index";
 import { publishMatchUpdatedEvent } from "@/lib/server/tournaments/notifications";
-import { lockTournamentRow } from "@/lib/server/tournaments/registration";
+import { lockTournamentRow, lockTournamentRowShared } from "@/lib/server/tournaments/registration";
 import {
   deadlineNoticesFor,
   forfeitMissedScheduleDeadline,
@@ -1016,7 +1016,11 @@ describe("sweepScheduleDeadlines : coût du passage", () => {
     const order = connection.execute.mock.invocationCallOrder;
     const deleteAt = order[sqls.findIndex((sql) => /DELETE FROM bg_schedule_deadline_notices/.test(sql))];
     const insertAt = order[sqls.findIndex((sql) => /INSERT IGNORE/.test(sql))];
-    expect(connection.beginTransaction.mock.invocationCallOrder[0]).toBeLessThan(deleteAt);
+    // Tournoi (partagé) avant le match que la réservation relit : l'ordre des scores de poule.
+    expect(lockTournamentRowShared).toHaveBeenCalledWith(expect.anything(), 10);
+    const lockAt = jest.mocked(lockTournamentRowShared).mock.invocationCallOrder[0];
+    expect(connection.beginTransaction.mock.invocationCallOrder[0]).toBeLessThan(lockAt);
+    expect(lockAt).toBeLessThan(deleteAt);
     expect(insertAt).toBeLessThan(connection.commit.mock.invocationCallOrder[0]);
   });
 

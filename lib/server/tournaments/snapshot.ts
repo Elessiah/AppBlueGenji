@@ -33,7 +33,7 @@ import {
   type RoundPointTarget,
 } from "@/lib/shared/map-points";
 import type { MatchFormat } from "@/lib/shared/match-format";
-import { isTransactionAborted } from "@/lib/server/mysql-errors";
+import { isSnapshotConflict, isTransactionAborted } from "@/lib/server/mysql-errors";
 import { failureReason } from "@/lib/server/failure-reason";
 import { createHash } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -69,6 +69,8 @@ import { isRandomDrawDue, randomDrawInputOf } from "@/lib/shared/random-seeding"
 import { discardBotLogs, flushBotLogs } from "./bot-logs";
 import { releaseWithServerLockWait, rollbackKeepingError } from "./lock-wait";
 import { DUE_LAUNCH_SQL } from "./sync-scope";
+import { nullableId } from "@/lib/shared/nullable-id";
+import { CURRENT_GROUP_PHASE_SQL, lockGroupPhaseMatches } from "./group-phase-lock";
 import { invalidateTournamentPreview } from "./preview-cache";
 import { publishTournamentEvent } from "@/lib/server/live";
 import { writesRegistrations } from "./state";
@@ -206,21 +208,23 @@ export function invalidateSpectatorSnapshot(tournamentId: number): void {
  *   passe par la liste des tournois ou par sa modale de lancement.
  *
  * Posées sur la seule ligne du tournoi (clé primaire), les deux sous-requêtes
- * n'ont aucune jointure par match à payer.
+ * n'ont aucune jointure par match à payer. `groupPhaseId` : phase de
+ * poules en cours, dont l'entretien prend les verrous d'un score.
  */
-async function hasDueRunningMaintenance(
+async function readRunningMaintenance(
   db: Awaited<ReturnType<typeof getDatabase>>,
   tournamentId: number,
-): Promise<boolean> {
-  const [rows] = await db.execute<(RowDataPacket & { due: number | null })[]>(
+): Promise<{ due: boolean; groupPhaseId: number | null }> {
+  const [rows] = await db.execute<(RowDataPacket & { due: number | null; group_phase_id?: number | null })[]>(
     `SELECT (EXISTS (SELECT 1 FROM bg_matches m
                      WHERE m.tournament_id = t.id AND ${ACTIONABLE_EXPIRED_REPORT_SQL})
              OR EXISTS (SELECT 1 FROM bg_matches m
-                        WHERE m.tournament_id = t.id AND ${DUE_LAUNCH_SQL})) AS due
+                        WHERE m.tournament_id = t.id AND ${DUE_LAUNCH_SQL})) AS due,
+            ${CURRENT_GROUP_PHASE_SQL} AS group_phase_id
      FROM bg_tournaments t WHERE t.id = ? LIMIT 1`,
     [tournamentId],
   );
-  return Number(rows[0]?.due ?? 0) === 1;
+  return { due: Number(rows[0]?.due ?? 0) === 1, groupPhaseId: nullableId(rows[0]?.group_phase_id ?? null) };
 }
 
 /** Délai minimal entre deux avertissements d'entretien défait, par tournoi. */
@@ -283,13 +287,18 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
     (tournamentRow.format === "SINGLE" || tournamentRow.format === "DOUBLE") &&
     tournamentRow.bracket_size === null;
 
+  const maintenance =
+    tournamentRow.state === "RUNNING"
+      ? await readRunningMaintenance(db, tournamentId)
+      : { due: false, groupPhaseId: null };
+
   const needsSync =
     (await hasPendingStateTransition(tournamentRow)) ||
     // Tirage au sort dû sans changement d'état (clôture avancée dans le passé
     // alors que le tournoi attend déjà son départ) : `RANDOM_SEEDING.md`.
     isRandomDrawDue(randomDrawInputOf(tournamentRow)) ||
-    (tournamentRow.state === "RUNNING" &&
-      (missingBracket || (await hasDueRunningMaintenance(db, tournamentId))));
+    (tournamentRow.state === "RUNNING" && missingBracket) ||
+    maintenance.due;
 
   if (!needsSync) return tournamentRow;
 
@@ -302,9 +311,13 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
     // semis au coup d'envoi. Une lecture avant le verrou figerait un état
     // d'avant le travail d'une passe concurrente. L'entretien d'un tournoi en
     // cours garde son ordre (matchs d'abord) : le verrou du tournoi en tête y
-    // croiserait les gestes des joueurs, qui verrouillent le match avant lui.
-    if (writesRegistrations(tournamentRow.state)) {
+    // croiserait les gestes des joueurs, qui verrouillent le match avant lui —
+    // sauf en **poules**, où ces gestes prennent le tournoi d'abord.
+    if (writesRegistrations(tournamentRow.state) || maintenance.groupPhaseId !== null) {
       await connection.execute(`SELECT id FROM bg_tournaments WHERE id = ? FOR UPDATE`, [tournamentId]);
+    }
+    if (maintenance.groupPhaseId !== null) {
+      await lockGroupPhaseMatches(connection, tournamentId, maintenance.groupPhaseId);
     }
     const syncResult = await syncTournamentState(connection, tournamentId);
     await connection.commit();
@@ -376,8 +389,9 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
     // Interblocage (verrous de `bg_match_maps` pendant la clôture d'un report
     // expiré, `MAP_SCORES.md`) : l'entretien est rejoué au prochain passage, et
     // l'instantané se construit sur l'état d'avant plutôt que de rendre un 500
-    // à tous les spectateurs.
-    if (isTransactionAborted(error)) {
+    // à tous les spectateurs. Même suite pour une ligne changée sous l'image de
+    // la transaction (`ER_CHECKREAD`, MariaDB).
+    if (isTransactionAborted(error) || isSnapshotConflict(error)) {
       // Avalé, mais pas en silence : un entretien défait à répétition se voit
       // dans pm2.
       warnMaintenanceAborted(tournamentId, error);

@@ -191,6 +191,7 @@ import { dispatchNewMatchNotices } from "./new-match-notices";
 import { dispatchLiveAnnouncements } from "./live-announcements";
 import { purgeExpiredConnectionLogs } from "@/lib/server/connection-logs";
 import { maintainSiteVisitRetention } from "@/lib/server/site-visits-service";
+import { lockGroupPhaseMatches } from "./group-phase-lock";
 import { findSyncCandidates, type SyncCandidate } from "./sync-scope";
 import { FINISHED_TOURNAMENTS_LIST_LIMIT } from "@/lib/shared/constants";
 import { earliestReport, isScoreDisputed, type ReportInstant } from "@/lib/shared/score-dispute";
@@ -240,7 +241,7 @@ const SYNC_ATTEMPTS = 3;
  */
 async function syncOneTournament(
   connection: PoolConnection,
-  { id: tournamentId, lockFirst }: SyncCandidate,
+  { id: tournamentId, lockFirst, groupPhaseId }: SyncCandidate,
 ): Promise<"changed" | "launches" | "none" | "failed"> {
   for (let attempt = 1; ; attempt += 1) {
     const startedAt = Date.now();
@@ -252,8 +253,10 @@ async function syncOneTournament(
       // figeraient un instantané d'avant le travail de l'autre
       // (`RANDOM_SEEDING.md`). L'état vient du repérage (`SyncCandidate`).
       // L'entretien d'un tournoi en cours garde son ordre (matchs d'abord) : le
-      // verrou du tournoi en tête y croiserait les gestes des joueurs.
+      // verrou du tournoi en tête y croiserait les gestes des joueurs — sauf en
+      // poules, où ils le prennent d'abord eux aussi (`./group-phase-lock`).
       if (lockFirst) await lockTournamentRow(connection, tournamentId);
+      if (groupPhaseId !== null) await lockGroupPhaseMatches(connection, tournamentId, groupPhaseId);
       const { stateChanged, contentChanged, launchesChanged } = await syncTournamentState(connection, tournamentId);
       await connection.commit();
       flushBotLogs(connection);
@@ -1748,22 +1751,28 @@ const NOTHING_WRITTEN = Symbol("nothing-written");
 
 /**
  * Ouvre la transaction d'un résultat. Match d'une phase de **poules** : verrou
- * du tournoi en toute première instruction. Ses rounds se jouent en parallèle et
+ * du tournoi en toute première instruction, puis des matchs de la phase, avant
+ * que l'image de la transaction ne naisse (`lockGroupPhaseMatches`). Ses rounds se jouent en parallèle et
  * la réconciliation y relit toute la phase sous verrou (`./groups`) ; le match
  * d'abord, deux scores saisis ensemble s'interbloquaient à coup sûr, et au-delà
  * de quelques-uns le rejeu ne suffisait plus (`GROUP_STAGE.md` § Verrous). Les
  * autres formats gardent leur ordre. La phase est lue **hors transaction** : elle
- * n'ouvre aucune image avant le verrou.
+ * n'ouvre aucune image avant le verrou. `tournamentId`, celui de l'adresse pour
+ * un joueur : un match d'un **autre** tournoi, que l'écriture refusera, ne fait
+ * pas attendre ce tournoi-là.
  */
-async function beginMatchWrite(connection: PoolConnection, matchId: number): Promise<void> {
-  const [rows] = await connection.execute<(RowDataPacket & { tournament_id: number })[]>(
-    `SELECT m.tournament_id FROM bg_matches m
+async function beginMatchWrite(connection: PoolConnection, matchId: number, tournamentId?: number): Promise<void> {
+  const [rows] = await connection.execute<(RowDataPacket & { tournament_id: number; phase_id: number })[]>(
+    `SELECT m.tournament_id, m.phase_id FROM bg_matches m
        JOIN bg_tournament_phases p ON p.id = m.phase_id AND p.format = 'GROUPS'
-      WHERE m.id = ? LIMIT 1`,
-    [matchId],
+      WHERE m.id = ?${tournamentId === undefined ? "" : " AND m.tournament_id = ?"} LIMIT 1`,
+    tournamentId === undefined ? [matchId] : [matchId, tournamentId],
   );
   await connection.beginTransaction();
-  if (rows[0]) await lockTournamentRow(connection, Number(rows[0].tournament_id));
+  if (!rows[0]) return;
+  const ownerId = Number(rows[0].tournament_id);
+  await lockTournamentRow(connection, ownerId);
+  await lockGroupPhaseMatches(connection, ownerId, Number(rows[0].phase_id));
 }
 
 /**
@@ -1790,7 +1799,7 @@ async function runPlayerMatchWrite(
 
   try {
     // Un id choisi pendant l'écriture : ces gestes prennent déjà le tournoi d'abord.
-    if (typeof matchId === "number") await beginMatchWrite(connection, matchId);
+    if (typeof matchId === "number") await beginMatchWrite(connection, matchId, tournamentId);
     else await connection.beginTransaction();
 
     if ((await write(connection)) === NOTHING_WRITTEN) {

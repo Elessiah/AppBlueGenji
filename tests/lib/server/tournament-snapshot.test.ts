@@ -125,6 +125,8 @@ const connection = {
   rollback: jest.fn(async () => undefined),
   // Verrou du tournoi pris en première instruction de l'entretien.
   execute: jest.fn(async (_sql: string) => [[{ id: 1 }]]),
+  // Délai de verrou court (`withShortLockWait`).
+  query: jest.fn(async (_sql: string) => [[]]),
 };
 let expiredRows: unknown[] = [];
 
@@ -354,6 +356,36 @@ describe("getTournamentSnapshotFrame — entretien à la lecture", () => {
     await getTournamentSnapshotFrame(TOURNAMENT_ID);
 
     expect(syncTournamentState).toHaveBeenCalled();
+  });
+
+  // Poules : les scores prennent le tournoi d'abord ; l'entretien matchs d'abord
+  // s'interbloquait avec eux (`GROUP_STAGE.md` § Verrous).
+  it.each([
+    { phase: 12, locks: ["FROM bg_tournaments", "FROM bg_matches FORCE INDEX (idx_bg_matches_phase_round)"] },
+    { phase: null, locks: [] },
+  ])("report expiré, phase de poules $phase : verrous pris avant l'entretien", async ({ phase, locks }) => {
+    expiredRows = [{ due: 1, group_phase_id: phase }];
+    connection.execute.mockClear();
+    connection.execute.mockImplementation(async () => [[{ id: 1 }]]);
+
+    await getTournamentSnapshotFrame(TOURNAMENT_ID);
+
+    const syncAt = jest.mocked(syncTournamentState).mock.invocationCallOrder[0];
+    const before = connection.execute.mock.calls.filter((_, index) => connection.execute.mock.invocationCallOrder[index] < syncAt);
+    expect(before).toHaveLength(locks.length);
+    locks.forEach((table, index) => {
+      expect(before[index][0]).toContain(table);
+      expect(before[index][0]).toContain("FOR UPDATE");
+    });
+  });
+
+  it.each(["ER_LOCK_DEADLOCK", "ER_CHECKREAD"])("%s pendant l'entretien : l'instantané sort sur l'état d'avant", async (code) => {
+    expiredRows = [{ due: 1 }];
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    jest.mocked(syncTournamentState).mockRejectedValue(Object.assign(new Error("contention"), { code }));
+
+    await expect(getTournamentSnapshotFrame(TOURNAMENT_ID)).resolves.not.toBeNull();
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
   });
 
   it("entretient un lancement dû : c'est la lecture que la salle fait à l'heure dite", async () => {
