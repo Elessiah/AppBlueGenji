@@ -11,18 +11,18 @@ import type { TournamentFormat, TournamentGame } from "@/lib/shared/types";
  *
  * Il passe par un contexte plutôt que par des props : les cartes de match sont
  * rendues au fond de quatre arborescences différentes (arbre d'élimination,
- * survie, ronde suisse, endurance) qui n'ont, elles, rien à faire du format.
+ * ronde suisse, endurance) qui n'ont, elles, rien à faire du format.
  *
  * Le contexte porte **les deux** formats et celui du tournoi, plutôt qu'un
- * format déjà résolu : « BlueGenji Survie » en joue deux — sa qualification
+ * format déjà résolu : « Tournoi annuel » en joue deux — sa qualification
  * tolère l'égalité, son arbre final non — et c'est la manche du match qui
  * tranche. La règle elle-même n'est pas réécrite ici : `tournamentMatchFormat`
  * est celle qu'applique aussi le serveur à chaque saisie.
  */
 type MatchFormatContextValue = {
-  /** Format de la phase qualificative — ou du tournoi entier, hors BG Survie. */
+  /** Format de la phase qualificative — ou du tournoi entier, hors Tournoi annuel. */
   format: MatchFormat | null;
-  /** BG Survie : format de l'arbre final. `null` = celui du tournoi. */
+  /** Tournoi annuel : format de l'arbre final. `null` = celui du tournoi. */
   playoffFormat: MatchFormat | null;
   tournamentFormat: TournamentFormat;
   /** Jeu du tournoi : il fixe le format des codes de replay (`MAP_SCORES.md`). */

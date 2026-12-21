@@ -1,6 +1,6 @@
 /*
  * Volet de plateau — chrome partagé par les tableaux à élimination
- * (`BracketSections`) et les manches de BlueGenji Survie
+ * (`BracketSections`) et les manches du Tournoi annuel
  * (`EnduranceRoundPanels`).
  *
  * La couleur d'accent voyage par `--panel-accent` plutôt qu'en style en ligne

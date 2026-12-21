@@ -24,8 +24,6 @@ function toPhaseConfigs(phases: SeedPhase[]) {
     qualifierMode: phase.qualifierMode,
     qualifierValue: phase.qualifierValue,
     swissTotalRounds: phase.swissTotalRounds ?? null,
-    survivalRoundsBeforeFirstCut: phase.survivalRoundsBeforeFirstCut ?? null,
-    survivalRoundsPerCut: phase.survivalRoundsPerCut ?? null,
     hasThirdPlaceMatch: phase.hasThirdPlaceMatch ?? false,
   }));
 }
@@ -61,7 +59,7 @@ async function startSeedPhase(
 
   // On passe par l'orchestrateur reel plutot que de reimplementer le
   // demarrage d'une phase : le seed teste ainsi le meme chemin que la prod.
-  if (currentPhase.format === "SWISS" || currentPhase.format === "SURVIVAL") {
+  if (currentPhase.format === "SWISS") {
     await startPhase(tournamentId, currentPhase.id, connection);
     await reconcilePhases(tournamentId, connection);
     return true;

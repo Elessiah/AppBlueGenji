@@ -8,7 +8,7 @@ import { localUploadUrl } from "./uploads";
  * aucune vue ne le rendait : ni les cartes de match, ni l'arbre, ni les
  * classements, qui ne connaissent d'un engagé que son identifiant et son nom.
  * Plutôt que d'ajouter une colonne de logo à chaque forme de ligne (match,
- * classement suisse, survie, endurance, phase, aperçu…), la page construit
+ * classement suisse, endurance, phase, aperçu…), la page construit
  * **une** table depuis les inscrites et la pose dans son contexte : un engagé
  * affiché n'importe où dans le plateau est forcément inscrit, et un logo changé
  * se voit partout au même instantané.

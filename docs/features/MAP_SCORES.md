@@ -55,7 +55,7 @@ d'un bloc avant cette fonctionnalité : `checkMatchScores`, `matchWinnerSide`,
 `finalizeMatch`, les rejeux de classement et la cote ne voient aucune
 différence. Si le score dérivé est refusé ou traité d'une certaine façon par les
 règles actuelles (2-2 en BO5 sans égalités → `SCORE_BELOW_MATCH_FORMAT`, 1-1 en
-score libre → `DRAW_NOT_ALLOWED`, 2-2 en qualification BG Survie → nul existant),
+score libre → `DRAW_NOT_ALLOWED`, 2-2 en qualification du Tournoi annuel → nul existant),
 c'est ce comportement qui s'applique.
 
 ### Combien de lignes (BO / FT → maps)
@@ -140,8 +140,8 @@ bg_match_maps (
 
 - `TEAM1` / `TEAM2` : la proposition de chaque engagée, à côté de ses colonnes
   `teamN_report_*` — et effacée **avec** elles (`clearMapSets`) : clôture
-  (`finalizeMatch`, après promotion de celle qui fait foi) ; un abandon en Survie /
-  Ronde suisse / BG Survie et un retour en arrière emportent aussi `FINAL`. Un code n'est
+  (`finalizeMatch`, après promotion de celle qui fait foi) ; un abandon en
+  Ronde suisse / Tournoi annuel et un retour en arrière emportent aussi `FINAL`. Un code n'est
   gardé qu'avec le résultat qu'il documente.
 - Lectures **verrouillantes** (`FOR UPDATE`, table seule) avant d'effacer et
   pour comparer deux propositions : une lecture cohérente verrait l'instantané
@@ -166,7 +166,7 @@ bg_match_maps (
   des deux engagées — celle qui confirme —, ou report seul à l'échéance), ou
   écrit par l'arbitrage. Un forfait l'efface toujours (arbitrage ou engagée :
   son score plein pourrait sinon coïncider avec un détail noté plus tôt) ; une
-  saisie d'arbitrage le remplace par ses maps ; un tour d'arbre final BG Survie
+  saisie d'arbitrage le remplace par ses maps ; un tour d'arbre final du Tournoi annuel
   réécrit sur place (`writePlayoffRound`, résultat remis à zéro) l'efface — le
   détail n'est plus filtré sur le score à l'affichage, il doit donc partir avec
   le résultat qu'il documente.
@@ -358,7 +358,7 @@ qui décrit déjà ce report l'emporte (relu après un rafraîchissement complet
 est plus récent qu'une relecture du même instant).
 
 Un forfait n'affiche jamais de détail, quel que soit le chemin qui l'a posé
-(arbitrage, abandon en Survie / Ronde suisse / BG Survie) : `attachMatchMaps`
+(arbitrage, abandon en Ronde suisse / Tournoi annuel) : `attachMatchMaps`
 le tait.
 
 ### Affichage
@@ -377,7 +377,7 @@ le tait.
   flux SSE et REST de secours), lu par `matchSideViews`. Rien sans détail d'une
   seule carte (vainqueur seul, carte nulle rejouée), ni sur un forfait : 1–0
   reste affiché. **Affichage seul** — `team1Score` / `team2Score` restent les
-  cartes gagnées, que comptent Suisse, Survie, BG Survie, classements et
+  cartes gagnées, que comptent Suisse, Tournoi annuel, classements et
   départages. La carte de l'accueil ne montre jamais de match joué.
 - Carte de match : bouton « Détail des maps (N) » qui ouvre une **modale** (un volet déplié dans la carte grandissait chaque créneau de l'arbre), score de chaque map et code
   copiable — « Pas de code de replay » (sans bouton de copie) pour une map
@@ -466,7 +466,7 @@ l'entrée `2026-11-apercus-partage-codes-replay` de `PRIVACY_CHANGES`.
 ## Seed
 
 `mapDetails: true` (`lib/server/seed/cases.ts`) sur « Live Auto » (OW) et
-« BG Survie Égalités » : détail retenu sur les matchs joués, une map nulle
+« Tournoi Annuel Égalités » : détail retenu sur les matchs joués, une map nulle
 rejouée un match sur trois (`applyMatchMapDetails`).
 
 ## Fichiers

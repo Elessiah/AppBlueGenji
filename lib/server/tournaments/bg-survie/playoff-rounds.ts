@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — tours de l'arbre final tels qu'ils sont posés en base :
+ * Tournoi annuel — tours de l'arbre final tels qu'ils sont posés en base :
  * lecture, et écriture conforme à un plan du module pur (`docs/features/BG_SURVIE_MODE.md`).
  */
 

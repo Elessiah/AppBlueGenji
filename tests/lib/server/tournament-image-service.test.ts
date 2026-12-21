@@ -250,8 +250,6 @@ describe("mapCard — l'image voyage avec la carte du tournoi", () => {
       registration_close_at: new Date("2026-08-10T00:00:00Z"),
       start_at: new Date("2026-08-20T00:00:00Z"),
       has_third_place_match: 0,
-      survival_rounds_before_first_cut: null,
-      survival_rounds_per_cut: null,
       participant_type: "TEAM",
       match_format_type: null,
       match_format_value: null,

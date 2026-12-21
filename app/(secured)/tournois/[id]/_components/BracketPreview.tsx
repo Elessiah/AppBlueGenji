@@ -19,13 +19,9 @@ interface BracketPreviewProps {
 /**
  * Ce qu'affiche la place de l'adversaire quand il n'y en a pas. Formulations
  * neutres : l'engagé est une équipe ou un joueur selon le tournoi.
- *
- * `BARRAGE` complète le tableau — un barrage oppose toujours deux engagés, sa
- * place vide n'existe donc pas en pratique, et le libellé du round le dit déjà.
  */
 const KIND_LABELS: Record<Exclude<PreviewPairingKind, "MATCH">, string> = {
   BYE: "Passe le tour",
-  BARRAGE: "Barrage",
   REST: "Ne joue pas",
 };
 
@@ -202,7 +198,7 @@ export function BracketPreview({ preview, canReorder }: Readonly<BracketPreviewP
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {pairing.kind === "MATCH" || pairing.kind === "BARRAGE" ? "vs" : "·"}
+                    {pairing.kind === "MATCH" ? "vs" : "·"}
                   </span>
                   <EntrantCell pairing={pairing} side="B" />
                 </div>

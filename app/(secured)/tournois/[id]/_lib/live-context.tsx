@@ -129,7 +129,7 @@ const LiveContext = createContext<LiveControls>({
  * fait générique du lecteur ici (pas de portée diffusion), et déjà relu à ce
  * titre par `MatchLaunchStrip` comme par `MatchRow`.
  *
- * `MatchRow` est rendu depuis six vues différentes (arbre, survie, suisse,
+ * `MatchRow` est rendu depuis cinq vues différentes (arbre, suisse,
  * endurance, sections, phases) : faire descendre les droits et l'ouverture des
  * dialogues en props obligerait chacune à relayer quatre valeurs qui ne la
  * concernent pas. Même choix que `MatchFormatProvider` et `EntrantProvider`.

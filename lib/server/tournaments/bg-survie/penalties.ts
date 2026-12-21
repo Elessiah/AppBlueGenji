@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — `applyEndurancePenalty` / `liftEndurancePenalty` :
+ * Tournoi annuel — `applyEndurancePenalty` / `liftEndurancePenalty` :
  * sanction d'arbitrage sur le capital d'endurance
  * (`lib/shared/endurance-penalty.ts`, `docs/features/ENDURANCE_PENALTIES.md`).
  * Elles n'écrivent **que** la table des pénalités, puis laissent le rejeu en

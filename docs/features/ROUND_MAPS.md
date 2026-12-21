@@ -38,18 +38,18 @@ noms (anglais, ceux du jeu ; la graphie française n'a pas pu être vérifiée).
 **Tous les tours, y compris à venir** — le sélecteur liste les tours générés,
 ceux que le format annonce et ceux déjà réglés (`plannedRoundKeys`) :
 élimination simple (+ petite finale), double (haut, bas, grande finale), ronde
-suisse (rondes annoncées, sinon ⌈log₂(N)⌉ + 1 comme le moteur au coup d'envoi), BlueGenji Survie (manches qualificatives jusqu'au
+suisse (rondes annoncées, sinon ⌈log₂(N)⌉ + 1 comme le moteur au coup d'envoi), Tournoi annuel (manches qualificatives jusqu'au
 plafond, puis play-offs à partir de `PLAYOFF_ROUND_OFFSET`), multi-phases (phase
 par phase, effectif déduit des qualifiés). Avant le coup d'envoi, l'effectif
-retenu est la capacité (au moins les inscrites) ; ensuite, les inscrites. Survie,
-et Survie BlueGenji sans plafond, ne disent pas d'avance leur nombre de tours :
+retenu est la capacité (au moins les inscrites) ; ensuite, les inscrites. Le
+Tournoi annuel sans plafond ne dit pas d'avance son nombre de tours :
 seul le **suivant** est proposé. Un réglage est une clé, pas une ligne de match :
 posé sur un tour à venir, il s'applique dès que ses matchs sont créés. Chaque
 tour affiche un résumé (« Tour 3 · 5 cartes · 2 pools »).
 
 **Plafond de cartes** — l'indication « N cartes max » suit le format de match du
-tour (`roundMaxMaps` : FT3 → 5, plafond abaissé compris, arbre final de
-BlueGenji Survie selon le sien ; aucune en score libre) et borne l'ajout de
+tour (`roundMaxMaps` : FT3 → 5, plafond abaissé compris, arbre final du
+Tournoi annuel selon le sien ; aucune en score libre) et borne l'ajout de
 créneaux, sans dépasser `ROUND_MAP_SLOTS_MAX` (9).
 
 **Copier** — « Copier » vers un tour choisi, ou « Appliquer à tous les tours » :
@@ -113,16 +113,16 @@ ouvertes) peut porter **une** map de départage (« Map de départage », EN
 « Tiebreak map ») : jouée en **map N + 1** (N = `matchMaxMaps`) **seulement** si
 la série est à égalité après les N maps régulières (maps nulles comprises),
 sinon inutilisée. Décision du 2026-11-09 (lot TIEBREAK-ALL) : d'abord réservée au
-vrai Bo3 (#533), elle s'ouvre à tous les formats — cas du tournoi BG Survie en
+vrai Bo3 (#533), elle s'ouvre à tous les formats — cas du Tournoi annuel en
 BO 5 à égalités ouvertes sans format de play-offs propre (« 6ᵉ map »).
 
 - **Tours éligibles** (`roundAllowsTiebreak`, `lib/shared/round-plan.ts`, règle
   pure commune à l'écran, au serveur et au brief) : `SINGLE` / `DOUBLE` (phase 0,
   tous tableaux, petite finale comprise), une phase `SINGLE` / `DOUBLE` d'un
-  `MULTI`, les play-offs de BG Survie (`roundNumber ≥ PLAYOFF_ROUND_OFFSET`, format
-  des play-offs). Jamais en suisse, en qualification, en `SURVIVAL`, en score
+  `MULTI`, les play-offs du Tournoi annuel (`roundNumber ≥ PLAYOFF_ROUND_OFFSET`, format
+  des play-offs). Jamais en suisse, en qualification, en score
   libre. Le format est celui du tour (`tournamentMatchFormat`) : un tour de
-  play-offs ferme **toujours** les égalités (`withoutDraws` au repli de BG Survie,
+  play-offs ferme **toujours** les égalités (`withoutDraws` au repli du Tournoi annuel,
   format de play-offs sans égalité), si bien qu'un tournoi à qualification en
   BO 5 avec égalités joue ses play-offs en BO 5 égalités fermées et admet la map
   de départage. La conversion ligne SQL → tournoi est unique
@@ -349,8 +349,8 @@ qui l'emporte sur la première carte de l'arbitre), une manche à pools en
 autogestion avec la carte 2 déjà choisie.
 Maps de départage (`SEED_TIEBREAK_CASES`, `applyTiebreakCases`, échec si un cas ne
 trouve aucun tour), posées sur le premier tour de play-offs qui a encore un match
-ouvert : « Test - BO3 Élimination » (vrai Bo3 en arbre), « Busan » ; « Test - BG
-Survie BO5 Égalités Départage » (qualification BO 5 à égalités ouvertes, sans format
+ouvert : « Test - BO3 Élimination » (vrai Bo3 en arbre), « Busan » ; « Test - Tournoi
+Annuel BO5 Égalités Départage » (qualification BO 5 à égalités ouvertes, sans format
 de play-offs propre), « Ilios ».
 
 ## Tests

@@ -7,8 +7,8 @@
  * Discord (interrupteur des messages privés de match respecté).
  *
  * **Pourquoi un balayage.** Les matchs reçoivent leurs engagées dans tous les
- * moteurs (avancée d'un tableau simple ou double, ronde suisse, survie,
- * multi-phases, BG Survie, retour arrière, tableau reconstruit), dans des
+ * moteurs (avancée d'un tableau simple ou double, ronde suisse,
+ * multi-phases, Tournoi annuel, retour arrière, tableau reconstruit), dans des
  * transactions qui tiennent le verrou du tournoi. Le balayage relit après coup,
  * **hors de tout verrou et après le commit**, ce qui est devenu jouable : aucun
  * moteur n'a à connaître la notification, et aucun n'est oublié.

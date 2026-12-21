@@ -12,7 +12,7 @@ import type { TournamentPageText } from "@/lib/shared/tournament-page-text";
 import { FR_ENDURANCE_TEXT } from "./endurance-text";
 
 /**
- * Découpe du plateau « BlueGenji Survie » en volets, et reconstitution de
+ * Découpe du plateau « Tournoi annuel » en volets, et reconstitution de
  * l'arbre de play-offs.
  *
  * Le mode empilait toutes ses manches dans une seule colonne : sur un plafond de
@@ -293,8 +293,8 @@ export function endurancePlayoffThirdPlaceSlot(
  * traits de l'arbre — le vainqueur du i-ème match d'un tour joue le (i/2)-ème
  * match du tour suivant.
  *
- * Ce lien ne sert **qu'au dessin** : le verrouillage d'un score en BlueGenji
- * Survie se décide sur le numéro de manche (cf. `lib/shared/match-lock.ts`), pas
+ * Ce lien ne sert **qu'au dessin** : le verrouillage d'un score en Tournoi
+ * annuel se décide sur le numéro de manche (cf. `lib/shared/match-lock.ts`), pas
  * sur les liens de bracket, et rien de ce qui est calculé ici ne remonte jamais
  * au serveur.
  *

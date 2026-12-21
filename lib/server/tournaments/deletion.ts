@@ -78,7 +78,6 @@ async function purgeTournamentRows(
     [tournamentId],
   );
   await connection.execute(`DELETE FROM bg_swiss_standings WHERE tournament_id = ?`, [tournamentId]);
-  await connection.execute(`DELETE FROM bg_survival_standings WHERE tournament_id = ?`, [tournamentId]);
   await connection.execute(`DELETE FROM bg_endurance_standings WHERE tournament_id = ?`, [tournamentId]);
   // Les pénalités d'endurance portent un `tournament_id` : elles font partie de
   // la liste relisible de ce qui part, comme les classements au-dessus. Sous

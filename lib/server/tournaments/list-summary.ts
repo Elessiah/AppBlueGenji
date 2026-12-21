@@ -19,7 +19,6 @@ import type {
   EnduranceStandingRow,
   PhaseFormat,
   PhaseState,
-  SurvivalStandingRow,
   TournamentCard,
 } from "@/lib/shared/types";
 import { sqlPlaceholders } from "@/lib/server/sql-placeholders";
@@ -145,9 +144,8 @@ async function loadRunningProgress(
   const idsOf = (formats: TournamentCard["format"][]) =>
     cards.filter((card) => formats.includes(card.format)).map((card) => card.id);
 
-  // La Survie se mesure aux éliminations. BG Survie avec plafond de manches
+  // Le Tournoi annuel sans plafond se mesure aux éliminations ; avec, il
   // suit les manches qualificatives puis les tours prévisibles des play-offs.
-  const survivalIds = idsOf(["SURVIVAL"]);
   const enduranceIds = idsOf(["BG_SURVIE"]);
   const multiIds = idsOf(["MULTI"]);
 
@@ -158,7 +156,7 @@ async function loadRunningProgress(
     .map((card) => card.id);
   const matchIds = [...idsOf(["SINGLE", "DOUBLE", "SWISS", "MULTI"]), ...cappedEnduranceIds];
 
-  const [matchRows, survivalRows, enduranceRows, phaseRows] = await Promise.all([
+  const [matchRows, enduranceRows, phaseRows] = await Promise.all([
     matchIds.length
       ? db
           .execute<MatchCountSqlRow[]>(
@@ -172,15 +170,6 @@ async function loadRunningProgress(
           )
           .then(([rows]) => rows)
       : Promise.resolve([] as MatchCountSqlRow[]),
-    survivalIds.length
-      ? db
-          .execute<StatusRow<SurvivalStandingRow["status"]>[]>(
-            `SELECT tournament_id, status FROM bg_survival_standings
-             WHERE phase_id = 0 AND tournament_id IN (${sqlPlaceholders(survivalIds.length)})`,
-            survivalIds,
-          )
-          .then(([rows]) => rows)
-      : Promise.resolve([] as StatusRow<SurvivalStandingRow["status"]>[]),
     enduranceIds.length
       ? db
           .execute<StatusRow<EnduranceStandingRow["status"]>[]>(
@@ -203,7 +192,6 @@ async function loadRunningProgress(
   ]);
 
   const matchesById = groupBy(matchRows, (row) => Number(row.tournament_id));
-  const survivalById = groupBy(survivalRows, (row) => Number(row.tournament_id));
   const enduranceById = groupBy(enduranceRows, (row) => Number(row.tournament_id));
   const phasesById = groupBy(phaseRows, (row) => Number(row.tournament_id));
 
@@ -227,7 +215,6 @@ async function loadRunningProgress(
           ? null
           : Number(meta.current_phase_id),
       matchCounts,
-      survivalStatuses: (survivalById.get(card.id) ?? []).map((row) => row.status),
       enduranceStatuses: (enduranceById.get(card.id) ?? []).map((row) => row.status),
       enduranceCurrentRound: Number(meta?.endurance_current_round ?? 0),
       enduranceMaxRounds:

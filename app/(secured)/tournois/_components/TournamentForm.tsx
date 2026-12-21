@@ -420,8 +420,8 @@ export function TournamentForm({
           </p>
           <div className="form-grid" style={GRID}>
             <div className="field">
-              {/* Le fonctionnement des formats qui ne se devinent pas (Survie,
-                  ronde suisse), derrière le « i » du libellé (INFO_HINTS.md). */}
+              {/* Le fonctionnement des formats qui ne se devinent pas (ronde
+                  suisse), derrière le « i » du libellé (INFO_HINTS.md). */}
               <InfoHintRow>
                 <label htmlFor="tournament-format">{t("form.bracketFormat")}</label>
                 {formatExplain !== null && (
@@ -447,7 +447,7 @@ export function TournamentForm({
                   }))
                 }
               >
-                {(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "BG_SURVIE", "MULTI"] as const).map((value) => (
+                {(["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE", "MULTI"] as const).map((value) => (
                   <option key={value} value={value}>
                     {t(`form.formats.${value}`)}
                   </option>
@@ -561,8 +561,8 @@ export function TournamentForm({
               exige un vainqueur ne retire que des issues, au point qu'une
               rencontre arrivée à égalité n'a plus aucun score enregistrable
               (`matchMaxMapsNeedsDraws`, refusé côté serveur). La case qui
-              l'ouvre est plus bas, dans les réglages de BlueGenji Survie (le
-              format effectif n'a donc d'égalités qu'en BG Survie).
+              l'ouvre est plus bas, dans les réglages du Tournoi annuel (le
+              format effectif n'a donc d'égalités qu'en Tournoi annuel).
             */}
             {!isLibre &&
               matchFormatValid &&

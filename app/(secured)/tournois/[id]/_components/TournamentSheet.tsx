@@ -83,8 +83,6 @@ import type { ScheduleDeadlineTarget } from "./ScheduleDeadlineDialog";
 // premier instantané du flux, un rendu serveur n'aurait rien à y mettre.
 // `orReload` : un fichier disparu (déploiement survenu depuis l'ouverture)
 // recharge la page au lieu de la faire tomber.
-const SurvivalView = dynamic(() => orReload(withViewText(import("./SurvivalView").then((m) => m.SurvivalView), ENGLISH_VIEWS)), { ssr: false });
-const SurvivalRounds = dynamic(() => orReload(withViewText(import("./SurvivalView").then((m) => m.SurvivalRounds), ENGLISH_VIEWS)), { ssr: false });
 const SwissView = dynamic(() => orReload(withViewText(import("./SwissView").then((m) => m.SwissView), ENGLISH_VIEWS)), { ssr: false });
 const SwissRounds = dynamic(() => orReload(withViewText(import("./SwissView").then((m) => m.SwissRounds), ENGLISH_VIEWS)), { ssr: false });
 const EnduranceView = dynamic(() => orReload(withViewText(import("./EnduranceView").then((m) => m.EnduranceView), ENGLISH_ENDURANCE)), { ssr: false });
@@ -210,7 +208,6 @@ function preLaunchBoardText(
   // Tirage au sort (`RANDOM_SEEDING.md`) : rien du plateau n'est connu avant lui.
   const randomKey = preLaunchRandomKey(seedingSource, randomDraw);
   if (randomKey !== null) return text.t(randomKey);
-  if (formatForBracket === "SURVIVAL") return text.t("page.preLaunch.survival");
   if (format === "BG_SURVIE") {
     return seedingSource === "MANUAL" ? text.t("page.preLaunch.bgSurvieManual") : text.t("page.preLaunch.bgSurvieRanking");
   }
@@ -352,9 +349,9 @@ function phaseBoardLayout(
   selectedPhase: TournamentPhaseView | null,
   formatForBracket: TournamentFormat,
 ) {
-  // Les classements suisse et survie de l'instantané sont ceux du tournoi, ou —
-  // en multi-phases — de la seule phase **en cours** (`snapshot.ts`). Ils ne
-  // décrivent donc la phase affichée que si c'est elle ; une phase close montre
+  // Le classement suisse de l'instantané est celui du tournoi, ou — en
+  // multi-phases — de la seule phase **en cours** (`snapshot.ts`). Il ne
+  // décrit donc la phase affichée que si c'est elle ; une phase close montre
   // ses manches seules, et son classement de phase dessous.
   const rankingMetaIsSelectedPhase =
     !isMulti || (selectedPhase !== null && selectedPhase.id === detail.currentPhaseId);
@@ -1107,7 +1104,7 @@ function TournamentSheetView({
   ) : null;
 
   // Classement d'une phase terminée, affiché sous son plateau quand on la
-  // consulte — le même bloc pour les trois vues qui en ont un.
+  // consulte — le même bloc pour les deux vues qui en ont un.
   const selectedPhaseStandings = finishedPhaseStandingRows(detail, isMulti, selectedPhase);
   const finishedPhaseStandings = selectedPhaseStandings ? (
     <PhaseStandingsBlock standings={selectedPhaseStandings} />
@@ -1137,52 +1134,6 @@ function TournamentSheetView({
         </>
       );
     }
-    if (formatForBracket === "SURVIVAL" && detail.survival && rankingMetaIsSelectedPhase) {
-      return (
-        <>
-          <SurvivalView
-            // Une vue par phase : la rangée de manches se rouvre sur la
-            // dernière de la phase choisie, même à nombre de manches égal.
-            key={phaseViewKey}
-            survival={detail.survival}
-            matches={filteredMatches}
-            allTournamentMatches={detail.matches}
-            myTeamId={detail.myTeamId}
-            isFinished={detail.card.state === "FINISHED"}
-            adminResolvable={canAdminResolve}
-            onOpenAdminModal={openAdminScore}
-            canForfeit={canForfeit}
-            onForfeit={forfeitTeam}
-            canCancelForfeit={canCancelForfeit}
-            onCancelForfeit={cancelForfeit}
-            emptyLabel={noMatchesLabel}
-          />
-          {/* Pas de `finishedPhaseStandings` ici, comme pour la vue suisse :
-              la phase en cours ne se clôt qu'avec le tournoi, et la vue
-              porte déjà son classement — il s'afficherait deux fois. */}
-        </>
-      );
-    }
-    if (formatForBracket === "SURVIVAL" && isMulti) {
-      return (
-        // Phase survie close d'un multi-phases : ses manches, et son
-        // classement de phase dessous — jamais le classement de la phase en
-        // cours, ni un arbre à élimination. Le barrage n'est connu que de la
-        // phase en cours : les manches s'affichent sans marques de coupe.
-        <>
-          <SurvivalRounds
-            key={phaseViewKey}
-            matches={filteredMatches}
-            allTournamentMatches={detail.matches}
-            cutSchedule={null}
-            adminResolvable={canAdminResolve}
-            onOpenAdminModal={openAdminScore}
-            emptyLabel={noMatchesLabel}
-          />
-          {finishedPhaseStandings}
-        </>
-      );
-    }
     if (detail.card.format === "BG_SURVIE" && detail.endurance) {
       return (
         <EnduranceView
@@ -1203,10 +1154,6 @@ function TournamentSheetView({
           adminResolvable={canAdminResolve}
           onOpenAdminModal={openAdminScore}
           emptyLabel={noMatchesLabel}
-          // Le format du tournoi, pas « SURVIVAL » en dur : les deux modes
-          // tombent aujourd'hui dans la même branche de `dependentMatches`,
-          // mais un verrou de score se lirait faux le jour où ils
-          // divergeraient.
           format={detail.card.format}
           // Aperçu de la manche suivante : un outil d'arbitrage, pour un
           // tournoi qui se joue. `isAdmin` vaut la permission

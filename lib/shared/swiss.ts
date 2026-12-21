@@ -7,7 +7,7 @@
  * qu'un championnat complet. Le classement final se lit aux points, départagés
  * par la difficulté du parcours (Buchholz & co.).
  *
- * **Rejeu plutôt qu'accumulation.** Comme en Survie, l'état complet (points,
+ * **Rejeu plutôt qu'accumulation.** L'état complet (points,
  * victoires, nuls, défaites, adversaires rencontrés, rangs) est *dérivé* de
  * l'historique des matchs par {@link replaySwiss} : une correction de score
  * défait d'elle-même ses conséquences au lieu d'être ajoutée une seconde fois.

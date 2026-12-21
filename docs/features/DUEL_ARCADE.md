@@ -33,7 +33,7 @@ Duels 1v1 en arcade (Widowmaker, « premier à 5 ») : chaque carte se gagne au
   roundNumber, target }`, `null` = suit le tournoi). Poser exige un tour que
   le tournoi peut jouer : phase du tournoi, et tableau de son format
   (`bracketFitsFormat` : `LOWER` / `GRAND` en double élimination seulement,
-  `THIRD_PLACE` en élimination simple et BlueGenji Survie) — sinon
+  `THIRD_PLACE` en élimination simple et Tournoi annuel) — sinon
   `INVALID_ROUND`. Le changement part au journal du staff, regroupé avec les
   cartes de manche (« Manche 2 (points par carte) », `round-maps-notice.ts`).
 - **Carte par carte** (DUEL-MAP-POINTS) : sous le nombre du tour, la même
@@ -86,7 +86,7 @@ rien. L'écran grise le champ par la même règle (`roundPointsLocked`).
 Poser les points d'un tour exige un tournoi pas encore terminé
 (`MAP_POINTS_FINISHED`, 409) et, en élimination (simple ou double, phase MULTI
 comprise) une fois l'arbre créé, un tour qui en fait partie (`INVALID_ROUND`) ;
-avant la création de l'arbre, ou en ronde suisse / Survie, le numéro n'est borné
+avant la création de l'arbre, ou en ronde suisse, le numéro n'est borné
 que par `parseRoundKey` (1–2000). Format éteint sur le tournoi, retirer un
 réglage resté (sans effet) se fait sans condition de score. Un changement réel
 part au journal Discord du staff, anonyme et regroupé avec les cartes

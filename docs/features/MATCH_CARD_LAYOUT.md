@@ -2,8 +2,8 @@
 
 ## Constat
 
-La carte de match (`MatchRow`, passage unique de l'arbre, de la survie, de la
-ronde suisse et de BlueGenji Survie) faisait 210 px de large, en 11–13 px, et
+La carte de match (`MatchRow`, passage unique de l'arbre, de la
+ronde suisse et du Tournoi annuel) faisait 210 px de large, en 11–13 px, et
 empilait jusqu'à **huit boutons** de 11 px répartis dans trois bandeaux
 (diffusion, lancement, rediff) puis trois rangées (score joueur, score
 d'arbitrage, signalement). Il fallait plisser les yeux pour lire les noms, et

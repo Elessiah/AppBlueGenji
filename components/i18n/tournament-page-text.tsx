@@ -62,7 +62,7 @@ function englishViewText(sheet: TournamentSheetMessages, view: TournamentViewMes
 }
 
 /**
- * Texte d'une vue chargée à la demande (suisse, survie, endurance, graphique) :
+ * Texte d'une vue chargée à la demande (suisse, endurance, graphique) :
  * en français, celui que la vue apporte dans son propre morceau (`frView`,
  * construit par `frTournamentViewText`) ; sous `/en`, l'anglais de la fiche
  * complété de celui de la vue (`english`, `_lib/view-loaders.ts`), qui ne voyage

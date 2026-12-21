@@ -171,14 +171,12 @@ describe("pseudo d'un joueur — liste de suggestions et focus ramené", () => {
 describe("phases d'un tournoi multi-phases", () => {
   const phase: PhaseConfig = {
     position: 2,
-    format: "SURVIVAL",
+    format: "SWISS",
     name: null,
     qualifierMode: "COUNT",
     qualifierValue: 8,
     hasThirdPlaceMatch: false,
-    swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: 0,
-    survivalRoundsPerCut: 3,
+    swissTotalRounds: 0,
   };
   const render = (issue: { field: PhaseIssueField; message: string } | null) =>
     renderToStaticMarkup(
@@ -200,24 +198,25 @@ describe("phases d'un tournoi multi-phases", () => {
   const control = (html: string, id: string) => html.match(new RegExp(`<(?:input|select)[^>]*id="${id}"[^>]*>`))?.[0] ?? "";
 
   it("signale le réglage désigné, avec la phrase du défaut puis son aide", () => {
-    const html = render({ field: "survivalRoundsBeforeFirstCut", message: "Phase 2 — Cadence invalide." });
-    const input = control(html, "phase-survival-before-2");
+    const html = render({ field: "swissTotalRounds", message: "Phase 2 — Nombre de rondes invalide." });
+    const input = control(html, "phase-swiss-2");
     expect(input).toContain('aria-invalid="true"');
-    expect(input).toContain('aria-describedby="phase-survival-before-2-error phase-survival-before-2-help"');
-    expect(html).toContain('<span id="phase-survival-before-2-error" class="sr-only">Phase 2 — Cadence invalide.</span>');
+    expect(input).toContain('aria-describedby="phase-swiss-2-error phase-swiss-2-help"');
+    expect(html).toContain('<span id="phase-swiss-2-error" class="sr-only">Phase 2 — Nombre de rondes invalide.</span>');
   });
 
   it("ne signale que ce réglage", () => {
-    const html = render({ field: "survivalRoundsBeforeFirstCut", message: "Phase 2 — Cadence invalide." });
-    for (const id of ["phase-format-2", "phase-qualifier-2", "phase-survival-per-2"]) {
+    const html = render({ field: "swissTotalRounds", message: "Phase 2 — Nombre de rondes invalide." });
+    for (const id of ["phase-format-2", "phase-qualifier-2"]) {
+      expect(control(html, id)).not.toBe("");
       expect(control(html, id)).not.toContain("aria-invalid");
     }
   });
 
   it("montre la valeur refusée, pas une valeur par défaut", () => {
-    // `|| 3` affichait « 3 » pour une cadence à 0 : le champ signalé aurait
-    // montré une valeur valide.
-    expect(control(render(null), "phase-survival-before-2")).toContain('value="0"');
+    // `|| ""` affichait un champ vide pour un nombre de rondes à 0 : le champ signalé aurait
+    // tu la valeur refusée.
+    expect(control(render(null), "phase-swiss-2")).toContain('value="0"');
   });
 
   it("sans défaut, aucun champ n'est signalé", () => {

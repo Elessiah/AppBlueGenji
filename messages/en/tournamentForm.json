@@ -49,8 +49,6 @@
       "registrationCloseAt": "Registration closes",
       "startAt": "Tournament start",
       "hasThirdPlaceMatch": "Third-place match",
-      "survivalRoundsBeforeFirstCut": "Rounds before the first cut",
-      "survivalRoundsPerCut": "Rounds between cuts",
       "swissTotalRounds": "Number of rounds",
       "swissPointsWin": "Points per win",
       "swissPointsDraw": "Points per draw",
@@ -105,8 +103,7 @@
       "SINGLE": "Single elimination",
       "DOUBLE": "Double elimination",
       "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)",
-      "BG_SURVIE": "BlueGenji's Survival (endurance)",
+      "BG_SURVIE": "Annual Tournament",
       "MULTI": "Multi-stage"
     },
     "participantType": "Participant type",
@@ -262,11 +259,6 @@
       "BO": "Playoffs: maps played (odd)",
       "FT": "Playoffs: maps to win"
     },
-    "survivalFirstCut": "Rounds before the first cut",
-    "survivalFirstCutHint": "Lets the standings take shape before the first elimination.",
-    "survivalRounds": "Rounds between the following cuts",
-    "survivalRoundsHint": "Pace applied after the first cut.",
-    "survivalExplain": "All teams face each other in pairs by standing; at each cut, the bottom two are eliminated, until the champion. With an odd number of entrants, a play-in between the bottom two opens the tournament, with no walkover.",
     "swissRounds": "Number of rounds",
     "swissRecommended": {
       "TEAM": "Recommended for {count} teams: {rounds, plural, one {# round} other {# rounds}}.",
@@ -286,8 +278,7 @@
     "formats": {
       "SINGLE": "Single elimination",
       "DOUBLE": "Double elimination",
-      "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)"
+      "SWISS": "Swiss"
     },
     "summaryFinal": "{format} — final stage",
     "summaryCount": "{format} — {count, plural, one {# team} other {# teams}}",

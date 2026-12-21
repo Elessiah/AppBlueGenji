@@ -102,8 +102,6 @@ function tournament(): TournamentCard {
     registrationCloseAt: ISO,
     startAt: ISO,
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     liveUrl: null,

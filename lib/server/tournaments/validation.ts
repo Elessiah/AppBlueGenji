@@ -36,11 +36,9 @@ type RawPhase = {
   qualifierValue?: number;
   hasThirdPlaceMatch?: boolean;
   swissTotalRounds?: number | null;
-  survivalRoundsBeforeFirstCut?: number | null;
-  survivalRoundsPerCut?: number | null;
 };
 
-const PHASE_FORMATS = new Set(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"]);
+const PHASE_FORMATS = new Set(["SINGLE", "DOUBLE", "SWISS"]);
 
 function isPositiveInt(value: unknown): boolean {
   return Number.isInteger(Number(value)) && Number(value) >= 1;
@@ -53,8 +51,8 @@ function isPositiveInt(value: unknown): boolean {
  * L'ordre des contrôles est significatif : on refuse d'abord ce qui rend la
  * phase illisible (format, cible de qualification), puis la cohérence du plan
  * dans son ensemble, et seulement ensuite les réglages propres à un format. Un
- * plan dont les qualifications montent doit être signalé comme tel même si une
- * cadence de survie manque par ailleurs — c'est l'erreur la plus parlante.
+ * plan dont les qualifications montent doit être signalé comme tel même si un
+ * nombre de rondes suisses manque par ailleurs — c'est l'erreur la plus parlante.
  */
 function validateRawPhases(phases: unknown): string | null {
   if (!Array.isArray(phases) || phases.length === 0) return "MISSING_PHASES";
@@ -113,18 +111,8 @@ function hasNonDecreasingQualifierCounts(list: readonly RawPhase[]): boolean {
   return false;
 }
 
-/** Réglages propres au format d'une phase (cadence de survie, rondes suisses). */
+/** Réglages propres au format d'une phase (rondes suisses). */
 function rawPhaseSettingsError(phase: RawPhase): string | null {
-  if (phase.format === "SURVIVAL") {
-    if (!isPositiveInt(phase.survivalRoundsPerCut)) return "INVALID_SURVIVAL_ROUNDS";
-    if (
-      phase.survivalRoundsBeforeFirstCut !== undefined &&
-      phase.survivalRoundsBeforeFirstCut !== null &&
-      !isPositiveInt(phase.survivalRoundsBeforeFirstCut)
-    ) {
-      return "INVALID_SURVIVAL_ROUNDS";
-    }
-  }
   if (phase.format === "SWISS" && !isPositiveInt(phase.swissTotalRounds)) {
     return "INVALID_SWISS_ROUNDS";
   }
@@ -144,14 +132,12 @@ export const PHASE_ERROR_CODES: ReadonlySet<string> = new Set([
   "DOUBLE_MUST_BE_LAST_PHASE",
   "INVALID_QUALIFIER_VALUE",
   "INVALID_QUALIFIER_COUNT",
-  "INVALID_SURVIVAL_ROUNDS",
   "INVALID_SWISS_ROUNDS",
   "INVALID_PHASE_COUNT",
   "INVALID_PHASE_POSITIONS",
   "INVALID_PHASE_QUALIFIER",
   "NON_DECREASING_PHASE_QUALIFIERS",
   "INVALID_PHASE_SWISS_ROUNDS",
-  "INVALID_PHASE_SURVIVAL_ROUNDS",
 ]);
 
 export type TournamentInputBody = {
@@ -162,8 +148,6 @@ export type TournamentInputBody = {
   participantType?: ParticipantType;
   maxTeams?: number;
   hasThirdPlaceMatch?: boolean;
-  survivalRoundsBeforeFirstCut?: number;
-  survivalRoundsPerCut?: number;
   phases?: unknown;
   swissTotalRounds?: number;
   swissPointsWin?: number;
@@ -174,7 +158,7 @@ export type TournamentInputBody = {
   enduranceLossDelta?: number;
   endurancePlayoffSize?: number;
   enduranceMaxRounds?: number;
-  /** Sortie « hors course » anticipée (BG Survie) ; absente = option éteinte. */
+  /** Sortie « hors course » anticipée (Tournoi annuel) ; absente = option éteinte. */
   enduranceEarlyExit?: boolean | null;
   matchFormatType?: string | null;
   matchFormatValue?: number | null;
@@ -211,8 +195,6 @@ export type ValidatedTournamentInput = {
   participantType: ParticipantType;
   maxTeams: number;
   hasThirdPlaceMatch: boolean;
-  survivalRoundsBeforeFirstCut: number | null;
-  survivalRoundsPerCut: number | null;
   swissTotalRounds: number | null;
   swissPointsWin: number | null;
   swissPointsDraw: number | null;
@@ -223,13 +205,13 @@ export type ValidatedTournamentInput = {
   endurancePlayoffSize: number | null;
   enduranceMaxRounds: number | null;
   /**
-   * Sortie « hors course » anticipée — BG Survie seulement, `false` ailleurs
+   * Sortie « hors course » anticipée — Tournoi annuel seulement, `false` ailleurs
    * (`EnduranceConfig.earlyExit`).
    */
   enduranceEarlyExit: boolean;
   matchFormat: MatchFormat | null;
   /**
-   * Format de l'arbre final en « BlueGenji Survie » (`null` = celui du
+   * Format de l'arbre final en « Tournoi annuel » (`null` = celui du
    * tournoi). Jamais d'égalité : la qualification peut clore un match sans
    * vainqueur, l'arbre a besoin de savoir qui joue le tour suivant.
    */
@@ -270,7 +252,6 @@ type Checked<T> = { error: string } | { value: T };
 const TOURNAMENT_FORMATS: ReadonlySet<string> = new Set([
   "SINGLE",
   "DOUBLE",
-  "SURVIVAL",
   "SWISS",
   "MULTI",
   "BG_SURVIE",
@@ -310,8 +291,6 @@ export function validateTournamentInput(
   if ("error" in endurancePlayoffFormat) return endurancePlayoffFormat;
   const registration = validateRegistrationSettings(body);
   if ("error" in registration) return registration;
-  const survival = validateSurvivalSettings(body);
-  if ("error" in survival) return survival;
   const endurance = validateEnduranceSettings(body);
   if ("error" in endurance) return endurance;
   const swiss = validateSwissSettings(body);
@@ -336,7 +315,6 @@ export function validateTournamentInput(
       // redemandée. (`rankEliminationPhase` lit bien la colonne quel que soit le
       // format, mais ne s'en sert que dans sa branche `SINGLE`.)
       hasThirdPlaceMatch: body.format === "SINGLE" && Boolean(body.hasThirdPlaceMatch),
-      ...survival.value,
       ...swiss.value,
       ...endurance.value,
       matchFormat: matchFormat.value,
@@ -392,7 +370,7 @@ function validateMatchFormat(body: TournamentInputBody): Checked<MatchFormat | n
     };
   }
 
-  // Égalités : réservées à « BlueGenji Survie », dont le capital se compte map
+  // Égalités : réservées à « Tournoi annuel », dont le capital se compte map
   // par map et absorbe un match nul. Ailleurs, un match sans vainqueur laisse
   // le moteur sans qualifiée à propager.
   //
@@ -439,7 +417,7 @@ function validateMatchFormat(body: TournamentInputBody): Checked<MatchFormat | n
 }
 
 function validateEndurancePlayoffFormat(body: TournamentInputBody): Checked<MatchFormat | null> {
-  // Format de l'arbre final (BG Survie). Même règle de paire que le format du
+  // Format de l'arbre final (Tournoi annuel). Même règle de paire que le format du
   // tournoi ; les égalités n'y sont pas proposées, donc pas non plus lues.
   let endurancePlayoffFormat: MatchFormat | null = null;
   const hasPlayoffType = body.endurancePlayoffFormatType != null;
@@ -465,7 +443,7 @@ function validateEndurancePlayoffFormat(body: TournamentInputBody): Checked<Matc
 function validateRegistrationSettings(body: TournamentInputBody): Checked<RegistrationFilters> {
   // Conditions d'inscription. Contrairement aux réglages de format, elles ne
   // sont **pas** propres à un format : elles portent sur qui a le droit
-  // d'entrer, question que les six formats posent à l'identique. Rien n'est donc
+  // d'entrer, question que les cinq formats posent à l'identique. Rien n'est donc
   // neutralisé ici.
   //
   // L'effectif minimal reste enregistré sur un tournoi **individuel**, où il ne
@@ -518,31 +496,6 @@ function validateRegistrationSettings(body: TournamentInputBody): Checked<Regist
   return { value: registrationFilters };
 }
 
-function validateSurvivalSettings(
-  body: TournamentInputBody,
-): Checked<Pick<ValidatedTournamentInput, "survivalRoundsPerCut" | "survivalRoundsBeforeFirstCut">> {
-  let survivalRoundsPerCut: number | null = null;
-  let survivalRoundsBeforeFirstCut: number | null = null;
-  if (body.format === "SURVIVAL") {
-    survivalRoundsPerCut = Number(body.survivalRoundsPerCut ?? 0);
-    if (!Number.isInteger(survivalRoundsPerCut) || survivalRoundsPerCut < 1 || survivalRoundsPerCut > 50) {
-      return { error: "INVALID_SURVIVAL_ROUNDS" };
-    }
-    // Non fourni : la première coupe tombe au bout d'un intervalle standard.
-    survivalRoundsBeforeFirstCut = Number(
-      body.survivalRoundsBeforeFirstCut ?? survivalRoundsPerCut,
-    );
-    if (
-      !Number.isInteger(survivalRoundsBeforeFirstCut) ||
-      survivalRoundsBeforeFirstCut < 1 ||
-      survivalRoundsBeforeFirstCut > 50
-    ) {
-      return { error: "INVALID_SURVIVAL_FIRST_CUT" };
-    }
-  }
-  return { value: { survivalRoundsPerCut, survivalRoundsBeforeFirstCut } };
-}
-
 function validateEnduranceSettings(
   body: TournamentInputBody,
 ): Checked<
@@ -556,7 +509,7 @@ function validateEnduranceSettings(
     | "enduranceEarlyExit"
   >
 > {
-  // BlueGenji Survie : barème d'endurance. Tout est facultatif — le moteur
+  // Tournoi annuel : barème d'endurance. Tout est facultatif — le moteur
   // retombe sur 9 points, ±1 et des play-offs à 8.
   let endurancePoints: number | null = null;
   let enduranceWinDelta: number | null = null;
@@ -568,7 +521,7 @@ function validateEnduranceSettings(
   if (body.format === "BG_SURVIE") {
     // Un booléen strict, comme la planification : « "true" » ou « 1 » venus d'un
     // client mal écrit n'allument pas une règle qui sort des équipes du tournoi.
-    // Hors BG Survie, ignorée comme le reste du barème (éteinte plus bas).
+    // Hors Tournoi annuel, ignorée comme le reste du barème (éteinte plus bas).
     if (
       body.enduranceEarlyExit !== undefined &&
       body.enduranceEarlyExit !== null &&
@@ -600,7 +553,7 @@ function validateEnduranceSettings(
       enduranceLossDelta,
       endurancePlayoffSize,
       enduranceMaxRounds,
-      // Hors BG Survie, l'option ne veut rien dire : elle est éteinte.
+      // Hors Tournoi annuel, l'option ne veut rien dire : elle est éteinte.
       enduranceEarlyExit: body.format === "BG_SURVIE" && body.enduranceEarlyExit === true,
     },
   };

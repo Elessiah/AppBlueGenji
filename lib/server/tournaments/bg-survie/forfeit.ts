@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — abandon d'une équipe pour le reste du tournoi (`docs/features/BG_SURVIE_MODE.md`).
+ * Tournoi annuel — abandon d'une équipe pour le reste du tournoi (`docs/features/BG_SURVIE_MODE.md`).
  */
 
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -21,7 +21,7 @@ import { loadTournament, matchFormatOf } from "./tournament-row";
  * Un forfait de play-off se tranche sur le match lui-même (`adminResolveMatch`
  * avec `forfeitTeamId`), qui fait avancer l'arbre.
  *
- * **Et à un tournoi en cours**, comme `forfeitSurvivalTeam` et
+ * **Et à un tournoi en cours**, comme
  * `forfeitSwissTeam`. La garde manquait au seul mode endurance, et le cas est
  * atteignable : un tournoi clos par `startEndurancePlayoffs` faute de qualifiées
  * garde `endurance_playoffs_started` à 0, si bien que le contrôle suivant le

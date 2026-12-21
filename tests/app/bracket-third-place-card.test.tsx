@@ -1,5 +1,5 @@
 /**
- * Petite finale de BlueGenji Survie : une carte **sous la finale**, dans le
+ * Petite finale du Tournoi annuel : une carte **sous la finale**, dans le
  * volet « Phase finale » — case à pourvoir puis rencontre posée
  * (`docs/features/ENDURANCE_ROUND_PANELS.md`).
  */

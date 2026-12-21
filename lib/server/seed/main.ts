@@ -164,10 +164,9 @@ async function seed(db: Pool): Promise<void> {
   console.log(`  · ${FICTIONAL_RECRUITMENT_ADS.length} annonces de recrutement (longues descriptions, trois statuts, plusieurs prioritaires, brouillon, une sans anglais)`);
   console.log(`  · ${TOURNAMENTS.length} tournois :`);
   console.log(`    - états : ${byState("UPCOMING")} à venir · ${byState("REGISTRATION")} inscriptions · ${byState("RUNNING")} en cours · ${byState("FINISHED")} terminés`);
-  console.log(`    - formats : ${byFormat("SINGLE")} simple · ${byFormat("DOUBLE")} double · ${byFormat("SWISS")} suisse · ${byFormat("SURVIVAL")} survie · ${byFormat("MULTI")} multi-phase · ${byFormat("BG_SURVIE")} BG Survie`);
+  console.log(`    - formats : ${byFormat("SINGLE")} simple · ${byFormat("DOUBLE")} double · ${byFormat("SWISS")} suisse · ${byFormat("MULTI")} multi-phase · ${byFormat("BG_SURVIE")} Tournoi annuel`);
   console.log(`    - effectifs : 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 64, 128`);
   console.log(`    - individuel : ${TOURNAMENTS.filter((t) => t.participantType === "SOLO").length} tournois solo (${soloEntryIds.length} entrées disponibles)`);
-  console.log(`    - survie : barrage impair (3/5/7/9/11/15/21), cadences 1/2/3, forfaits`);
   console.log(`    - matchs : reports en attente, conflits de score, délais expirés`);
   console.log(`\n  Admin de test : DEV_AUTH_USER_ID=${organizerId}\n`);
 }

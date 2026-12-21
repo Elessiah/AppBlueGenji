@@ -1,6 +1,6 @@
 /**
  * Simulation des tournois à format unique (élimination simple ou double,
- * ronde suisse, survie, BlueGenji Survie) : le seed passe par l'orchestration
+ * ronde suisse, Tournoi annuel) : le seed passe par l'orchestration
  * de production, puis joue des vagues de matchs tirés au sort.
  */
 
@@ -18,12 +18,6 @@ import { reconcileEndurance } from "../tournaments/bg-survie/reconcile";
 import { finalizeTournamentIfDone } from "../tournaments/finalization";
 import { getMatchRows, loadRegisteredTeamIds, loadTournamentRow } from "../tournaments/repository";
 import { finalizeMatch } from "../tournaments/scoring";
-import {
-  forfeitSurvivalTeam,
-  generateSurvivalRound,
-  initializeSurvivalTournament,
-  reconcileSurvival,
-} from "../tournaments/survival";
 import { generateSwissRound, initializeSwissTournament, reconcileSwiss } from "../tournaments/swiss";
 import { playMatch, readyMatches } from "./match-play";
 
@@ -85,7 +79,7 @@ export async function generateRealBracket(
 }
 
 // Génère un tournoi « Ronde suisse » via l'orchestration de production
-// (initialize + generate + reconcile), sur le même schéma que la Survie.
+// (initialize + generate + reconcile), comme tous les modes à classement.
 // `reconcileSwiss` enchaîne lui-même la ronde suivante quand la ronde courante
 // est complète, et clôt le tournoi (avec classement final) à la dernière.
 export async function generateSwissTournament(
@@ -128,7 +122,7 @@ export async function generateSwissTournament(
 
 /**
  * Fait déclarer forfait, une à une, aux `forfeits` dernières équipes encore en
- * lice d'un tournoi BG Survie.
+ * lice d'un tournoi Tournoi annuel.
  *
  * @returns Le nombre de forfaits effectivement enregistrés.
  */
@@ -252,8 +246,8 @@ function enduranceSimulationPauses(
 }
 
 /**
- * Simule un tournoi « BlueGenji Survie » : manches d'endurance jusqu'à la
- * bascule en play-offs, puis l'arbre final. Même schéma que la Survie —
+ * Simule un « Tournoi annuel » : manches d'endurance jusqu'à la
+ * bascule en play-offs, puis l'arbre final. Même schéma que la suisse —
  * initialize → generate → reconcile, puis vagues de matchs joués.
  */
 export async function generateEnduranceTournament(
@@ -318,73 +312,6 @@ export async function generateEnduranceTournament(
       `    ↳ endurance : ${played} matchs simulés sur ${waves} manche(s)` +
         (forfeited > 0 ? ` · ${forfeited} forfait(s)` : "") +
         (penalized > 0 ? ` · ${penalized} pénalité(s)` : "")
-    );
-  } finally {
-    connection.release();
-  }
-}
-
-// Génère un tournoi « Survie » réaliste via l'orchestration de production
-// (initialize + generate + reconcile). Pour un tournoi RUNNING, on s'arrête
-// après `playWaves` vagues (des matchs restent READY) ; pour un FINISHED, on
-// joue jusqu'au sacre de la championne. `forfeits` équipes encore en lice
-// déclarent forfait à la fin de la simulation (couvre le rééquilibrage).
-export async function generateSurvivalTournament(
-  db: Pool,
-  tournamentId: number,
-  finish: boolean,
-  playWaves: number,
-  forfeits: number,
-  winsRequired: number
-): Promise<void> {
-  const connection = await db.getConnection();
-  try {
-    await initializeSurvivalTournament(tournamentId, connection);
-    await generateSurvivalRound(tournamentId, connection);
-    await reconcileSurvival(tournamentId, connection);
-
-    let waves = 0;
-    let played = 0;
-    while (true) {
-      const ready = readyMatches(await getMatchRows(connection, tournamentId));
-      if (ready.length === 0) break; // plus rien à jouer (souvent : terminé)
-      if (!finish && waves >= playWaves) break; // laisse le tournoi en cours
-
-      for (const m of ready) {
-        await finalizeMatch(
-          connection,
-          tournamentId,
-          m,
-          playMatch(Number(m.team1_id), Number(m.team2_id), winsRequired)
-        );
-        played++;
-      }
-      await reconcileSurvival(tournamentId, connection);
-      waves++;
-    }
-
-    let forfeited = 0;
-    for (let i = 0; i < forfeits; i++) {
-      const [rows] = await connection.execute<(RowDataPacket & { team_id: number })[]>(
-        `SELECT team_id FROM bg_survival_standings
-         WHERE tournament_id = ? AND status = 'ACTIVE'
-         ORDER BY \`rank\` DESC, seed DESC
-         LIMIT 1`,
-        [tournamentId]
-      );
-      if (rows.length === 0) break;
-      try {
-        await forfeitSurvivalTeam(tournamentId, Number(rows[0].team_id), connection);
-        forfeited++;
-      } catch (error) {
-        console.error(`    ✗ forfait:`, (error as Error).message);
-        break;
-      }
-    }
-
-    console.log(
-      `    ↳ survie : ${played} matchs simulés sur ${waves} round(s)` +
-        (forfeited ? `, ${forfeited} forfait(s)` : "")
     );
   } finally {
     connection.release();

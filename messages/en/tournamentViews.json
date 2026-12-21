@@ -29,20 +29,5 @@
     "roundsLabel": "Tournament rounds — horizontal scroll",
     "roundNoun": "Round",
     "lastRound": "⚑ Last"
-  },
-  "survival": {
-    "summary": "Round {round} · {count, plural, one {# team} other {# teams}} in contention",
-    "everyRound": "every round",
-    "everyN": "every {count} rounds",
-    "cadence": "Cut {every}",
-    "cadenceFirst": "1st cut at round {round}, then {every}",
-    "nextCut": "Next cut: round {round}",
-    "playIn": "Balancing play-in in round 1",
-    "playInNote": "⚖ Play-in: the loser of the match is eliminated.",
-    "atRisk": "⚠ Danger zone: {count, plural, one {# team eliminated} other {# teams eliminated}} at the next cut.",
-    "roundsLabel": "Tournament rounds — horizontal scroll",
-    "roundNoun": "Round",
-    "playInMark": "⚖ Play-in",
-    "cutMark": "⚔ Cut"
   }
 }

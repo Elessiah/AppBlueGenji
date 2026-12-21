@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 jest.mock("@/lib/server/database");
 jest.mock("@/lib/server/tournaments/state");
 jest.mock("@/lib/server/tournaments/byes");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/swiss");
 jest.mock("@/lib/server/tournaments/bg-survie/reconcile");
 jest.mock("@/lib/server/tournaments/phases");
@@ -36,7 +35,6 @@ import { resetRegistrationRanks } from "@/lib/server/tournaments/repository";
 import { pushTeamToTarget } from "@/lib/server/tournaments/target-slot";
 import { syncTournamentState } from "@/lib/server/tournaments/state";
 import { holdDepartures, noteDeletedMatches, settleDepartures } from "@/lib/server/tournaments/departed-notices";
-import { reconcileSurvival } from "@/lib/server/tournaments/survival";
 import { reconcileSwiss } from "@/lib/server/tournaments/swiss";
 import { PLAYOFF_ROUND_OFFSET } from "@/lib/shared/bg-survie/rounds";
 import type { PhaseFormat, TournamentFormat, TournamentState } from "@/lib/shared/types";
@@ -125,7 +123,7 @@ function setup(options: {
   name?: string;
   missing?: boolean;
   phases?: Array<{ id: number; position: number; format: PhaseFormat }>;
-  /** Rencontres d'arbre final restant après suppression (BG Survie). */
+  /** Rencontres d'arbre final restant après suppression (Tournoi annuel). */
   remainingPlayoffMatches?: number;
   /** Rencontres encore tranchées qui alimentent un créneau détaché. */
   feeders?: Array<Record<string, number | null>>;
@@ -187,7 +185,6 @@ beforeEach(() => {
   ]) {
     jest.mocked(fn).mockResolvedValue(undefined);
   }
-  jest.mocked(reconcileSurvival).mockResolvedValue({ done: false, standings: [] });
   jest.mocked(reconcileSwiss).mockResolvedValue({ done: false, ranked: [] });
 });
 
@@ -443,7 +440,7 @@ describe("rollbackCurrentRound — écritures", () => {
 
   it("supprime les manches suivantes d'un format à classement, rappels compris", async () => {
     const { execute } = setup({
-      format: "SURVIVAL",
+      format: "SWISS",
       matches: [
         playedRow({ id: 1, round_number: 1 }),
         row({ id: 2, round_number: 2 }),
@@ -476,7 +473,7 @@ describe("rollbackCurrentRound — écritures", () => {
     // Création avalée par un `catch` dans `database.ts` : une base à qui la
     // table manque n'a rien à y effacer, et doit pouvoir reculer quand même.
     const { execute, connection } = setup({
-      format: "SURVIVAL",
+      format: "SWISS",
       matches: [
         playedRow({ id: 1, round_number: 1 }),
         row({ id: 2, round_number: 2 }),
@@ -498,7 +495,7 @@ describe("rollbackCurrentRound — écritures", () => {
 
   it("n'avale pas un interblocage sur les rappels : la transaction est défaite", async () => {
     const { execute, connection } = setup({
-      format: "SURVIVAL",
+      format: "SWISS",
       matches: [
         playedRow({ id: 1, round_number: 1 }),
         row({ id: 2, round_number: 2 }),
@@ -601,7 +598,6 @@ describe("rollbackCurrentRound — re-remplissage du plateau", () => {
 describe("rollbackCurrentRound — curseur de manche", () => {
   it.each<[TournamentFormat, string]>([
     ["SWISS", "swiss_current_round"],
-    ["SURVIVAL", "survival_current_round"],
     ["BG_SURVIE", "endurance_current_round"],
   ])("recule le curseur d'un tournoi %s", async (format, column) => {
     // Le curseur n'est pas dérivé des matchs : le moteur pose la manche
@@ -760,7 +756,6 @@ describe("rollbackCurrentRound — multi-phases", () => {
 
     expect(statementWith(execute, "DELETE FROM bg_tournament_phase_teams")?.[1]).toEqual([31]);
     expect(statementWith(execute, "DELETE FROM bg_swiss_standings")?.[1]).toEqual([7, 31]);
-    expect(statementWith(execute, "DELETE FROM bg_survival_standings")?.[1]).toEqual([7, 31]);
 
     const reset = statementWith(execute, "SET state = 'PENDING'");
     expect(reset?.[0]).toContain("started_at = NULL");
@@ -858,7 +853,7 @@ describe("rollbackCurrentRound — tournoi terminé", () => {
 
 describe("rollbackCurrentRound — entretien et diffusion", () => {
   it("rejoue la chaîne de réconciliation d'une correction de score", async () => {
-    // Aucun mode n'a de branche « retour en arrière » : les trois formats à
+    // Aucun mode n'a de branche « retour en arrière » : les formats à
     // classement rejouent depuis l'historique des matchs, il suffit d'effacer.
     const { connection } = setup({
       format: "SWISS",
@@ -868,7 +863,6 @@ describe("rollbackCurrentRound — entretien et diffusion", () => {
     await rollbackCurrentRound(7);
 
     expect(tryAutoResolveByes).toHaveBeenCalledWith(connection as never, 7);
-    expect(reconcileSurvival).toHaveBeenCalledWith(7, connection as never);
     expect(reconcileSwiss).toHaveBeenCalledWith(7, connection as never);
     expect(reconcileEndurance).toHaveBeenCalledWith(7, connection as never);
     expect(reconcilePhases).toHaveBeenCalledWith(7, connection as never);

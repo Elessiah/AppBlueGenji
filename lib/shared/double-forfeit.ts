@@ -7,7 +7,7 @@
  * nommé et sans score (`bg_matches.double_forfeit`), et **chacune des deux
  * engagées la perd**. Une seule règle, déclinée par chaque moteur :
  *
- * - **Élimination simple / double, arbre final d'une BlueGenji Survie** : les
+ * - **Élimination simple / double, arbre final d'un Tournoi annuel** : les
  *   deux sortent. Personne ne monte — le créneau qu'aurait pris la gagnante
  *   reste vide, et le match suivant devient une **exemption** pour
  *   l'adversaire qui l'attend (`tryAutoResolveByes`) ; deux doubles forfaits
@@ -15,10 +15,9 @@
  *   loin. En double élimination, personne ne tombe non plus au tableau de
  *   repêchage : il n'y a qu'un créneau de perdant pour deux perdantes, et en
  *   désigner une serait arbitraire.
- * - **Ronde suisse, Survie** : une défaite pour chacune, 0 point, rien d'autre —
+ * - **Ronde suisse** : une défaite pour chacune, 0 point, rien d'autre —
  *   exactement ce qu'y vaut un forfait ordinaire pour l'équipe qui le déclare.
- *   Le barrage de la Survie élimine donc les deux.
- * - **BlueGenji Survie (qualification)** : chacune perd le score plein du
+ * - **Tournoi annuel (qualification)** : chacune perd le score plein du
  *   format (FT3 → −3), comme la perdante d'un forfait ordinaire.
  *
  * **Hors du classement du site et des fiches** : aucune rencontre n'a eu lieu.
@@ -30,7 +29,7 @@
  * Ce module porte la seule partie de la règle qui se calcule hors d'un moteur :
  * les **rangs finaux** d'un tableau dont la finale ou la petite finale n'a pas
  * été jouée — podium à place vacante et ex æquo —, partagés par l'élimination,
- * l'arbre final d'une BlueGenji Survie et le multi-phases. Voir
+ * l'arbre final d'un Tournoi annuel et le multi-phases. Voir
  * `docs/features/DOUBLE_FORFEIT.md`.
  */
 

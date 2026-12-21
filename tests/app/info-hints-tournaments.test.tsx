@@ -50,7 +50,6 @@ import { messagesFor } from "@/lib/server/i18n-messages";
 import { ALL_TOURNAMENT_FIELDS } from "@/lib/shared/tournament-edit";
 import { tournamentFormMessages } from "@/lib/shared/tournament-actions-text";
 import { REGISTRATION_STREAM_NOTICE_SHORT, registrationStreamNotice } from "@/lib/shared/stream-notice";
-import type { TournamentFormat } from "@/lib/shared/types";
 import { infoHintButtonCount, withoutInfoHintButtons } from "../helpers/info-hint-markup";
 import { readSource } from "../helpers/read-source";
 
@@ -178,9 +177,8 @@ describe("formulaire de tournoi : le fonctionnement derrière le « i »", () =>
     expect(marvel).toContain('<p id="registration-blizzard-marvel"');
   });
 
-  const explainedFormats: Array<[TournamentFormat]> = [["SURVIVAL"], ["SWISS"]];
-  it.each(explainedFormats)("format %s : son fonctionnement derrière le « i » du libellé « Format »", (format: TournamentFormat) => {
-    const html = render("en", form({ format }));
+  it("format SWISS : son fonctionnement derrière le « i » du libellé « Format »", () => {
+    const html = render("en", form({ format: "SWISS" }));
     expect(html).toMatch(/<select id="tournament-format" aria-describedby="tournament-format-explain"/);
     expect(html).toMatch(/<div id="tournament-format-explain" class="panel" hidden="">/);
     expect(html).toContain('aria-label="More info: Bracket format"');
@@ -191,7 +189,7 @@ describe("formulaire de tournoi : le fonctionnement derrière le « i »", () =>
     expect(html).not.toContain("tournament-format-explain");
   });
 
-  it("BG Survie : effectif, manches, égalités et format des play-offs derrière le « i »", () => {
+  it("Tournoi annuel : effectif, manches, égalités et format des play-offs derrière le « i »", () => {
     const html = render("fr", form({ format: "BG_SURVIE" }));
     for (const id of ["endurance-playoff-hint", "endurance-max-rounds-hint", "endurance-early-exit-hint", "endurance-draws-hint", "endurance-playoff-format-hint"]) {
       expect(html).toContain(`aria-controls="${id}"`);
@@ -199,15 +197,14 @@ describe("formulaire de tournoi : le fonctionnement derrière le « i »", () =>
     }
   });
 
-  it("BG Survie en saisie libre : la raison des égalités indisponibles reste visible, sans « i »", () => {
+  it("Tournoi annuel en saisie libre : la raison des égalités indisponibles reste visible, sans « i »", () => {
     const html = render("fr", form({ format: "BG_SURVIE", matchFormat: null }));
     expect(html).not.toContain('aria-controls="endurance-draws-hint"');
     expect(html).toContain('<p id="endurance-draws-hint"');
     expect(html).toContain("Indisponible en saisie de score libre");
   });
 
-  it("formatExplainText : Survie et ronde suisse seulement", () => {
-    expect(formatExplainText(FR_FORM_TEXT, "SURVIVAL", 5)).toBe(frForm.settings.survivalExplain);
+  it("formatExplainText : ronde suisse seulement", () => {
     expect(formatExplainText(FR_FORM_TEXT, "SWISS", 5)).toContain("les 5 rondes");
     for (const format of ["SINGLE", "DOUBLE", "BG_SURVIE", "MULTI"] as const) {
       expect(formatExplainText(FR_FORM_TEXT, format, 5)).toBeNull();

@@ -24,9 +24,9 @@ export type RoundPlanInput = {
   hasThirdPlaceMatch: boolean;
   /** Ronde suisse : rondes annoncées. */
   swissTotalRounds: number | null;
-  /** BlueGenji Survie : plafond de manches qualificatives (`null` = aucun). */
+  /** Tournoi annuel : plafond de manches qualificatives (`null` = aucun). */
   enduranceMaxRounds: number | null;
-  /** BlueGenji Survie : effectif des play-offs. */
+  /** Tournoi annuel : effectif des play-offs. */
   endurancePlayoffSize: number | null;
   phases: readonly TournamentPhase[] | null;
 };
@@ -78,12 +78,10 @@ function formatRounds(
     const total = settings.swissTotalRounds ?? 0;
     return upperRounds(phaseId, total > 0 ? total : computeRecommendedRounds(entrants));
   }
-  // Survie : le nombre de manches dépend des coupes et des forfaits — seuls les
-  // tours générés et le suivant sont proposés (`nextRounds`).
   return [];
 }
 
-/** BlueGenji Survie : manches qualificatives (plafond) puis tours de play-offs. */
+/** Tournoi annuel : manches qualificatives (plafond) puis tours de play-offs. */
 function enduranceRounds(input: RoundPlanInput): RoundKey[] {
   const keys = upperRounds(0, input.enduranceMaxRounds);
   const size = input.endurancePlayoffSize ?? 0;
@@ -115,29 +113,16 @@ function phaseRounds(input: RoundPlanInput, entrants: number): RoundKey[] {
 }
 
 /**
- * Tour suivant le dernier généré, par phase et tableau principal, quand le
- * format ne dit pas d'avance combien il en jouera (survie, endurance sans
- * plafond) : régler le prochain tour reste possible.
+ * Tour suivant le dernier généré du tableau principal, quand le format ne dit
+ * pas d'avance combien il en jouera (Tournoi annuel sans plafond) : régler le prochain tour reste possible.
  */
 function nextRounds(input: RoundPlanInput, generated: readonly RoundKey[]): RoundKey[] {
   if (input.state === "FINISHED") return [];
-  const open: RoundKey[] = [];
-  const openEnded = (phaseId: number) => {
-    if (phaseId === 0) {
-      if (input.format === "SURVIVAL") return true;
-      return input.format === "BG_SURVIE" && input.enduranceMaxRounds === null;
-    }
-    return input.phases?.find((phase) => phase.id === phaseId)?.format === "SURVIVAL";
-  };
-  const phaseIds = new Set<number>([0, ...(input.phases ?? []).map((phase) => phase.id)]);
-  for (const phaseId of phaseIds) {
-    if (!openEnded(phaseId)) continue;
-    const last = generated
-      .filter((key) => key.phaseId === phaseId && key.bracket === "UPPER" && key.roundNumber < PLAYOFF_ROUND_OFFSET)
-      .reduce((max, key) => Math.max(max, key.roundNumber), 0);
-    open.push({ phaseId, bracket: "UPPER", roundNumber: last + 1 });
-  }
-  return open;
+  if (input.format !== "BG_SURVIE" || input.enduranceMaxRounds !== null) return [];
+  const last = generated
+    .filter((key) => key.phaseId === 0 && key.bracket === "UPPER" && key.roundNumber < PLAYOFF_ROUND_OFFSET)
+    .reduce((max, key) => Math.max(max, key.roundNumber), 0);
+  return [{ phaseId: 0, bracket: "UPPER", roundNumber: last + 1 }];
 }
 
 /**
@@ -169,7 +154,7 @@ export function plannedRoundKeys(
 
 /**
  * Maps au plus d'un match de ce tour selon le format de match du tournoi
- * (FT3 → 5, plafond abaissé compris ; arbre final de BlueGenji Survie selon le
+ * (FT3 → 5, plafond abaissé compris ; arbre final du Tournoi annuel selon le
  * sien), `null` en score libre. Sert l'indication « 5 cartes max » et borne
  * l'ajout de cartes, sans dépasser {@link ROUND_MAP_SLOTS_MAX}.
  */
@@ -234,9 +219,9 @@ const ELIMINATION_FORMATS: ReadonlySet<TournamentFormat | PhaseFormat> = new Set
 
 /**
  * Tour de **play-offs** : un tour d'élimination (simple ou double, petite
- * finale comprise), l'arbre final de BlueGenji Survie (`PLAYOFF_ROUND_OFFSET`),
- * ou une phase à élimination d'un multi-phases. Jamais une ronde suisse, une
- * manche de survie ni une manche qualificative.
+ * finale comprise), l'arbre final du Tournoi annuel (`PLAYOFF_ROUND_OFFSET`),
+ * ou une phase à élimination d'un multi-phases. Jamais une ronde suisse ni
+ * une manche qualificative.
  */
 export function isPlayoffRound(
   tournament: Pick<TiebreakTournament, "format" | "phases">,
@@ -282,7 +267,7 @@ export function applicableTiebreaks(
 /**
  * Format dont l'arbre entier est créé d'un coup (au lancement, ou à
  * l'ouverture de la phase) : élimination simple ou double. Ses tours sont
- * alors tous connus ; en ronde suisse, survie ou BlueGenji Survie, ils se
+ * alors tous connus ; en ronde suisse ou Tournoi annuel, ils se
  * créent au fil de l'eau.
  */
 export function isWholeBracketFormat(format: TournamentFormat | PhaseFormat | null | undefined): boolean {

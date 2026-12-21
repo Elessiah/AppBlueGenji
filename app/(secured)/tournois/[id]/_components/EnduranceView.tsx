@@ -224,7 +224,7 @@ function PenaltyLog({
 }
 
 /**
- * Vue du mode « BlueGenji Survie » : capital d'endurance de chaque équipe, puis
+ * Vue du mode « Tournoi annuel » : capital d'endurance de chaque équipe, puis
  * les matchs de la manche courante — ou de l'arbre final une fois les play-offs
  * lancés.
  */

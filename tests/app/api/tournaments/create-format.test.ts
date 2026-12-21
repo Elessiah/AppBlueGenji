@@ -19,7 +19,7 @@ function jsonReq(body: unknown) {
 }
 
 const base = {
-  name: "Survie OW",
+  name: "Tournoi OW",
   game: "OW",
   maxTeams: 16,
   startVisibilityAt: new Date().toISOString(),
@@ -28,7 +28,7 @@ const base = {
   startAt: new Date().toISOString(),
 };
 
-describe("POST /api/tournaments — mode Survie", () => {
+describe("POST /api/tournaments — format", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(getCurrentUser).mockResolvedValue(referee);
@@ -38,36 +38,27 @@ describe("POST /api/tournaments — mode Survie", () => {
     jest.restoreAllMocks();
   });
 
-  it("accepte le format SURVIVAL et transmet survivalRoundsPerCut", async () => {
-    const res = await POST(jsonReq({ ...base, format: "SURVIVAL", survivalRoundsPerCut: 3 }));
+  it("crée un tournoi simple", async () => {
+    const res = await POST(jsonReq({ ...base, format: "SINGLE" }));
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ id: 42 });
-    expect(service.createTournament).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ format: "SURVIVAL", survivalRoundsPerCut: 3 }),
-    );
+    expect(service.createTournament).toHaveBeenCalledWith(1, expect.objectContaining({ format: "SINGLE" }));
   });
 
-  it("rejette SURVIVAL sans nombre de rounds valide", async () => {
-    const res = await POST(jsonReq({ ...base, format: "SURVIVAL", survivalRoundsPerCut: 0 }));
+  // `SURVIVAL` : format retiré du site, refusé même avec ses anciens réglages.
+  it.each<[string, Record<string, unknown>]>([
+    ["inconnu", { format: "BATTLE_ROYALE" }],
+    ["retiré (SURVIVAL)", { format: "SURVIVAL" }],
+    ["retiré (SURVIVAL), avec ses anciens réglages", { format: "SURVIVAL", survivalRoundsPerCut: 3 }],
+    ["absent", {}],
+  ])("refuse un format %s", async (_label, fields) => {
+    const res = await POST(jsonReq({ ...base, ...fields }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "INVALID_SURVIVAL_ROUNDS" });
+    expect(await res.json()).toEqual({ error: "INVALID_FORMAT" });
     expect(service.createTournament).not.toHaveBeenCalled();
   });
 
-  it("rejette un rounds/coupe hors bornes", async () => {
-    const res = await POST(jsonReq({ ...base, format: "SURVIVAL", survivalRoundsPerCut: 999 }));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "INVALID_SURVIVAL_ROUNDS" });
-  });
-
-  it("rejette un format inconnu", async () => {
-    const res = await POST(jsonReq({ ...base, format: "BATTLE_ROYALE" }));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "INVALID_FORMAT" });
-  });
-
-  it("BG Survie : transmet la sortie anticipée, refuse une valeur qui n'est pas un booléen", async () => {
+  it("Tournoi annuel : transmet la sortie anticipée, refuse une valeur qui n'est pas un booléen", async () => {
     const ok = await POST(jsonReq({ ...base, format: "BG_SURVIE", enduranceMaxRounds: 5, enduranceEarlyExit: true }));
     expect(ok.status).toBe(201);
     expect(service.createTournament).toHaveBeenCalledWith(
@@ -80,14 +71,5 @@ describe("POST /api/tournaments — mode Survie", () => {
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "INVALID_ENDURANCE_EARLY_EXIT" });
     expect(service.createTournament).not.toHaveBeenCalled();
-  });
-
-  it("n'exige pas survivalRoundsPerCut pour les autres formats", async () => {
-    const res = await POST(jsonReq({ ...base, format: "SINGLE" }));
-    expect(res.status).toBe(201);
-    expect(service.createTournament).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ format: "SINGLE", survivalRoundsPerCut: null }),
-    );
   });
 });

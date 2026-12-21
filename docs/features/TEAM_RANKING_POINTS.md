@@ -94,7 +94,7 @@ deux vues triées chacune de son côté finiraient par afficher deux ordres.
 
 ## Ce que la correction entraîne aussi
 
-**Le seeding.** Survie, Suisse, Multi et l'aperçu du plateau réécrivaient chacun
+**Le seeding.** Suisse, Multi et l'aperçu du plateau réécrivaient chacun
 les mêmes deux expressions `WINS` / `LOSSES` — avec `loser_team_id` et sans
 écarter les byes. Ils passent par les fonctions partagées : un tournoi seede
 désormais sur le classement que le site affiche. (Depuis la refonte Elo, par la

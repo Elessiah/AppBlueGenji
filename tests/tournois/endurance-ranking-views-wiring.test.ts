@@ -4,7 +4,7 @@ import { join } from "node:path";
 import "@/tests/helpers/lazy-tournament-texts";
 
 /**
- * Câblage de la refonte du plateau « BlueGenji Survie », lot 1
+ * Câblage de la refonte du plateau « Tournoi annuel », lot 1
  * (`docs/features/ENDURANCE_RANKING_VIEWS.md`) : ordre des blocs, gestes de
  * chaque rôle toujours atteignables, gestes du classement réservés à la vue
  * « Général », règles transverses (noms, défilement, mouvement).

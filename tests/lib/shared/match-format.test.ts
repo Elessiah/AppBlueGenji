@@ -356,7 +356,7 @@ describe("match-format — une seule écriture de la notation", () => {
     const code = stripComments(read(file), file);
     expect(code).toContain("matchFormatLabel");
     // Le format lu est celui **du match**, résolu côté serveur : le tournoi en
-    // joue deux en « BlueGenji Survie », et l'étiquette d'une demi-finale ne
+    // joue deux au « Tournoi annuel », et l'étiquette d'une demi-finale ne
     // doit pas venir de la qualification.
     expect(code).toContain("match.matchFormat");
   });

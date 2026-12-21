@@ -23,7 +23,7 @@ const IssueReportContext = createContext<IssueReportControls>({
  * Signalement de problème, diffusé par contexte.
  *
  * Même motif que `LiveProvider` : `MatchRow` est rendu depuis six vues (arbre,
- * survie, suisse, endurance, sections, phases), et faire descendre le droit et
+ * suisse, endurance, sections, phases), et faire descendre le droit et
  * l'ouverture du dialogue en props obligerait chacune à relayer deux valeurs
  * qui ne la concernent pas.
  */

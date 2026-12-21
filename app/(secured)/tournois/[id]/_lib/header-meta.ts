@@ -21,7 +21,7 @@ import type {
  * L'en-tête alignait huit pastilles bleues identiques — témoin de flux, jeu,
  * état, format, mode, format de match, effectif, rôle du lecteur — sur une même
  * ligne, sans hiérarchie ni étiquette : on ne savait plus lequel de « Double
- * élim. » et « BlueGenji Survie » disait le format (c'était le second, le
+ * élim. » et « Tournoi annuel » disait le format (c'était le second, le
  * premier était un doublon fautif d'un `switch` oublié). Chaque fait porte
  * désormais son intitulé, et le doublon disparaît avec {@link FORMAT_LABELS},
  * source unique.
@@ -124,7 +124,7 @@ export function headerMetaItems(
     }
   }
 
-  // « BlueGenji Survie » est le seul mode à jouer **deux** formats de match : sa
+  // « Tournoi annuel » est le seul mode à jouer **deux** formats de match : sa
   // qualification peut clore une rencontre sans vainqueur, son arbre final non
   // (`lib/shared/bg-survie/rounds.ts`). Une case unique intitulée « Format des matchs »
   // affirmerait donc du tournoi entier ce qui n'est vrai que de sa première

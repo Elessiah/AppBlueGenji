@@ -14,7 +14,7 @@ import { createMatch } from "@/lib/server/tournaments/repository";
 import type { SqlMock } from "../helpers/sql-double";
 
 /**
- * **Édition d'un tour amont de l'arbre final** (BlueGenji Survie).
+ * **Édition d'un tour amont de l'arbre final** (Tournoi annuel).
  *
  * `finalizePlayoffsIfDone` ne savait que **poser** le tour suivant : une fois
  * les demi-finales créées, corriger le vainqueur d'un quart de finale n'en

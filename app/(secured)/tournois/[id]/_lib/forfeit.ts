@@ -18,14 +18,13 @@ export interface ForfeitContext {
 }
 
 /** Formats où une équipe reste en lice tant qu'elle ne se retire pas d'elle-même. */
-const FORMATS_WITH_FORFEIT: ReadonlySet<TournamentFormat> = new Set<TournamentFormat>(["SURVIVAL", "SWISS", "BG_SURVIE"]);
+const FORMATS_WITH_FORFEIT: ReadonlySet<TournamentFormat> = new Set<TournamentFormat>(["SWISS", "BG_SURVIE"]);
 
 /**
  * Le bouton « Forfait » du classement doit-il être proposé pour cette équipe ?
  *
- * L'abandon n'a de sens que dans un tournoi Survie, BlueGenji Survie ou Ronde
- * suisse en cours :
- * les formats à élimination n'ont pas de notion d'abandon en cours de route (le
+ * L'abandon n'a de sens que dans un Tournoi annuel ou une Ronde suisse en
+ * cours : les formats à élimination n'ont pas de notion d'abandon en cours de route (le
  * match perdu suffit). Un **responsable** de l'équipe déclare son propre
  * forfait — `OWNER` ou `MANAGER`, la qualité qui permet déjà de l'inscrire ;
  * l'arbitrage peut le déclarer pour n'importe quelle équipe. Même règle côté

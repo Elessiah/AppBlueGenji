@@ -230,28 +230,6 @@ const FT3: MatchFormat = { type: "FT", value: 3 };
 
 // ─── Table des refus ─────────────────────────────────────────────────────────
 
-/*
- * « Survie » nu se confondait avec « BlueGenji Survie » : les refus propres au
- * mode à coupes le nomment comme le sélecteur de format (`labels.json`).
- */
-describe("refus du mode Survie par coupes", () => {
-  it("survivalRefusals_fr_nameSurvieParCoupes", () => {
-    const errors = frTournamentErrors.codes;
-    expect(errors.NOT_SURVIVAL).toContain("Survie par coupes");
-    expect(errors.INVALID_SURVIVAL_ROUNDS).toContain("Survie par coupes");
-    expect(errors.INVALID_SURVIVAL_FIRST_CUT).toContain("Survie par coupes");
-    expect(errors.INVALID_PHASE_SURVIVAL_ROUNDS).toContain("Survie par coupes");
-  });
-
-  it("survivalRefusals_en_nameSurvivalCuts", () => {
-    const errors = enTournamentErrors.codes;
-    expect(errors.NOT_SURVIVAL).toContain("Survival (cuts)");
-    expect(errors.INVALID_SURVIVAL_ROUNDS).toContain("Survival (cuts)");
-    expect(errors.INVALID_SURVIVAL_FIRST_CUT).toContain("Survival (cuts)");
-    expect(errors.INVALID_PHASE_SURVIVAL_ROUNDS).toContain("Survival (cuts)");
-  });
-});
-
 describe("table des refus (error-map)", () => {
   it("le français est celui d'avant le lot, code par code", () => {
     expect(ERROR_MESSAGES).toEqual(referenceErrors.errors);

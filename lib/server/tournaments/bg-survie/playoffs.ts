@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — phase éliminatoire (`docs/features/BG_SURVIE_MODE.md`) :
+ * Tournoi annuel — phase éliminatoire (`docs/features/BG_SURVIE_MODE.md`) :
  *
  * - `startEndurancePlayoffs` — construit l'arbre selon le tableau imposé ;
  * - `repairPlayoffBracket` — réaligne l'arbre sur une correction de score amont ;

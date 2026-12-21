@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — tirage de l'arbre final : tableau imposé des quarts
+ * Tournoi annuel — tirage de l'arbre final : tableau imposé des quarts
  * (8v4, 6v2, 1v5, 3v7), repli haut contre bas pour un autre effectif, tour
  * suivant et petite finale (`docs/features/BG_SURVIE_MODE.md`).
  *

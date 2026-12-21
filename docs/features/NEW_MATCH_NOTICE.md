@@ -42,7 +42,7 @@ avancer le tableau) et à la lecture de la liste des tournois (entretien
 passif). **Après le commit, hors du verrou du tournoi** : aucun moteur n'appelle
 la notification, ce qui couvre d'un coup tous les endroits où un match reçoit
 ses deux engagées — tableau simple et double (perdants, grande finale), ronde
-suisse, survie, multi-phases, BG Survie (qualifications et phase finale),
+suisse, multi-phases, Tournoi annuel (qualifications et phase finale),
 retour arrière et tableau reconstruit.
 
 ## Une seule fois

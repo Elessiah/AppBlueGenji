@@ -11,7 +11,7 @@ import { PLAYOFF_ROUND_OFFSET } from "@/lib/shared/bg-survie/rounds";
 import { mapsFor } from "../../helpers/match-maps";
 
 /**
- * Arbitrage d'un tournoi « BlueGenji Survie », le seul mode à jouer **deux**
+ * Arbitrage d'un tournoi « Tournoi annuel », le seul mode à jouer **deux**
  * formats de match : sa qualification peut clore une rencontre sans vainqueur,
  * son arbre final non.
  *

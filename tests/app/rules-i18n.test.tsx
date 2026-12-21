@@ -84,7 +84,7 @@ describe("liste blanche — les règles sont traduites", () => {
     expect(MIGRATED_ROUTES).toEqual(expect.arrayContaining(["/regles", "/regles/[slug]"]));
     expect(isMigratedRoute("/regles")).toBe(true);
     for (const slug of SLUGS) expect(isMigratedRoute(`/regles/${slug}`)).toBe(true);
-    expect(localeHref("/regles/survie", "en")).toBe("/en/regles/survie");
+    expect(localeHref("/regles/tournoi-annuel", "en")).toBe("/en/regles/tournoi-annuel");
   });
 
   it("donne à chaque page de règles son entrée anglaise au sitemap, avec ses hreflang", () => {
@@ -106,7 +106,7 @@ describe("métadonnées par langue", () => {
     mockLocale = "en";
     const metadata = await indexMetadata();
     expect(metadata.title).toBe("Tournament rules");
-    expect(String(metadata.description)).toContain("BlueGenji's Survival");
+    expect(String(metadata.description)).toContain("Annual Tournament");
     expect(String(metadata.description).length).toBeLessThanOrEqual(165);
     expect(metadata.alternates).toEqual({
       canonical: "/en/regles",
@@ -181,10 +181,10 @@ describe("rendu anglais — aucune phrase française", () => {
 
   it("garde les ancres françaises : un lien vers une section vaut dans les deux langues", async () => {
     const anchors = (html: string) => [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
-    const fr = await renderMode("survie", "fr");
-    const en = await renderMode("survie", "en");
+    const fr = await renderMode("ronde-suisse", "fr");
+    const en = await renderMode("ronde-suisse", "en");
     expect(anchors(en)).toEqual(anchors(fr));
-    expect(anchors(en)).toEqual(expect.arrayContaining([RULES_PAGE_ANCHORS.details, "regle-coupes"]));
+    expect(anchors(en)).toEqual(expect.arrayContaining([RULES_PAGE_ANCHORS.details, "regle-abandon"]));
   });
 
   it("un slug inconnu reste une 404", async () => {
@@ -217,15 +217,14 @@ describe("glossaire figé (I18N.md)", () => {
     expect(en.modes.SINGLE.label).toBe("Single elimination");
     expect(en.modes.DOUBLE.label).toBe("Double elimination");
     expect(en.modes.SWISS.label).toBe("Swiss");
-    expect(en.modes.SURVIVAL.label).toBe("Survival (cuts)");
-    expect(en.modes.BG_SURVIE.label).toBe("BlueGenji's Survival");
+    expect(en.modes.BG_SURVIE.label).toBe("Annual Tournament");
     expect(en.modes.MULTI.label).toContain("Multi-stage");
   });
 
   it("n'emploie aucun terme français ni écart au glossaire", () => {
     const all = leaves(en).join("\n");
     // Glossaire (I18N.md) : la notation BO5 / FT3 reste en capitales dans les deux langues.
-    for (const banned of [/Survie/, /Ronde/, /\bBo(\d|\/)/, /\bHeal\b/i, /\bManche\b/i, /petite finale/i, /bracket haut/i]) {
+    for (const banned of [/Tournoi/, /Ronde/, /\bBo(\d|\/)/, /\bHeal\b/i, /\bManche\b/i, /petite finale/i, /bracket haut/i]) {
       expect(all).not.toMatch(banned);
     }
     expect(all).toContain("BO5");

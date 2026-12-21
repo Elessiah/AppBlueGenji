@@ -19,7 +19,6 @@ import { generateMultiPhaseTournament, insertPreLaunchSeedPhases } from "./multi
 import {
   generateEnduranceTournament,
   generateRealBracket,
-  generateSurvivalTournament,
   generateSwissTournament,
 } from "./simulation";
 import { applyTournamentImage } from "./tournament-image";
@@ -81,14 +80,9 @@ function seedTournamentInsertParams({
   startAt: Date;
   finishedAt: Date | null;
 }): (string | number | Date | null)[] {
-  const isSurvival = format === "SURVIVAL";
   const isSwiss = format === "SWISS";
   const isEndurance = format === "BG_SURVIE";
   const hasThirdPlace = format === "SINGLE" && Boolean(def.hasThirdPlaceMatch) ? 1 : 0;
-  const survivalRoundsPerCut = isSurvival ? def.survivalRoundsPerCut ?? 2 : null;
-  const survivalRoundsBeforeFirstCut = isSurvival
-    ? def.survivalRoundsBeforeFirstCut ?? survivalRoundsPerCut
-    : null;
   const swissTotalRounds = isSwiss ? def.swissTotalRounds ?? null : null;
   return [
     organizerId,
@@ -100,8 +94,6 @@ function seedTournamentInsertParams({
     format,
     participantType,
     hasThirdPlace,
-    survivalRoundsBeforeFirstCut,
-    survivalRoundsPerCut,
     swissTotalRounds,
     isEndurance ? def.endurancePoints ?? null : null,
     isEndurance ? def.endurancePlayoffSize ?? null : null,
@@ -164,8 +156,6 @@ async function simulateSeedTournament(
       penalties: def.endurancePenalties ?? 0,
       stopAtPlayoffs: def.enduranceStopAtPlayoffs ?? false,
     });
-  } else if (format === "SURVIVAL") {
-    await generateSurvivalTournament(db, tournamentId, finish, def.playWaves ?? 3, def.forfeits ?? 0, winsRequired);
   } else if (format === "SWISS") {
     await generateSwissTournament(db, tournamentId, finish, def.playWaves ?? 2, winsRequired);
   } else {
@@ -197,7 +187,6 @@ export async function createTournament(
   const now = new Date();
   const startAt = new Date(now.getTime() + def.daysOffset * 86400000);
   const format = def.format ?? "DOUBLE";
-  const isSurvival = format === "SURVIVAL";
   const isSwiss = format === "SWISS";
   const isMulti = format === "MULTI";
   const isEndurance = format === "BG_SURVIE";
@@ -208,9 +197,9 @@ export async function createTournament(
 
   const { regOpenAt, regCloseAt } = seedRegistrationWindow(def, now, startAt);
 
-  // Survie, suisse et multi sont pilotés par leur orchestration (initialize → reconcile)
+  // Suisse, Tournoi annuel et multi sont pilotés par leur orchestration (initialize → reconcile)
   // : on insère en RUNNING, puis l'orchestration bascule vers FINISHED.
-  const orchestrated = isSurvival || isSwiss || isMulti || isEndurance;
+  const orchestrated = isSwiss || isMulti || isEndurance;
   const insertState = orchestrated && def.state === "FINISHED" ? "RUNNING" : def.state;
   const finishedAt = !orchestrated && def.state === "FINISHED" ? startAt : null;
 
@@ -218,14 +207,14 @@ export async function createTournament(
   // pour que le jeu de test reste cohérent avec ce que l'interface autorise.
   const matchFormat = def.matchFormat ?? null;
   const winsRequired = matchFormat ? matchWinsRequired(matchFormat) : 2;
-  // Les égalités n'ont de sens qu'en BG Survie, et pas sans format de match :
+  // Les égalités n'ont de sens qu'en Tournoi annuel, et pas sans format de match :
   // c'est lui qui borne la rencontre. Même règle que `validateTournamentInput`.
   const matchFormatDraws = isEndurance && matchFormat !== null && def.matchFormatDraws === true;
 
   const [result] = await db.execute<ResultSetHeader>(
     `INSERT INTO bg_tournaments
      (organizer_user_id, name, game, description, format, participant_type, has_third_place_match,
-      survival_rounds_before_first_cut, survival_rounds_per_cut, swiss_total_rounds,
+      swiss_total_rounds,
       endurance_start_points, endurance_playoff_size, endurance_max_rounds,
       endurance_early_exit,
       match_format_type, match_format_value, match_format_draws,
@@ -233,7 +222,7 @@ export async function createTournament(
       registration_discord_requirement, registration_blizzard_requirement, registration_min_players,
       referee_scheduling, match_launch_phase, match_check_in, map_point_target, random_seeding,
       max_teams, state, start_visibility_at, registration_open_at, registration_close_at, start_at, finished_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     seedTournamentInsertParams({
       organizerId,
       def,

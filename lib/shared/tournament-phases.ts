@@ -25,8 +25,6 @@ export type PhaseConfig = {
   qualifierValue: number;
   hasThirdPlaceMatch: boolean;
   swissTotalRounds: number | null;
-  survivalRoundsBeforeFirstCut: number | null;
-  survivalRoundsPerCut: number | null;
 };
 
 /**
@@ -222,9 +220,6 @@ export function normalizePhaseConfigs(raw: readonly Partial<PhaseConfig>[]): Pha
     qualifierValue: Number(phase.qualifierValue ?? 0),
     hasThirdPlaceMatch: Boolean(phase.hasThirdPlaceMatch),
     swissTotalRounds: phase.swissTotalRounds ?? null,
-    survivalRoundsBeforeFirstCut:
-      phase.survivalRoundsBeforeFirstCut ?? phase.survivalRoundsPerCut ?? null,
-    survivalRoundsPerCut: phase.survivalRoundsPerCut ?? null,
   }));
 }
 
@@ -247,8 +242,8 @@ const NON_DECREASING_QUALIFIER_MESSAGE = "Les qualifications en nombre fixe doiv
  * d'un refus serveur (`mapError`) : deux listes auraient laissé un code traduit
  * d'un côté et affiché brut de l'autre.
  *
- * `INVALID_SURVIVAL_ROUNDS` et `INVALID_SWISS_ROUNDS` n'y figurent pas : le
- * serveur les emploie aussi pour un tournoi sans phases, leur phrase vit donc
+ * `INVALID_SWISS_ROUNDS` n'y figure pas : le serveur
+ * l'emploie aussi pour un tournoi sans phases, sa phrase vit donc
  * dans le registre des refus de la page de tournoi, formulée pour les deux cas.
  */
 export const PHASE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
@@ -262,16 +257,13 @@ export const PHASE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   INVALID_QUALIFIER_COUNT: NON_DECREASING_QUALIFIER_MESSAGE,
   NON_DECREASING_PHASE_QUALIFIERS: NON_DECREASING_QUALIFIER_MESSAGE,
   INVALID_PHASE_SWISS_ROUNDS: "Nombre de manches ronde suisse invalide : 1 à 20 attendues.",
-  INVALID_PHASE_SURVIVAL_ROUNDS: "Cadence de Survie par coupes invalide : 1 à 50 attendues.",
 };
 
 /** Réglage d'une phase qu'un refus de `findPhaseIssue` peut désigner. */
 export type PhaseIssueField =
   | "format"
   | "qualifierValue"
-  | "swissTotalRounds"
-  | "survivalRoundsBeforeFirstCut"
-  | "survivalRoundsPerCut";
+  | "swissTotalRounds";
 
 /**
  * Premier défaut d'un plan de phases : son code, la phase en cause (index dans
@@ -306,8 +298,6 @@ function issue(code: string, phaseIndex: number | null = null, field: PhaseIssue
  * - `NON_DECREASING_PHASE_QUALIFIERS` : deux COUNT consécutives non-décroissantes
  *   — la **seconde** est désignée : c'est elle qui devait être plus petite.
  * - `INVALID_PHASE_SWISS_ROUNDS` : SWISS sans rounds en 1..20 (non fini compris).
- * - `INVALID_PHASE_SURVIVAL_ROUNDS` : SURVIVAL avec cadence hors 1..50 (non finie
- *   comprise).
  *
  * @param phases Configurations des phases à valider.
  * @returns Le premier défaut, ou `null` si le plan est valide.
@@ -335,7 +325,7 @@ export function findPhaseIssue(phases: PhaseConfig[]): PhaseIssue | null {
   return findNonDecreasingQualifiers(phases);
 }
 
-const PHASE_FORMATS: ReadonlySet<string> = new Set(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"]);
+const PHASE_FORMATS: ReadonlySet<string> = new Set(["SINGLE", "DOUBLE", "SWISS"]);
 
 /** Premier défaut d'une phase prise isolément (format, qualification, cadences). */
 function findSinglePhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): PhaseIssue | null {
@@ -357,16 +347,6 @@ function findSinglePhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): P
   // Manches SWISS.
   if (phase.format === "SWISS" && roundsOutOfRange(phase.swissTotalRounds, 20)) {
     return issue("INVALID_PHASE_SWISS_ROUNDS", i, "swissTotalRounds");
-  }
-
-  // Cadences SURVIE.
-  if (phase.format === "SURVIVAL") {
-    if (roundsOutOfRange(phase.survivalRoundsBeforeFirstCut, 50)) {
-      return issue("INVALID_PHASE_SURVIVAL_ROUNDS", i, "survivalRoundsBeforeFirstCut");
-    }
-    if (roundsOutOfRange(phase.survivalRoundsPerCut, 50)) {
-      return issue("INVALID_PHASE_SURVIVAL_ROUNDS", i, "survivalRoundsPerCut");
-    }
   }
 
   return null;
@@ -426,7 +406,7 @@ export function validatePhases(phases: PhaseConfig[]): string | null {
  *
  * Exemples :
  * - "Phase 1 — Ronde suisse : 128 équipes → 64 qualifiées"
- * - "Phase 2 — Survie : ignorée (effectif déjà ≤ 1)"
+ * - "Phase 2 — Élimination simple : ignorée (effectif déjà ≤ 1)"
  * - "Phase 3 — Finale — Double : 8 équipes"
  *
  * @param plan Phases résolues (résultat de {@link resolvePhasePlan}).
@@ -441,8 +421,6 @@ export function describePhasePlan(plan: ResolvedPhase[]): string[] {
         return "Double élimination";
       case "SWISS":
         return "Ronde suisse";
-      case "SURVIVAL":
-        return "Survie par coupes";
     }
   };
 

@@ -106,8 +106,8 @@ describe("loadEntryRounds", () => {
     expect((await run(connection, [1])).get(1)).toEqual({ round: { kind: "numbered", noun: "swiss", number: 3 }, matchNumber: 2 });
   });
 
-  it("loadEntryRounds_survival_returnsNumberedRound", async () => {
-    const connection = executor("SURVIVAL", [row(1, 4, 1)]);
+  it("loadEntryRounds_annualTournamentQualification_returnsNumberedRound", async () => {
+    const connection = executor("BG_SURVIE", [row(1, 4, 1)]);
 
     expect((await run(connection, [1])).get(1)?.round).toMatchObject({ kind: "numbered", number: 4 });
   });

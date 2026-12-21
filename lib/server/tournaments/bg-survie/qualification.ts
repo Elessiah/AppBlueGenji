@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — phase qualificative (`docs/features/BG_SURVIE_MODE.md`) :
+ * Tournoi annuel — phase qualificative (`docs/features/BG_SURVIE_MODE.md`) :
  *
  * - `initializeEnduranceTournament` — sème le classement depuis le classement
  *   du site (ou l'ordre fixé à la main par le staff) et pose le barème ;

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TournamentProgress } from "@/app/(secured)/tournois/[id]/_components/TournamentProgress";
-import { SurvivalRounds } from "@/app/(secured)/tournois/[id]/_components/SurvivalView";
+import { SwissRounds } from "@/app/(secured)/tournois/[id]/_components/SwissView";
 import { bracketMatch } from "../helpers/bracket-match";
 import { tournamentCard } from "../helpers/tournament-card";
 import { tournamentDetail } from "../helpers/tournament-detail";
@@ -20,7 +20,6 @@ const read = (...parts: string[]) => readFileSync(join(DIR, ...parts), "utf8");
 
 const page = read("_components/TournamentSheet.tsx");
 const swiss = read("_components", "SwissView.tsx");
-const survival = read("_components", "SurvivalView.tsx");
 const rounds = read("_components", "RoundColumns.tsx");
 const css = read("_components", "RankingViews.module.css");
 
@@ -53,11 +52,8 @@ describe("Rangées de manches — ouvertes sur la dernière", () => {
     expect(rounds).toContain("roundNum === lastRound ? { [SCROLL_REVEAL_ATTRIBUTE]");
   });
 
-  it.each<[string, string]>([
-    ["SwissView", swiss],
-    ["SurvivalView", survival],
-  ])("%s passe par les colonnes communes", (_name, source) => {
-    expect(source).toContain("<RoundColumns");
+  it("SwissView passe par les colonnes communes", () => {
+    expect(swiss).toContain("<RoundColumns");
   });
 });
 
@@ -66,7 +62,6 @@ describe("Classements — action sous le nom sous 720 px", () => {
     const narrow = css.slice(css.indexOf("@media (max-width: 720px)"));
     expect(narrow).toMatch(/\.swissAction\s*\{[^}]*grid-column:\s*2 \/ -1/);
     expect(narrow).toMatch(/\.swissTable\[data-with-action\]\s*\{[^}]*grid-template-columns:\s*auto minmax\(6em, 1fr\) auto auto auto auto auto;/);
-    expect(narrow).toMatch(/\.survivalAction\s*\{[^}]*flex-basis:\s*100%/);
     // Une cellule d'action vide (et son en-tête) ne laisse pas de ligne vide,
     // mais reste lue : chaque ligne garde autant de cellules que d'en-têtes.
     expect(narrow).toMatch(/\.swissAction\[role="columnheader"\],\s*\.swissAction:empty\s*\{[^}]*position:\s*absolute;[^}]*clip-path:\s*inset\(50%\);/);
@@ -81,104 +76,44 @@ describe("Classements — action sous le nom sous 720 px", () => {
     expect(swiss).not.toMatch(/className=\{styles\.swissAction\}\s+style=/);
   });
 
-  it("le bouton d'abandon de la survie vit dans sa cellule d'action", () => {
-    expect(survival).toContain("className={styles.survivalRow}");
-    expect(survival).toMatch(/<span className=\{styles\.survivalAction\}>\s*<ForfeitRowAction \{\.\.\.action\} \/>/);
+  it("le bouton d'abandon de la ronde suisse vit dans sa cellule d'action", () => {
+    expect(swiss).toMatch(/<span role="cell" className=\{styles\.swissAction\}>\s*\{action && <ForfeitRowAction \{\.\.\.action\} \/>\}/);
   });
 });
 
-describe("Phase survie d'un multi-phases", () => {
-  const closedSurvival = () =>
-    page.slice(
-      page.indexOf('if (formatForBracket === "SURVIVAL" && isMulti) {'),
-      page.indexOf('if (detail.card.format === "BG_SURVIE" && detail.endurance) {'),
-    );
-
-  it("ne rend la vue survie que si l'instantané décrit la phase affichée", () => {
-    expect(page).toContain(
-      'if (formatForBracket === "SURVIVAL" && detail.survival && rankingMetaIsSelectedPhase) {',
-    );
-  });
-
-  it("une phase survie close montre ses manches seules puis son classement de phase", () => {
-    const closed = closedSurvival();
-    expect(closed.length).toBeGreaterThan(0);
-    expect(closed).toContain("<SurvivalRounds");
-    expect(closed).toContain("matches={filteredMatches}");
-    expect(closed).toContain("cutSchedule={null}");
-    expect(closed).toContain("{finishedPhaseStandings}");
-    expect(closed).not.toContain("<SurvivalView");
-    expect(closed).not.toContain("detail.survival");
-    expect(closed).not.toContain("<BracketSections");
-  });
-
-  it("la branche des phases closes précède l'arbre à élimination", () => {
-    const closedAt = page.indexOf('if (formatForBracket === "SURVIVAL" && isMulti) {');
-    expect(closedAt).toBeGreaterThan(page.indexOf('formatForBracket === "SURVIVAL" && detail.survival'));
-    expect(closedAt).toBeLessThan(page.indexOf("<BracketSections"));
-  });
-
-  it("les manches sont un export du module de la vue survie, chargé à la demande", () => {
-    expect(survival).toMatch(/export function SurvivalRounds\b/);
-    expect(survival).toContain("<SurvivalRounds");
-    expect(page).toContain(
-      'const SurvivalRounds = dynamic(() => orReload(withViewText(import("./SurvivalView").then((m) => m.SurvivalRounds), ENGLISH_VIEWS)), { ssr: false });',
-    );
-  });
-});
-
-describe("SurvivalRounds — marques de coupe", () => {
+describe("SwissRounds — marque de la dernière ronde", () => {
   // Exemptions seules : la carte d'une exemption ne demande aucun contexte de
   // match, le rendu reste isolé.
   const byes = [1, 2, 3].map((round) =>
     bracketMatch({ id: round, roundNumber: round, team1Id: 10, team1Name: "Alpha", team2Id: null }),
   );
-  const noop = () => undefined;
-
-  it("sans cadence connue, les manches s'affichent sans coupe ni barrage", () => {
-    const markup = renderToStaticMarkup(
-      <SurvivalRounds
-        matches={byes}
-        allTournamentMatches={byes}
-        cutSchedule={null}
+  const render = (matches: typeof byes, totalRounds: number | null, emptyLabel = "Rien") =>
+    renderToStaticMarkup(
+      <SwissRounds
+        matches={matches}
+        allTournamentMatches={matches}
+        totalRounds={totalRounds}
         adminResolvable={() => false}
-        onOpenAdminModal={noop}
-        emptyLabel="Rien"
+        onOpenAdminModal={() => undefined}
+        emptyLabel={emptyLabel}
       />,
     );
-    expect(markup).toContain("Manche 1");
-    expect(markup).toContain("Manche 3");
-    expect(markup).not.toContain("Coupe");
-    expect(markup).not.toContain("Barrage");
+
+  it("sans nombre de rondes connu, les rondes s'affichent sans marque", () => {
+    const markup = render(byes, null);
+    expect(markup).toContain("Ronde 1");
+    expect(markup).toContain("Ronde 3");
+    expect(markup).not.toContain("Dernière");
   });
 
-  it("avec une cadence, marque barrage et coupes", () => {
-    const markup = renderToStaticMarkup(
-      <SurvivalRounds
-        matches={byes}
-        allTournamentMatches={byes}
-        cutSchedule={{ roundsBeforeFirstCut: 1, roundsPerCut: 1, barrageRounds: 1 }}
-        adminResolvable={() => false}
-        onOpenAdminModal={noop}
-        emptyLabel="Rien"
-      />,
-    );
-    expect(markup).toContain("Barrage");
-    expect(markup).toContain("Coupe");
+  it("avec le nombre de rondes, marque la dernière seule", () => {
+    expect(render(byes, 3).match(/⚑ Dernière/g)).toHaveLength(1);
+    // Ronde prévue mais pas encore générée : rien à marquer.
+    expect(render(byes, 4)).not.toContain("Dernière");
   });
 
-  it("sans manche, affiche le libellé vide", () => {
-    const markup = renderToStaticMarkup(
-      <SurvivalRounds
-        matches={[]}
-        allTournamentMatches={[]}
-        cutSchedule={null}
-        adminResolvable={() => false}
-        onOpenAdminModal={noop}
-        emptyLabel="Aucune manche"
-      />,
-    );
-    expect(markup).toContain("Aucune manche");
+  it("sans ronde, affiche le libellé vide", () => {
+    expect(render([], null, "Aucune ronde")).toContain("Aucune ronde");
   });
 });
 
@@ -193,8 +128,17 @@ describe("Phase suisse d'un multi-phases", () => {
       page.indexOf("if (!filteredMatches.length) {"),
     );
     expect(closed).toContain("<SwissRounds");
+    expect(closed).toContain("matches={filteredMatches}");
+    expect(closed).not.toContain("<SwissView");
+    expect(closed).not.toContain("detail.swiss");
     expect(closed).not.toContain("<BracketSections");
     expect(closed).toContain("{finishedPhaseStandings}");
+  });
+
+  it("la branche des phases closes suit la vue suisse et précède l'arbre à élimination", () => {
+    const closedAt = page.indexOf('if (formatForBracket === "SWISS") {');
+    expect(closedAt).toBeGreaterThan(page.indexOf('formatForBracket === "SWISS" && detail.swiss'));
+    expect(closedAt).toBeLessThan(page.indexOf("<BracketSections"));
   });
 
   it("la vue suisse ne reçoit que les matchs de la phase affichée", () => {
@@ -208,7 +152,7 @@ describe("Phase suisse d'un multi-phases", () => {
   });
 
   it("remonte les vues à manches à chaque changement de phase", () => {
-    for (const view of ["<SurvivalView", "<SurvivalRounds", "<SwissView", "<SwissRounds"]) {
+    for (const view of ["<SwissView", "<SwissRounds"]) {
       const at = page.search(new RegExp(`${view}\\r?\\n`));
       expect(at).toBeGreaterThan(-1);
       expect(page.slice(at, page.indexOf("/>", at))).toContain("key={phaseViewKey}");
@@ -229,7 +173,6 @@ describe("abandon figé — légende", () => {
     expect(rowAction).toContain("export function FrozenForfeitLegend(");
     expect(rowAction).not.toMatch(/forfeitLocked\} title=/);
     for (const [view, id] of [
-      ["SurvivalView.tsx", "survival-forfeit-frozen"],
       ["SwissView.tsx", "swiss-forfeit-frozen"],
       ["EnduranceView.tsx", "endurance-forfeit-frozen"],
     ]) {
@@ -243,7 +186,7 @@ describe("abandon figé — légende", () => {
     expect(css).not.toContain(":has(.forfeitLocked");
   });
 
-  it("BG Survie : la légende des gestes vit dans le panneau « Général » seul, en pied du tableau, avant la navigation du bas", () => {
+  it("Tournoi annuel : la légende des gestes vit dans le panneau « Général » seul, en pied du tableau, avant la navigation du bas", () => {
     const views = read("_components", "EnduranceRankingViews.tsx");
     const legend = views.indexOf("{withActions && actionsLegend && <div className={styles.legend}>{actionsLegend}</div>}");
     expect(legend).toBeGreaterThan(views.indexOf('role={views.length > 1 ? "tabpanel" : undefined}'));

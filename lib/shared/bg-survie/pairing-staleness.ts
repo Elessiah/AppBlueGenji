@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — les appariements posés en base décrivent-ils encore le
+ * Tournoi annuel — les appariements posés en base décrivent-ils encore le
  * tirage attendu ? Sert à réapparier une manche qualificative et à réparer
  * l'arbre final après une correction de score (`docs/features/BG_SURVIE_MODE.md`).
  *

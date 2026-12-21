@@ -14,7 +14,6 @@ jest.mock("@/lib/server/teams/roster");
 jest.mock("@/lib/server/tournaments/player-forfeit");
 jest.mock("@/lib/server/tournaments/deleted-entry-forfeit");
 jest.mock("@/lib/server/tournaments/admin");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/swiss");
 jest.mock("@/lib/server/tournaments/bg-survie/reconcile");
 jest.mock("@/lib/server/tournaments/bg-survie/forfeit");
@@ -64,7 +63,6 @@ import { forfeitOwnMatch } from "@/lib/server/tournaments/player-forfeit";
 import { forfeitDeletedEntryNextMatch, hasOpenDeletedEntryMatch } from "@/lib/server/tournaments/deleted-entry-forfeit";
 import { adminResolveMatch, adminSaveMatchScores } from "@/lib/server/tournaments/admin";
 import type { AdminScoreEntry } from "@/lib/server/tournaments/admin";
-import { forfeitSurvivalTeam, reconcileSurvival } from "@/lib/server/tournaments/survival";
 import { forfeitSwissTeam, reconcileSwiss } from "@/lib/server/tournaments/swiss";
 import { forfeitEnduranceTeam } from "@/lib/server/tournaments/bg-survie/forfeit";
 import {
@@ -190,7 +188,6 @@ describe("createTournament", () => {
       participant_type: "TEAM",
       max_teams: 16,
       has_third_place_match: 0,
-      survival_rounds_per_cut: null,
       swiss_total_rounds: null,
       match_format_type: null,
       match_format_draws: 0,
@@ -211,29 +208,6 @@ describe("createTournament", () => {
   it("naît inscriptions ouvertes quand leur fenêtre est déjà commencée", async () => {
     await createTournament(9, { ...base, ...datesFrom(-0.5) });
     expect(insertedTournament().state).toBe("REGISTRATION");
-  });
-
-  it("borne la cadence des coupes en Survie, et retombe sur l'intervalle", async () => {
-    await createTournament(9, { ...base, format: "SURVIVAL", survivalRoundsPerCut: 0.4 });
-
-    expect(insertedTournament()).toMatchObject({
-      survival_rounds_per_cut: 1,
-      survival_rounds_before_first_cut: 1,
-    });
-  });
-
-  it("garde le délai de première coupe choisi en Survie", async () => {
-    await createTournament(9, {
-      ...base,
-      format: "SURVIVAL",
-      survivalRoundsPerCut: 2,
-      survivalRoundsBeforeFirstCut: 4.8,
-    });
-
-    expect(insertedTournament()).toMatchObject({
-      survival_rounds_per_cut: 2,
-      survival_rounds_before_first_cut: 4,
-    });
   });
 
   it("applique le barème suisse, et vaut au bye ce que vaut une victoire", async () => {
@@ -267,7 +241,7 @@ describe("createTournament", () => {
     });
   });
 
-  it("écrit le format des matchs et celui de l'arbre final en BG Survie", async () => {
+  it("écrit le format des matchs et celui de l'arbre final en Tournoi annuel", async () => {
     await createTournament(9, {
       ...base,
       format: "BG_SURVIE",
@@ -287,7 +261,7 @@ describe("createTournament", () => {
     });
   });
 
-  it("n'écrit pas de format d'arbre final hors BG Survie", async () => {
+  it("n'écrit pas de format d'arbre final hors Tournoi annuel", async () => {
     await createTournament(9, {
       ...base,
       endurancePlayoffFormat: { type: "BO", value: 5, maxMaps: null, drawsAllowed: false },
@@ -296,7 +270,7 @@ describe("createTournament", () => {
     expect(insertedTournament().endurance_playoff_format_type).toBeNull();
   });
 
-  it("écrit la sortie anticipée en BG Survie seulement, et seulement sur un vrai `true`", async () => {
+  it("écrit la sortie anticipée en Tournoi annuel seulement, et seulement sur un vrai `true`", async () => {
     await createTournament(9, { ...base, format: "BG_SURVIE", enduranceEarlyExit: true });
     expect(insertedTournament().endurance_early_exit).toBe(1);
 
@@ -461,7 +435,6 @@ describe("écritures d'un engagé — report de score, forfait sur sa manche", (
       reportMatchScore,
       resolveExpiredScoreReports,
       tryAutoResolveByes,
-      reconcileSurvival,
       reconcileSwiss,
       reconcileEndurance,
       reconcilePhases,
@@ -564,7 +537,7 @@ describe("adminSaveMatchScoresPublic", () => {
   /** Tournoi du match, lu avant la transaction (`saveTargetTournament`). */
   const target = (head: Record<string, unknown> = {}) =>
     connection.execute.mockResolvedValue([
-      [{ tournament_id: 8, team1_id: 3, team2_id: 4, status: "READY", format: "SURVIVAL", ...head }],
+      [{ tournament_id: 8, team1_id: 3, team2_id: 4, status: "READY", format: "SWISS", ...head }],
       undefined,
     ]);
 
@@ -581,7 +554,7 @@ describe("adminSaveMatchScoresPublic", () => {
       maps: mapsFor(2, 1),
       userId: 1,
     });
-    for (const fn of [reconcileSurvival, reconcileSwiss, reconcileEndurance, reconcilePhases, finalizeTournamentIfDone]) {
+    for (const fn of [reconcileSwiss, reconcileEndurance, reconcilePhases, finalizeTournamentIfDone]) {
       expect(fn).not.toHaveBeenCalled();
     }
     // Une seule lecture à part, celle du tournoi du match — rien n'est relu.
@@ -619,7 +592,7 @@ describe("adminSaveMatchScoresPublic", () => {
 
   // Revue perf #542 : seules les réconciliations de ces formats détruisent une
   // manche non close — eux seuls imposent le verrou du tournoi.
-  it.each<[TournamentFormat]>([["SURVIVAL"], ["SWISS"], ["BG_SURVIE"], ["MULTI"]])(
+  it.each<[TournamentFormat]>([["SWISS"], ["BG_SURVIE"], ["MULTI"]])(
     "adminSave_roundRebuildingFormat_%s_locksTournament",
     async (format) => {
       target({ format });
@@ -1071,24 +1044,16 @@ describe("forfeitTournamentTeamPublic — aiguillage par format", () => {
     if (phase !== undefined) connection.execute.mockResolvedValueOnce([phase ? [phase] : [], undefined]);
   }
 
-  it("confie l'abandon au moteur de Survie, hors phase", async () => {
-    formats("SURVIVAL");
-
-    await forfeitTournamentTeamPublic(5, 3);
-
-    expect(forfeitSurvivalTeam).toHaveBeenCalledWith(5, 3, expect.anything(), 0);
-    expect(reconcilePhases).not.toHaveBeenCalled();
-    expect(queueBotLog).toHaveBeenCalledWith(expect.anything(), { kind: "forfeit", tournamentId: 5, teamId: 3 });
-    expectCommitted();
-    expect(publishUpdatedEvent).toHaveBeenCalledWith(5);
-  });
-
-  it("confie l'abandon au moteur suisse", async () => {
+  it("confie l'abandon au moteur suisse, hors phase", async () => {
     formats("SWISS");
 
     await forfeitTournamentTeamPublic(5, 3);
 
     expect(forfeitSwissTeam).toHaveBeenCalledWith(5, 3, expect.anything(), 0);
+    expect(reconcilePhases).not.toHaveBeenCalled();
+    expect(queueBotLog).toHaveBeenCalledWith(expect.anything(), { kind: "forfeit", tournamentId: 5, teamId: 3 });
+    expectCommitted();
+    expect(publishUpdatedEvent).toHaveBeenCalledWith(5);
   });
 
   it("suit le format de la phase courante d'un tournoi multi-phases, puis réconcilie", async () => {
@@ -1099,14 +1064,6 @@ describe("forfeitTournamentTeamPublic — aiguillage par format", () => {
     expect(forfeitSwissTeam).toHaveBeenCalledWith(5, 3, expect.anything(), 22);
     expect(order(jest.mocked(reconcilePhases))).toBeGreaterThan(order(jest.mocked(forfeitSwissTeam)));
     expectCommitted();
-  });
-
-  it("passe en Survie la phase courante qui l'est", async () => {
-    formats("MULTI", { id: 23, format: "SURVIVAL" });
-
-    await forfeitTournamentTeamPublic(5, 3);
-
-    expect(forfeitSurvivalTeam).toHaveBeenCalledWith(5, 3, expect.anything(), 23);
   });
 
   it("refuse l'abandon pendant une phase à élimination", async () => {
@@ -1127,7 +1084,6 @@ describe("forfeitTournamentTeamPublic — aiguillage par format", () => {
     formats("DOUBLE");
 
     await expect(forfeitTournamentTeamPublic(5, 3)).rejects.toThrow("FORMAT_WITHOUT_FORFEIT");
-    expect(forfeitSurvivalTeam).not.toHaveBeenCalled();
     expect(forfeitSwissTeam).not.toHaveBeenCalled();
     expect(forfeitEnduranceTeam).not.toHaveBeenCalled();
   });

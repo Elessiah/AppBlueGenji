@@ -157,9 +157,8 @@
       "SINGLE": "Simple élimination",
       "DOUBLE": "Double élimination",
       "SWISS": "Ronde suisse",
-      "SURVIVAL": "Survie par coupes",
       "MULTI": "Multi-phases",
-      "BG_SURVIE": "BlueGenji Survie"
+      "BG_SURVIE": "Tournoi annuel"
     }
   },
   "leaderCal": {

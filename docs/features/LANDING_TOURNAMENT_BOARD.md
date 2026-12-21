@@ -29,7 +29,7 @@ rendu.
   lecteur a une équipe, un rôle de gestion, ou est déjà inscrit — même règle
   que les cartes de `/tournois`. « Voir le bracket » sur un tournoi lancé en
   élimination simple ou double, « Suivre le tournoi » sur un tournoi lancé sans
-  arbre (Suisse, Survie, BlueGenji Survie, multi-phases), « Voir le tournoi »
+  arbre (Suisse, Tournoi annuel, multi-phases), « Voir le tournoi »
   sinon (inscriptions ouvertes ou closes, à venir, terminé).
 - **Mini-arbre** (`loadMiniBracket`, `lib/server/tournaments/bracket-loader.ts`) —
   les matchs de la **manche en cours** du tableau principal
@@ -41,7 +41,7 @@ rendu.
   résultats d'un tournoi Suisse ou multi-phases, ou la finale du haut d'une
   double élimination à sa grande finale, pour son plateau. La requête ne lit que la manche en cours de chaque couple (phase, tableau) — sous-requête agrégée sur `bg_matches`, même choix final à la lecture —, pour que le coût (relu à chaque écriture de tournoi) ne suive plus le nombre de matchs. La place vide d'une
   exemption se lit « Exempt » / « Bye » (`board.bye`), jamais « À venir » :
-  `is_bye` (Survie) ou place vide d'un match **clos** (les arbres à élimination
+  `is_bye` (Ronde suisse) ou place vide d'un match **clos** (les arbres à élimination
   ferment l'exemption sans poser `is_bye`, `byes.ts`). Noms par
   `shownEntrantName` (`lib/shared/visible-text.ts`), règle partagée avec le
   direct et le bandeau. Cache de 15 s sous le préfixe `landing:` : vidé à

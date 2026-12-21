@@ -13,7 +13,7 @@ import type { PoolConnection } from "mysql2/promise";
 /**
  * `bg_endurance_penalties` est l'une des trois tables dont `database.ts` avale
  * l'échec de création. Une base qui en manque doit continuer de jouer ses
- * tournois BG Survie : aucune sanction n'a pu y être posée, la lire vide est
+ * tournois Tournoi annuel : aucune sanction n'a pu y être posée, la lire vide est
  * exact — et un report de score en erreur pour une table de sanctions est
  * l'inverse du contrat.
  */
@@ -82,7 +82,7 @@ function makeConn(failure = "ER_NO_SUCH_TABLE") {
   return { conn: { execute } as never as PoolConnection, calls };
 }
 
-describe("BG Survie sans table de sanctions", () => {
+describe("Tournoi annuel sans table de sanctions", () => {
   it("réconcilie le tournoi comme s'il n'y avait aucune sanction", async () => {
     const { conn, calls } = makeConn();
     await expect(reconcileEndurance(7, conn)).resolves.toBeUndefined();

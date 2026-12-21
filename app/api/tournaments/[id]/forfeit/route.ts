@@ -7,12 +7,12 @@ import { readJsonBodyOrFallback } from "@/lib/server/request-body";
 import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
- * Déclare le forfait d'un engagé dans un tournoi « Survie » ou « Ronde suisse »
+ * Déclare le forfait d'un engagé dans un tournoi « Tournoi annuel » ou « Ronde suisse »
  * — les formats où l'on reste en lice sans être éliminé par une défaite.
  * - Un joueur déclare le forfait de son engagé : son équipe active, ou lui-même
  *   si le tournoi est individuel. **Il lui faut la charge de l'équipe**
  *   (`OWNER` ou `MANAGER`), comme pour l'inscrire : retirer une équipe d'un
- *   tournoi la condamne — capital à zéro en BG Survie, éliminée ailleurs — et
+ *   tournoi la condamne — capital à zéro en Tournoi annuel, sortie ailleurs — et
  *   c'est irréversible. Un joueur du roster ne pouvait pas engager son équipe,
  *   mais pouvait la désengager : le geste le plus lourd des deux était le moins
  *   gardé. En individuel la question ne se pose pas, l'engagé est le joueur.
@@ -95,7 +95,6 @@ async function resolveOwnForfeit(
 }
 
 const FORFEIT_ERROR_STATUS: ReadonlyMap<string, number> = new Map([
-  ["NOT_SURVIVAL", 400],
   ["NOT_SWISS", 400],
   ["NOT_BG_SURVIE", 400],
   ["ENDURANCE_PLAYOFFS_STARTED", 400],

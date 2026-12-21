@@ -46,11 +46,11 @@ function earlyExitReasonKey(
 }
 
 /**
- * Réglages propres au format choisi : phases (MULTI), endurance (BG Survie),
- * cadence des coupes (Survie), rondes et barème (Suisse), petite finale
+ * Réglages propres au format choisi : phases (MULTI), endurance (Tournoi annuel),
+ * rondes et barème (Suisse), petite finale
  * (élimination simple).
  *
- * Sortis de `TournamentForm`, qui approchait les 900 lignes : ces cinq blocs
+ * Sortis de `TournamentForm`, qui approchait les 900 lignes : ces quatre blocs
  * s'excluent mutuellement et ne partagent rien d'autre que les valeurs du
  * formulaire. Le composant ne tient aucun état — il lit `values` et rend la
  * main par `set`, comme le reste du formulaire.
@@ -71,7 +71,7 @@ export type FormatSettingsProps = {
   /** Demande de focus sur le réglage de phase fautif (voir `PhaseBuilder`). */
   phaseFocusRequest?: number;
   /**
-   * Attributs ARIA de la case « sortie anticipée » (BG Survie) : aide, verrou
+   * Attributs ARIA de la case « sortie anticipée » (Tournoi annuel) : aide, verrou
    * et refus du serveur rattaché, composés par le `fieldAttrs` du formulaire —
    * obligatoires, pour qu'aucun appelant ne rende une case figée dont le
    * verrou ne serait pas annoncé.
@@ -336,44 +336,6 @@ export function FormatSettings({
               <p style={HINT}>{formatDescriptionText(text, values.endurancePlayoffFormat)}</p>
             </div>
           )}
-        </>
-      )}
-
-      {format === "SURVIVAL" && (
-        <>
-          <div className="field">
-            <label htmlFor="survival-first-cut">{t("settings.survivalFirstCut")}</label>
-            <NumberInput
-              id="survival-first-cut"
-              min={1}
-              max={50}
-              disabled={locked("survivalRoundsBeforeFirstCut")}
-              value={values.survivalRoundsBeforeFirstCut}
-              onValueChange={(next) =>
-                set("survivalRoundsBeforeFirstCut", next)
-              }
-              {...lockedAttr("survivalRoundsBeforeFirstCut")}
-            />
-            <p style={HINT}>
-              {t("settings.survivalFirstCutHint")}
-            </p>
-          </div>
-
-          <div className="field">
-            <label htmlFor="survival-rounds">{t("settings.survivalRounds")}</label>
-            <NumberInput
-              id="survival-rounds"
-              min={1}
-              max={50}
-              disabled={locked("survivalRoundsPerCut")}
-              value={values.survivalRoundsPerCut}
-              onValueChange={(next) => set("survivalRoundsPerCut", next)}
-              {...lockedAttr("survivalRoundsPerCut")}
-            />
-            <p style={HINT}>
-              {t("settings.survivalRoundsHint")}
-            </p>
-          </div>
         </>
       )}
 

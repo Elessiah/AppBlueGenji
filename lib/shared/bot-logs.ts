@@ -737,8 +737,8 @@ export function formatUnderfilledTournamentLog(context: {
 }
 
 /**
- * Pénalité de points d'endurance infligée par l'arbitrage (mode « BlueGenji
- * Survie », `lib/shared/endurance-penalty.ts`).
+ * Pénalité de points d'endurance infligée par l'arbitrage (mode « Tournoi
+ * annuel », `lib/shared/endurance-penalty.ts`).
  *
  * Au journal et non au canal arbitre : c'est *l'arbitre* qui vient de la
  * prononcer, il n'a rien à faire de plus en lisant la ligne. Elle y figure
@@ -791,7 +791,7 @@ export function formatTournamentDeletedLog(context: { tournament: BotLogTourname
  * dans les journaux du serveur (`staffAuditLine`).
  *
  * `roundLabel` est rédigé par `lib/shared/tournament-rollback.ts`, qui seul sait
- * qu'un tour d'arbre de BlueGenji Survie ne s'annonce pas « manche 1002 » — et
+ * qu'un tour d'arbre du Tournoi annuel ne s'annonce pas « manche 1002 » — et
  * qui porte l'article, une manche étant féminine et un tour masculin. Rien n'est
  * accordé avec lui ici : le compte des rencontres suit, séparé par un tiret.
  */

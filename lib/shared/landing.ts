@@ -58,7 +58,7 @@ export type LandingLiveMatch = {
   /** La même manche, en données : l'accueil anglais la nomme d'après elle. */
   round: LandingRound;
   /**
-   * Format **de ce match**, et non du tournoi : « BlueGenji Survie » en joue
+   * Format **de ce match**, et non du tournoi : « Tournoi annuel » en joue
    * deux — sa qualification, qui tolère l'égalité, et son arbre final, qui
    * exige un vainqueur (`tournamentMatchFormat`, `lib/shared/bg-survie/rounds.ts`).
    * Lire `TournamentCard.matchFormat` étiquetait une demi-finale avec le

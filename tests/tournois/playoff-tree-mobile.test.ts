@@ -1,5 +1,5 @@
 /**
- * Arbre final de BlueGenji Survie sur téléphone (`playoffGhostsShown`) et
+ * Arbre final du Tournoi annuel sur téléphone (`playoffGhostsShown`) et
  * explication des cases à pourvoir en tête de volet (`BracketSections`).
  */
 import { describe, expect, it } from "@jest/globals";

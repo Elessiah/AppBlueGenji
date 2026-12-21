@@ -65,8 +65,8 @@ export type RulesOutlineLabels = Readonly<Record<keyof typeof RULES_PAGE_ANCHORS
  *
  * `anchors` : les ancres des règles du mode, calculées sur leurs titres
  * **français** ({@link ruleSectionAnchors}) — une ancre ne change pas avec la
- * langue, `/en/regles/survie#regle-coupes` vise la même section que
- * `/regles/survie#regle-coupes`. Par défaut, celles des titres reçus.
+ * langue, `/en/regles/ronde-suisse#regle-departages` vise la même section que
+ * `/regles/ronde-suisse#regle-departages`. Par défaut, celles des titres reçus.
  */
 export function rulesPageOutline(
   mode: Pick<TournamentRuleMode, "sections">,

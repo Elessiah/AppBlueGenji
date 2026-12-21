@@ -1,5 +1,5 @@
 /**
- * Aperçu de la manche suivante d'un tournoi « BlueGenji Survie » — les
+ * Aperçu de la manche suivante d'un tournoi « Tournoi annuel » — les
  * rencontres **acquises quel que soit le résultat des matchs encore à jouer**.
  *
  * Le moteur ne pose une manche qu'une fois la précédente close : jusque-là,

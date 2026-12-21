@@ -37,7 +37,6 @@ describe("Schéma — les colonnes autrefois ajoutées par ALTER vivent dans leu
     ["bg_discord_login_challenges", ["handle"]],
     ["bg_matches", ["phase_id", "swiss_round", "is_bye", "team1_placeholder", "forfeit_team_id", "start_at", "live_trigger", "live_started_at"]],
     ["bg_swiss_standings", ["phase_id", "seed", "status", "forfeit_round"]],
-    ["bg_survival_standings", ["phase_id"]],
     ["bg_endurance_standings", ["draws"]],
     ["bg_benevoles", ["category_order"]],
     ["bg_team_invitations", ["roles_json"]],
@@ -48,7 +47,7 @@ describe("Schéma — les colonnes autrefois ajoutées par ALTER vivent dans leu
     }
   });
 
-  it("bg_tournaments porte les réglages des quatre moteurs", () => {
+  it("bg_tournaments porte les réglages de tous les moteurs", () => {
     const definition = table("bg_tournaments");
     for (const column of [
       "game",
@@ -61,7 +60,6 @@ describe("Schéma — les colonnes autrefois ajoutées par ALTER vivent dans leu
       "match_format_max_maps",
       "match_format_draws",
       "swiss_tiebreakers_json",
-      "survival_barrage_rounds",
       "endurance_playoffs_started",
       "endurance_playoff_format_value",
       "current_phase_id",
@@ -73,10 +71,14 @@ describe("Schéma — les colonnes autrefois ajoutées par ALTER vivent dans leu
 });
 
 describe("Schéma — les ENUM sont à leur état final", () => {
-  it("le format d'un tournoi connaît les six modes", () => {
+  it("le format d'un tournoi connaît les cinq modes", () => {
     expect(table("bg_tournaments")).toContain(
-      "ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL', 'MULTI', 'BG_SURVIE')",
+      "ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE')",
     );
+  });
+
+  it("le format d'une phase connaît les trois modes qui s'enchaînent", () => {
+    expect(table("bg_tournament_phases")).toContain("format ENUM('SINGLE', 'DOUBLE', 'SWISS') NOT NULL");
   });
 
   it("le jeu ne connaît plus « OW2 », renommé en « OW »", () => {
@@ -120,8 +122,8 @@ describe("Schéma — les ENUM sont à leur état final", () => {
 });
 
 describe("Schéma — les clés primaires portent la phase", () => {
-  it.each(["bg_swiss_standings", "bg_survival_standings"])("%s", (name) => {
-    expect(table(name)).toContain("PRIMARY KEY (tournament_id, phase_id, team_id)");
+  it("bg_swiss_standings", () => {
+    expect(table("bg_swiss_standings")).toContain("PRIMARY KEY (tournament_id, phase_id, team_id)");
   });
 
   it("l'endurance n'a pas de phase — le mode ne se joue pas en multi-phases", () => {
@@ -214,7 +216,7 @@ describe("Schéma — la règle des deux endroits", () => {
 
   // Le défaut 0 **est** la migration : il éteint l'option sur tout tournoi
   // existant, sans remplissage.
-  it("ajoute la sortie anticipée de BG Survie éteinte, aux deux endroits", () => {
+  it("ajoute la sortie anticipée du Tournoi annuel éteinte, aux deux endroits", () => {
     expect(table("bg_tournaments")).toMatch(/endurance_early_exit TINYINT\(1\) NOT NULL DEFAULT 0/);
     expect(migrations).toMatch(
       /ALTER TABLE bg_tournaments ADD COLUMN endurance_early_exit TINYINT\(1\) NOT NULL DEFAULT 0/,
@@ -595,7 +597,9 @@ describe("Schéma — ce qui reste à côté des CREATE", () => {
     // de la clé `fk_bg_geti_alert_hits_post` commence par parcourir la table pour
     // retirer les traces orphelines — un balayage qu'on ne rejoue pas à chaque
     // démarrage (l'`ADD CONSTRAINT` rejoué, lui, serait toléré).
-    expect(reads).toHaveLength(9);
+    // Sixième : `bg_survival_standings` ne s'efface que si elle existe encore et
+    // qu'aucun tournoi ne la réclame (`survivalLeftoverUnused`).
+    expect(reads).toHaveLength(10);
 
     const net = sql.slice(sql.indexOf("async function warnIfSchemaIsBehind"));
     expect([...net.matchAll(/FROM information_schema/gi)]).toHaveLength(4);
@@ -609,10 +613,11 @@ describe("Schéma — ce qui reste à côté des CREATE", () => {
     // seule trace durable de ce passage.
     const migrations = sql.slice(0, sql.indexOf("async function warnIfSchemaIsBehind"));
     const outside = [...migrations.matchAll(/FROM\s+information_schema\.(\w+)/gi)].map((m) => m[1]);
-    // Dans l'ordre : clé des invitations, conversions d'`ENUM` rattrapées une
+    // Dans l'ordre : clé des invitations, classement de l'ancien mode à coupes
+    // (`TABLES`), conversions d'`ENUM` rattrapées une
     // fois (`columnTypeContains`), clé des traces d'alertes GETI (`TABLES` +
     // `REFERENTIAL_CONSTRAINTS`), défaut « sans équipe ».
-    expect(outside).toEqual(["REFERENTIAL_CONSTRAINTS", "COLUMNS", "TABLES", "REFERENTIAL_CONSTRAINTS", "COLUMNS"]);
+    expect(outside).toEqual(["REFERENTIAL_CONSTRAINTS", "TABLES", "COLUMNS", "TABLES", "REFERENTIAL_CONSTRAINTS", "COLUMNS"]);
     expect(migrations).toContain("const foreignKeyMissing = (table: string, constraint: string)");
     expect(migrations).toContain("const columnTypeContains = (table: string, column: string, fragment: string)");
     expect(migrations).toContain("CONSTRAINT_NAME = 'fk_bg_team_inv_creator'");
@@ -662,7 +667,6 @@ describe("Schéma — ce qui reste à côté des CREATE", () => {
     const net = sql.slice(sql.indexOf("async function warnIfSchemaIsBehind"));
     expect(net).toContain("INDEX_NAME = 'PRIMARY'");
     expect(net).toContain("bg_swiss_standings");
-    expect(net).toContain("bg_survival_standings");
     expect(net).toMatch(/n\s*<\s*3/);
   });
 

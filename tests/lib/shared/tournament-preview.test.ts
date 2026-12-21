@@ -43,8 +43,6 @@ function phase(overrides: Partial<PhaseConfig> = {}): PhaseConfig {
     qualifierValue: 4,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     ...overrides,
   };
 }
@@ -66,9 +64,9 @@ describe("buildTournamentPreview — effectifs dégénérés", () => {
   });
 
   it("conserve le format et la provenance de l'ordre même sans appariement", () => {
-    const preview = build({ format: "SURVIVAL", entrants: [], seedingSource: "RANKING" });
+    const preview = build({ format: "SWISS", entrants: [], seedingSource: "RANKING" });
 
-    expect(preview.format).toBe("SURVIVAL");
+    expect(preview.format).toBe("SWISS");
     expect(preview.seedingSource).toBe("RANKING");
     expect(preview.entrants).toEqual([]);
   });
@@ -186,42 +184,7 @@ describe("buildTournamentPreview — ronde suisse", () => {
   });
 });
 
-describe("buildTournamentPreview — survie", () => {
-  it("apparie les couples adjacents du classement", () => {
-    const preview = build({ format: "SURVIVAL", entrants: entrants(6), seedingSource: "RANKING" });
-
-    expect(preview.roundLabel).toBe("Manche 1");
-    expect(pairIds(preview)).toEqual([
-      [1, 2],
-      [3, 4],
-      [5, 6],
-    ]);
-  });
-
-  it("ouvre par un barrage entre les deux dernières sur effectif impair", () => {
-    const preview = build({ format: "SURVIVAL", entrants: entrants(7) });
-
-    expect(preview.roundLabel).toBe("Barrage (manche 1)");
-    expect(pairIds(preview)).toEqual([[6, 7]]);
-    expect(preview.pairings[0].kind).toBe("BARRAGE");
-    expect(preview.notes.join(" ")).toContain("barrage");
-  });
-
-  it("annonce la cadence des coupes, défauts compris", () => {
-    const custom = build({
-      format: "SURVIVAL",
-      entrants: entrants(4),
-      survivalRoundsBeforeFirstCut: 1,
-      survivalRoundsPerCut: 2,
-    });
-    expect(custom.notes.join(" ")).toContain("après 1 manche, puis toutes les 2 manches");
-
-    const fallback = build({ format: "SURVIVAL", entrants: entrants(4) });
-    expect(fallback.notes.join(" ")).toContain("après 3 manches, puis toutes les 3 manches");
-  });
-});
-
-describe("buildTournamentPreview — BlueGenji Survie", () => {
+describe("buildTournamentPreview — Tournoi annuel", () => {
   it("apparie les couples adjacents, mieux classée à gauche", () => {
     const preview = build({ format: "BG_SURVIE", entrants: entrants(4) });
 
@@ -312,10 +275,9 @@ describe("buildTournamentPreview — multi-phases", () => {
     const phases = [
       phase({
         position: 1,
-        format: "SURVIVAL",
+        format: "SWISS",
         qualifierValue: 2,
-        survivalRoundsBeforeFirstCut: 1,
-        survivalRoundsPerCut: 2,
+        swissTotalRounds: 2,
       }),
       phase({ position: 2, format: "SINGLE", qualifierValue: 1 }),
     ];
@@ -323,13 +285,13 @@ describe("buildTournamentPreview — multi-phases", () => {
       format: "MULTI",
       entrants: entrants(6),
       phases,
-      // Réglages du tournoi : ils ne doivent pas primer sur ceux de la phase.
-      survivalRoundsBeforeFirstCut: 9,
-      survivalRoundsPerCut: 9,
+      // Réglage du tournoi : il ne doit pas primer sur celui de la phase.
+      swissTotalRounds: 9,
     });
 
-    expect(preview.format).toBe("SURVIVAL");
-    expect(preview.notes.join(" ")).toContain("après 1 manche, puis toutes les 2 manches");
+    expect(preview.format).toBe("SWISS");
+    expect(preview.rounds).toBe(2);
+    expect(preview.notes.join(" ")).toContain("2 rondes au programme");
   });
 
   it("signale un tournoi sans phase configurée", () => {
@@ -357,7 +319,7 @@ describe("buildTournamentPreview — multi-phases", () => {
   it("saute toutes les phases intermédiaires sans cut et prévisualise la finale", () => {
     const phases = [
       phase({ position: 1, format: "SWISS", qualifierMode: "COUNT", qualifierValue: 50 }),
-      phase({ position: 2, format: "SURVIVAL", qualifierMode: "COUNT", qualifierValue: 50 }),
+      phase({ position: 2, format: "SWISS", qualifierMode: "COUNT", qualifierValue: 50 }),
       phase({ position: 3, format: "DOUBLE", qualifierValue: 1 }),
     ];
     const preview = build({ format: "MULTI", entrants: entrants(4), phases });
@@ -377,7 +339,6 @@ describe("métadonnées", () => {
     // manches » sous un « 1er tour » ferait douter d'une seconde quantité.
     expect(build({ format: "SINGLE", entrants: entrants(4) }).roundsUnit).toBe("tour");
     expect(build({ format: "SWISS", entrants: entrants(4) }).roundsUnit).toBe("ronde");
-    expect(build({ format: "SURVIVAL", entrants: entrants(4) }).roundsUnit).toBe("round");
     expect(build({ format: "BG_SURVIE", entrants: entrants(4) }).roundsUnit).toBe("manche");
     // Une phase de multi-phases prend l'unité de son propre format.
     expect(

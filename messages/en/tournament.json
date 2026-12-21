@@ -19,12 +19,10 @@
       "SINGLE": "Tournament bracket",
       "DOUBLE": "Tournament bracket",
       "SWISS": "Standings and rounds",
-      "SURVIVAL": "Standings and rounds",
       "MULTI": "Tournament stages",
       "BG_SURVIE": "Endurance and rounds"
     },
     "preLaunch": {
-      "survival": "The starting seeding and the rounds will be generated when the tournament starts.",
       "bgSurvieManual": "The starting seeding is the order set by the staff below; the endurance rounds will be generated when the tournament starts.",
       "bgSurvieRanking": "The starting seeding is the site ranking, in the order of the registrations below; the endurance rounds will be generated when the tournament starts.",
       "swiss": "The starting seeding and the first round will be generated when the tournament starts.",
@@ -216,7 +214,6 @@
     "timelineLabel": "Tournament stages — horizontal scroll",
     "formats": {
       "SWISS": "Swiss",
-      "SURVIVAL": "Survival (cuts)",
       "DOUBLE": "Double elimination",
       "SINGLE": "Single elimination"
     },

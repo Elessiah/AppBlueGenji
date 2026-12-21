@@ -4,7 +4,7 @@
  *
  * Au lancement, le moteur range les engagées par `loadEntrantsBySiteRanking`
  * et écrit le rang obtenu (`seed`, 1 = meilleure cote) dans sa table d'état :
- * `bg_swiss_standings` / `bg_survival_standings` (`phase_id = 0`),
+ * `bg_swiss_standings` (`phase_id = 0`),
  * `bg_endurance_standings`, ou `bg_tournament_phase_teams` de la première
  * phase jouée en multi-phases. C'est ce rang-là, et non la cote du moment
  * (qui bouge avec les matchs), qui a fait le tirage : on le relit, on ne
@@ -24,8 +24,6 @@ type SeedRow = RowDataPacket & { team_id: number; seed: number };
 const SINGLE_TABLE_SQL: Partial<Record<TournamentFormat, string>> = {
   SWISS: `SELECT team_id, seed FROM bg_swiss_standings
           WHERE tournament_id = ? AND phase_id = 0`,
-  SURVIVAL: `SELECT team_id, seed FROM bg_survival_standings
-             WHERE tournament_id = ? AND phase_id = 0`,
   BG_SURVIE: `SELECT team_id, seed FROM bg_endurance_standings
               WHERE tournament_id = ?`,
 };

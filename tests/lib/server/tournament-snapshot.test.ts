@@ -21,7 +21,6 @@ jest.mock("@/lib/server/database");
 // Les formats à classement chargent leurs métadonnées : hors sujet ici, et elles
 // exigeraient une vraie base.
 jest.mock("@/lib/server/tournaments/swiss");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/bg-survie/meta");
 // Le classement du site rejoue tout `bg_matches` : bouchonné, seul compte ici
 // l'ordre qu'il rend.
@@ -60,7 +59,6 @@ import { loadMatchCasters, loadMatchStreams } from "@/lib/server/tournaments/mat
 import { loadMapRules } from "@/lib/server/tournaments/round-maps";
 import { EMPTY_MAP_RULES } from "@/lib/shared/round-maps";
 import { loadSwissMeta } from "@/lib/server/tournaments/swiss";
-import { loadSurvivalMeta } from "@/lib/server/tournaments/survival";
 import { loadEnduranceMeta } from "@/lib/server/tournaments/bg-survie/meta";
 import { rankEntrantsBySiteRanking } from "@/lib/server/ranking-service";
 import { clearCache } from "@/lib/server/cache";
@@ -156,7 +154,6 @@ beforeEach(() => {
   jest.mocked(getRegistrationRows).mockResolvedValue([]);
   jest.mocked(getMatchRows).mockResolvedValue([]);
   jest.mocked(loadSwissMeta).mockResolvedValue(null);
-  jest.mocked(loadSurvivalMeta).mockResolvedValue(null);
   jest.mocked(loadEnduranceMeta).mockResolvedValue(null);
 });
 
@@ -332,7 +329,7 @@ describe("getTournamentSnapshotFrame — entretien à la lecture", () => {
     expect(syncTournamentState).toHaveBeenCalled();
   });
 
-  it.each<TournamentRow["format"]>(["MULTI", "SWISS", "SURVIVAL", "BG_SURVIE"])(
+  it.each<TournamentRow["format"]>(["MULTI", "SWISS", "BG_SURVIE"])(
     "n'ouvre aucune transaction pour un tournoi %s dont `bracket_size` est nul",
     async (format) => {
       // `bracket_size` ne décrit que les formats à plateau, et seul l'un d'eux
@@ -596,23 +593,29 @@ describe("getTournamentSnapshot — inscrites rangées par le classement du site
     );
   });
 
-  /** Classement de survie chargé par l'instantané : il porte les rangs figés au lancement. */
-  function frozenSurvival(seeds: Array<[number, number]>) {
-    jest.mocked(loadSurvivalMeta).mockResolvedValue({
+  /** Classement suisse chargé par l'instantané : il porte les rangs figés au lancement. */
+  function frozenSwiss(seeds: Array<[number, number]>) {
+    jest.mocked(loadSwissMeta).mockResolvedValue({
       cancellableForfeitTeamIds: [],
-      roundsBeforeFirstCut: 2,
-      roundsPerCut: 1,
+      totalRounds: 3,
       currentRound: 1,
-      barrageRounds: 0,
+      pointsForWin: 3,
+      pointsForDraw: 1,
+      pointsForLoss: 0,
+      pointsForBye: 3,
+      tiebreakers: [],
       standings: seeds.map(([teamId, seed]) => ({
         teamId,
         teamName: `Équipe ${teamId}`,
         logoUrl: null,
         seed,
+        points: 0,
         wins: 0,
+        draws: 0,
         losses: 0,
+        byes: 0,
+        buchholz: 0,
         status: "ACTIVE",
-        eliminatedRound: null,
         rank: seed,
       })),
     });
@@ -625,7 +628,7 @@ describe("getTournamentSnapshot — inscrites rangées par le classement du site
     ["BG_SURVIE", "REGISTRATION"],
     ["BG_SURVIE", "UPCOMING"],
     ["SWISS", "REGISTRATION"],
-    ["SURVIVAL", "UPCOMING"],
+    ["SWISS", "UPCOMING"],
   ])("range une %s en %s dans l'ordre du classement, rangs renumérotés", async (format, state) => {
     preLaunch(format, state);
 
@@ -674,8 +677,8 @@ describe("getTournamentSnapshot — inscrites rangées par le classement du site
 
   it("suit, une fois lancé, les rangs figés au coup d'envoi et non la cote du moment", async () => {
     // Les matchs du tournoi font bouger les cotes : le tirage, lui, est fait.
-    preLaunch("SURVIVAL", "RUNNING");
-    frozenSurvival([[2, 1], [3, 2], [1, 3]]);
+    preLaunch("SWISS", "RUNNING");
+    frozenSwiss([[2, 1], [3, 2], [1, 3]]);
 
     const snapshot = await getTournamentSnapshot(TOURNAMENT_ID);
 
@@ -688,8 +691,8 @@ describe("getTournamentSnapshot — inscrites rangées par le classement du site
   });
 
   it("range en dernier, sans rang, une engagée absente du tirage figé", async () => {
-    preLaunch("SURVIVAL", "FINISHED");
-    frozenSurvival([[3, 1]]);
+    preLaunch("SWISS", "FINISHED");
+    frozenSwiss([[3, 1]]);
 
     const snapshot = await getTournamentSnapshot(TOURNAMENT_ID);
 
@@ -702,8 +705,8 @@ describe("getTournamentSnapshot — inscrites rangées par le classement du site
   });
 
   it("garde l'ordre saisi par le staff une fois lancé, sans relire le tirage", async () => {
-    preLaunch("SURVIVAL", "RUNNING", 1);
-    frozenSurvival([[3, 1], [2, 2], [1, 3]]);
+    preLaunch("SWISS", "RUNNING", 1);
+    frozenSwiss([[3, 1], [2, 2], [1, 3]]);
 
     const snapshot = await getTournamentSnapshot(TOURNAMENT_ID);
 
@@ -715,8 +718,8 @@ describe("getTournamentSnapshot — inscrites rangées par le classement du site
   });
 
   it("porte les mêmes rangs figés dans la trame du flux que dans la lecture REST", async () => {
-    preLaunch("SURVIVAL", "RUNNING");
-    frozenSurvival([[3, 1], [1, 2], [2, 3]]);
+    preLaunch("SWISS", "RUNNING");
+    frozenSwiss([[3, 1], [1, 2], [2, 3]]);
 
     const frame = (await getTournamentSnapshotFrame(TOURNAMENT_ID))!;
     const streamed = JSON.parse(new TextDecoder().decode(frame.snapshotJson)) as {

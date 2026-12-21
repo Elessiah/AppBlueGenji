@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import nextConfig from "@/next.config";
+import { RULE_MODE_DEFINITIONS } from "@/lib/shared/rule-mode-definitions";
 
 /**
  * Les en-têtes de sécurité, qui n'existaient pas.
@@ -55,7 +56,36 @@ describe("anciennes images d'un tournoi", () => {
     expect(bySource.get("/suivre/tournois/:id([0-9]{1,10})/opengraph-image:hash(-[A-Za-z0-9]+)?")).toBe("/og/fr/tournament-:id.png");
     expect(bySource.get("/en/tournois/:id([0-9]{1,10})/opengraph-image:hash(-[A-Za-z0-9]+)?")).toBe("/og/en/tournament-:id.png");
     expect(bySource.get("/en/suivre/tournois/:id([0-9]{1,10})/opengraph-image:hash(-[A-Za-z0-9]+)?")).toBe("/og/en/tournament-:id.png");
-    expect(rules.every((rule) => rule.permanent === false)).toBe(true);
+    const images = rules.filter((rule) => rule.source.includes("/opengraph-image"));
+    expect(images).toHaveLength(4);
+    expect(images.every((rule) => rule.permanent === false)).toBe(true);
+  });
+});
+
+describe("anciennes pages de règles", () => {
+  it.each<[string, string]>([
+    ["/regles/bluegenji-survie", "/regles/tournoi-annuel"],
+    ["/regles/survie", "/regles"],
+    ["/en/regles/bluegenji-survie", "/en/regles/tournoi-annuel"],
+    ["/en/regles/survie", "/en/regles"],
+  ])("%s mène pour de bon à %s", async (source, destination) => {
+    const rules = await nextConfig.redirects!();
+
+    expect(rules.filter((rule) => rule.source === source)).toEqual([{ source, destination, permanent: true }]);
+  });
+
+  it("aucune page de règles en service n'est elle-même redirigée, chaque arrivée existe", async () => {
+    const rules = (await nextConfig.redirects!()).filter((rule) => rule.source.includes("/regles"));
+    const live = ["", "/en"].flatMap((prefix) => [
+      `${prefix}/regles`,
+      ...RULE_MODE_DEFINITIONS.map((mode) => `${prefix}/regles/${mode.slug}`),
+    ]);
+
+    expect(rules).toHaveLength(4);
+    for (const rule of rules) {
+      expect(live).not.toContain(rule.source);
+      expect(live).toContain(rule.destination);
+    }
   });
 });
 

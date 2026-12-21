@@ -2,7 +2,7 @@
  * Nom du tour des matchs du planning (`docs/features/CAST_PLANNING.md`) : le
  * même que la fiche du tournoi et les aperçus partagés (`buildShareRounds`,
  * « Quart de finale », « Finale », « Ronde 3 »), jamais le numéro brut du
- * moteur (« Manche 1000 » dans l'arbre final de BlueGenji Survie).
+ * moteur (« Manche 1000 » dans l'arbre final du Tournoi annuel).
  *
  * Un tour se nomme depuis le dernier de son tableau : il faut donc **tous** les
  * matchs du tournoi, pas seulement ceux de la fenêtre du planning.

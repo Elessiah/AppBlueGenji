@@ -109,7 +109,7 @@ describe("validateTournamentInput", () => {
   // Le réglage n'appartient qu'au mode : l'envoyer sur un autre format ne doit
   // pas s'écrire en base, sans quoi une bascule de format ressusciterait un
   // plafond que personne n'a redemandé.
-  it("ignore un plafond de manches hors du mode BlueGenji Survie", () => {
+  it("ignore un plafond de manches hors du mode Tournoi annuel", () => {
     expect(value({ ...base, format: "SINGLE", enduranceMaxRounds: 6 }).enduranceMaxRounds).toBeNull();
   });
 
@@ -144,20 +144,9 @@ describe("validateTournamentInput", () => {
     ).toEqual({ error: "INVALID_SWISS_POINTS" });
   });
 
-  it("exige une cadence de coupe en survie", () => {
-    expect(validateTournamentInput({ ...base, format: "SURVIVAL" })).toEqual({
-      error: "INVALID_SURVIVAL_ROUNDS",
-    });
-  });
-
-  it("retombe sur la cadence pour la première coupe", () => {
-    const v = value({ ...base, format: "SURVIVAL", survivalRoundsPerCut: 2 });
-    expect(v.survivalRoundsBeforeFirstCut).toBe(2);
-  });
-
   it("ignore les réglages d'un format qui ne les porte pas", () => {
-    const v = value({ ...base, format: "SINGLE", survivalRoundsPerCut: 3, swissTotalRounds: 5 });
-    expect(v.survivalRoundsPerCut).toBeNull();
+    const v = value({ ...base, format: "SINGLE", enduranceMaxRounds: 6, swissTotalRounds: 5 });
+    expect(v.enduranceMaxRounds).toBeNull();
     expect(v.swissTotalRounds).toBeNull();
   });
 
@@ -316,7 +305,7 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
   it("refuse un plafond abaissé là où les égalités étaient offertes et déclinées", () => {
     // Un FT3 plafonné à 4 maps refuse `3-2` (somme 5) comme `2-2` (pas de
     // vainqueur) : une série arrivée à 2-2 n'a plus aucun score enregistrable,
-    // et son plateau reste bloqué pour de bon. En BG Survie, le client avait la
+    // et son plateau reste bloqué pour de bon. En Tournoi annuel, le client avait la
     // case sous la main : ne pas la cocher est une contradiction, pas un oubli.
     expect(
       validateTournamentInput({ ...survie, matchFormatMaxMaps: 4 }),
@@ -341,7 +330,7 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
     expect(v.matchFormat).toEqual({ type: "FT", value: 3 });
   });
 
-  it("accepte le plafond naturel en BG Survie, égalités ouvertes", () => {
+  it("accepte le plafond naturel en Tournoi annuel, égalités ouvertes", () => {
     expect(value({ ...survie, matchFormatDraws: true, matchFormatMaxMaps: 5 }).matchFormat).toEqual(
       { type: "FT", value: 3, maxMaps: 5, drawsAllowed: true },
     );
@@ -363,7 +352,7 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
     });
   });
 
-  it("ouvre les égalités en BlueGenji Survie", () => {
+  it("ouvre les égalités en Tournoi annuel", () => {
     expect(value({ ...survie, matchFormatDraws: true }).matchFormat).toEqual({
       type: "FT",
       value: 3,
@@ -376,13 +365,10 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
     // édition qui bascule le format ne doit pas échouer sur un réglage que le
     // nouveau format ne relit même pas — `updateTournament` fusionne le patch
     // sur les valeurs courantes, un `PATCH { format }` seul le trimballerait.
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS"] as const) {
       const v = value({
         ...base,
         format,
-        // La Survie exige sa cadence de coupes : le cas passait auparavant
-        // parce que le refus des égalités sortait avant ce contrôle.
-        ...(format === "SURVIVAL" ? { survivalRoundsPerCut: 2 } : {}),
         matchFormatType: "FT",
         matchFormatValue: 3,
         matchFormatDraws: true,
@@ -399,7 +385,7 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
     ).toEqual({ error: "INVALID_MATCH_FORMAT" });
   });
 
-  it("accepte un format de play-offs propre à BlueGenji Survie", () => {
+  it("accepte un format de play-offs propre au Tournoi annuel", () => {
     const v = value({
       ...survie,
       matchFormatDraws: true,
@@ -421,7 +407,7 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
     });
   });
 
-  it("neutralise un format de play-offs hors BlueGenji Survie", () => {
+  it("neutralise un format de play-offs hors Tournoi annuel", () => {
     // Même raison que les égalités : sans objet ailleurs, donc écarté en
     // silence plutôt que refusé.
     expect(
@@ -463,7 +449,7 @@ describe("validateTournamentInput — plafond de maps, égalités, format des pl
  * Elles se distinguent de tous les réglages voisins sur un point : **rien n'est
  * neutralisé hors d'un format**. Le barème suisse, l'endurance, la petite finale
  * décrivent le déroulé d'un tournoi et tombent quand le format change ; les
- * conditions décrivent qui a le droit d'entrer, question que les six formats
+ * conditions décrivent qui a le droit d'entrer, question que les cinq formats
  * posent à l'identique. Voir `docs/features/REGISTRATION_FILTERS.md`.
  */
 describe("validateTournamentInput — conditions d'inscription", () => {
@@ -476,12 +462,10 @@ describe("validateTournamentInput — conditions d'inscription", () => {
   });
 
   it("garde ce qui est envoyé, quel que soit le format", () => {
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "BG_SURVIE"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE"] as const) {
       const v = value({
         ...base,
         format,
-        // Les formats à réglages obligatoires ont besoin des leurs pour passer.
-        survivalRoundsPerCut: format === "SURVIVAL" ? 2 : undefined,
         registrationDiscordRequirement: "NONE",
         registrationBlizzardRequirement: "ALL_PLAYERS",
         registrationMinPlayers: 1,
@@ -572,18 +556,9 @@ describe("validateTournamentInput — caractérisation des refus", () => {
       ],
       null,
     ],
-    ["survie sans cadence", [phase({ format: "SURVIVAL" }), phase({})], "INVALID_SURVIVAL_ROUNDS"],
-    [
-      "survie à première coupe invalide",
-      [phase({ format: "SURVIVAL", survivalRoundsPerCut: 2, survivalRoundsBeforeFirstCut: 0 }), phase({})],
-      "INVALID_SURVIVAL_ROUNDS",
-    ],
-    [
-      "survie à première coupe nulle",
-      [phase({ format: "SURVIVAL", survivalRoundsPerCut: 2, survivalRoundsBeforeFirstCut: null }), phase({})],
-      null,
-    ],
     ["suisse sans rondes", [phase({ format: "SWISS" }), phase({})], "INVALID_SWISS_ROUNDS"],
+    ["suisse à zéro ronde", [phase({ format: "SWISS", swissTotalRounds: 0 }), phase({})], "INVALID_SWISS_ROUNDS"],
+    ["suisse à rondes nulles", [phase({ format: "SWISS", swissTotalRounds: null }), phase({})], "INVALID_SWISS_ROUNDS"],
     ["suisse avec rondes", [phase({ format: "SWISS", swissTotalRounds: 3 }), phase({})], null],
   ])("phases : %s", (_label, phases, expected) => {
     const result = multi(phases);
@@ -614,26 +589,6 @@ describe("validateTournamentInput — caractérisation des refus", () => {
     });
   });
 
-  it.each<[number | undefined, number | undefined, string | null]>([
-    [0, undefined, "INVALID_SURVIVAL_ROUNDS"],
-    [51, undefined, "INVALID_SURVIVAL_ROUNDS"],
-    [2, 0, "INVALID_SURVIVAL_FIRST_CUT"],
-    [2, 51, "INVALID_SURVIVAL_FIRST_CUT"],
-    [2, 3, null],
-  ])("survie : cadence %p, première coupe %p", (perCut, firstCut, expected) => {
-    const result = validateTournamentInput({
-      ...base,
-      format: "SURVIVAL",
-      survivalRoundsPerCut: perCut,
-      survivalRoundsBeforeFirstCut: firstCut,
-    });
-    if (expected === null) {
-      expect("value" in result && result.value.survivalRoundsBeforeFirstCut).toBe(3);
-    } else {
-      expect(result).toEqual({ error: expected });
-    }
-  });
-
   it.each<[string, number]>([
     ["endurancePoints", 0],
     ["endurancePoints", 100],
@@ -642,13 +597,13 @@ describe("validateTournamentInput — caractérisation des refus", () => {
     ["endurancePlayoffSize", 1],
     ["endurancePlayoffSize", 33],
     ["enduranceMaxRounds", 51],
-  ])("BG Survie : refuse %s = %p", (field, raw) => {
+  ])("Tournoi annuel : refuse %s = %p", (field, raw) => {
     expect(validateTournamentInput({ ...base, format: "BG_SURVIE", [field]: raw })).toEqual({
       error: "INVALID_ENDURANCE_SETTINGS",
     });
   });
 
-  it("BG Survie : garde le barème fourni", () => {
+  it("Tournoi annuel : garde le barème fourni", () => {
     const v = value({
       ...base,
       format: "BG_SURVIE",
@@ -681,7 +636,7 @@ describe("validateTournamentInput — caractérisation des refus", () => {
   });
 });
 
-describe("validateTournamentInput — sortie anticipée « hors course » (BG Survie)", () => {
+describe("validateTournamentInput — sortie anticipée « hors course » (Tournoi annuel)", () => {
   const bgs = { ...base, format: "BG_SURVIE" as const, enduranceMaxRounds: 5 };
 
   it("est éteinte par défaut", () => {
@@ -694,13 +649,13 @@ describe("validateTournamentInput — sortie anticipée « hors course » (BG Su
     expect(value({ ...bgs, enduranceEarlyExit: false }).enduranceEarlyExit).toBe(false);
   });
 
-  it("reste éteinte hors BG Survie", () => {
+  it("reste éteinte hors Tournoi annuel", () => {
     expect(value({ ...base, format: "SINGLE", enduranceEarlyExit: true }).enduranceEarlyExit).toBe(false);
   });
 
-  // Comme le reste du barème : hors BG Survie, une valeur douteuse est ignorée
+  // Comme le reste du barème : hors Tournoi annuel, une valeur douteuse est ignorée
   // (éteinte), pas refusée — la case n'existe pas dans le formulaire.
-  it("ignore une valeur douteuse hors BG Survie", () => {
+  it("ignore une valeur douteuse hors Tournoi annuel", () => {
     const body: Parameters<typeof validateTournamentInput>[0] = { ...base, format: "SINGLE" };
     Object.assign(body, { enduranceEarlyExit: "true" });
     const result = validateTournamentInput(body);

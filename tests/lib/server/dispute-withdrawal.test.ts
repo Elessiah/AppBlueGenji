@@ -13,7 +13,6 @@ import enRules from "@/messages/en/rules.json";
 const source = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
 const WITHDRAWAL_ENGINES = [
-  "lib/server/tournaments/survival.ts",
   "lib/server/tournaments/swiss.ts",
   "lib/server/tournaments/bg-survie/forfeit.ts",
 ];

@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — barème d'endurance d'un tournoi et sa normalisation
+ * Tournoi annuel — barème d'endurance d'un tournoi et sa normalisation
  * (`docs/features/BG_SURVIE_MODE.md`).
  *
  * Module pur : aucune dépendance base de données.

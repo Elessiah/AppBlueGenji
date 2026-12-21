@@ -111,7 +111,7 @@ describe("pageMetadata — texte de remplacement de la carte", () => {
   it("écrit ce titre dans la langue de la page, mode de règles compris", () => {
     expect(shareCardAlt("association", "fr")).toBe(`Une association par et pour les joueurs · ${SITE_NAME}`);
     expect(shareCardAlt("ranking", "en")).toBe(`Team ranking · ${SITE_NAME}`);
-    expect(shareCardAlt("rules-bluegenji-survie", "en")).toBe(`BlueGenji's Survival · ${SITE_NAME}`);
+    expect(shareCardAlt("rules-tournoi-annuel", "en")).toBe(`Annual Tournament · ${SITE_NAME}`);
     expect(shareCardAlt("home", "fr")).toBe(SITE_NAME);
     expect(shareCardAlt("nope", "fr")).toBeNull();
   });

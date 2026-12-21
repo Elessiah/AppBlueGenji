@@ -89,7 +89,7 @@ Ce qui ne dépend d'aucun droit se règle par `SpectatorViewProvider`
   attente restent vides (`spectatorSnapshot`). L'identifiant du caster devient
   `SPECTATOR_HIDDEN_USER_ID` (−1) : la fiche sait qu'un caster est inscrit (son
   pseudo s'affiche) sans savoir qui.
-  Sur une sanction BlueGenji Survie, l'arbitre et le motif (texte libre du
+  Sur une sanction du Tournoi annuel, l'arbitre et le motif (texte libre du
   staff) partent, et la case du motif n'est pas rendue (engagé, manche et
   points restent, déclarés). Le lien de rediffusion passe par
   `visibleReplayUrl` : celui que l'interface masque (match rouvert) ne part pas ;
@@ -339,8 +339,8 @@ qu'aux plafonds de débit, en mémoire.
   instantané allégé, contexte sans droit, et **inventaire des champs** : chaque
   champ de `TournamentSnapshot`, `BracketMatch`, d'une map, d'un rapport de
   score, d'un caster, d'une sanction, d'une ligne d'inscription, et des types
-  recopiés en bloc (carte, phases, classements de phase, Survie, Ronde suisse,
-  BlueGenji Survie) y est classé (`public`, `retiré`, `parcouru`) par un
+  recopiés en bloc (carte, phases, classements de phase, Ronde suisse,
+  Tournoi annuel) y est classé (`public`, `retiré`, `parcouru`) par un
   `satisfies Record<keyof …>` — un champ ajouté à ces types casse le contrôle
   de types tant qu'on n'a pas décidé s'il part en public.
 - `tests/lib/server/spectator-snapshot.test.ts` — prix d'une reconstruction

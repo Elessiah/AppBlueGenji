@@ -288,8 +288,8 @@ const MatchSlide = memo(function MatchSlide({ match, clock, showLogos: requested
   // annoncer — la ligne se réduit alors au numéro du match plutôt que
   // d'afficher « Score libre » là où on attend une notation.
   //
-  // Et c'est le format **du match** qu'on lit, pas celui du tournoi : « BlueGenji
-  // Survie » en joue deux, si bien qu'une demi-finale s'annonçait au plafond de
+  // Et c'est le format **du match** qu'on lit, pas celui du tournoi : « Tournoi
+  // annuel » en joue deux, si bien qu'une demi-finale s'annonçait au plafond de
   // maps de la qualification. Le serveur l'a déjà résolu (`LandingLiveMatch`).
   const matchFormat = match.matchFormat;
   const matchPill = featuredMatchPill(match, clock, text.locale);

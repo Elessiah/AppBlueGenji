@@ -67,8 +67,6 @@ function live(matches: LandingLiveMatch[], viewers = 0): LandingLive {
       registrationCloseAt: ISO,
       startAt: ISO,
       hasThirdPlaceMatch: false,
-      survivalRoundsBeforeFirstCut: null,
-      survivalRoundsPerCut: null,
       phases: null,
       matchFormat: null,
       liveUrl: null,

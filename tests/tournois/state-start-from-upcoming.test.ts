@@ -7,7 +7,6 @@ jest.mock("@/lib/server/tournaments/byes");
 // Lancement des matchs : entretien propre, hors du sujet de ces tests.
 jest.mock("@/lib/server/tournaments/match-launch");
 jest.mock("@/lib/server/tournaments/swiss");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/bg-survie/qualification");
 jest.mock("@/lib/server/tournaments/bg-survie/reconcile");
 jest.mock("@/lib/server/tournaments/phases");
@@ -27,11 +26,6 @@ import {
   initializeSwissTournament,
   reconcileSwiss,
 } from "@/lib/server/tournaments/swiss";
-import {
-  generateSurvivalRound,
-  initializeSurvivalTournament,
-  reconcileSurvival,
-} from "@/lib/server/tournaments/survival";
 import {
   generateEnduranceRound,
   initializeEnduranceTournament,
@@ -87,7 +81,6 @@ describe("syncTournamentState — coup d'envoi depuis UPCOMING", () => {
 
   it.each([
     ["SWISS" as const, initializeSwissTournament, generateSwissRound, reconcileSwiss],
-    ["SURVIVAL" as const, initializeSurvivalTournament, generateSurvivalRound, reconcileSurvival],
     [
       "BG_SURVIE" as const,
       initializeEnduranceTournament,
@@ -139,7 +132,6 @@ describe("syncTournamentState — coup d'envoi depuis UPCOMING", () => {
 
     // L'élimination construit son plateau dans l'entretien, pas au départ.
     expect(initializeSwissTournament).not.toHaveBeenCalled();
-    expect(initializeSurvivalTournament).not.toHaveBeenCalled();
     expect(initializeEnduranceTournament).not.toHaveBeenCalled();
     expect(initializeMultiTournament).not.toHaveBeenCalled();
     expect(createBracketIfMissing).toHaveBeenCalled();

@@ -1,5 +1,5 @@
 /*
- * Carte de match — passage unique des vues du plateau (arbre, survie, suisse,
+ * Carte de match — passage unique des vues du plateau (arbre, suisse,
  * endurance). Voir `MatchRow.tsx`.
  *
  * Tout passe par les jetons : les couleurs littérales qu'elle portait en ligne
@@ -192,7 +192,7 @@
 
 /*
  * Créneau d'un tour **à venir** — la place d'une rencontre que le moteur n'a
- * pas encore posée (`GhostMatchCard`, arbre final de BlueGenji Survie). Même
+ * pas encore posée (`GhostMatchCard`, arbre final du Tournoi annuel). Même
  * gabarit que la carte, parce que `BracketTree` trace ses connecteurs dessus,
  * mais en retrait : bordure discontinue, fond éteint, et aucun survol — il n'y
  * a rien à y faire. Le retrait se lit sur la bordure et le fond, jamais sur une

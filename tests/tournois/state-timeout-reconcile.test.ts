@@ -6,7 +6,6 @@ jest.mock("@/lib/server/tournaments/finalization");
 jest.mock("@/lib/server/tournaments/byes");
 // Lancement des matchs : entretien propre, hors du sujet de ces tests.
 jest.mock("@/lib/server/tournaments/match-launch");
-jest.mock("@/lib/server/tournaments/survival");
 jest.mock("@/lib/server/tournaments/swiss");
 jest.mock("@/lib/server/tournaments/bg-survie/qualification");
 jest.mock("@/lib/server/tournaments/bg-survie/reconcile");
@@ -20,7 +19,6 @@ import {
   resolveExpiredScoreReports,
 } from "@/lib/server/tournaments/finalization";
 import { tryAutoResolveByes } from "@/lib/server/tournaments/byes";
-import { reconcileSurvival } from "@/lib/server/tournaments/survival";
 import { reconcileSwiss } from "@/lib/server/tournaments/swiss";
 import { reconcileEndurance } from "@/lib/server/tournaments/bg-survie/reconcile";
 import { reconcilePhases } from "@/lib/server/tournaments/phases";
@@ -46,7 +44,6 @@ function runningRow(overrides: RowOverrides<TournamentRow> = {}): TournamentRow 
 const connection = {} as never;
 
 const reconcilers = {
-  SURVIVAL: reconcileSurvival,
   SWISS: reconcileSwiss,
   BG_SURVIE: reconcileEndurance,
   MULTI: reconcilePhases,
@@ -61,7 +58,6 @@ function resetMocks(): void {
   jest.mocked(resolveExpiredScoreReports).mockResolvedValue(0);
   jest.mocked(tryAutoResolveByes).mockResolvedValue(undefined);
   jest.mocked(finalizeTournamentIfDone).mockResolvedValue(undefined);
-  jest.mocked(reconcileSurvival).mockResolvedValue({ done: false, standings: [] });
   jest.mocked(reconcileSwiss).mockResolvedValue({ done: false, ranked: [] });
   jest.mocked(reconcileEndurance).mockResolvedValue(undefined);
   jest.mocked(reconcilePhases).mockResolvedValue(undefined);
@@ -91,7 +87,7 @@ describe("syncTournamentState — réconciliation après un report tranché par 
 
       expect(reconcilers[format as keyof typeof reconcilers]).toHaveBeenCalledWith(5, connection);
 
-      // Un seul moteur est rappelé : les autres n'ont rien à faire là, et quatre
+      // Un seul moteur est rappelé : les autres n'ont rien à faire là, et trois
       // imports dynamiques par balayage se paieraient sur un chemin chaud.
       for (const [otherFormat, reconcile] of Object.entries(reconcilers)) {
         if (otherFormat === format) continue;

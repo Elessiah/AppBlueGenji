@@ -43,7 +43,6 @@ function source(overrides: Partial<ShareSummarySource> = {}): ShareSummarySource
     registrations: [registration(10, "Alpha"), registration(20, "Bravo")],
     matches: [],
     swiss: null,
-    survival: null,
     endurance: null,
     mapRules: EMPTY_MAP_RULES,
     phases: null,

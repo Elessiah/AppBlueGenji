@@ -53,16 +53,15 @@ seules qui pendent à une **manche** :
 | Étape | Table | Raison de l'ordre |
 | --- | --- | --- |
 | 1 | `bg_matches` (UPDATE) | désarme `next_winner_match_id` / `next_loser_match_id`, les matchs se pointant entre eux |
-| 2 | `bg_tournament_phase_teams` | sa clé étrangère passe par `phase_id` : l'étape 9 l'emporterait déjà, on la nomme quand même |
+| 2 | `bg_tournament_phase_teams` | sa clé étrangère passe par `phase_id` : l'étape 8 l'emporterait déjà, on la nomme quand même |
 | 3 | `bg_swiss_standings` | |
-| 4 | `bg_survival_standings` | |
-| 5 | `bg_endurance_standings` | |
-| 6 | `bg_match_reminders` | par jointure sur `bg_matches` : c'est la manche qu'elle référence, pas le tournoi |
-| 7 | `bg_referee_alerts` | même cas : les réservations d'alerte arbitre pendent à la manche (`docs/features/REFEREE_ALERTS.md`) |
-| 8 | `bg_matches` (DELETE) | après les rappels et les alertes qui les référencent |
-| 9 | `bg_tournament_phases` | après les matchs qui les référencent |
-| 10 | `bg_tournament_registrations` | |
-| 11 | `bg_tournaments` | la racine |
+| 4 | `bg_endurance_standings` | |
+| 5 | `bg_match_reminders` | par jointure sur `bg_matches` : c'est la manche qu'elle référence, pas le tournoi |
+| 6 | `bg_referee_alerts` | même cas : les réservations d'alerte arbitre pendent à la manche (`docs/features/REFEREE_ALERTS.md`) |
+| 7 | `bg_matches` (DELETE) | après les rappels et les alertes qui les référencent |
+| 8 | `bg_tournament_phases` | après les matchs qui les référencent |
+| 9 | `bg_tournament_registrations` | |
+| 10 | `bg_tournaments` | la racine |
 
 Les suppressions sont **écrites explicitement** alors que le schéma cascaderait
 seul depuis `bg_tournaments` — un seul `DELETE` suffirait. Deux raisons de ne pas
@@ -76,7 +75,7 @@ s'en remettre à lui :
    aucune équipe, aucun joueur — se vérifie d'un coup d'œil, au lieu de se
    déduire de six contraintes réparties dans le schéma.
 
-Le prix est de huit requêtes en trop sur une action qui arrive quelques fois par
+Le prix est d'une dizaine de requêtes en trop sur une action qui arrive quelques fois par
 saison. Une table de tournoi ajoutée plus tard et oubliée dans la liste reste
 rattrapée par sa cascade : la liste ne peut pas faire pire que le schéma seul.
 
@@ -194,4 +193,4 @@ renvoie vers `/tournois` dès la réponse.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Suppression définitive d'un tournoi** (`lib/shared/tournament-deletion.ts` pur + `lib/server/tournaments/deletion.ts`) : `DELETE /api/admin/tournaments/[id]` efface le tournoi et **les seules tables portant un `tournament_id`** — matchs, inscriptions, classements suisse/survie/endurance, phases — plus les rappels de match (`bg_match_reminders`), la seule qui pende à une manche et non au tournoi. **Aucune équipe ni aucun joueur n'est supprimé** : ni les fantômes ni les entrées solo, réutilisées d'un tournoi à l'autre (les effacer casserait les autres tournois). Les suppressions sont écrites explicitement plutôt que laissées aux cascades du schéma : c'est la liste relisible de ce qui part. Rien à propager ailleurs — palmarès, statistiques, classement du site, leaderboard, calendrier et ticker se recalculent depuis `bg_matches`/`bg_tournament_registrations`. **L'un des deux points du projet où le contrôle porte sur `user.isAdmin`** (l'autre : `FORFEIT_CANCELLATION.md`) et non sur une permission scopée : `can(user, "tournaments")` couvre aussi l'arbitre, qui gère un tournoi mais ne l'efface pas — d'où le champ `TournamentDetail.canDelete`, distinct d'`isAdmin` (qui vaut en réalité la permission `tournaments`). La confirmation exige de **recopier le nom du tournoi** ; aucun état n'est protégé. `canDelete` vit dans le **contexte du lecteur**, pas dans l'instantané diffusé, et voyage donc par les deux portes (flux SSE + lecture REST). **Aucun événement dédié** : la suppression passe par `publishUpdatedEvent`, qui vide les caches (sans quoi le tournoi resterait listé jusqu'à 5 min) et fait fermer la salle du flux faute d'instantané — les lecteurs basculent alors sur « Tournoi introuvable » par leur chemin d'échec définitif habituel. Voir `docs/features/TOURNAMENT_DELETION.md`.
+- **Suppression définitive d'un tournoi** (`lib/shared/tournament-deletion.ts` pur + `lib/server/tournaments/deletion.ts`) : `DELETE /api/admin/tournaments/[id]` efface le tournoi et **les seules tables portant un `tournament_id`** — matchs, inscriptions, classements suisse/endurance, phases — plus les rappels de match (`bg_match_reminders`), la seule qui pende à une manche et non au tournoi. **Aucune équipe ni aucun joueur n'est supprimé** : ni les fantômes ni les entrées solo, réutilisées d'un tournoi à l'autre (les effacer casserait les autres tournois). Les suppressions sont écrites explicitement plutôt que laissées aux cascades du schéma : c'est la liste relisible de ce qui part. Rien à propager ailleurs — palmarès, statistiques, classement du site, leaderboard, calendrier et ticker se recalculent depuis `bg_matches`/`bg_tournament_registrations`. **L'un des deux points du projet où le contrôle porte sur `user.isAdmin`** (l'autre : `FORFEIT_CANCELLATION.md`) et non sur une permission scopée : `can(user, "tournaments")` couvre aussi l'arbitre, qui gère un tournoi mais ne l'efface pas — d'où le champ `TournamentDetail.canDelete`, distinct d'`isAdmin` (qui vaut en réalité la permission `tournaments`). La confirmation exige de **recopier le nom du tournoi** ; aucun état n'est protégé. `canDelete` vit dans le **contexte du lecteur**, pas dans l'instantané diffusé, et voyage donc par les deux portes (flux SSE + lecture REST). **Aucun événement dédié** : la suppression passe par `publishUpdatedEvent`, qui vide les caches (sans quoi le tournoi resterait listé jusqu'à 5 min) et fait fermer la salle du flux faute d'instantané — les lecteurs basculent alors sur « Tournoi introuvable » par leur chemin d'échec définitif habituel. Voir `docs/features/TOURNAMENT_DELETION.md`.

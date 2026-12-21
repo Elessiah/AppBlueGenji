@@ -18,9 +18,8 @@ export async function insertPhases(
       `INSERT INTO bg_tournament_phases (
         tournament_id, position, name, format,
         qualifier_mode, qualifier_value, has_third_place_match,
-        swiss_total_rounds,
-        survival_rounds_before_first_cut, survival_rounds_per_cut
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        swiss_total_rounds
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         tournamentId,
         phase.position,
@@ -30,8 +29,6 @@ export async function insertPhases(
         phase.qualifierValue,
         phase.hasThirdPlaceMatch ? 1 : 0,
         phase.swissTotalRounds,
-        phase.survivalRoundsBeforeFirstCut,
-        phase.survivalRoundsPerCut,
       ],
     );
 
@@ -51,8 +48,6 @@ export async function loadPhases(
       id, tournament_id, position, name, format,
       qualifier_mode, qualifier_value, has_third_place_match,
       swiss_total_rounds,
-      survival_rounds_before_first_cut, survival_rounds_per_cut,
-      survival_current_round, survival_barrage_rounds,
       state, entrants, qualifiers, max_rounds, bracket_size,
       started_at, finished_at, created_at
      FROM bg_tournament_phases
@@ -76,8 +71,6 @@ export async function loadPhase(
       id, tournament_id, position, name, format,
       qualifier_mode, qualifier_value, has_third_place_match,
       swiss_total_rounds,
-      survival_rounds_before_first_cut, survival_rounds_per_cut,
-      survival_current_round, survival_barrage_rounds,
       state, entrants, qualifiers, max_rounds, bracket_size,
       started_at, finished_at, created_at
      FROM bg_tournament_phases

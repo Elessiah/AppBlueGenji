@@ -505,8 +505,8 @@ export async function silencePausedLobbyBriefs(
  * jamais les réservations du check-in (`LOBBY\_BRIEF%`) ; une
  * réservation posée après coup enverrait des réglages périmés, puis ferait
  * taire le brief de la réouverture (même appariement). Et l'appariement doit
- * rester celui des équipes du match : un réappariement (suisse, survie, BG
- * Survie) change `team1_id` / `team2_id` sans toucher `launch_pairing` — le
+ * rester celui des équipes du match : un réappariement (suisse, Tournoi
+ * annuel) change `team1_id` / `team2_id` sans toucher `launch_pairing` — le
  * brief partirait aux managers d'équipes qui ne jouent plus ce match.
  *
  * @returns l'id de la réservation posée, `null` si le côté était déjà pris

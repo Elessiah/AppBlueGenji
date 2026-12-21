@@ -27,6 +27,8 @@ import { DECLARED_TABLES, declaredColumns } from "./declared-tables";
 export async function warnIfSchemaIsBehind(db: Pool): Promise<void> {
   // Une entrée par lot replié, la plus récente d'abord.
   const WITNESSES: readonly Witness[] = [
+    { table: "bg_tournaments", column: "survival_rounds_per_cut", absent: true },
+    { table: "bg_tournament_phases", column: "survival_rounds_per_cut", absent: true },
     { table: "bg_users", column: "email", absent: true },
     { table: "bg_tournaments", column: "game", expect: "'OW'", forbid: "'OW2'" },
     { table: "bg_tournaments", column: "match_format_max_maps" },
@@ -114,7 +116,7 @@ export async function warnIfSchemaIsBehind(db: Pool): Promise<void> {
       if (!indexes.has(index)) gaps.push(`l'index ${index} manque sur ${table}`);
     }
 
-    // La **clé primaire recomposée** des deux classements à phases. Son absence
+    // La **clé primaire recomposée** du classement suisse à phases. Son absence
     // ne fait rien tomber : avec `phase_id` présent mais la clé restée à deux
     // colonnes, le classement de la phase 2 d'un tournoi `MULTI` **écrase** la
     // ligne de la phase 1 pour la même équipe au lieu de lever. Un écrasement
@@ -122,7 +124,7 @@ export async function warnIfSchemaIsBehind(db: Pool): Promise<void> {
     const [pkRows] = await db.execute<(RowDataPacket & { t: string; n: number })[]>(
       `SELECT TABLE_NAME t, COUNT(*) n FROM information_schema.STATISTICS
         WHERE TABLE_SCHEMA = DATABASE() AND INDEX_NAME = 'PRIMARY'
-          AND TABLE_NAME IN ('bg_swiss_standings', 'bg_survival_standings')
+          AND TABLE_NAME = 'bg_swiss_standings'
         GROUP BY TABLE_NAME`,
     );
     for (const row of pkRows) {

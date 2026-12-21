@@ -13,7 +13,6 @@ export const RULE_MODE_TONE: Record<RuleDiagram, RuleTone> = {
   SINGLE: "blue",
   DOUBLE: "violet",
   BG_SURVIE: "cyan",
-  SURVIVAL: "teal",
   SWISS: "pink",
   MULTI: "violet",
 };

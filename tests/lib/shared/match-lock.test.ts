@@ -77,8 +77,8 @@ describe("match-lock — matchs dépendants", () => {
     expect(dependentMatches(final, all, "SINGLE")).toEqual([]);
   });
 
-  it("prend tous les rounds ultérieurs en survie et en ronde suisse", () => {
-    for (const format of ["SURVIVAL", "SWISS"] as const) {
+  it("prend tous les rounds ultérieurs en ronde suisse et au Tournoi annuel", () => {
+    for (const format of ["SWISS", "BG_SURVIE"] as const) {
       const ids = dependentMatches(match({ id: 1, roundNumber: 1 }), all, format).map((m) => m.id);
       expect(ids.sort()).toEqual([5, 6, 7]);
     }
@@ -86,7 +86,7 @@ describe("match-lock — matchs dépendants", () => {
 
   it("ne considère pas les matchs du même round comme dépendants", () => {
     const sameRound = [match({ id: 1, roundNumber: 2 }), match({ id: 2, roundNumber: 2, team1Score: 2 })];
-    expect(dependentMatches(sameRound[0], sameRound, "SURVIVAL")).toEqual([]);
+    expect(dependentMatches(sameRound[0], sameRound, "SWISS")).toEqual([]);
   });
 });
 
@@ -127,21 +127,21 @@ describe("match-lock — verrouillage de l'édition", () => {
     expect(isScoreEditLocked(decided, all, "DOUBLE")).toBe(true);
   });
 
-  it("verrouille un round de survie dès que le round suivant a un score", () => {
-    const barrage = match({ id: 1, roundNumber: 1, winnerTeamId: 10 });
+  it("verrouille une ronde suisse dès que la ronde suivante a un score", () => {
+    const decided = match({ id: 1, roundNumber: 1, winnerTeamId: 10 });
     const nextRound = [
       match({ id: 2, roundNumber: 2 }),
       match({ id: 3, roundNumber: 2, team1Score: 2, team2Score: 1, winnerTeamId: 10 }),
     ];
-    expect(isScoreEditLocked(barrage, [barrage, ...nextRound], "SURVIVAL")).toBe(true);
-    // Round 2 encore vierge : la correction du barrage reste possible
-    expect(isScoreEditLocked(barrage, [barrage, nextRound[0]], "SURVIVAL")).toBe(false);
+    expect(isScoreEditLocked(decided, [decided, ...nextRound], "SWISS")).toBe(true);
+    // Round 2 encore vierge : la correction du premier reste possible
+    expect(isScoreEditLocked(decided, [decided, nextRound[0]], "SWISS")).toBe(false);
   });
 
   it("ne verrouille pas sur un bye du round suivant", () => {
     const decided = match({ id: 1, roundNumber: 1, winnerTeamId: 10 });
     const bye = match({ id: 2, roundNumber: 2, team2Id: null, team1Score: 1, team2Score: 0, winnerTeamId: 10 });
-    expect(isScoreEditLocked(decided, [decided, bye], "SURVIVAL")).toBe(false);
+    expect(isScoreEditLocked(decided, [decided, bye], "SWISS")).toBe(false);
   });
 });
 

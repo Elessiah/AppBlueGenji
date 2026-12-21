@@ -8,7 +8,7 @@ import { forfeitMapCount } from "@/lib/shared/match-format";
 import { forfeitAwareMapScore } from "@/lib/shared/stats";
 
 /**
- * Les deux forfaits du règlement « BlueGenji Survie », et ce qui les distingue :
+ * Les deux forfaits du règlement « Tournoi annuel », et ce qui les distingue :
  *
  * - le **forfait sur une manche**, déclaré par l'arbitrage sur un match, compté
  *   au score plein du format (FT3 → 3-0) et laissant l'équipe en lice ;

@@ -32,7 +32,6 @@ describe("forfeitMissedScheduleDeadlinePublic", () => {
   it("runPlayerMatchWrite_afterWrite_reconcilesEveryRankedFormatAndFinalizes", () => {
     const write = body(index, "async function runPlayerMatchWrite(");
 
-    expect(write).toContain("reconcileSurvival(tournamentId, connection)");
     expect(write).toContain("reconcileSwiss(tournamentId, connection)");
     // BG_SURVIE : la qualification rejouée depuis l'historique des matchs.
     expect(write).toContain("reconcileEndurance(tournamentId, connection)");

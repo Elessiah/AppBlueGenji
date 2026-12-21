@@ -602,7 +602,7 @@ describe("qualificationComplete", () => {
   });
 });
 
-describe("verrouillage des scores en BlueGenji Survie", () => {
+describe("verrouillage des scores en Tournoi annuel", () => {
   /** Deux manches successives, sans lien de bracket (le mode n'en pose aucun). */
   function match(overrides: Partial<MatchScoreState> & { id: number; roundNumber: number }): MatchScoreState {
     return {

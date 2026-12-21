@@ -3,7 +3,7 @@
  *
  * Le seeding est l'ordre des équipes inscrites : il détermine les appariements
  * de la première manche dans **tous** les formats (haut de tableau contre bas
- * de tableau en élimination et en ronde suisse, couples adjacents en survie).
+ * de tableau en élimination et en ronde suisse, couples adjacents en Tournoi annuel).
  *
  * Il reste modifiable par le staff **jusqu'au coup d'envoi** : dès la première
  * manche posée, les joueurs voient leurs matchs, et rejouer les appariements les
@@ -119,7 +119,6 @@ type SeededRow = { teamId: number; seed: number };
 export type FrozenSeedSources = {
   format: TournamentFormat;
   swiss: { standings: readonly SeededRow[] } | null;
-  survival: { standings: readonly SeededRow[] } | null;
   endurance: { standings: readonly SeededRow[] } | null;
   phases: ReadonlyArray<{ id: number; position: number }> | null;
   phaseStandings: Readonly<Record<number, readonly SeededRow[]>> | null;
@@ -129,7 +128,7 @@ export type FrozenSeedSources = {
  * `teamId → seed` figé au coup d'envoi, lu dans les classements que
  * l'instantané a déjà chargés — mêmes tables, même règle que
  * `loadFrozenRankingSeeds` (`lib/server/tournaments/frozen-seeds.ts`, pour qui
- * ne les a pas sous la main) : Suisse, Survie et BG Survie lisent leur
+ * ne les a pas sous la main) : Suisse et Tournoi annuel lisent leur
  * classement, le multi-phases sa première phase peuplée. Un seed nul (défaut
  * de colonne) est ignoré.
  */
@@ -138,8 +137,6 @@ export function frozenSeedsOf(sources: FrozenSeedSources): Map<number, number> {
     switch (sources.format) {
       case "SWISS":
         return sources.swiss?.standings ?? [];
-      case "SURVIVAL":
-        return sources.survival?.standings ?? [];
       case "BG_SURVIE":
         return sources.endurance?.standings ?? [];
       case "MULTI": {

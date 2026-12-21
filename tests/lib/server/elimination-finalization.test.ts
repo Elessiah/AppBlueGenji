@@ -366,7 +366,7 @@ describe("orderEliminationRest", () => {
 });
 
 describe("finalizeTournamentIfDone", () => {
-  it.each(["SURVIVAL", "SWISS", "MULTI", "BG_SURVIE"])(
+  it.each(["SWISS", "MULTI", "BG_SURVIE"])(
     "laisse le mode %s piloter sa propre clôture",
     async (format) => {
       route(/^SELECT format FROM bg_tournaments/, [{ format }]);

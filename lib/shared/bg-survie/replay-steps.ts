@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — gestes élémentaires du rejeu (`replay.ts`) : porter un
+ * Tournoi annuel — gestes élémentaires du rejeu (`replay.ts`) : porter un
  * match clos au classement, puis, en fin de manche, les pénalités, les
  * abandons et la coupe sous plafond (`docs/features/BG_SURVIE_MODE.md`).
  *

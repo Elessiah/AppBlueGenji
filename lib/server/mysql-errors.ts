@@ -218,7 +218,7 @@ export async function ignoreMissingTable(write: Promise<unknown>): Promise<void>
  *
  * Aucune ligne n'a pu être écrite dans une table qui n'existe pas : la lire
  * vide n'invente rien. Sans cette garde, une base privée de
- * `bg_endurance_penalties` faisait échouer **toute** réconciliation BG Survie —
+ * `bg_endurance_penalties` faisait échouer **toute** réconciliation Tournoi annuel —
  * donc tout report de score du mode — pour une table de sanctions. Toute autre
  * erreur remonte, pour la même raison qu'`ignoreMissingTable`.
  */

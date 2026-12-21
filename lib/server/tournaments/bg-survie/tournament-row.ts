@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — lecture de la ligne du tournoi et des réglages qu'elle
+ * Tournoi annuel — lecture de la ligne du tournoi et des réglages qu'elle
  * porte : barème d'endurance et format de la phase qualificative (`docs/features/BG_SURVIE_MODE.md`).
  *
  * La logique du mode est pure (`lib/shared/bg-survie/`) ; les modules de ce
@@ -37,7 +37,7 @@ type TournamentEnduranceRow = RowDataPacket & {
  * l'instantané de la transaction, qui peut dater d'avant la clôture du tournoi
  * par une transaction voisine ; une lecture verrouillante rend, elle, la
  * dernière version validée et fait attendre l'écrivain concurrent. C'est ce que
- * font déjà `forfeitSurvivalTeam` et `forfeitSwissTeam`.
+ * fait déjà `forfeitSwissTeam`.
  */
 export async function loadTournament(
   conn: PoolConnection,

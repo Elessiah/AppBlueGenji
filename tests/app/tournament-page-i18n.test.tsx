@@ -36,7 +36,6 @@ import { PhaseTimeline } from "@/app/(secured)/tournois/[id]/_components/PhaseTi
 import { PhaseStandingsBlock } from "@/app/(secured)/tournois/[id]/_components/PhaseStandingsBlock";
 import { BracketSections } from "@/app/(secured)/tournois/[id]/_components/BracketSections";
 import { SwissView } from "@/app/(secured)/tournois/[id]/_components/SwissView";
-import { SurvivalView } from "@/app/(secured)/tournois/[id]/_components/SurvivalView";
 import { EnduranceView, outLegendText } from "@/app/(secured)/tournois/[id]/_components/EnduranceView";
 import { RegistrationsPanel } from "@/app/(secured)/tournois/[id]/_components/RegistrationsPanel";
 import { MatchPlanningPanel } from "@/app/(secured)/tournois/[id]/_components/MatchPlanningPanel";
@@ -90,7 +89,6 @@ import type {
   BracketMatch,
   EnduranceMeta,
   EnduranceStandingRow,
-  SurvivalMeta,
   SwissMeta,
   TournamentPhase,
 } from "@/lib/shared/types";
@@ -198,8 +196,6 @@ function phase(overrides: Partial<TournamentPhase>): TournamentPhase {
     qualifierMode: "COUNT",
     qualifierValue: 4,
     swissTotalRounds: 3,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     hasThirdPlaceMatch: false,
     maxRounds: null,
     startedAt: null,
@@ -220,19 +216,6 @@ const swiss: SwissMeta = {
   standings: [
     { teamId: 10, teamName: "Alpha", logoUrl: null, seed: 1, points: 6, wins: 2, draws: 0, losses: 0, byes: 1, buchholz: 3, status: "ACTIVE", rank: 1 },
     { teamId: 11, teamName: "Bravo", logoUrl: null, seed: 2, points: 0, wins: 0, draws: 0, losses: 2, byes: 0, buchholz: 3, status: "FORFEIT", rank: 2 },
-  ],
-};
-
-const survival: SurvivalMeta = {
-  cancellableForfeitTeamIds: [],
-  roundsBeforeFirstCut: 2,
-  roundsPerCut: 1,
-  currentRound: 3,
-  barrageRounds: 1,
-  standings: [
-    { teamId: 10, teamName: "Alpha", logoUrl: null, seed: 1, wins: 2, losses: 0, status: "ACTIVE", eliminatedRound: null, rank: 1 },
-    { teamId: 11, teamName: "Bravo", logoUrl: null, seed: 2, wins: 1, losses: 1, status: "ACTIVE", eliminatedRound: null, rank: 2 },
-    { teamId: 12, teamName: "Charlie", logoUrl: null, seed: 3, wins: 0, losses: 2, status: "ELIMINATED", eliminatedRound: 2, rank: 3 },
   ],
 };
 
@@ -337,7 +320,7 @@ describe("route et référencement", () => {
     const messages = (layout.props as { messages?: { page: Record<string, unknown>; actions: Record<string, unknown> } }).messages;
     expect(messages).toBeDefined();
     for (const serverOnly of ["meta", "settings", "share"]) expect(messages?.page).not.toHaveProperty(serverOnly);
-    // Les vues (suisse, survie, endurance, graphique) voyagent avec leur morceau, jamais avec la fiche.
+    // Les vues (suisse, endurance, graphique) voyagent avec leur morceau, jamais avec la fiche.
     for (const part of TOURNAMENT_VIEW_PARTS) expect(messages?.page).not.toHaveProperty(part);
     expect(Object.keys(messages?.actions ?? {}).sort()).toEqual(["actions", "errors"]);
     // 20 500 : « Arbitre : <pseudo> » (MATCH-UI-NAMES) a passé l'ancien plafond de 20 000 de quelques
@@ -376,7 +359,7 @@ describe("route et référencement", () => {
 // ─── Rendu anglais, format par format ───────────────────────────────────────
 
 describe("rendu anglais — aucun français hors des blocs lang=\"fr\"", () => {
-  it.each(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"] as const)("en-tête et frise — %s", (format) => {
+  it.each(["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"] as const)("en-tête et frise — %s", (format) => {
     const detail = tournamentDetail({
       card: tournamentCard({ ...DATES, format, state: "RUNNING", matchFormat: { type: "BO", value: 3 }, hasThirdPlaceMatch: format === "SINGLE" }),
       phases: format === "MULTI" ? [phase({ id: 1, state: "FINISHED" }), phase({ id: 2, position: 2, format: "SINGLE", state: "RUNNING" })] : null,
@@ -462,17 +445,7 @@ describe("rendu anglais — aucun français hors des blocs lang=\"fr\"", () => {
     expect(html).not.toContain('lang="fr"');
   });
 
-  it("survie par coupes", () => {
-    const html = inLocale(
-      "en",
-      <SurvivalView survival={survival} matches={roundMatches} allTournamentMatches={roundMatches} myTeamId={10} isFinished={false} adminResolvable={() => false} onOpenAdminModal={noop} canForfeit={() => true} onForfeit={noop} />,
-    );
-    expectNoFrench(html);
-    expect(html).toContain("Next cut: round 3");
-    expect(html).toContain("⚖ Play-in");
-  });
-
-  it.each([false, true])("BlueGenji's Survival (arbitre : %s)", (canPenalize) => {
+  it.each([false, true])("Annual Tournament (arbitre : %s)", (canPenalize) => {
     const html = inLocale(
       "en",
       <EnduranceView endurance={endurance} matches={[]} canPenalize={canPenalize} onPenalize={noop} onLiftPenalty={noop} canForfeit={() => true} onForfeit={noop} adminResolvable={() => false} onOpenAdminModal={noop} format="BG_SURVIE" />,
@@ -488,7 +461,7 @@ describe("rendu anglais — aucun français hors des blocs lang=\"fr\"", () => {
     expect(html).toContain("REFEREE PENALTIES");
   });
 
-  it.each(["fr", "en"] as Array<"fr" | "en">)("BlueGenji Survie (%s) : la ligne du barème ne finit pas sur un « · » orphelin", (locale) => {
+  it.each(["fr", "en"] as Array<"fr" | "en">)("Tournoi annuel (%s) : la ligne du barème ne finit pas sur un « · » orphelin", (locale) => {
     const render = (playoffsStarted: boolean) =>
       inLocale(
         locale,
@@ -501,7 +474,7 @@ describe("rendu anglais — aucun français hors des blocs lang=\"fr\"", () => {
     expect(playoffs).toContain(locale === "fr" ? "3-0 · PLAY-OFFS À 4</p>" : "3-0 · PLAYOFFS AT 4</p>");
   });
 
-  describe("BlueGenji's Survival — bandeau et vues du classement", () => {
+  describe("Annual Tournament — bandeau et vues du classement", () => {
     const enduranceMatches: BracketMatch[] = [
       bracketMatch({ id: 1, roundNumber: 1, matchNumber: 1, team1Id: 1, team1Name: "Team 1", team2Id: 2, team2Name: "Team 2", team1Score: 3, team2Score: 1, winnerTeamId: 1, status: "COMPLETED" }),
       bracketMatch({ id: 2, roundNumber: 2, matchNumber: 1, team1Id: 1, team1Name: "Team 1", team2Id: 2, team2Name: "Team 2", team1Score: 0, team2Score: 3, winnerTeamId: 2, status: "COMPLETED" }),
@@ -737,13 +710,13 @@ describe("français inchangé — les messages égalent les tables d'origine", (
 
   it("réglages des règles (`?tournoi=`), mode par mode", () => {
     const base = (format: TournamentSettingsInput["card"]["format"]): TournamentSettingsInput => ({
-      card: tournamentCard({ format, participantType: format === "SWISS" ? "SOLO" : "TEAM", matchFormat: { type: "BO", value: 3 }, survivalRoundsBeforeFirstCut: 2, survivalRoundsPerCut: 1, hasThirdPlaceMatch: true }),
-      phases: [phase({ id: 1, name: "Pools" }), phase({ id: 2, position: 2, format: "SURVIVAL", survivalRoundsBeforeFirstCut: 2, survivalRoundsPerCut: 2, qualifierMode: "PERCENT", qualifierValue: 50 }), phase({ id: 3, position: 3, format: "SINGLE", hasThirdPlaceMatch: true })],
+      card: tournamentCard({ format, participantType: format === "SWISS" ? "SOLO" : "TEAM", matchFormat: { type: "BO", value: 3 }, hasThirdPlaceMatch: true }),
+      phases: [phase({ id: 1, name: "Pools" }), phase({ id: 2, position: 2, format: "SINGLE", swissTotalRounds: null, qualifierMode: "PERCENT", qualifierValue: 50 }), phase({ id: 3, position: 3, format: "SINGLE", hasThirdPlaceMatch: true })],
       swiss: { totalRounds: 0, pointsForWin: 3, pointsForDraw: 1, pointsForLoss: 0, pointsForBye: 3 },
       endurance: { startPoints: 1, winDelta: 1, lossDelta: 1, playoffSize: 4, maxRounds: null, earlyExit: false },
       seedingSource: "RANKING",
     });
-    for (const format of ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"] as const) {
+    for (const format of ["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"] as const) {
       const input = base(format);
       expect(settingsGroupsFrom(input, "fr", messagesFor("fr"))).toEqual(tournamentSettingsGroups(input));
       const en = localizedTournamentSettingsGroups(input, "en", messagesFor("en"));
@@ -769,7 +742,7 @@ describe("français inchangé — les messages égalent les tables d'origine", (
     }
   });
 
-  it("réglages des règles : la sortie anticipée de BG Survie, sous plafond, dans les deux langues", () => {
+  it("réglages des règles : la sortie anticipée du Tournoi annuel, sous plafond, dans les deux langues", () => {
     for (const earlyExit of [false, true]) {
       const input: TournamentSettingsInput = {
         card: tournamentCard({ format: "BG_SURVIE", matchFormat: { type: "BO", value: 5 } }),
@@ -857,9 +830,8 @@ describe("performance — le français des vues voyage avec la vue", () => {
     expect(FR_VIEWS_TEXT.t("swiss.summary", { round: "1", total: "3", count: 2 })).toBe(
       formatMessage("fr", fr.swiss.summary, { round: "1", total: "3", count: 2 }),
     );
-    expect(FR_VIEWS_TEXT.t("survival.everyRound")).toBe(fr.survival.everyRound);
     expect(FR_VIEWS_TEXT.t("swiss.team")).toBe(fr.swiss.team);
-    // BlueGenji Survie a son texte à part : ni la ronde suisse ni la survie par coupes ne l'emportent.
+    // Tournoi annuel a son texte à part : la ronde suisse ne l'emporte pas.
     expect(FR_VIEWS_TEXT.t("endurance.regionDone")).toBe("endurance.regionDone");
     expect(FR_ENDURANCE_TEXT.t("endurance.regionDone")).toBe(messagesFor("fr").tournamentEndurance.endurance.regionDone);
     // Le graphique a le sien : la vue ne l'emporte pas, lui lit aussi les clés de la vue.
@@ -877,7 +849,6 @@ describe("performance — le français des vues voyage avec la vue", () => {
   it("toute clé littérale lue par une vue existe dans son texte français", () => {
     const files = [
       "_components/SwissView.tsx",
-      "_components/SurvivalView.tsx",
       "_components/EnduranceView.tsx",
       "_components/EnduranceRoundPanels.tsx",
       "_components/EnduranceCard.tsx",
@@ -893,12 +864,11 @@ describe("performance — le français des vues voyage avec la vue", () => {
 
   it("les vues lisent leur texte par useTournamentViewText, la fiche ne les importe qu'à la demande", () => {
     expect(read("_components/SwissView.tsx")).toContain("useTournamentViewText(FR_VIEWS_TEXT, ENGLISH_VIEWS)");
-    expect(read("_components/SurvivalView.tsx")).toContain("useTournamentViewText(FR_VIEWS_TEXT, ENGLISH_VIEWS)");
     expect(read("_components/EnduranceView.tsx")).toContain("useTournamentViewText(FR_ENDURANCE_TEXT, ENGLISH_ENDURANCE)");
     expect(read("_components/EnduranceRoundPanels.tsx")).toContain("useTournamentViewText(FR_ENDURANCE_TEXT, ENGLISH_ENDURANCE)");
     expect(read("_components/EnduranceChart.tsx")).toContain("useTournamentViewText(FR_ENDURANCE_CHART_TEXT, ENGLISH_ENDURANCE_CHART)");
-    // Les vues suisse et survie n'importent pas le texte de l'endurance, ni l'endurance celui du graphique.
-    for (const file of ["_components/SwissView.tsx", "_components/SurvivalView.tsx"]) expect(read(file)).not.toContain("endurance-text");
+    // La vue suisse n'importe pas le texte de l'endurance, ni l'endurance celui du graphique.
+    expect(read("_components/SwissView.tsx")).not.toContain("endurance-text");
     expect(read("_components/EnduranceView.tsx")).not.toContain("endurance-chart-text");
     for (const file of ["page.tsx", "_components/TournamentSheet.tsx"]) {
       const page = read(file);

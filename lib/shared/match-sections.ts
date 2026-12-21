@@ -1,6 +1,6 @@
 /**
  * Sections d'état des matchs d'une manche : chaque liste de matchs par manche
- * (BlueGenji Survie, Survie, ronde suisse) se découpe en cinq sections fixes,
+ * (Tournoi annuel, ronde suisse) se découpe en cinq sections fixes,
  * séparées par un simple filet titré — jamais un volet repliable.
  *
  * La section se **dérive** de la phase de lancement (`matchLaunchPhase`,

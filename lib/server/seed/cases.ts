@@ -35,17 +35,15 @@ export interface ReportStateCounts {
   pausedReports?: number;
 }
 
-export type SeedFormat = "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL" | "MULTI" | "BG_SURVIE";
+export type SeedFormat = "SINGLE" | "DOUBLE" | "SWISS" | "MULTI" | "BG_SURVIE";
 
 export interface SeedPhase {
-  // Une phase ne peut pas être un tournoi « BlueGenji Survie » : ce mode porte
+  // Une phase ne peut pas être un tournoi « Tournoi annuel » : ce mode porte
   // lui-même ses deux phases (endurance puis play-offs).
   format: Exclude<SeedFormat, "MULTI" | "BG_SURVIE">;
   qualifierMode: "COUNT" | "PERCENT";
   qualifierValue: number;
   swissTotalRounds?: number;
-  survivalRoundsBeforeFirstCut?: number;
-  survivalRoundsPerCut?: number;
   hasThirdPlaceMatch?: boolean;
 }
 
@@ -61,10 +59,8 @@ export interface TournamentDef extends ReportStateCounts {
   format?: SeedFormat;
   hasThirdPlaceMatch?: boolean;
   playWaves?: number; // RUNNING : nb de vagues de matchs joués
-  survivalRoundsPerCut?: number; // SURVIVAL : nb de rounds entre les coupes suivantes
-  survivalRoundsBeforeFirstCut?: number; // SURVIVAL : nb de rounds avant la 1re coupe
   swissTotalRounds?: number; // SWISS : nb de rondes (défaut : calculé)
-  forfeits?: number; // SURVIVAL / BG_SURVIE : équipes déclarant forfait après simulation
+  forfeits?: number; // BG_SURVIE : équipes déclarant forfait après simulation
   endurancePoints?: number; // BG_SURVIE : capital de départ (défaut 9)
   endurancePlayoffSize?: number; // BG_SURVIE : effectif des play-offs (défaut 8)
   enduranceMaxRounds?: number; // BG_SURVIE : plafond de manches qualificatives (absent = aucun)
@@ -176,7 +172,6 @@ export const TOURNAMENTS: TournamentDef[] = [
   // ---- UPCOMING : annoncés, inscriptions pas encore ouvertes ---------------
   { name: "Vitrine Automne (à venir)", game: "OW", state: "UPCOMING", format: "SINGLE", teamCount: 0, maxTeams: 16, daysOffset: 30, image: { fit: "CONTAIN" } },
   { name: "Annonce Double (à venir)", game: "MR", state: "UPCOMING", format: "DOUBLE", teamCount: 0, maxTeams: 32, daysOffset: 45, description: null },
-  { name: "Survie Hiver (à venir)", game: "OW", state: "UPCOMING", format: "SURVIVAL", teamCount: 0, maxTeams: 16, daysOffset: 38, survivalRoundsPerCut: 2 },
   { name: "Ronde Suisse (à venir)", game: "MR", state: "UPCOMING", format: "SWISS", teamCount: 0, maxTeams: 16, daysOffset: 52, swissTotalRounds: 5 },
 
   // ---- REGISTRATION : remplissage de 0 à complet --------------------------
@@ -187,7 +182,6 @@ export const TOURNAMENTS: TournamentDef[] = [
   { name: "Inscriptions Complètes 8/8", game: "OW", state: "REGISTRATION", format: "SINGLE", teamCount: 8, maxTeams: 8, daysOffset: 9, teamOffset: 3 },
   { name: "Clôture Imminente", game: "MR", state: "REGISTRATION", format: "DOUBLE", teamCount: 7, maxTeams: 8, daysOffset: 2, closesInHours: 3, teamOffset: 7 },
   { name: "11 Équipes + Petite Finale", game: "OW", state: "REGISTRATION", format: "SINGLE", hasThirdPlaceMatch: true, teamCount: 11, maxTeams: 16, daysOffset: 18 },
-  { name: "Survie Inscriptions Impaires", game: "MR", state: "REGISTRATION", format: "SURVIVAL", teamCount: 9, maxTeams: 16, daysOffset: 16, survivalRoundsPerCut: 2 },
   { name: "Suisse Inscriptions", game: "OW", state: "REGISTRATION", format: "SWISS", teamCount: 10, maxTeams: 16, daysOffset: 20, swissTotalRounds: 4 },
   { name: "Tirage au Sort (inscriptions)", randomSeeding: true, game: "OW", state: "REGISTRATION", format: "SINGLE", teamCount: 6, maxTeams: 8, daysOffset: 11, teamOffset: 10 },
   // Les deux bords des conditions d'inscription : aucune exigence, puis
@@ -203,7 +197,7 @@ export const TOURNAMENTS: TournamentDef[] = [
   // certification Discord) : ce cas oppose donc un vrai refus à une équipe qui
   // remplit pourtant la condition Discord.
   { name: "Inscriptions Blizzard Obligatoire", game: "OW", state: "REGISTRATION", format: "SINGLE", teamCount: 3, maxTeams: 8, daysOffset: 25, registrationBlizzardRequirement: "ALL_PLAYERS", registrationDiscordRequirement: "NONE", registrationMinPlayers: 1, teamOffset: 9 },
-  { name: "BG Survie Inscriptions", game: "MR", state: "REGISTRATION", format: "BG_SURVIE", teamCount: 12, maxTeams: 16, daysOffset: 22 },
+  { name: "Tournoi Annuel Inscriptions", game: "MR", state: "REGISTRATION", format: "BG_SURVIE", teamCount: 12, maxTeams: 16, daysOffset: 22 },
 
   // ---- RUNNING · élimination simple (couverture des byes) ------------------
   { name: "Finale Sèche (2 équipes)", game: "OW", state: "RUNNING", format: "SINGLE", teamCount: 2, maxTeams: 2, daysOffset: -1, playWaves: 0 },
@@ -251,32 +245,32 @@ export const TOURNAMENTS: TournamentDef[] = [
   { name: "Planning Soirée (sans planification)", game: "MR", state: "REGISTRATION", format: "SINGLE", teamCount: 4, maxTeams: 8, daysOffset: 3, teamOffset: 40 },
   { name: "Plateau Horaires (sans live)", game: "MR", state: "RUNNING", format: "DOUBLE", teamCount: 8, maxTeams: 8, daysOffset: -1, playWaves: 1, teamOffset: 100, matchSchedule: { firstRoundHours: -1, hoursPerRound: 2 } },
 
-  // ---- RUNNING · BlueGenji Survie (endurance puis play-offs) ---------------
+  // ---- RUNNING · Tournoi annuel (endurance puis play-offs) ---------------
   // Capital réduit pour que des éliminations tombent vite, et petit plateau de
   // play-offs pour atteindre la phase finale en quelques vagues.
-  { name: "BG Survie 12 Équipes", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 12, maxTeams: 16, daysOffset: -3, endurancePoints: 3, endurancePlayoffSize: 8, playWaves: 2, teamOffset: 9 },
-  { name: "BG Survie Play-offs", game: "MR", state: "RUNNING", format: "BG_SURVIE", teamCount: 10, maxTeams: 16, daysOffset: -5, endurancePoints: 2, endurancePlayoffSize: 8, playWaves: 4, teamOffset: 21 },
-  { name: "BG Survie Impaire + Forfait", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 11, maxTeams: 16, daysOffset: -4, endurancePoints: 3, endurancePlayoffSize: 8, playWaves: 2, forfeits: 1, teamOffset: 33 },
+  { name: "Tournoi Annuel 12 Équipes", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 12, maxTeams: 16, daysOffset: -3, endurancePoints: 3, endurancePlayoffSize: 8, playWaves: 2, teamOffset: 9 },
+  { name: "Tournoi Annuel Play-offs", game: "MR", state: "RUNNING", format: "BG_SURVIE", teamCount: 10, maxTeams: 16, daysOffset: -5, endurancePoints: 2, endurancePlayoffSize: 8, playWaves: 4, teamOffset: 21 },
+  { name: "Tournoi Annuel Impair + Forfaits", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 11, maxTeams: 16, daysOffset: -4, endurancePoints: 3, endurancePlayoffSize: 8, playWaves: 2, forfeits: 2, teamOffset: 33 },
   // BO5 à égalités ouvertes, sans format de play-offs propre (cas du tournoi 19 de
   // production) : son premier tour de play-offs porte une map de départage (`SEED_TIEBREAK_CASES`, `ROUND_MAPS.md`).
-  { name: "BG Survie BO5 Égalités Départage", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 10, maxTeams: 16, daysOffset: -5, endurancePoints: 2, endurancePlayoffSize: 8, playWaves: 4, teamOffset: 21, matchFormat: { type: "BO", value: 5 }, matchFormatDraws: true },
-  { name: "BG Survie Terminée", game: "MR", state: "FINISHED", format: "BG_SURVIE", teamCount: 9, maxTeams: 16, daysOffset: -20, endurancePoints: 2, endurancePlayoffSize: 8, teamOffset: 45 },
+  { name: "Tournoi Annuel BO5 Égalités Départage", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 10, maxTeams: 16, daysOffset: -5, endurancePoints: 2, endurancePlayoffSize: 8, playWaves: 4, teamOffset: 21, matchFormat: { type: "BO", value: 5 }, matchFormatDraws: true },
+  { name: "Tournoi Annuel Terminé", game: "MR", state: "FINISHED", format: "BG_SURVIE", teamCount: 9, maxTeams: 16, daysOffset: -20, endurancePoints: 2, endurancePlayoffSize: 8, teamOffset: 45 },
   // Plafond de manches : gros capital (personne ne tombe à zéro) et format de
   // match connu, les deux conditions pour que la coupe mathématique se
   // déclenche avant la dernière manche. Sans plafond, ce plateau tournerait
   // indéfiniment sans jamais retomber à huit.
   // Le cas du règlement : BO5 sans tiebreaker en qualification (une map nulle
   // peut arrêter la rencontre sur 2-2), vrai FT3 en play-offs.
-  { name: "BG Survie Égalités", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 12, maxTeams: 16, daysOffset: -3, endurancePoints: 9, endurancePlayoffSize: 8, playWaves: 3, matchFormat: { type: "FT", value: 3 }, matchFormatDraws: true, endurancePlayoffFormat: { type: "FT", value: 3 }, teamOffset: 66, mapDetails: true, endurancePartialMatches: 2, forfeits: 1, endurancePenalties: 1 },
+  { name: "Tournoi Annuel Égalités", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 12, maxTeams: 16, daysOffset: -3, endurancePoints: 9, endurancePlayoffSize: 8, playWaves: 3, matchFormat: { type: "FT", value: 3 }, matchFormatDraws: true, endurancePlayoffFormat: { type: "FT", value: 3 }, teamOffset: 66, mapDetails: true, endurancePartialMatches: 2, forfeits: 1, endurancePenalties: 1 },
   // Play-offs au seul premier tour : les cases à pourvoir de l'arbre final se
   // rendent (`BLUEGENJI_PLAYOFFS_TREE`), à huit puis à seize qualifiées — un
   // volet qui naît entièrement à pourvoir.
-  { name: "BG Survie Play-offs Ouverts", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 10, maxTeams: 16, daysOffset: -2, endurancePoints: 2, endurancePlayoffSize: 8, playWaves: 10, enduranceStopAtPlayoffs: true, teamOffset: 50 },
-  { name: "BG Survie Seize Qualifiées", game: "MR", state: "RUNNING", format: "BG_SURVIE", teamCount: 20, maxTeams: 32, daysOffset: -2, endurancePoints: 2, endurancePlayoffSize: 16, playWaves: 10, enduranceStopAtPlayoffs: true, teamOffset: 80 },
-  { name: "BG Survie Plafond Manches", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 20, maxTeams: 32, daysOffset: -3, endurancePoints: 20, endurancePlayoffSize: 8, enduranceMaxRounds: 4, enduranceEarlyExit: true, playWaves: 2, matchFormat: { type: "FT", value: 3 }, teamOffset: 108 },
-  { name: "BG Survie Plafond Atteint", game: "MR", state: "FINISHED", format: "BG_SURVIE", teamCount: 16, maxTeams: 32, daysOffset: -18, endurancePoints: 20, endurancePlayoffSize: 8, enduranceMaxRounds: 3, matchFormat: { type: "FT", value: 3 }, teamOffset: 128 },
+  { name: "Tournoi Annuel Play-offs Ouverts", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 10, maxTeams: 16, daysOffset: -2, endurancePoints: 2, endurancePlayoffSize: 8, playWaves: 10, enduranceStopAtPlayoffs: true, teamOffset: 50 },
+  { name: "Tournoi Annuel Seize Qualifiées", game: "MR", state: "RUNNING", format: "BG_SURVIE", teamCount: 20, maxTeams: 32, daysOffset: -2, endurancePoints: 2, endurancePlayoffSize: 16, playWaves: 10, enduranceStopAtPlayoffs: true, teamOffset: 80 },
+  { name: "Tournoi Annuel Plafond Manches", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 20, maxTeams: 32, daysOffset: -3, endurancePoints: 20, endurancePlayoffSize: 8, enduranceMaxRounds: 4, enduranceEarlyExit: true, playWaves: 2, matchFormat: { type: "FT", value: 3 }, teamOffset: 108 },
+  { name: "Tournoi Annuel Plafond Atteint", game: "MR", state: "FINISHED", format: "BG_SURVIE", teamCount: 16, maxTeams: 32, daysOffset: -18, endurancePoints: 20, endurancePlayoffSize: 8, enduranceMaxRounds: 3, matchFormat: { type: "FT", value: 3 }, teamOffset: 128 },
   // Défaut d'un tournoi neuf : plafond, option décochée — personne n'est écarté avant la dernière manche.
-  { name: "BG Survie Plafond Sans Sortie", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 20, maxTeams: 32, daysOffset: -2, endurancePoints: 20, endurancePlayoffSize: 8, enduranceMaxRounds: 4, playWaves: 2, matchFormat: { type: "FT", value: 3 }, teamOffset: 140 },
+  { name: "Tournoi Annuel Plafond Sans Sortie", game: "OW", state: "RUNNING", format: "BG_SURVIE", teamCount: 20, maxTeams: 32, daysOffset: -2, endurancePoints: 20, endurancePlayoffSize: 8, enduranceMaxRounds: 4, playWaves: 2, matchFormat: { type: "FT", value: 3 }, teamOffset: 140 },
 
   // ---- RUNNING · coup d'envoi sans adversaires (clôture immédiate) ---------
   // Insérés « en cours » et sans le moindre match : le seed ne simule rien en
@@ -300,24 +294,6 @@ export const TOURNAMENTS: TournamentDef[] = [
   // matrice était en élimination, où le plateau se propage tout seul.
   { name: "Suisse Ronde Expirée", game: "MR", state: "RUNNING", format: "SWISS", teamCount: 4, maxTeams: 4, daysOffset: -2, swissTotalRounds: 2, playWaves: 0, expiredReports: 2, teamOffset: 24 },
 
-  // ---- RUNNING · survie : matrice effectif impair (barrage) × cadence ------
-  { name: "Survie 3 Équipes (barrage)", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 3, maxTeams: 4, daysOffset: -1, survivalRoundsPerCut: 1, playWaves: 1 },
-  { name: "Survie 5 Équipes (barrage)", game: "OW", state: "RUNNING", format: "SURVIVAL", teamCount: 5, maxTeams: 8, daysOffset: -1, survivalRoundsPerCut: 2, playWaves: 2, teamOffset: 3 },
-  { name: "Survie 7 Équipes (barrage)", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 7, maxTeams: 8, daysOffset: -2, survivalRoundsPerCut: 1, playWaves: 2 },
-  { name: "Survie 9 Équipes (cadence 3)", game: "OW", state: "RUNNING", format: "SURVIVAL", teamCount: 9, maxTeams: 16, daysOffset: -2, survivalRoundsPerCut: 3, playWaves: 3, teamOffset: 8 },
-  { name: "Survie 11 Équipes (barrage)", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 11, maxTeams: 16, daysOffset: -3, survivalRoundsPerCut: 2, playWaves: 3 },
-  { name: "Survie 15 Équipes (barrage)", game: "OW", state: "RUNNING", format: "SURVIVAL", teamCount: 15, maxTeams: 16, daysOffset: -3, survivalRoundsPerCut: 2, playWaves: 2, teamOffset: 11 },
-  { name: "Survie 21 Équipes (barrage)", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 21, maxTeams: 32, daysOffset: -4, survivalRoundsPerCut: 1, playWaves: 2, teamOffset: 25 },
-  // Effectifs pairs : aucun barrage, coupe classique par deux
-  { name: "Survie 8 Équipes (pair)", game: "OW", state: "RUNNING", format: "SURVIVAL", teamCount: 8, maxTeams: 8, daysOffset: -2, survivalRoundsPerCut: 1, playWaves: 2 },
-  { name: "Survie 10 Équipes (reports)", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 10, maxTeams: 16, daysOffset: -2, survivalRoundsPerCut: 2, playWaves: 2, pendingReports: 2, conflicts: 1, teamOffset: 30 },
-  // Cadence en deux temps : première coupe retardée, puis intervalle plus court
-  { name: "Survie 1re Coupe Tardive", game: "OW", state: "RUNNING", format: "SURVIVAL", teamCount: 12, maxTeams: 16, daysOffset: -3, survivalRoundsBeforeFirstCut: 4, survivalRoundsPerCut: 1, playWaves: 3, teamOffset: 40 },
-  { name: "Survie 1re Coupe Immédiate", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 10, maxTeams: 16, daysOffset: -2, survivalRoundsBeforeFirstCut: 1, survivalRoundsPerCut: 3, playWaves: 2, teamOffset: 52 },
-  // Forfaits : rééquilibrage à la coupe suivante
-  { name: "Survie 12 Équipes (1 forfait)", game: "OW", state: "RUNNING", format: "SURVIVAL", teamCount: 12, maxTeams: 16, daysOffset: -3, survivalRoundsPerCut: 2, playWaves: 2, forfeits: 1 },
-  { name: "Survie 16 Équipes (2 forfaits)", game: "MR", state: "RUNNING", format: "SURVIVAL", teamCount: 16, maxTeams: 16, daysOffset: -4, survivalRoundsPerCut: 2, playWaves: 3, forfeits: 2, teamOffset: 18 },
-
   // ---- RUNNING · gros brackets (perf + scroll) ----------------------------
   { name: "64 Équipes Simple (en cours)", game: "OW", state: "RUNNING", format: "SINGLE", teamCount: 64, maxTeams: 64, daysOffset: -2, playWaves: 3 },
   { name: "64 Équipes Double (en cours)", game: "MR", state: "RUNNING", format: "DOUBLE", teamCount: 64, maxTeams: 64, daysOffset: -2, playWaves: 4 },
@@ -331,9 +307,6 @@ export const TOURNAMENTS: TournamentDef[] = [
   { name: "Marvel Rivals Pro Series", game: "MR", state: "FINISHED", format: "DOUBLE", teamCount: 16, maxTeams: 16, daysOffset: -45 },
   { name: "Legacy 11 Équipes (byes)", game: "OW", state: "FINISHED", format: "SINGLE", teamCount: 11, maxTeams: 16, daysOffset: -75, teamOffset: 10 },
   { name: "Suisse Finale 8", game: "MR", state: "FINISHED", format: "SWISS", teamCount: 8, maxTeams: 8, daysOffset: -35, swissTotalRounds: 3, teamOffset: 2 },
-  { name: "Survie Championnat 12", game: "OW", state: "FINISHED", format: "SURVIVAL", teamCount: 12, maxTeams: 16, daysOffset: -40, survivalRoundsPerCut: 2 },
-  { name: "Survie Last Stand 8", game: "MR", state: "FINISHED", format: "SURVIVAL", teamCount: 8, maxTeams: 8, daysOffset: -28, survivalRoundsPerCut: 1, teamOffset: 8 },
-  { name: "Survie Barrage 7 (terminé)", game: "OW", state: "FINISHED", format: "SURVIVAL", teamCount: 7, maxTeams: 8, daysOffset: -15, survivalRoundsPerCut: 2, teamOffset: 13 },
 
   // ---- SOLO : tournois individuels (les joueurs s'inscrivent eux-mêmes) ---
   { name: "Solo Inscriptions Ouvertes", game: "OW", state: "REGISTRATION", participantType: "SOLO", format: "SINGLE", teamCount: 6, maxTeams: 16, daysOffset: 11 },
@@ -350,7 +323,7 @@ export const TOURNAMENTS: TournamentDef[] = [
 
   // ---- MULTI : tournois multi-phases -------------------------------------------
   {
-    name: "Multi Inscriptions (Suisse → Survie → Double)",
+    name: "Multi Inscriptions (Suisse → Simple → Double)",
     game: "OW",
     state: "REGISTRATION",
     format: "MULTI",
@@ -366,10 +339,9 @@ export const TOURNAMENTS: TournamentDef[] = [
         swissTotalRounds: 3,
       },
       {
-        format: "SURVIVAL",
+        format: "SINGLE",
         qualifierMode: "COUNT",
         qualifierValue: 8,
-        survivalRoundsPerCut: 2,
       },
       {
         format: "DOUBLE",
@@ -396,10 +368,9 @@ export const TOURNAMENTS: TournamentDef[] = [
         swissTotalRounds: 3,
       },
       {
-        format: "SURVIVAL",
+        format: "SINGLE",
         qualifierMode: "COUNT",
         qualifierValue: 8,
-        survivalRoundsPerCut: 2,
       },
       {
         format: "DOUBLE",
@@ -426,10 +397,9 @@ export const TOURNAMENTS: TournamentDef[] = [
         swissTotalRounds: 3,
       },
       {
-        format: "SURVIVAL",
+        format: "SINGLE",
         qualifierMode: "COUNT",
         qualifierValue: 8,
-        survivalRoundsPerCut: 2,
       },
       {
         format: "DOUBLE",
@@ -455,10 +425,9 @@ export const TOURNAMENTS: TournamentDef[] = [
         swissTotalRounds: 3,
       },
       {
-        format: "SURVIVAL",
+        format: "SINGLE",
         qualifierMode: "COUNT",
         qualifierValue: 10,
-        survivalRoundsPerCut: 2,
       },
       {
         format: "DOUBLE",
@@ -494,10 +463,9 @@ export const TOURNAMENTS: TournamentDef[] = [
   // ---- Formats de match (BO / FT) -----------------------------------------
   // Trois tournois pour vérifier que la contrainte de score suit le tournoi et
   // pas le format de bracket : elle s'applique aussi bien à un arbre qu'à une
-  // ronde suisse ou à la survie, et cohabite avec les tournois en score libre.
+  // ronde suisse, et cohabite avec les tournois en score libre.
   { name: "BO5 Élimination", game: "OW", state: "RUNNING", format: "SINGLE", teamCount: 8, maxTeams: 8, daysOffset: -2, playWaves: 2, teamOffset: 30, matchFormat: { type: "BO", value: 5 } },
   { name: "FT3 Ronde Suisse", game: "MR", state: "RUNNING", format: "SWISS", teamCount: 8, maxTeams: 8, daysOffset: -3, playWaves: 2, swissTotalRounds: 3, teamOffset: 44, matchFormat: { type: "FT", value: 3 } },
   // Vrai Bo3 en arbre : son premier tour encore ouvert porte une map de départage (`SEED_TIEBREAK_CASES`, `ROUND_MAPS.md`).
   { name: "BO3 Élimination", game: "OW", state: "RUNNING", format: "SINGLE", teamCount: 8, maxTeams: 8, daysOffset: -2, playWaves: 1, teamOffset: 36, matchFormat: { type: "BO", value: 3 } },
-  { name: "BO3 Survie (terminé)", game: "OW", state: "FINISHED", format: "SURVIVAL", teamCount: 8, maxTeams: 8, daysOffset: -20, survivalRoundsPerCut: 2, teamOffset: 58, matchFormat: { type: "BO", value: 3 } },
 ];

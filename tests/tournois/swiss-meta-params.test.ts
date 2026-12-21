@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { loadSwissMeta } from "@/lib/server/tournaments/swiss";
-import { loadSurvivalMeta } from "@/lib/server/tournaments/survival";
 import { fakeConnection, type SqlQuery } from "../helpers/sql-double";
 
 /**
@@ -77,30 +76,6 @@ describe("loadSwissMeta — paramètres de la requête de classement", () => {
       .mockResolvedValueOnce([[forfeitRow], undefined]);
 
     const meta = await loadSwissMeta(fakeConnection({ execute }), 42, 0, 1);
-
-    expect(meta?.cancellableForfeitTeamIds).toEqual([5]);
-    expect(execute).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("loadSurvivalMeta — borne de la fenêtre d'annulation", () => {
-  it("loadSurvivalMeta_lastInputRoundGiven_skipsMaxQuery", async () => {
-    const survivalRow = {
-      format: "SURVIVAL",
-      state: "RUNNING",
-      survival_current_round: 2,
-      survival_barrage_rounds: 0,
-      survival_rounds_before_first_cut: 2,
-      survival_rounds_per_cut: 1,
-    };
-    const forfeitRow = { team_id: 5, seed: 1, wins: 0, losses: 1, status: "FORFEIT", eliminated_round: 2,
-      rank: 1, team_name: "A", logo_url: null };
-    const execute = jest
-      .fn<SqlQuery>()
-      .mockResolvedValueOnce([[survivalRow], undefined])
-      .mockResolvedValueOnce([[forfeitRow], undefined]);
-
-    const meta = await loadSurvivalMeta(fakeConnection({ execute }), 42, 0, 2);
 
     expect(meta?.cancellableForfeitTeamIds).toEqual([5]);
     expect(execute).toHaveBeenCalledTimes(2);

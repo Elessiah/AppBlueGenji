@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — `reconcileEndurance` **rejoue** tout depuis l'historique,
+ * Tournoi annuel — `reconcileEndurance` **rejoue** tout depuis l'historique,
  * persiste le classement, puis enchaîne la manche suivante ou bascule en
  * play-offs (`docs/features/BG_SURVIE_MODE.md`).
  */

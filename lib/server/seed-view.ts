@@ -158,24 +158,6 @@ async function detail(
     );
   }
 
-  if (t.format === "SURVIVAL") {
-    const [standings] = await db.execute<
-      (RowDataPacket & { name: string; seed: number; wins: number; losses: number; status: string; rank: number })[]
-    >(
-      `SELECT tm.name, s.seed, s.wins, s.losses, s.status, s.\`rank\`
-       FROM bg_survival_standings s JOIN bg_teams tm ON tm.id = s.team_id
-       WHERE s.tournament_id = ? ORDER BY s.\`rank\`, s.seed`,
-      [tournamentId]
-    );
-    console.log("\n   CLASSEMENT SURVIE");
-    for (const s of standings) {
-      console.log(
-        `     ${String(s.rank).padStart(2)}. ${short(s.name).padEnd(24)} ` +
-          `seed ${String(s.seed).padStart(2)} · ${s.wins}V-${s.losses}D · ${s.status}`
-      );
-    }
-  }
-
   console.log();
 }
 

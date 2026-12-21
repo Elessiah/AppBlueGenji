@@ -3,17 +3,15 @@
     "SINGLE": "Single elimination",
     "DOUBLE": "Double elimination",
     "SWISS": "Swiss",
-    "SURVIVAL": "Survival (cuts)",
     "MULTI": "Multi-stage",
-    "BG_SURVIE": "BlueGenji's Survival"
+    "BG_SURVIE": "Annual Tournament"
   },
   "formatShort": {
     "SINGLE": "Single elim.",
     "DOUBLE": "Double elim.",
     "SWISS": "Swiss",
-    "SURVIVAL": "Survival (cuts)",
     "MULTI": "Multi-stage",
-    "BG_SURVIE": "BlueGenji's Survival"
+    "BG_SURVIE": "Annual Tournament"
   },
   "game": {
     "OW": "Overwatch",

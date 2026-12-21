@@ -29,8 +29,8 @@ interface EndurancePenaltyDialogProps {
 }
 
 /**
- * Pénalité de points d'endurance infligée par l'arbitrage (mode « BlueGenji
- * Survie », `docs/features/ENDURANCE_PENALTIES.md`).
+ * Pénalité de points d'endurance infligée par l'arbitrage (mode « Tournoi
+ * annuel », `docs/features/ENDURANCE_PENALTIES.md`).
  *
  * Un dialogue et non un `window.confirm` : la sanction a deux paramètres et un
  * motif obligatoire, et elle peut éliminer — c'est justement ce que le dialogue

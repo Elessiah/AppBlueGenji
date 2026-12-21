@@ -19,8 +19,8 @@ Trois défauts, qui s'aggravent à chaque fonctionnalité ajoutée :
 2. **Aucun intitulé.** « FT3 » et « 0/24 » ne se lisent que si on connaît déjà la
    notation. Une valeur nue n'est lisible que par qui n'en a pas besoin.
 3. **Un doublon fautif.** Deux pastilles disaient le format : un `switch` écrit à
-   la main, sans cas `BG_SURVIE` ni `SURVIVAL` à jour, et `FORMAT_LABELS`. Un
-   tournoi BlueGenji Survie s'annonçait donc « Double élim. » **à côté** de son
+   la main, sans cas `BG_SURVIE`, et `FORMAT_LABELS`. Un
+   Tournoi annuel s'annonçait donc « Double élim. » **à côté** de son
    vrai mode. La liste des pastilles ne pouvait que grossir : les dates, elles,
    n'y figuraient pas du tout.
 

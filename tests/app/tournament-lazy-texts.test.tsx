@@ -40,7 +40,7 @@ import frEnduranceChart from "@/messages/fr/tournamentEnduranceChart.json";
 const EN = messagesFor("en");
 const FR = messagesFor("fr");
 const EN_SHEET = tournamentPageMessages(EN);
-const EN_SWISS: TournamentViewMessages = { swiss: EN.tournamentViews.swiss, survival: EN.tournamentViews.survival };
+const EN_SWISS: TournamentViewMessages = { swiss: EN.tournamentViews.swiss };
 
 /** Un chargeur de vue simulé : déjà chargé (`value`) ou en attente. */
 function viewLoader(value: TournamentViewMessages | null) {
@@ -279,9 +279,9 @@ describe("withViewText et chargeurs des vues", () => {
     await expect(withViewText(Promise.resolve("vue"), english, "en")).rejects.toThrow("ChunkLoadError");
   });
 
-  it("ENGLISH_VIEWS_load_swissAndSurvivalOnly", async () => {
+  it("ENGLISH_VIEWS_load_swissOnly", async () => {
     const views = await ENGLISH_VIEWS.load();
-    expect(Object.keys(views).sort((a, b) => a.localeCompare(b))).toEqual(["survival", "swiss"]);
+    expect(Object.keys(views)).toEqual(["swiss"]);
     expect(views.swiss?.team).toBe(EN.tournamentViews.swiss.team);
   });
 
@@ -434,7 +434,7 @@ describe("chaque vue ne lit que les clés de son espace (EF-17)", () => {
   const DIR = "app/(secured)/tournois/[id]/";
   /** Les clés de vue écrites en toutes lettres dans un fichier. */
   function viewKeys(file: string): string[] {
-    return [...readSource(DIR + file).matchAll(/"((?:swiss|survival|endurance)\.[A-Za-z0-9.]+)"/g)].map((match) => match[1]);
+    return [...readSource(DIR + file).matchAll(/"((?:swiss|endurance)\.[A-Za-z0-9.]+)"/g)].map((match) => match[1]);
   }
   function missingFrom(namespace: Record<string, unknown>, keys: string[]): string[] {
     return keys.filter((key) => messageAt(namespace, key) === undefined);
@@ -455,8 +455,10 @@ describe("chaque vue ne lit que les clés de son espace (EF-17)", () => {
     expect(missingFrom({ endurance: { ...frEndurance.endurance, ...frEnduranceChart.endurance } }, viewKeys("_components/EnduranceChart.tsx"))).toEqual([]);
   });
 
-  it.each([["_components/SwissView.tsx"], ["_components/SurvivalView.tsx"]])("%s : ses clés sont dans `tournamentViews`", (file) => {
-    expect(missingFrom(frViews, viewKeys(file))).toEqual([]);
+  it("_components/SwissView.tsx : ses clés sont dans `tournamentViews`", () => {
+    const keys = viewKeys("_components/SwissView.tsx");
+    expect(keys.length).toBeGreaterThan(0);
+    expect(missingFrom(frViews, keys)).toEqual([]);
   });
 });
 

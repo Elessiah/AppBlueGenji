@@ -61,7 +61,7 @@ function pickLevel(candidates: readonly MiniBracketRow[], level: (row: MiniBrack
  * Les matchs que montre la vignette : ceux de la **manche en cours** du tableau
  * principal, sinon (tout est joué) de sa dernière manche — et non plus toujours
  * la manche 1, qui faisait passer les premiers résultats d'un tournoi Suisse,
- * Survie ou multi-phases en manche 4 pour « le » plateau.
+ * ronde suisse ou multi-phases en manche 4 pour « le » plateau.
  *
  * - phase (dans l'ordre `position`) : la première qui garde un match à jouer,
  *   sinon la dernière ;
@@ -93,7 +93,7 @@ export function pickMiniBracketMatches(rows: readonly MiniBracketRow[]): MiniBra
  * **écrits en base** en français (`bracket-placeholders.ts`), et l'accueil
  * anglais ne doit en montrer aucun. La place vide d'une **exemption** se lit
  * « Exempt » / « Bye » : son adversaire ne viendra jamais, « À venir » le
- * ferait attendre. Exemption = `is_bye` (Survie) **ou** place vide d'un match
+ * ferait attendre. Exemption = `is_bye` (posé par le moteur) **ou** place vide d'un match
  * clos : les arbres à élimination ferment une exemption sans poser `is_bye`
  * (`byes.ts`), et une place encore à pourvoir n'appartient jamais à un match
  * terminé.

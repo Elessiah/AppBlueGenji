@@ -36,7 +36,7 @@ facultatifs les distinguent — absents, rien ne change :
   rencontre, vainqueur ou non.
 
 Ils existent pour une raison précise : Overwatch et Marvel Rivals connaissent la
-**map nulle**, et la phase qualificative de « BlueGenji Survie » se joue en BO5
+**map nulle**, et la phase qualificative du Tournoi annuel se joue en BO5
 *sans tiebreaker*. Tout est décrit dans
 [MATCH_DRAWS.md](./MATCH_DRAWS.md), y compris pourquoi ce mode joue **deux**
 formats — sa qualification tolère le nul, son arbre final exige un vainqueur.
@@ -84,15 +84,15 @@ aucun.
 
 Un forfait n'est donc pas une rencontre blanche, et ce n'est pas une subtilité
 d'affichage : `adminResolveMatch` écrit ce score en base, si bien qu'il compte au
-bilan de maps des fiches, au capital d'endurance d'une BlueGenji Survie et dans
+bilan de maps des fiches, au capital d'endurance d'un Tournoi annuel et dans
 la manche affichée (« 3 – FF »), sans qu'aucun de ces lecteurs ait à redécouvrir
 la règle. Les forfaits enregistrés avant cette règle portent des colonnes vides :
-`forfeitAwareMapScore` (fiches) et `enduranceMatchMaps` (BlueGenji Survie) les
+`forfeitAwareMapScore` (fiches) et `enduranceMatchMaps` (Tournoi annuel) les
 rechiffrent depuis le format.
 
 Les **abandons** l'écrivent aussi, par `forfeitMatchScores`
-(`lib/server/tournaments/repository.ts`) : arbitrage, Survie, Ronde suisse et
-BlueGenji Survie posent le même chiffre. La Survie et la Ronde suisse écrivaient
+(`lib/server/tournaments/repository.ts`) : arbitrage, Ronde suisse et
+Tournoi annuel posent le même chiffre. La Ronde suisse écrivait
 auparavant un 1-0 en dur — la manche affichait alors « 1 – FF » pendant que la
 fiche de l'adversaire en comptait trois maps, le bilan dérivant du format.
 
@@ -143,15 +143,15 @@ Deux tests tiennent les deux bouts :
   ne désigne pas de vainqueur au sens du format.
 
 Le format descend jusqu'aux cartes de match par un contexte React
-(`app/(secured)/tournois/[id]/_lib/match-format-context.tsx`) : les quatre
-arborescences qui les rendent — arbre d'élimination, survie, ronde suisse,
+(`app/(secured)/tournois/[id]/_lib/match-format-context.tsx`) : les trois
+arborescences qui les rendent — arbre d'élimination, ronde suisse,
 endurance — n'ont pas à le transporter.
 
 ## Portée
 
 Le réglage est **au niveau du tournoi** : il vaut pour tous ses matchs, y compris
 dans un tournoi multi-phases (les phases n'ont pas de format de match propre) et
-dans les modes à classement (Survie, Ronde suisse, BlueGenji Survie).
+dans les modes à classement (Ronde suisse, Tournoi annuel).
 
 ## Stockage
 
@@ -170,8 +170,8 @@ renseigné (`INVALID_MATCH_FORMAT`) plutôt que d'écrire une contrainte bancale
 
 ## Jeu de test
 
-`npm run seed` couvre trois cas (`lib/server/seed/cases.ts`) : un BO5 en
-élimination simple, un FT3 en ronde suisse, un BO3 en survie terminée. Le
+`npm run seed` couvre notamment (`lib/server/seed/cases.ts`) un BO5 et un BO3 en
+élimination simple, et un FT3 en ronde suisse. Le
 simulateur de matchs du seed lit l'objectif du tournoi, de sorte que les scores
 générés sont toujours saisissables dans l'interface.
 
@@ -180,7 +180,7 @@ générés sont toujours saisissables dans l'interface.
 | Rôle | Fichier |
 |---|---|
 | Logique pure (validation, libellés, contrôles) | `lib/shared/match-format.ts` |
-| Format applicable à une manche (BG Survie en joue deux) | `lib/shared/bg-survie/rounds.ts`, `lib/server/tournaments/repository.ts` |
+| Format applicable à une manche (Tournoi annuel en joue deux) | `lib/shared/bg-survie/rounds.ts`, `lib/server/tournaments/repository.ts` |
 | Migration des colonnes | `lib/server/database/` (`schema/tournaments.ts`) |
 | Création du tournoi | `app/api/tournaments/route.ts`, `lib/server/tournaments/index.ts` |
 | Garde-fou report d'équipe | `lib/server/tournaments/scoring.ts` |
@@ -194,7 +194,7 @@ générés sont toujours saisissables dans l'interface.
 
 Texte déplacé tel quel depuis `CLAUDE.md` (allègement du fichier chargé à chaque session).
 
-- **Format de match** (`lib/shared/match-format.ts`, pur) : chaque tournoi peut fixer un **BO** (best of, nombre impair de manches jouées) ou un **FT** (first to, manches à gagner). Deux colonnes `bg_tournaments.match_format_type` / `match_format_value` (NULL = score libre, comportement des tournois antérieurs). `checkMatchScores` est l'unique implémentation, partagée : l'interface borne les champs et désactive « Gagnant », le serveur refuse en 400 (`SCORE_EXCEEDS_MATCH_FORMAT`, `SCORE_BELOW_MATCH_FORMAT`, `DRAW_NOT_ALLOWED`) dans `reportMatchScore` et dans l'arbitrage. Une sauvegarde intermédiaire ne contrôle que le plafond ; une saisie qui désigne un vainqueur exige un **résultat final**. Le réglage vaut pour **tout** le tournoi, phases comprises — sauf en BG Survie, seul mode à en jouer deux (voir `docs/features/MATCH_DRAWS.md`). Voir `docs/features/MATCH_FORMAT.md`.
+- **Format de match** (`lib/shared/match-format.ts`, pur) : chaque tournoi peut fixer un **BO** (best of, nombre impair de manches jouées) ou un **FT** (first to, manches à gagner). Deux colonnes `bg_tournaments.match_format_type` / `match_format_value` (NULL = score libre, comportement des tournois antérieurs). `checkMatchScores` est l'unique implémentation, partagée : l'interface borne les champs et désactive « Gagnant », le serveur refuse en 400 (`SCORE_EXCEEDS_MATCH_FORMAT`, `SCORE_BELOW_MATCH_FORMAT`, `DRAW_NOT_ALLOWED`) dans `reportMatchScore` et dans l'arbitrage. Une sauvegarde intermédiaire ne contrôle que le plafond ; une saisie qui désigne un vainqueur exige un **résultat final**. Le réglage vaut pour **tout** le tournoi, phases comprises — sauf en Tournoi annuel, seul mode à en jouer deux (voir `docs/features/MATCH_DRAWS.md`). Voir `docs/features/MATCH_FORMAT.md`.
 
 ## Saisie map par map
 

@@ -82,6 +82,9 @@ function fail(match: RegExp, code: string): void {
   });
 }
 
+/** Lecture de garde du retrait de l'ancien mode à coupes (`survivalLeftoverUnused`). */
+const LEFTOVER_GUARD = /^SELECT 1 FROM information_schema\..* format = 'SURVIVAL'/;
+
 /** Colonnes de toutes les tables déclarées pendant la passe en cours. */
 function declaredRows(): { t: string; c: string }[] {
   return createdDdl
@@ -96,6 +99,8 @@ function healthyRules(): Rule[] {
     { match: /^SELECT DELETE_RULE/, reply: () => [[{ deleteRule: "SET NULL" }], undefined] },
     { match: /^ALTER TABLE bg_matches ADD COLUMN launched_at/, reply: () => { throw mysqlError("ER_DUP_FIELDNAME"); } },
     { match: /^SELECT COLUMN_DEFAULT/, reply: () => [[{ columnDefault: "0" }], undefined] },
+    // Restes de l'ancien mode à coupes déjà partis : la garde ne rend rien.
+    { match: LEFTOVER_GUARD, reply: () => [[], undefined] },
     { match: /DROP COLUMN/, reply: () => { throw mysqlError("ER_CANT_DROP_FIELD_OR_KEY"); } },
     { match: /^UPDATE bg_site_visits SET authenticated/, reply: () => { throw mysqlError("ER_BAD_FIELD_ERROR"); } },
     { match: /^SELECT 1 FROM bg_site_visitors/, reply: () => [[{ 1: 1 }], undefined] },
@@ -121,7 +126,7 @@ function healthyRules(): Rule[] {
     },
     {
       match: /^SELECT TABLE_NAME t, COUNT\(\*\) n/,
-      reply: () => [[{ t: "bg_swiss_standings", n: 3 }, { t: "bg_survival_standings", n: 3 }], undefined],
+      reply: () => [[{ t: "bg_swiss_standings", n: 3 }], undefined],
     },
   ];
 }
@@ -459,6 +464,109 @@ describe("bg_team_invitations.created_by — passage en SET NULL", () => {
   });
 });
 
+describe("retrait de l'ancien mode à coupes — gardé par survivalLeftoverUnused", () => {
+  const ALTER = /^ALTER TABLE (bg_tournaments|bg_tournament_phases) MODIFY COLUMN format /;
+  const DROP_TABLE = /^DROP TABLE IF EXISTS bg_survival_standings$/;
+  /** Tout ce qui toucherait aux restes, sous quelque forme que ce soit. */
+  const TOUCHES_LEFTOVER = /^(ALTER|DROP) .*(survival_|MODIFY COLUMN format)/;
+  const DROPPED_COLUMNS =
+    "DROP COLUMN survival_rounds_before_first_cut, DROP COLUMN survival_rounds_per_cut, " +
+    "DROP COLUMN survival_current_round, DROP COLUMN survival_barrage_rounds";
+
+  const guards = () => issued.filter((sql) => LEFTOVER_GUARD.test(sql));
+  /**
+   * Base qui porte encore l'`ENUM` et la table : chaque garde ne rend sa ligne
+   * que si sa condition « plus aucun tournoi ni phase » tient.
+   */
+  function leftoverBase(options: { tournaments?: number; phases?: number } = {}): void {
+    on(LEFTOVER_GUARD, (sql) => {
+      const blocked =
+        (sql.includes("NOT EXISTS (SELECT 1 FROM bg_tournaments WHERE format = 'SURVIVAL')") && (options.tournaments ?? 0) > 0) ||
+        (sql.includes("NOT EXISTS (SELECT 1 FROM bg_tournament_phases WHERE format = 'SURVIVAL')") && (options.phases ?? 0) > 0);
+      return [blocked ? [] : [{ 1: 1 }], undefined];
+    });
+    on(ALTER, () => OK);
+  }
+
+  it("survivalLeftover_freshBase_readsGuardsAndTouchesNothing", async () => {
+    // Base neuve : ni valeur d'`ENUM`, ni colonnes, ni table — les gardes ne rendent rien.
+    await getDatabase();
+
+    expect(guards()).toHaveLength(3);
+    expect(count(TOUCHES_LEFTOVER)).toBe(0);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("survivalLeftover_unused_altersEachTableOnceThenDropsStandings", async () => {
+    leftoverBase();
+
+    await getDatabase();
+
+    // Un seul `ALTER` par table, atomique : l'`ENUM` et les colonnes partent ensemble ou pas du tout.
+    expect(issued.filter((sql) => TOUCHES_LEFTOVER.test(sql))).toEqual([
+      `ALTER TABLE bg_tournaments MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE') NOT NULL, ${DROPPED_COLUMNS}`,
+      `ALTER TABLE bg_tournament_phases MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS') NOT NULL, ${DROPPED_COLUMNS}`,
+      "DROP TABLE IF EXISTS bg_survival_standings",
+    ]);
+    expect(count(DROP_TABLE)).toBe(1);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("survivalLeftover_eachStatement_followsItsOwnGuard", async () => {
+    leftoverBase();
+
+    await getDatabase();
+
+    const steps = issued.filter((sql) => LEFTOVER_GUARD.test(sql) || TOUCHES_LEFTOVER.test(sql));
+    expect(steps.map((sql) => LEFTOVER_GUARD.test(sql))).toEqual([true, false, true, false, true, false]);
+  });
+
+  it.each([
+    ["un tournoi", { tournaments: 1 }],
+    ["une phase", { phases: 1 }],
+  ])("survivalLeftover_stillUsedBy %s, rien n'est joué", async (_label, options) => {
+    leftoverBase(options);
+
+    await getDatabase();
+
+    expect(guards()).toHaveLength(3);
+    expect(count(TOUCHES_LEFTOVER)).toBe(0);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("survivalLeftover_guards_lookAtTournamentsAndPhases", async () => {
+    await getDatabase();
+
+    const [tournaments, phases, standings] = guards();
+    for (const guard of guards()) {
+      expect(guard).toContain("AND NOT EXISTS (SELECT 1 FROM bg_tournaments WHERE format = 'SURVIVAL')");
+      expect(guard).toContain("AND NOT EXISTS (SELECT 1 FROM bg_tournament_phases WHERE format = 'SURVIVAL')");
+    }
+    expect(tournaments).toContain("TABLE_NAME = 'bg_tournaments' AND COLUMN_NAME = 'format' AND COLUMN_TYPE LIKE '%''SURVIVAL''%'");
+    expect(phases).toContain("TABLE_NAME = 'bg_tournament_phases' AND COLUMN_NAME = 'format' AND COLUMN_TYPE LIKE '%''SURVIVAL''%'");
+    expect(standings).toContain("FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bg_survival_standings'");
+  });
+
+  it("survivalLeftover_guardUnreadable_reportsAndTouchesNothing", async () => {
+    fail(LEFTOVER_GUARD, "ER_TABLEACCESS_DENIED_ERROR");
+
+    await expect(getDatabase()).resolves.toBeDefined();
+
+    expect(count(TOUCHES_LEFTOVER)).toBe(0);
+    expect(errorSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("survivalLeftover_alterRefused_isReportedAndNextTableStillRuns", async () => {
+    fail(/^ALTER TABLE bg_tournaments MODIFY COLUMN format /, "ER_TABLEACCESS_DENIED_ERROR");
+    leftoverBase();
+
+    await expect(getDatabase()).resolves.toBeDefined();
+
+    expect(errors()).toContain("ALTER TABLE bg_tournaments MODIFY COLUMN format");
+    expect(count(/^ALTER TABLE bg_tournament_phases MODIFY COLUMN format /)).toBe(1);
+  });
+});
+
 describe("backfillLaunchedAt", () => {
   it("lance les matchs déjà jouables, une fois, quand la colonne vient d'être ajoutée", async () => {
     on(/^ALTER TABLE bg_matches ADD COLUMN launched_at/, () => OK);
@@ -734,11 +842,13 @@ describe("warnIfSchemaIsBehind — le filet", () => {
     { TABLE_NAME: "bg_matches", COLUMN_NAME: "phase_id", COLUMN_TYPE: "bigint" },
   ];
 
-  it("interroge les cinq témoins par couples (table, colonne)", async () => {
+  it("interroge les sept témoins par couples (table, colonne)", async () => {
     await getDatabase();
 
     const call = execute.mock.calls.find(([sql]) => flat(sql).startsWith("SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE"));
     expect(call?.[1]).toEqual([
+      "bg_tournaments", "survival_rounds_per_cut",
+      "bg_tournament_phases", "survival_rounds_per_cut",
       "bg_users", "email",
       "bg_tournaments", "game",
       "bg_tournaments", "match_format_max_maps",
@@ -754,6 +864,14 @@ describe("warnIfSchemaIsBehind — le filet", () => {
 
     expect(errors()).toContain("bg_users.email devrait avoir disparu");
     expect(errors()).toContain("migrer à la main (docs/DATABASE_SCHEMA.md)");
+  });
+
+  it.each(["bg_tournaments", "bg_tournament_phases"])("dit les colonnes de l'ancien mode restées sur %s", async (table) => {
+    witnesses([...ALL_WITNESSES, { TABLE_NAME: table, COLUMN_NAME: "survival_rounds_per_cut", COLUMN_TYPE: "int" }]);
+
+    await getDatabase();
+
+    expect(errors()).toContain(`${table}.survival_rounds_per_cut devrait avoir disparu`);
   });
 
   it("dit un témoin absent", async () => {
@@ -822,15 +940,11 @@ describe("warnIfSchemaIsBehind — le filet", () => {
   });
 
   it("dit une clé primaire restée sans phase", async () => {
-    on(/^SELECT TABLE_NAME t, COUNT\(\*\) n/, () => [
-      [{ t: "bg_swiss_standings", n: 2 }, { t: "bg_survival_standings", n: 3 }],
-      undefined,
-    ]);
+    on(/^SELECT TABLE_NAME t, COUNT\(\*\) n/, () => [[{ t: "bg_swiss_standings", n: 2 }], undefined]);
 
     await getDatabase();
 
     expect(errors()).toContain("la clé primaire de bg_swiss_standings n'a que 2 colonne(s) au lieu de 3");
-    expect(errors()).not.toContain("bg_survival_standings");
   });
 
   it("garde les constats de la première sonde quand la seconde échoue", async () => {

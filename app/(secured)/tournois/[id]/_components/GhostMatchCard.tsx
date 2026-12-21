@@ -8,7 +8,7 @@ import { useTournamentPageText } from "@/components/i18n/tournament-page-text";
 /**
  * Créneau d'un tour **à venir** de l'arbre final.
  *
- * L'arbre de BlueGenji Survie pousse un tour à la fois : le moteur ne crée les
+ * L'arbre du Tournoi annuel pousse un tour à la fois : le moteur ne crée les
  * demi-finales qu'une fois les quarts joués. Dessiner les seuls tours posés
  * réduisait l'arbre à sa première colonne — on lisait quatre quarts de finale
  * sans voir où ils menaient, alors que la forme du tableau est connue d'avance

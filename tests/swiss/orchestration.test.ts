@@ -94,8 +94,8 @@ function fakeDb(options: {
         if (q.startsWith("SELECT format, state")) return [[{ ...tournament }], []];
 
         // Format de match du tournoi : c'est lui qui chiffre un forfait. La
-        // requête lit aussi le format **du tournoi** depuis que « BlueGenji
-        // Survie » joue deux formats de match (qualification / play-offs) : la
+        // requête lit aussi le format **du tournoi** depuis que « Tournoi
+        // annuel » joue deux formats de match (qualification / play-offs) : la
         // Ronde suisse, elle, n'en a qu'un.
         if (q.includes("match_format_type") && q.includes("FROM bg_tournaments")) {
           return [

@@ -36,8 +36,6 @@ function tournament(overrides: Partial<TournamentCard> = {}): TournamentCard {
     registrationCloseAt: ISO,
     startAt: ISO,
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     liveUrl: null,

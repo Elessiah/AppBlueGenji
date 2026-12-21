@@ -43,7 +43,6 @@ type TournamentHead = RowDataPacket & {
 
 /** Table du classement et colonne de la manche de sortie, par moteur. */
 const STANDINGS = {
-  SURVIVAL: { table: "bg_survival_standings", roundColumn: "eliminated_round", phased: true },
   SWISS: { table: "bg_swiss_standings", roundColumn: "forfeit_round", phased: true },
   BG_SURVIE: { table: "bg_endurance_standings", roundColumn: "eliminated_round", phased: false },
 } as const;
@@ -80,8 +79,7 @@ async function resolveEngine(
 
 /**
  * Rejoue le classement : il rend à l'équipe ce que ses matchs lui donnent — y
- * compris une élimination par coupe ou par capital épuisé, que l'abandon
- * masquait. En multi-phases, `reconcilePhases` rejoue lui-même le moteur de la
+ * compris une élimination par capital épuisé, que l'abandon masquait. En multi-phases, `reconcilePhases` rejoue lui-même le moteur de la
  * phase, avec la cible de qualifiées que lui seul connaît : un appel direct
  * couperait jusqu'à une seule équipe.
  */
@@ -95,9 +93,6 @@ async function replayStandings(
   if (multiPhase) {
     const { reconcilePhases } = await import("./phases");
     await reconcilePhases(tournamentId, connection);
-  } else if (engineFormat === "SURVIVAL") {
-    const { reconcileSurvival } = await import("./survival");
-    await reconcileSurvival(tournamentId, connection, { phaseId });
   } else if (engineFormat === "SWISS") {
     const { reconcileSwiss } = await import("./swiss");
     await reconcileSwiss(tournamentId, connection, { phaseId });
@@ -209,7 +204,7 @@ async function cancelTournamentForfeitOnce(
     // Même borne que le retrait d'une pénalité (`laterRoundsHaveScoreInput`) :
     // une manche **postérieure** à l'abandon déjà entamée, et l'équipe
     // rentrerait sans que les manches manquées comptent contre elle — capital
-    // intact en BG Survie, défaites en moins en Survie. Une manche posée mais
+    // intact en Tournoi annuel, défaites en moins en Ronde suisse. Une manche posée mais
     // vierge ne bloque pas : l'équipe rejoint l'appariement suivant.
     //
     // Lecture verrouillante : un report écrit son score sous le verrou du match

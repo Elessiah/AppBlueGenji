@@ -35,8 +35,6 @@ function phase(overrides: Partial<TournamentPhase>): TournamentPhase {
     qualifierValue: 8,
     hasThirdPlaceMatch: false,
     swissTotalRounds: null,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     state: "PENDING",
     entrants: null,
     qualifiers: null,
@@ -128,18 +126,6 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
     expect(groups.map((g) => g.title)).toEqual(["Tournoi", "Conditions d'inscription"]);
   });
 
-  it("survie par coupes : la cadence des coupes", () => {
-    const groups = tournamentSettingsGroups(
-      input({
-        card: tournamentCard({ format: "SURVIVAL", survivalRoundsBeforeFirstCut: 3, survivalRoundsPerCut: 2 }),
-      }),
-    );
-    expect(group(groups, "Survie par coupes")).toEqual({
-      "Manches avant la 1ʳᵉ coupe": "3",
-      "Manches entre deux coupes": "2",
-    });
-  });
-
   it("ronde suisse : rondes et barème, rondes « fixées au lancement » tant qu'elles valent 0", () => {
     const swiss = { totalRounds: 0, pointsForWin: 3, pointsForDraw: 1, pointsForLoss: 0, pointsForBye: 3 };
     const before = tournamentSettingsGroups(input({ card: tournamentCard({ format: "SWISS" }), swiss }));
@@ -153,7 +139,7 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
     expect(group(after, "Ronde suisse")["Nombre de rondes"]).toBe("5");
   });
 
-  it("BlueGenji Survie : capital, barème, qualifiées, plafond et format des play-offs", () => {
+  it("Tournoi annuel : capital, barème, qualifiées, plafond et format des play-offs", () => {
     const groups = tournamentSettingsGroups(
       input({
         card: tournamentCard({
@@ -164,7 +150,7 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
         endurance: { startPoints: 7, winDelta: 1, lossDelta: 1, playoffSize: 8, maxRounds: null, earlyExit: false },
       }),
     );
-    const settings = group(groups, "BlueGenji Survie");
+    const settings = group(groups, "Tournoi annuel");
     expect(settings).toMatchObject({
       "Capital de départ": "7 points",
       Barème: "+1 par map gagnée · −1 par map perdue",
@@ -176,7 +162,7 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
     expect(group(groups, "Tournoi")["Format des matchs"]).toContain("match nul possible");
   });
 
-  it("BlueGenji Survie : le plafond de manches et un format de play-offs propre", () => {
+  it("Tournoi annuel : le plafond de manches et un format de play-offs propre", () => {
     const groups = tournamentSettingsGroups(
       input({
         card: tournamentCard({
@@ -187,41 +173,41 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
         endurance: { startPoints: 9, winDelta: 1, lossDelta: 1, playoffSize: 8, maxRounds: 6, earlyExit: true },
       }),
     );
-    expect(group(groups, "BlueGenji Survie")).toMatchObject({
+    expect(group(groups, "Tournoi annuel")).toMatchObject({
       "Plafond de manches qualificatives": "6",
       "Sortie anticipée « hors course »": "Oui",
       "Format des play-offs": "FT3",
     });
   });
 
-  it("BlueGenji Survie : la sortie anticipée, décochée, se lit « Non » sous plafond", () => {
+  it("Tournoi annuel : la sortie anticipée, décochée, se lit « Non » sous plafond", () => {
     const groups = tournamentSettingsGroups(
       input({
         card: tournamentCard({ format: "BG_SURVIE", matchFormat: { type: "BO", value: 5 } }),
         endurance: { startPoints: 9, winDelta: 1, lossDelta: 1, playoffSize: 8, maxRounds: 4, earlyExit: false },
       }),
     );
-    expect(group(groups, "BlueGenji Survie")["Sortie anticipée « hors course »"]).toBe("Non");
+    expect(group(groups, "Tournoi annuel")["Sortie anticipée « hors course »"]).toBe("Non");
   });
 
-  it("BlueGenji Survie : en saisie de score libre, la sortie anticipée n'est pas affichée (elle n'y joue jamais)", () => {
+  it("Tournoi annuel : en saisie de score libre, la sortie anticipée n'est pas affichée (elle n'y joue jamais)", () => {
     const groups = tournamentSettingsGroups(
       input({
         card: tournamentCard({ format: "BG_SURVIE", matchFormat: null }),
         endurance: { startPoints: 9, winDelta: 1, lossDelta: 1, playoffSize: 8, maxRounds: 4, earlyExit: true },
       }),
     );
-    expect(group(groups, "BlueGenji Survie")).not.toHaveProperty("Sortie anticipée « hors course »");
+    expect(group(groups, "Tournoi annuel")).not.toHaveProperty("Sortie anticipée « hors course »");
   });
 
-  it("BlueGenji Survie : sans plafond, la sortie anticipée n'est pas affichée", () => {
+  it("Tournoi annuel : sans plafond, la sortie anticipée n'est pas affichée", () => {
     const groups = tournamentSettingsGroups(
       input({
         card: tournamentCard({ format: "BG_SURVIE", matchFormat: { type: "BO", value: 5 } }),
         endurance: { startPoints: 9, winDelta: 1, lossDelta: 1, playoffSize: 8, maxRounds: null, earlyExit: true },
       }),
     );
-    expect(group(groups, "BlueGenji Survie")).not.toHaveProperty("Sortie anticipée « hors course »");
+    expect(group(groups, "Tournoi annuel")).not.toHaveProperty("Sortie anticipée « hors course »");
   });
 
   it("multi-phases : une ligne par phase, dans l'ordre, la dernière désignant la championne", () => {
@@ -234,10 +220,9 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
           phase({
             id: 2,
             position: 2,
-            name: "Coupes",
-            format: "SURVIVAL",
-            survivalRoundsBeforeFirstCut: 2,
-            survivalRoundsPerCut: 1,
+            name: "Départage",
+            format: "SWISS",
+            swissTotalRounds: 3,
             qualifierValue: 1,
           }),
         ],
@@ -245,7 +230,7 @@ describe("tournamentSettingsGroups — réglages du mode", () => {
     );
     expect(group(groups, "Multi-phases")).toEqual({
       "Phase 1": "Ronde suisse · 5 rondes · 50 % qualifiées",
-      "Phase 2 — Coupes": "Survie par coupes · 1ʳᵉ coupe après 2 manches · puis à chaque manche · 1 qualifiée",
+      "Phase 2 — Départage": "Ronde suisse · 3 rondes · 1 qualifiée",
       "Phase 3": "Simple élimination · petite finale · Désigne la championne",
     });
   });

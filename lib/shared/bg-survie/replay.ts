@@ -1,5 +1,5 @@
 /**
- * Rejeu de la phase qualificative du mode « BlueGenji Survie » (endurance).
+ * Rejeu de la phase qualificative du mode « Tournoi annuel » (endurance).
  *
  * Chaque équipe démarre avec un capital de points d'endurance (9 par défaut).
  * Le barème se compte **map par map** : chaque map gagnée en rapporte, chaque

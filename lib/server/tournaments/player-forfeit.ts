@@ -12,7 +12,7 @@ import { syncTournamentState } from "./state";
  * Le pendant joueur du forfait d'arbitrage (`adminResolveMatch`, avec
  * `forfeitTeamId`) — et non de l'abandon (`forfeitTournamentTeam`), qui retire
  * l'engagé de **tout le reste** du tournoi. Ici, seule la rencontre est perdue,
- * au score plein du format (FT3 → 0-3) ; en BG Survie l'équipe reste en lice.
+ * au score plein du format (FT3 → 0-3) ; en Tournoi annuel l'équipe reste en lice.
  *
  * Trois règles, tenues ici et non par l'appelant :
  * · **on ne déclare que son propre forfait.** Accuser l'adversaire de ne pas

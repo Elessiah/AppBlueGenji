@@ -27,7 +27,7 @@ import enRules from "@/messages/en/rules.json";
 const plain = (text: string) => formatMessage("fr", text, ruleTextValues("fr", frRules));
 
 const ROOT = join(__dirname, "..", "..", "..");
-const ALL_FORMATS: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "MULTI", "BG_SURVIE"];
+const ALL_FORMATS: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "MULTI", "BG_SURVIE"];
 
 describe("tournament-rules — intégrité du registre", () => {
   it("couvre tous les formats de tournoi, sans doublon", () => {
@@ -64,10 +64,8 @@ describe("tournament-rules — intégrité du registre", () => {
       TOURNAMENT_RULE_MODES.length,
     );
     // Les modes proposés à la création d'un tournoi doivent être documentés
-    // comme disponibles (cf. app/(secured)/tournois/creer/page.tsx). Les quatre
-    // formats sont ouverts depuis l'activation de la ronde suisse.
-    const creatable: TournamentFormat[] = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"];
-    for (const format of creatable) {
+    // comme disponibles (cf. app/(secured)/tournois/creer/page.tsx).
+    for (const format of ALL_FORMATS) {
       expect(ruleModeForFormat(format)?.status).toBe("AVAILABLE");
     }
   });
@@ -81,7 +79,7 @@ describe("tournament-rules — intégrité du registre", () => {
 
 describe("tournament-rules — résolution", () => {
   it("résout un mode par slug", () => {
-    expect(ruleModeBySlug("survie")?.format).toBe("SURVIVAL");
+    expect(ruleModeBySlug("tournoi-annuel")?.format).toBe("BG_SURVIE");
     expect(ruleModeBySlug("inconnu")).toBeNull();
   });
 
@@ -92,7 +90,7 @@ describe("tournament-rules — résolution", () => {
   });
 
   it("construit le lien d'aide de chaque format", () => {
-    expect(rulesHrefForFormat("SURVIVAL")).toBe("/regles/survie");
+    expect(rulesHrefForFormat("BG_SURVIE")).toBe("/regles/tournoi-annuel");
     expect(rulesHrefForFormat("SINGLE")).toBe("/regles/elimination-simple");
     for (const format of ALL_FORMATS) {
       expect(rulesHrefForFormat(format)).toMatch(/^\/regles\/[a-z0-9-]+$/);
@@ -100,18 +98,13 @@ describe("tournament-rules — résolution", () => {
   });
 });
 
-describe("tournament-rules — Survie par coupes et BlueGenji Survie", () => {
-  it("nomme la Survie par coupes comme le reste du site, sans ambiguïté avec BlueGenji Survie", () => {
-    const survival = ruleModeForFormat("SURVIVAL");
-    expect(survival?.label).toBe(FORMAT_LABELS.SURVIVAL);
-    expect(survival?.label).toBe("Survie par coupes");
+describe("tournament-rules — Tournoi annuel", () => {
+  it("se nomme comme dans le reste du site", () => {
     expect(ruleModeForFormat("BG_SURVIE")?.label).toBe(FORMAT_LABELS.BG_SURVIE);
-    // Chacune renvoie explicitement à l'autre pour marquer la différence.
-    expect(survival?.principles.join(" ")).toContain("BlueGenji Survie");
-    expect(ruleModeForFormat("BG_SURVIE")?.principles.join(" ")).toContain("Survie par coupes");
+    expect(ruleModeForFormat("BG_SURVIE")?.label).toBe("Tournoi annuel");
   });
 
-  it("documente les pénalités d'endurance de BlueGenji Survie", () => {
+  it("documente les pénalités d'endurance du Tournoi annuel", () => {
     const titles = ruleModeForFormat("BG_SURVIE")?.sections.map((s) => s.title);
     expect(titles).toContain("Pénalités d'endurance");
   });
@@ -158,11 +151,11 @@ describe("tournament-rules — règles communes", () => {
     expect(plain(launch?.bullets?.join(" ") ?? "")).toContain(`${LAUNCH_AUTO_DELAY_MINUTES} minutes`);
   });
 
-  it("n'annonce plus qu'un forfait fait toujours quitter le tournoi (faux en BlueGenji Survie)", () => {
+  it("n'annonce plus qu'un forfait fait toujours quitter le tournoi (faux au Tournoi annuel)", () => {
     const forfeit = COMMON_RULES.find((r) => r.title === "Forfait");
     const text = [...(forfeit?.body ?? []), ...(forfeit?.bullets ?? [])].join(" ");
     expect(text).not.toContain("L'équipe quitte le tournoi");
-    expect(text).toContain("BlueGenji Survie");
+    expect(text).toContain("Tournoi annuel");
   });
 
   it("annonce le délai de confirmation réellement appliqué par le moteur", () => {
@@ -218,8 +211,8 @@ describe("tournament-rules — règle de seeding", () => {
     expect(seeding).not.toMatch(/défaite = \d/);
   });
 
-  it("est citée telle quelle par les trois modes qui seedent au classement", () => {
-    for (const format of ["BG_SURVIE", "SURVIVAL", "SWISS"] satisfies TournamentFormat[]) {
+  it("est citée telle quelle par les deux modes qui seedent au classement", () => {
+    for (const format of ["BG_SURVIE", "SWISS"] satisfies TournamentFormat[]) {
       const bodies = ruleModeForFormat(format)?.sections.flatMap((section) => section.body) ?? [];
       expect(bodies).toContain("{seedingRule}");
       expect(bodies.map(plain)).toContain(seeding);

@@ -253,7 +253,7 @@ function nullableNumber(value: number | null): number | null {
 /** L'entrée d'un match planifié ; sa fin suit le format de match du tournoi. */
 function matchEntry(match: MatchRow, tournament: TournamentRow, durations: PlanningDurationSettings, now: number): LoadedEntry {
   const startAt = time(match.start_at);
-  // Un match resté à jouer d'un tournoi terminé (revanche de grande finale non jouée, Survie close) est clos
+  // Un match resté à jouer d'un tournoi terminé (revanche de grande finale non jouée) est clos
   // comme le tournoi : plus rien ne s'y planifie, il rejoint les matchs passés.
   const finished = tournament.state === "FINISHED";
   const playable = match.status !== "COMPLETED" && !finished;

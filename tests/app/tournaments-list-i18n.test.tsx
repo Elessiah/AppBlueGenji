@@ -225,7 +225,7 @@ describe("cartes — rendu anglais", () => {
     expect(running).toContain("View the standings");
     expect(running).toContain("50%");
     const finished = readable(inEnglish(<FinishedCard t={tournamentCard({ ...DATES, state: "FINISHED", format: "BG_SURVIE", game: "MR" })} />));
-    expect(finished).toContain("BlueGenji&#x27;s Survival");
+    expect(finished).toContain("Annual Tournament");
     expect(finished).toContain("Winner");
     const registration = readable(inEnglish(<RegistrationCard t={tournamentCard({ ...DATES, state: "REGISTRATION", registeredTeams: 8, maxTeams: 8 })} />));
     expect(registration).toContain("Registration open");

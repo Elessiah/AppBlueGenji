@@ -4,7 +4,7 @@ import type { TournamentBuckets, TournamentCard } from "@/lib/shared/types";
 export type GameFilter = "all" | "ow" | "mr";
 
 /**
- * Nom, description et **format** (« ronde suisse », « survie »… au lieu du
+ * Nom, description et **format** (« ronde suisse », « Tournoi annuel »… au lieu du
  * code `SWISS`) : c'est tout ce qu'une carte annonce sans requête à part —
  * les équipes engagées n'y figurent pas, une recherche ne les couvre donc
  * pas non plus. Par `formatLabel`, qui retombe sur la valeur brute plutôt que

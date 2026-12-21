@@ -38,8 +38,6 @@ function phase(overrides: Partial<TournamentPhase> = {}): TournamentPhase {
     qualifierValue: 4,
     hasThirdPlaceMatch: false,
     swissTotalRounds: 3,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     state: "PENDING",
     entrants: null,
     qualifiers: null,
@@ -100,20 +98,6 @@ describe("plannedRoundKeys", () => {
     expect(plannedRoundKeys(input, [], [])).toHaveLength(4);
   });
 
-  it("plannedRoundKeys_survival_offersGeneratedAndNextRound", () => {
-    const input = planInput({ format: "SURVIVAL", state: "RUNNING" });
-    expect(plannedRoundKeys(input, [upper(1), upper(2)], [])).toEqual([upper(1), upper(2), upper(3)]);
-  });
-
-  it("plannedRoundKeys_survivalBeforeAnyMatch_offersRoundOne", () => {
-    expect(plannedRoundKeys(planInput({ format: "SURVIVAL" }), [], [])).toEqual([upper(1)]);
-  });
-
-  it("plannedRoundKeys_survivalFinished_offersNoNextRound", () => {
-    const input = planInput({ format: "SURVIVAL", state: "FINISHED" });
-    expect(plannedRoundKeys(input, [upper(1)], [])).toEqual([upper(1)]);
-  });
-
   it("plannedRoundKeys_enduranceWithCapAndPlayoffs_listsQualifiersThenPlayoffs", () => {
     const input = planInput({ format: "BG_SURVIE", enduranceMaxRounds: 2, endurancePlayoffSize: 4 });
     const keys = plannedRoundKeys(input, [], []);
@@ -132,6 +116,16 @@ describe("plannedRoundKeys", () => {
   it("plannedRoundKeys_enduranceWithoutCap_offersNextQualifierRound", () => {
     const input = planInput({ format: "BG_SURVIE", state: "RUNNING" });
     expect(plannedRoundKeys(input, [upper(1)], [])).toEqual([upper(1), upper(2)]);
+    expect(plannedRoundKeys(input, [upper(1), upper(2)], [])).toEqual([upper(1), upper(2), upper(3)]);
+  });
+
+  it("plannedRoundKeys_enduranceWithoutCapBeforeAnyMatch_offersRoundOne", () => {
+    expect(plannedRoundKeys(planInput({ format: "BG_SURVIE" }), [], [])).toEqual([upper(1)]);
+  });
+
+  it("plannedRoundKeys_enduranceWithoutCapFinished_offersNoNextRound", () => {
+    const input = planInput({ format: "BG_SURVIE", state: "FINISHED" });
+    expect(plannedRoundKeys(input, [upper(1)], [])).toEqual([upper(1)]);
   });
 
   it("plannedRoundKeys_multiPhase_feedsQualifiersToNextPhase", () => {

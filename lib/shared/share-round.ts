@@ -19,8 +19,8 @@ import type { Messages } from "./i18n-messages";
 import { fallbackRoundLabel, tournamentPageMessages, tournamentPageText, type TournamentPageText } from "./tournament-page-text-core";
 import type { BracketMatch, TournamentPhase, TournamentSnapshot } from "./types";
 
-/** Mot de manche d'un mode à classement : « Ronde » (suisse), « Manche » (Survie, qualification). */
-export type ShareRoundNoun = "swiss" | "survival" | "round";
+/** Mot de manche d'un mode à classement : « Ronde » (suisse), « Manche » (qualification). */
+export type ShareRoundNoun = "swiss" | "round";
 
 /** Ce qui nomme la manche d'un match, sans texte. */
 export type ShareRound =
@@ -28,10 +28,10 @@ export type ShareRound =
    * Un tableau à élimination : le stade se lit depuis la finale (`stageKey`).
    * `round` est le rang du tour dans son tableau (1 = le premier), celui que
    * la colonne d'un premier tour affiche (« Manche 2 ») — jamais le numéro
-   * brut du moteur, qui commence à 1000 dans l'arbre final de BlueGenji Survie.
+   * brut du moteur, qui commence à 1000 dans l'arbre final du Tournoi annuel.
    */
   | { kind: "stage"; stage: StageKey; lower: boolean; round: number }
-  /** Une manche numérotée (ronde suisse, Survie, qualification de BlueGenji Survie). */
+  /** Une manche numérotée (ronde suisse, qualification du Tournoi annuel). */
   | { kind: "numbered"; noun: ShareRoundNoun; number: number };
 
 /** Ce que la lecture des manches relit du tournoi public. */
@@ -75,13 +75,12 @@ function roundIndexes(group: readonly RoundMatch[]): { indexOf: Map<number, numb
 
 /**
  * Manche d'un match qui ne dépend pas de son tableau : numérotée (suisse,
- * Survie, qualification), petite finale d'un arbre final ; `"playoff"` pour un
+ * qualification), petite finale d'un arbre final ; `"playoff"` pour un
  * tour de l'arbre final (à nommer sur le nombre de tours), `null` pour un
  * tableau à élimination ordinaire.
  */
 function numberedOrFixedRound(format: string, match: RoundMatch): ShareRound | "playoff" | null {
   if (format === "SWISS") return { kind: "numbered", noun: "swiss", number: match.roundNumber };
-  if (format === "SURVIVAL") return { kind: "numbered", noun: "survival", number: match.roundNumber };
   if (format !== "BG_SURVIE") return null;
   if (match.bracket === "THIRD_PLACE") return { kind: "stage", stage: "thirdPlace", lower: false, round: 1 };
   if (isEndurancePlayoffRound(match.roundNumber)) return "playoff";
@@ -99,7 +98,7 @@ function nameEliminationBracket(group: readonly RoundMatch[], result: Map<number
 }
 
 /**
- * L'arbre final de BlueGenji Survie, compté comme la fiche (`EnduranceView`) :
+ * L'arbre final du Tournoi annuel, compté comme la fiche (`EnduranceView`) :
  * cases à pourvoir comprises tant que le tournoi vit ; sa finale est la
  * « Grande Finale » (`grandFinalLabel`).
  */
@@ -116,7 +115,7 @@ function namePlayoffTree(group: readonly RoundMatch[], finished: boolean, result
 /**
  * La manche de chaque match du tournoi, par identifiant. Les tableaux à
  * élimination se nomment depuis leur dernier tour (un tableau par phase et par
- * `bracket`, comme la fiche) ; l'arbre final de BlueGenji Survie sur le compte
+ * `bracket`, comme la fiche) ; l'arbre final du Tournoi annuel sur le compte
  * de tours de la fiche (`EnduranceView` : cases à pourvoir comprises tant que le
  * tournoi vit, double forfait compris), et sa finale s'y appelle « Grande
  * Finale » (`grandFinalLabel`) ; les modes à classement gardent un numéro.
@@ -202,9 +201,9 @@ export function shareRoundPageText(
 }
 
 /**
- * « Ronde 3 » (suisse), « Manche 3 » (Survie, qualification). Lu dans
- * `bracket.*` de la fiche, chargé partout — et non dans `swiss.*` /
- * `survival.*`, que seules les vues chargées à la demande apportent (la page
+ * « Ronde 3 » (suisse), « Manche 3 » (qualification). Lu dans
+ * `bracket.*` de la fiche, chargé partout — et non dans `swiss.*`,
+ * que seules les vues chargées à la demande apportent (la page
  * d'un match les rendrait en clé brute). Les deux textes sont tenus égaux à
  * `<vue>.roundNoun` par un test.
  */

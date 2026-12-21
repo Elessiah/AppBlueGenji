@@ -74,7 +74,6 @@ describe("deleteTournament", () => {
     for (const table of [
       "bg_tournament_phase_teams",
       "bg_swiss_standings",
-      "bg_survival_standings",
       "bg_endurance_standings",
       "bg_endurance_penalties",
       "bg_matches",

@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — fin de la phase qualificative : effectif cible, plafond
+ * Tournoi annuel — fin de la phase qualificative : effectif cible, plafond
  * de manches, élimination mathématique et sélection des qualifiées
  * (`docs/features/BG_SURVIE_MODE.md`).
  *

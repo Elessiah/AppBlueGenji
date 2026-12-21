@@ -7,8 +7,8 @@ sert de déclencheur d'antenne aux matchs castés.
 ## Pourquoi le tournoi ne suffit pas
 
 `bg_tournaments.start_at` dit quand le tournoi commence — une seule heure pour
-tout un plateau. Or un tableau à 32 équipes se joue sur une journée, un mode
-Survie sur plusieurs soirées, et un multi-phases sur plusieurs week-ends. Sans
+tout un plateau. Or un tableau à 32 équipes se joue sur une journée, une Ronde
+suisse sur plusieurs soirées, et un multi-phases sur plusieurs week-ends. Sans
 horaire par manche, un engagé du tableau perdants n'a aucun moyen de savoir
 quand il joue, et le staff annonce les créneaux à côté du site (Discord).
 

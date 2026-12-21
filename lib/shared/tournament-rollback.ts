@@ -38,7 +38,7 @@
  *   dépendent pas les unes des autres.
  * · **Un classement** — aucun lien : l'index *est* le numéro de manche. Les
  *   trois modes à classement appareillent depuis un classement, jamais par des
- *   liens de plateau ; l'arbre final de la BlueGenji Survie non plus, et ses
+ *   liens de plateau ; l'arbre final du Tournoi annuel non plus, et ses
  *   tours sont numérotés à partir de `PLAYOFF_ROUND_OFFSET`, si bien qu'ils se
  *   rangent d'eux-mêmes après les manches qualificatives.
  *
@@ -80,8 +80,8 @@ export type RollbackMatch = MatchScoreState & { bracket: BracketType };
  *
  * Il n'y en avait trois de plus — format non pris en charge, arbre d'endurance
  * tiré —, et ils ont disparu avec le stade : le graphe ordonne la double
- * élimination, le rang de phase ordonne le multi-phases, et l'arbre final de la
- * BlueGenji Survie se défait tour par tour comme n'importe quel plateau.
+ * élimination, le rang de phase ordonne le multi-phases, et l'arbre final du
+ * Tournoi annuel se défait tour par tour comme n'importe quel plateau.
  */
 export type RollbackRefusal = "ROLLBACK_NOTHING_TO_UNDO";
 
@@ -113,7 +113,7 @@ export interface RollbackPlan {
    * le peuvent pas. Dans un format à classement, c'est le numéro de manche.
    */
   roundNumber: number;
-  /** Tour de l'arbre final d'une BlueGenji Survie (numéroté depuis 1000). */
+  /** Tour de l'arbre final d'un Tournoi annuel (numéroté depuis 1000). */
   playoffRound: boolean;
   /** Matchs du stade : saisies, vainqueur et forfait effacés, rencontres gardées. */
   clearedMatchIds: number[];
@@ -298,7 +298,7 @@ export function planRoundRollback(
 /**
  * Libellé du stade défait, pour le dialogue de confirmation et le journal.
  *
- * Les tours de l'arbre final de la BlueGenji Survie sont numérotés à partir de
+ * Les tours de l'arbre final du Tournoi annuel sont numérotés à partir de
  * {@link PLAYOFF_ROUND_OFFSET} : les afficher tels quels annoncerait « manche
  * 1002 » sur un tournoi qui en a joué neuf.
  */

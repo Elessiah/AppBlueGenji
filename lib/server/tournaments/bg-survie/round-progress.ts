@@ -1,5 +1,5 @@
 /**
- * BlueGenji Survie — avancement des manches qualificatives lu en base : saisies
+ * Tournoi annuel — avancement des manches qualificatives lu en base : saisies
  * déjà portées, manche close, appariements périmés (`docs/features/BG_SURVIE_MODE.md`).
  */
 

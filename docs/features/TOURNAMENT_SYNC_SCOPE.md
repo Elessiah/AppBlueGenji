@@ -19,8 +19,8 @@ fond qui recale les états (il ne l'attend plus depuis : voir `REALTIME_REFRESH.
 2. y repassait sur **tous** les tournois non terminés ;
 3. appelait `syncTournamentState` pour chacun, qui refait à chaque fois le tour
    de son entretien — plateau à créer, byes, reports expirés, clôture — et, pour
-   un format à classement, sa réconciliation complète (rejeu de la Suisse, de la
-   Survie, de la BG Survie, des phases).
+   un format à classement, sa réconciliation complète (rejeu de la Suisse,
+   du Tournoi annuel, des phases).
 
 D'où deux effets qui se cumulent : le temps de la passe s'ajoute à celui de la
 lecture, et la transaction unique tient un verrou sur `bg_tournaments` pendant

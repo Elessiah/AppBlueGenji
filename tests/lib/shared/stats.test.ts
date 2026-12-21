@@ -223,8 +223,8 @@ describe("computeDeepStats", () => {
       );
 
       expect(stats.byFormat.map((split) => split.label).sort()).toEqual([
-        "BlueGenji Survie",
         "Ronde suisse",
+        "Tournoi annuel",
       ]);
     });
   });

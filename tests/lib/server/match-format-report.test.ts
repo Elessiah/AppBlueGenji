@@ -80,8 +80,8 @@ function fakeConnection(
         writes.push(q);
         return [{ affectedRows: 1 }, []];
       }
-      // Le format se lit désormais sur le tournoi **avec la manche** : « BlueGenji
-      // Survie » en joue deux (qualification / play-offs), la règle vit donc
+      // Le format se lit désormais sur le tournoi **avec la manche** : « Tournoi
+      // annuel » en joue deux (qualification / play-offs), la règle vit donc
       // dans `loadTournamentMatchFormat` et non dans la ligne déjà chargée.
       if (q.includes("FROM bg_tournaments")) {
         return [
@@ -218,7 +218,7 @@ describe("reportMatchScore — respect du format de match", () => {
     expect(writes).toHaveLength(0);
   });
 
-  it("accepte un match nul quand le format l'autorise — BlueGenji Survie", async () => {
+  it("accepte un match nul quand le format l'autorise — Tournoi annuel", async () => {
     // La qualification du mode se joue en BO5 **sans tiebreaker** : une map
     // nulle peut arrêter la rencontre sur 2-2, et le capital d'endurance, compté
     // map par map, l'encaisse sans rien inventer.

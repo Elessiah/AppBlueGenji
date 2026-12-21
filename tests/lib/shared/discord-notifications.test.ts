@@ -319,7 +319,7 @@ describe("matchRoundLabel", () => {
     expect(matchRoundLabel("AUTRE", 5)).toBe("Manche 5");
   });
 
-  it("numérote l'arbre final de BG Survie depuis 1, pas depuis 1000", () => {
+  it("numérote l'arbre final du Tournoi annuel depuis 1, pas depuis 1000", () => {
     expect(matchRoundLabel("UPPER", 999)).toBe("Manche 999");
     expect(matchRoundLabel("UPPER", 1000)).toBe("Play-offs · tour 1");
     expect(matchRoundLabel("UPPER", 1002)).toBe("Play-offs · tour 3");

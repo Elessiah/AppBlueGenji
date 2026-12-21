@@ -5,7 +5,7 @@
 Le logo d'une équipe voyageait déjà jusqu'à la fiche d'un tournoi — la liste des
 inscrites le porte (`TournamentSnapshot.registrations[].logoUrl`, filtré par
 `localUploadUrl` à la sortie) — mais aucune vue ne le rendait. Les cartes de
-match, l'arbre, les classements (Survie, Ronde suisse, BG Survie, phases),
+match, l'arbre, les classements (Ronde suisse, Tournoi annuel, phases),
 l'aperçu du plateau et la liste des inscrites ne montraient que des noms.
 
 Même panne muette sur l'accueil : le classement recevait `logoUrl` depuis
@@ -15,7 +15,7 @@ direct n'avait pas le logo du tout.
 ## La règle
 
 **Une table, posée dans le contexte de la page.** Plutôt qu'une colonne de logo
-ajoutée à chaque forme de ligne (match, classement suisse, survie, endurance,
+ajoutée à chaque forme de ligne (match, classement suisse, endurance,
 phase, aperçu…), la page construit une seule table `team_id → logo` depuis les
 inscrites (`buildEntrantLogoMap`, `lib/shared/entrant-logos.ts`) et la pose dans
 `EntrantProvider` (`_lib/entrant-link.tsx`). Un engagé affiché n'importe où dans
@@ -28,8 +28,8 @@ instantané du flux SSE. Aucun changement de l'instantané ni du serveur.
 
 | Vue | Taille |
 | --- | --- |
-| `MatchRow` (arbre, survie, suisse, BG Survie — donc tous les plateaux) | 16 px |
-| Classements Survie / Suisse / BG Survie (toutes ses vues, adversaire de la colonne « MANCHE n » et bandeau compris) / phases | 16 px |
+| `MatchRow` (arbre, suisse, Tournoi annuel — donc tous les plateaux) | 16 px |
+| Classements Suisse / Tournoi annuel (toutes ses vues, adversaire de la colonne « MANCHE n » et bandeau compris) / phases | 16 px |
 | Liste des inscrites, aperçu du plateau, journal des sanctions | 16 px |
 | Bandeau de la championne | 20 px |
 | Panneau des contacts, dialogue de score, dialogue des fantômes | 20 px |

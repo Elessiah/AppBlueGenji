@@ -203,7 +203,6 @@ describe("previewTournamentStaffMessage — destinataires", () => {
     expect(sql).toContain("tm.left_at IS NULL");
     expect(sql).toContain("t.solo_user_id IS NULL");
     expect(sql).toContain("bg_swiss_standings st WHERE st.tournament_id = r.tournament_id AND st.team_id = r.team_id AND st.status = 'FORFEIT'");
-    expect(sql).toContain("bg_survival_standings");
     expect(sql).toContain("bg_endurance_standings");
   });
 

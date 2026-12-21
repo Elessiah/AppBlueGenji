@@ -419,7 +419,7 @@ courante), jamais le classement du site, les statistiques ni les leaderboards.
 
 `syncTournamentState` arbitre les reports de score dont le délai a expiré. En
 élimination cela suffit : `finalizeMatch` pousse la gagnante le long des liens
-de bracket. Les modes à classement — Survie, Ronde suisse, BlueGenji Survie — et
+de bracket. Les modes à classement — Ronde suisse, Tournoi annuel — et
 le multi-phases, eux, ne posent leur manche suivante qu'en **réconciliant**, et
 une manche close par le délai ne traverse aucun de leurs chemins d'entrée :
 personne n'a rapporté de score, donc personne n'a réconcilié derrière.

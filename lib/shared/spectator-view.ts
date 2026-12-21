@@ -273,7 +273,7 @@ export function spectatorFreshnessMs(pollMs: number, cacheTtlMs: number): number
  * reste en revanche : il porte la marche du podium d'un joueur engagé en
  * individuel (`useEntrantPodium`), et le podium est public.
  *
- * Les **sanctions** (BlueGenji Survie) gardent l'équipe, la manche et les
+ * Les **sanctions** (Tournoi annuel) gardent l'équipe, la manche et les
  * points, mais ni l'arbitre qui les a prononcées (le staff reste anonyme hors de
  * l'espace connecté) ni leur motif, texte libre du staff qui peut nommer
  * quelqu'un.

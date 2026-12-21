@@ -31,8 +31,6 @@ function card(id: number, state: TournamentCard["state"], startAt: string): Tour
     registrationCloseAt: "2026-01-05T00:00:00.000Z",
     startAt,
     hasThirdPlaceMatch: false,
-    survivalRoundsBeforeFirstCut: null,
-    survivalRoundsPerCut: null,
     phases: null,
     matchFormat: null,
     liveUrl: null,
