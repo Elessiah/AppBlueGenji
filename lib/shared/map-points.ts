@@ -190,6 +190,7 @@ export function bracketFitsFormat(
   hasThirdPlaceMatch = false,
 ): boolean {
   if (bracket === "UPPER") return true;
+  if (bracket === "GROUP_TIEBREAK") return format === "GROUPS";
   if (bracket === "LOWER" || bracket === "GRAND") return format === "DOUBLE";
   if (bracket === "THIRD_PLACE") return (format === "SINGLE" && hasThirdPlaceMatch) || format === "BG_SURVIE";
   return false;

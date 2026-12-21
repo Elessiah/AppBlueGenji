@@ -30,7 +30,8 @@ export type TournamentFormat =
   /** « BlueGenji Survie » : endurance puis play-offs à 8 (`docs/features/BG_SURVIE_MODE.md`). */
   | "BG_SURVIE";
 
-export type PhaseFormat = "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL";
+/** `GROUPS` (poules, `docs/features/GROUP_STAGE.md`) : format de phase seulement, jamais de tournoi. */
+export type PhaseFormat = "SINGLE" | "DOUBLE" | "SWISS" | "SURVIVAL" | "GROUPS";
 export type PhaseQualifierMode = "COUNT" | "PERCENT";
 export type PhaseState = "PENDING" | "RUNNING" | "FINISHED" | "SKIPPED";
 
@@ -45,6 +46,14 @@ export type TournamentPhase = {
   swissTotalRounds: number | null;
   survivalRoundsBeforeFirstCut: number | null;
   survivalRoundsPerCut: number | null;
+  /** Poules demandées ; le nombre réel se déduit de l'effectif (`resolveGroupCount`). */
+  groupCount?: number | null;
+  /** Qualifiées **par poule**. */
+  groupQualifiers?: number | null;
+  /** Format de match propre à la phase ; absent = celui du tournoi, égalités fermées. */
+  matchFormat?: MatchFormat | null;
+  /** Dernière phase à élimination : format de la seule finale. */
+  finalFormat?: MatchFormat | null;
   state: PhaseState;
   entrants: number | null;
   qualifiers: number | null;
@@ -60,6 +69,10 @@ export type TournamentPhaseStanding = {
   seed: number;
   rank: number | null;
   qualified: boolean;
+  /** Phase de poules : poule de l'engagé (0 = A), `null` pour les autres formats. */
+  groupIndex?: number | null;
+  /** Phase de poules : l'engagé a abandonné. */
+  forfeited?: boolean;
 };
 
 export type SurvivalStandingRow = {
@@ -240,7 +253,7 @@ export type TournamentState = "UPCOMING" | "REGISTRATION" | "RUNNING" | "FINISHE
 
 export type TournamentGame = "OW" | "MR";
 
-export type BracketType = "UPPER" | "LOWER" | "GRAND" | "THIRD_PLACE";
+export type BracketType = "UPPER" | "LOWER" | "GRAND" | "THIRD_PLACE" | "GROUP_TIEBREAK";
 
 export type MatchStatus = "PENDING" | "READY" | "AWAITING_CONFIRMATION" | "COMPLETED";
 

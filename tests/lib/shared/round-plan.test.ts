@@ -157,18 +157,19 @@ describe("plannedRoundKeys", () => {
 });
 
 describe("roundMaxMaps", () => {
+  const UPPER_1 = { phaseId: 0, bracket: "UPPER", roundNumber: 1 };
   const single = { format: "SINGLE" as const, endurancePlayoffFormat: null };
 
   it("roundMaxMaps_ft3_returnsFive", () => {
-    expect(roundMaxMaps({ ...single, matchFormat: { type: "FT", value: 3 } }, 1)).toBe(5);
+    expect(roundMaxMaps({ ...single, matchFormat: { type: "FT", value: 3 } }, UPPER_1)).toBe(5);
   });
 
   it("roundMaxMaps_freeScore_returnsNull", () => {
-    expect(roundMaxMaps({ ...single, matchFormat: null }, 1)).toBeNull();
+    expect(roundMaxMaps({ ...single, matchFormat: null }, UPPER_1)).toBeNull();
   });
 
   it("roundMaxMaps_longFormat_cappedAtSlotsMax", () => {
-    expect(roundMaxMaps({ ...single, matchFormat: { type: "FT", value: 7 } }, 1)).toBe(ROUND_MAP_SLOTS_MAX);
+    expect(roundMaxMaps({ ...single, matchFormat: { type: "FT", value: 7 } }, UPPER_1)).toBe(ROUND_MAP_SLOTS_MAX);
   });
 
   it("roundMaxMaps_endurancePlayoffRound_readsPlayoffFormat", () => {
@@ -177,8 +178,8 @@ describe("roundMaxMaps", () => {
       matchFormat: { type: "BO" as const, value: 1 },
       endurancePlayoffFormat: { type: "FT" as const, value: 2 },
     };
-    expect(roundMaxMaps(endurance, 1)).toBe(1);
-    expect(roundMaxMaps(endurance, PLAYOFF_ROUND_OFFSET)).toBe(3);
+    expect(roundMaxMaps(endurance, UPPER_1)).toBe(1);
+    expect(roundMaxMaps(endurance, { ...UPPER_1, roundNumber: PLAYOFF_ROUND_OFFSET })).toBe(3);
   });
 });
 

@@ -51,7 +51,8 @@
       "UPPER": "Tableau principal",
       "LOWER": "Tableau perdants",
       "GRAND": "Grande Finale",
-      "THIRD_PLACE": "Petite finale"
+      "THIRD_PLACE": "Petite finale",
+      "GROUP_TIEBREAK": "Barrage de poule"
     },
     "phaseContext": "Phase {position}",
     "phaseContextNamed": "Phase {position} — {name}"

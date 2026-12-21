@@ -65,7 +65,8 @@
  */
 import { isEndurancePlayoffRound, PLAYOFF_ROUND_OFFSET } from "./bg-survie/rounds";
 import { hasScoreInput, type MatchScoreState } from "./match-lock";
-import type { BracketType } from "./types";
+import { GROUP_TIEBREAK_BRACKET } from "./match-format-resolution";
+import type { BracketType, PhaseFormat, TournamentFormat } from "./types";
 
 /**
  * Vue d'un match suffisante pour décider du retour en arrière : celle de
@@ -73,7 +74,24 @@ import type { BracketType } from "./types";
  * phase), plus la partie de plateau — le dialogue s'en sert pour nommer les
  * rencontres qu'il efface.
  */
-export type RollbackMatch = MatchScoreState & { bracket: BracketType };
+export type RollbackMatch = MatchScoreState & {
+  bracket: BracketType;
+  /**
+   * Format de la phase du match. Seules les poules le font lire : leurs
+   * affiches sont fixes et leurs barrages viennent après tous les rounds, ce que
+   * les matchs seuls ne disent pas.
+   */
+  phaseFormat?: PhaseFormat | TournamentFormat | null;
+  /**
+   * Match de poule perdu par **abandon**, non par une saisie : il n'est ni le
+   * dernier résultat joué ni à effacer. Sans cela, le retour en arrière
+   * viderait des forfaits que l'abandon reposerait aussitôt, sans fin.
+   */
+  abandonForfeit?: boolean;
+};
+
+/** Stade des barrages d'une phase de poules : après tous ses rounds. */
+export const GROUP_TIEBREAK_STAGE = 500;
 
 /**
  * Seul refus du module pur.
@@ -115,6 +133,8 @@ export interface RollbackPlan {
   roundNumber: number;
   /** Tour de l'arbre final d'une BlueGenji Survie (numéroté depuis 1000). */
   playoffRound: boolean;
+  /** Le stade est celui des barrages de poule. */
+  tiebreakStage?: boolean;
   /** Matchs du stade : saisies, vainqueur et forfait effacés, rencontres gardées. */
   clearedMatchIds: number[];
   /** Ce qui suit sur un plateau : vidé de ses qualifiées, jamais supprimé. */
@@ -126,7 +146,7 @@ export interface RollbackPlan {
 /** Ce qu'il faut d'un plan pour le nommer. Le serveur en compose un après coup. */
 export type RollbackStageDescriptor = Pick<
   RollbackPlan,
-  "stage" | "roundNumber" | "playoffRound"
+  "stage" | "roundNumber" | "playoffRound" | "tiebreakStage"
 >;
 
 /**
@@ -198,6 +218,11 @@ function bracketDepths(group: readonly RollbackMatch[]): Map<number, number> {
   return depths;
 }
 
+/** Stade d'un match hors plateau : son numéro de manche, ou celui des barrages de poule. */
+function rankingStageIndex(match: RollbackMatch): number {
+  return match.bracket === GROUP_TIEBREAK_BRACKET ? GROUP_TIEBREAK_STAGE : match.roundNumber;
+}
+
 /** Index de stade de chaque match, et rangs de phase reconnus comme plateaux. */
 function stageIndexes(matches: readonly RollbackMatch[]): {
   indexOf: Map<number, number>;
@@ -216,7 +241,7 @@ function stageIndexes(matches: readonly RollbackMatch[]): {
 
   for (const [rank, group] of groups) {
     if (!isBracketGroup(group)) {
-      for (const match of group) indexOf.set(match.id, match.roundNumber);
+      for (const match of group) indexOf.set(match.id, rankingStageIndex(match));
       continue;
     }
 
@@ -228,6 +253,36 @@ function stageIndexes(matches: readonly RollbackMatch[]): {
   }
 
   return { indexOf, bracketPhases };
+}
+
+/** Ce qui nomme un stade de groupe à classement : son index **est** le numéro de manche. */
+function rankingStageNames(index: number): Pick<RollbackPlan, "roundNumber" | "playoffRound" | "tiebreakStage"> {
+  return {
+    roundNumber: index,
+    playoffRound: isEndurancePlayoffRound(index),
+    ...(index === GROUP_TIEBREAK_STAGE ? { tiebreakStage: true } : {}),
+  };
+}
+
+/** Le dernier stade **joué**, pas le dernier existant : un plateau naît entier au lancement. */
+function lastPlayedStage(
+  played: readonly RollbackMatch[],
+  stageOf: (match: RollbackMatch) => RollbackStage,
+): RollbackStage {
+  let target = stageOf(played[0]);
+  for (const match of played) {
+    const stage = stageOf(match);
+    if (compareRollbackStages(stage, target) > 0) target = stage;
+  }
+  return target;
+}
+
+/**
+ * Match de poule d'un round ultérieur : il ne dépend pas du stade défait, il
+ * reste. Seuls les barrages, déduits du classement, sont à reposer.
+ */
+function isIndependentPoolMatch(match: RollbackMatch): boolean {
+  return match.phaseFormat === "GROUPS" && match.bracket !== GROUP_TIEBREAK_BRACKET;
 }
 
 /**
@@ -243,7 +298,7 @@ function stageIndexes(matches: readonly RollbackMatch[]): {
 export function planRoundRollback(
   matches: readonly RollbackMatch[],
 ): RollbackPlan | RollbackRefusal {
-  const played = matches.filter(hasScoreInput);
+  const played = matches.filter((match) => hasScoreInput(match) && !match.abandonForfeit);
   if (played.length === 0) return "ROLLBACK_NOTHING_TO_UNDO";
 
   const { indexOf, bracketPhases } = stageIndexes(matches);
@@ -252,13 +307,7 @@ export function planRoundRollback(
     index: indexOf.get(match.id) ?? match.roundNumber,
   });
 
-  // Le dernier stade **joué**, pas le dernier existant : en élimination tout le
-  // plateau naît au lancement, la finale existe donc dès la première rencontre.
-  let target = stageOf(played[0]);
-  for (const match of played) {
-    const stage = stageOf(match);
-    if (compareRollbackStages(stage, target) > 0) target = stage;
-  }
+  const target = lastPlayedStage(played, stageOf);
 
   const targetIsBracket = bracketPhases.has(target.phaseRank);
   const clearedMatchIds: number[] = [];
@@ -267,11 +316,15 @@ export function planRoundRollback(
 
   for (const match of matches) {
     const order = compareRollbackStages(stageOf(match), target);
-    if (order < 0) continue;
+    // Un abandon ne se défait pas avec la manche où il est tombé ; il part avec
+    // la phase entière si c'est une phase d'avant qu'on rouvre.
+    if (order < 0 || (match.abandonForfeit && phaseRankOf(match) === target.phaseRank)) continue;
     if (order === 0) {
       clearedMatchIds.push(match.id);
       continue;
     }
+
+    if (phaseRankOf(match) === target.phaseRank && isIndependentPoolMatch(match)) continue;
 
     // Une phase ultérieure a été posée avec les qualifiées de celle qu'on
     // rouvre : elle est supprimée quoi qu'il arrive, et le moteur la reposera.
@@ -286,9 +339,7 @@ export function planRoundRollback(
   return {
     stage: target,
     stageKey: rollbackStageKey(target),
-    // Dans un groupe à classement, l'index **est** le numéro de manche.
-    roundNumber: targetIsBracket ? target.index + 1 : target.index,
-    playoffRound: !targetIsBracket && isEndurancePlayoffRound(target.index),
+    ...(targetIsBracket ? { roundNumber: target.index + 1, playoffRound: false } : rankingStageNames(target.index)),
     clearedMatchIds,
     detachedMatchIds,
     deletedMatchIds,
@@ -303,9 +354,9 @@ export function planRoundRollback(
  * 1002 » sur un tournoi qui en a joué neuf.
  */
 export function rollbackStageLabel(plan: RollbackStageDescriptor): string {
-  const round = plan.playoffRound
-    ? `tour ${plan.roundNumber - PLAYOFF_ROUND_OFFSET + 1} des play-offs`
-    : `manche ${plan.roundNumber}`;
+  let round = `manche ${plan.roundNumber}`;
+  if (plan.playoffRound) round = `tour ${plan.roundNumber - PLAYOFF_ROUND_OFFSET + 1} des play-offs`;
+  else if (plan.tiebreakStage) round = "série des barrages de poule";
 
   return plan.stage.phaseRank > 0 ? `${round} de la phase ${plan.stage.phaseRank}` : round;
 }

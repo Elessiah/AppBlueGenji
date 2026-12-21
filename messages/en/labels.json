@@ -4,6 +4,7 @@
     "DOUBLE": "Double elimination",
     "SWISS": "Swiss",
     "SURVIVAL": "Survival (cuts)",
+    "GROUPS": "Group stage",
     "MULTI": "Multi-stage",
     "BG_SURVIE": "BlueGenji's Survival"
   },

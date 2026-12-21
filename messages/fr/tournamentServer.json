@@ -69,7 +69,11 @@
       "phaseFirstCut": "1ʳᵉ coupe après {count, plural, one {# manche} other {# manches}}",
       "phaseEveryRound": "puis à chaque manche",
       "phaseEveryN": "puis toutes les {count} manches",
-      "phaseThirdPlace": "petite finale"
+      "phaseThirdPlace": "petite finale",
+      "phaseGroups": "{count, plural, one {# poule} other {# poules}}",
+      "phaseGroupQualifiers": "{count, plural, one {# qualifiée} other {# qualifiées}} par poule",
+      "phaseMatchFormat": "matchs en {format}",
+      "phaseFinalFormat": "finale en {format}"
     }
   },
   "share": {

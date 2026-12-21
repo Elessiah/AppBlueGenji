@@ -72,12 +72,14 @@
       "waiting": "WAITING",
       "final": "FINAL STAGE",
       "knockout": "KNOCKOUT STAGE",
+      "groupTiebreak": "GROUP TIEBREAKER",
       "round": "ROUND {n}"
     },
     "round": {
       "final": "Final",
       "semi": "Semifinal",
       "quarter": "Quarterfinal",
+      "groupTiebreak": "Group tiebreaker",
       "round": "Round {n}"
     },
     "carousel": {

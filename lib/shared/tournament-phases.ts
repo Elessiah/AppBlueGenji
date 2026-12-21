@@ -8,6 +8,15 @@
  * Ce module ne dépend d'aucune base de données : il est entièrement testable.
  */
 
+import {
+  GROUP_COUNT_BOUNDS,
+  GROUP_QUALIFIERS_BOUNDS,
+  GROUP_SIZE_MAX,
+  groupPhaseTarget,
+  largestGroupSize,
+  resolveGroupCount,
+} from "./group-stage";
+import { withoutDraws, type MatchFormat } from "./match-format";
 import type { PhaseFormat, PhaseQualifierMode } from "./types";
 
 export const MIN_PHASES = 2;
@@ -27,7 +36,35 @@ export type PhaseConfig = {
   swissTotalRounds: number | null;
   survivalRoundsBeforeFirstCut: number | null;
   survivalRoundsPerCut: number | null;
+  /** Poules : nombre demandé et qualifiées **par poule** (`GROUP_STAGE.md`). */
+  groupCount?: number | null;
+  groupQualifiers?: number | null;
+  /** Format de match propre à la phase ; absent = celui du tournoi. */
+  matchFormat?: MatchFormat | null;
+  /** Format de la seule finale, sur une dernière phase à élimination. */
+  finalFormat?: MatchFormat | null;
 };
+
+/**
+ * Qualification d'une phase, telle que le moteur la lit. Pour des poules, elle
+ * se **déduit** des deux réglages (`groupPhaseTarget`) : la valeur stockée ou
+ * envoyée à côté n'est jamais crue, les deux pourraient se contredire.
+ */
+export function phaseQualification(phase: {
+  format: PhaseFormat;
+  qualifierMode: PhaseQualifierMode;
+  qualifierValue: number;
+  groupCount?: number | null;
+  groupQualifiers?: number | null;
+}): { qualifierMode: PhaseQualifierMode; qualifierValue: number } {
+  if (phase.format !== "GROUPS") {
+    return { qualifierMode: phase.qualifierMode, qualifierValue: phase.qualifierValue };
+  }
+  return {
+    qualifierMode: "COUNT",
+    qualifierValue: groupPhaseTarget(phase.groupCount ?? 0, phase.groupQualifiers ?? 0),
+  };
+}
 
 /**
  * Phase résolue après déduction des effectifs et des qualifications.
@@ -93,6 +130,7 @@ function nextPowerOfTwo(n: number): number {
  * - SINGLE (non-dernière) : le nombre est ensuite ajusté à la baisse jusqu'à une
  *   puissance de deux (un bracket tronqué ne laisse qu'une puissance de deux).
  *   Jamais en dessous de 1.
+ * - GROUPS : poules **réellement** formées × qualifiées par poule.
  *
  * @param entrants Nombre d'équipes dans la phase.
  * @param phase Configuration de la phase.
@@ -107,6 +145,11 @@ export function resolvePhaseQualifiers(
   if (isLast) return 1;
 
   const target = rawQualifierTarget(entrants, phase);
+
+  if (phase.format === "GROUPS" && target < entrants) {
+    const perGroup = phase.groupQualifiers ?? 1;
+    return Math.max(1, resolveGroupCount(entrants, phase.groupCount ?? 1, perGroup) * perGroup);
+  }
 
   // Le snap est une contrainte du **format**, pas du mode de qualification : un
   // bracket tronqué ne peut laisser qu'une puissance de deux, que la cible ait
@@ -130,10 +173,11 @@ export function resolvePhaseQualifiers(
  * toujours quelque chose).
  */
 function rawQualifierTarget(entrants: number, phase: PhaseConfig): number {
-  if (phase.qualifierMode === "COUNT") {
-    return Math.max(1, Math.min(phase.qualifierValue, entrants));
+  const { qualifierMode, qualifierValue } = phaseQualification(phase);
+  if (qualifierMode === "COUNT") {
+    return Math.max(1, Math.min(qualifierValue, entrants));
   }
-  return Math.max(1, Math.min(Math.ceil((entrants * phase.qualifierValue) / 100), entrants));
+  return Math.max(1, Math.min(Math.ceil((entrants * qualifierValue) / 100), entrants));
 }
 
 /**
@@ -218,14 +262,56 @@ export function normalizePhaseConfigs(raw: readonly Partial<PhaseConfig>[]): Pha
     position: index + 1,
     format: (phase.format ?? "SINGLE") as PhaseFormat,
     name: phase.name ?? null,
-    qualifierMode: (phase.qualifierMode ?? "COUNT") as PhaseQualifierMode,
-    qualifierValue: Number(phase.qualifierValue ?? 0),
+    ...normalizedQualification(phase),
+    ...normalizedPhaseFormats(phase, index === raw.length - 1),
     hasThirdPlaceMatch: Boolean(phase.hasThirdPlaceMatch),
     swissTotalRounds: phase.swissTotalRounds ?? null,
     survivalRoundsBeforeFirstCut:
       phase.survivalRoundsBeforeFirstCut ?? phase.survivalRoundsPerCut ?? null,
     survivalRoundsPerCut: phase.survivalRoundsPerCut ?? null,
   }));
+}
+
+/** Qualification et réglages de poules : ceux-ci ne survivent que sur une phase `GROUPS`. */
+function normalizedQualification(
+  phase: Partial<PhaseConfig>,
+): Pick<PhaseConfig, "qualifierMode" | "qualifierValue" | "groupCount" | "groupQualifiers"> {
+  const groups = phase.format === "GROUPS";
+  const groupCount = groups ? Number(phase.groupCount ?? 0) : null;
+  const groupQualifiers = groups ? Number(phase.groupQualifiers ?? 0) : null;
+  return {
+    ...phaseQualification({
+      format: (phase.format ?? "SINGLE") as PhaseFormat,
+      qualifierMode: (phase.qualifierMode ?? "COUNT") as PhaseQualifierMode,
+      qualifierValue: Number(phase.qualifierValue ?? 0),
+      groupCount,
+      groupQualifiers,
+    }),
+    groupCount,
+    groupQualifiers,
+  };
+}
+
+/** La phase joue-t-elle une finale qui puisse avoir son propre format ? */
+export function phaseHasFinal(format: PhaseFormat, isLast: boolean): boolean {
+  return isLast && (format === "SINGLE" || format === "DOUBLE");
+}
+
+/**
+ * Formats de match d'une phase : les égalités ne vivent qu'en poules, le format
+ * de la finale que sur une dernière phase à élimination. Un réglage resté d'un
+ * format de phase changé depuis tombe ici, il ne serait jamais lu.
+ */
+function normalizedPhaseFormats(
+  phase: Partial<PhaseConfig>,
+  isLast: boolean,
+): Pick<PhaseConfig, "matchFormat" | "finalFormat"> {
+  const format = (phase.format ?? "SINGLE") as PhaseFormat;
+  const matchFormat = phase.matchFormat ?? null;
+  return {
+    matchFormat: format === "GROUPS" ? matchFormat : withoutDraws(matchFormat),
+    finalFormat: phaseHasFinal(format, isLast) ? withoutDraws(phase.finalFormat ?? null) : null,
+  };
 }
 
 /** Bornes de la qualification, communes au contrôle local et au contrôle serveur. */
@@ -263,6 +349,12 @@ export const PHASE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   NON_DECREASING_PHASE_QUALIFIERS: NON_DECREASING_QUALIFIER_MESSAGE,
   INVALID_PHASE_SWISS_ROUNDS: "Nombre de manches ronde suisse invalide : 1 à 20 attendues.",
   INVALID_PHASE_SURVIVAL_ROUNDS: "Cadence de Survie par coupes invalide : 1 à 50 attendues.",
+  GROUPS_CANNOT_BE_LAST_PHASE: "Une phase de poules ne peut pas être la dernière.",
+  INVALID_PHASE_GROUP_COUNT: "Nombre de poules invalide : 2 à 16 attendues.",
+  INVALID_PHASE_GROUP_QUALIFIERS: "Qualifiées par poule invalides : 1 à 15 attendues.",
+  PHASE_GROUP_TOO_LARGE: "Poules trop grandes : 16 équipes au plus par poule. Ajoute des poules.",
+  INVALID_PHASE_MATCH_FORMAT: "Format de match de la phase invalide.",
+  INVALID_PHASE_FINAL_FORMAT: "Format de la finale invalide.",
 };
 
 /** Réglage d'une phase qu'un refus de `findPhaseIssue` peut désigner. */
@@ -271,7 +363,11 @@ export type PhaseIssueField =
   | "qualifierValue"
   | "swissTotalRounds"
   | "survivalRoundsBeforeFirstCut"
-  | "survivalRoundsPerCut";
+  | "survivalRoundsPerCut"
+  | "groupCount"
+  | "groupQualifiers"
+  | "matchFormat"
+  | "finalFormat";
 
 /**
  * Premier défaut d'un plan de phases : son code, la phase en cause (index dans
@@ -305,6 +401,8 @@ function issue(code: string, phaseIndex: number | null = null, field: PhaseIssue
  *   finie (`NaN` d'une saisie non numérique, `Infinity`).
  * - `NON_DECREASING_PHASE_QUALIFIERS` : deux COUNT consécutives non-décroissantes
  *   — la **seconde** est désignée : c'est elle qui devait être plus petite.
+ * - `GROUPS_CANNOT_BE_LAST_PHASE`, `INVALID_PHASE_GROUP_COUNT`,
+ *   `INVALID_PHASE_GROUP_QUALIFIERS` : poules en dernière phase, ou réglages hors bornes.
  * - `INVALID_PHASE_SWISS_ROUNDS` : SWISS sans rounds en 1..20 (non fini compris).
  * - `INVALID_PHASE_SURVIVAL_ROUNDS` : SURVIVAL avec cadence hors 1..50 (non finie
  *   comprise).
@@ -335,7 +433,7 @@ export function findPhaseIssue(phases: PhaseConfig[]): PhaseIssue | null {
   return findNonDecreasingQualifiers(phases);
 }
 
-const PHASE_FORMATS: ReadonlySet<string> = new Set(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"]);
+const PHASE_FORMATS: ReadonlySet<string> = new Set(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "GROUPS"]);
 
 /** Premier défaut d'une phase prise isolément (format, qualification, cadences). */
 function findSinglePhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): PhaseIssue | null {
@@ -349,11 +447,28 @@ function findSinglePhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): P
     return issue("DOUBLE_MUST_BE_LAST_PHASE", i, "format");
   }
 
+  if (phase.format === "GROUPS") return findGroupPhaseIssue(phase, i, isLast);
+
   // Qualifiants.
   if (!isLast && qualifierOutOfBounds(phase)) {
     return issue("INVALID_PHASE_QUALIFIER", i, "qualifierValue");
   }
 
+  return findRoundCountIssue(phase, i);
+}
+
+/** Poules : jamais en dernier, et deux réglages dans leurs bornes. */
+function findGroupPhaseIssue(phase: PhaseConfig, i: number, isLast: boolean): PhaseIssue | null {
+  if (isLast) return issue("GROUPS_CANNOT_BE_LAST_PHASE", i, "format");
+  if (outOfBounds(phase.groupCount, GROUP_COUNT_BOUNDS)) return issue("INVALID_PHASE_GROUP_COUNT", i, "groupCount");
+  if (outOfBounds(phase.groupQualifiers, GROUP_QUALIFIERS_BOUNDS)) {
+    return issue("INVALID_PHASE_GROUP_QUALIFIERS", i, "groupQualifiers");
+  }
+  return null;
+}
+
+/** Nombre de rondes d'une suisse, cadences d'une survie. */
+function findRoundCountIssue(phase: PhaseConfig, i: number): PhaseIssue | null {
   // Manches SWISS.
   if (phase.format === "SWISS" && roundsOutOfRange(phase.swissTotalRounds, 20)) {
     return issue("INVALID_PHASE_SWISS_ROUNDS", i, "swissTotalRounds");
@@ -387,6 +502,11 @@ function qualifierOutOfBounds(phase: PhaseConfig): boolean {
   return false;
 }
 
+/** Vrai sur un réglage de poules absent, non entier ou hors bornes. */
+function outOfBounds(value: number | null | undefined, bounds: { min: number; max: number }): boolean {
+  return !Number.isInteger(value) || Number(value) < bounds.min || Number(value) > bounds.max;
+}
+
 /** Vrai sur une cadence renseignée qui n'est pas un nombre fini de 1..max. */
 function roundsOutOfRange(value: number | null, max: number): boolean {
   return value !== null && (!Number.isFinite(value) || value < 1 || value > max);
@@ -407,7 +527,8 @@ function findNonDecreasingQualifiers(phases: PhaseConfig[]): PhaseIssue | null {
       next.qualifierMode === "COUNT" &&
       current.qualifierValue <= next.qualifierValue
     ) {
-      return issue("NON_DECREASING_PHASE_QUALIFIERS", i + 1, "qualifierValue");
+      // Des poules n'ont pas de champ « qualifiées au total » : leur nombre le fixe.
+      return issue("NON_DECREASING_PHASE_QUALIFIERS", i + 1, next.format === "GROUPS" ? "groupCount" : "qualifierValue");
     }
   }
   return null;
@@ -419,6 +540,50 @@ function findNonDecreasingQualifiers(phases: PhaseConfig[]): PhaseIssue | null {
  */
 export function validatePhases(phases: PhaseConfig[]): string | null {
   return findPhaseIssue(phases)?.code ?? null;
+}
+
+/**
+ * Première phase dont une poule dépasserait {@link GROUP_SIZE_MAX}, tournoi
+ * plein. À part de {@link findPhaseIssue} : elle seule dépend de la capacité.
+ */
+export function findOversizedGroups(maxTeams: number, phases: PhaseConfig[]): PhaseIssue | null {
+  const oversized = resolvePhasePlan(maxTeams, phases).findIndex(
+    (phase) =>
+      phase.format === "GROUPS" &&
+      !phase.skipped &&
+      largestGroupSize(phase.entrants, phase.groupCount ?? 1, phase.groupQualifiers ?? 1) > GROUP_SIZE_MAX,
+  );
+  return oversized === -1 ? null : issue("PHASE_GROUP_TOO_LARGE", oversized, "groupCount");
+}
+
+/** Ce qu'il faut du tournoi pour juger son plan de phases dans son ensemble. */
+export type PhasePlanContext = { maxTeams: number; launchPhase: boolean; refereeScheduling: boolean };
+
+/**
+ * La phase de lancement sans horaires posés par l'arbitrage ouvrirait d'un coup
+ * tous les rounds de poule, tous créés au départ, et la même équipe serait
+ * attendue dans trois salons à la fois (`docs/features/GROUP_STAGE.md`).
+ */
+export function launchPhaseNeedsScheduling(
+  phases: readonly { format: string }[] | null | undefined,
+  context: Pick<PhasePlanContext, "launchPhase" | "refereeScheduling">,
+): boolean {
+  return context.launchPhase && !context.refereeScheduling && hasGroupPhase(phases);
+}
+
+/**
+ * Contrôle complet d'un plan normalisé, création et édition : le plan lui-même,
+ * la taille des poules tournoi plein, puis la phase de lancement.
+ */
+export function phasePlanError(phases: PhaseConfig[], context: PhasePlanContext): string | null {
+  const code = validatePhases(phases) ?? findOversizedGroups(context.maxTeams, phases)?.code ?? null;
+  if (code !== null) return code;
+  return launchPhaseNeedsScheduling(phases, context) ? "LAUNCH_PHASE_NEEDS_SCHEDULING" : null;
+}
+
+/** Le plan a-t-il une phase de poules ? (phase de lancement, dates butoir) */
+export function hasGroupPhase(phases: readonly { format: string }[] | null | undefined): boolean {
+  return phases?.some((phase) => phase.format === "GROUPS") ?? false;
 }
 
 /**
@@ -443,7 +608,16 @@ export function describePhasePlan(plan: ResolvedPhase[]): string[] {
         return "Ronde suisse";
       case "SURVIVAL":
         return "Survie par coupes";
+      case "GROUPS":
+        return "Poules";
     }
+  };
+
+  const teamsText = (count: number) => `${count} équipe${count > 1 ? "s" : ""}`;
+  const groupPart = (phase: ResolvedPhase): string => {
+    if (phase.format !== "GROUPS") return "";
+    const groups = resolveGroupCount(phase.entrants, phase.groupCount ?? 1, phase.groupQualifiers ?? 1);
+    return ` en ${groups} poule${groups > 1 ? "s" : ""}`;
   };
 
   return plan.map((phase, idx) => {
@@ -456,8 +630,7 @@ export function describePhasePlan(plan: ResolvedPhase[]): string[] {
       } else if (phase.skipReason === "NO_CUT") {
         reason = "pas d'élimination";
       }
-      const teams = `${phase.entrants} équipe${phase.entrants > 1 ? "s" : ""}`;
-      return `${phaseLabel} — ${formatName(phase.format)} : ${teams} — ignorée (${reason})`;
+      return `${phaseLabel} — ${formatName(phase.format)} : ${teamsText(phase.entrants)} — ignorée (${reason})`;
     }
 
     const isLast = idx === plan.length - 1;
@@ -466,9 +639,9 @@ export function describePhasePlan(plan: ResolvedPhase[]): string[] {
     const titlePart = phaseTitle ? ` — ${phaseTitle}` : "";
 
     if (isLast) {
-      return `${phaseLabel}${titlePart} — ${formatStr} : ${phase.entrants} équipe${phase.entrants > 1 ? "s" : ""}`;
+      return `${phaseLabel}${titlePart} — ${formatStr} : ${teamsText(phase.entrants)}`;
     }
 
-    return `${phaseLabel} — ${formatStr} : ${phase.entrants} équipe${phase.entrants > 1 ? "s" : ""} → ${phase.qualifiers} qualifiée${phase.qualifiers > 1 ? "s" : ""}`;
+    return `${phaseLabel} — ${formatStr} : ${teamsText(phase.entrants)}${groupPart(phase)} → ${phase.qualifiers} qualifiée${phase.qualifiers > 1 ? "s" : ""}`;
   });
 }

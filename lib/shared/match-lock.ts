@@ -1,3 +1,4 @@
+import { GROUP_TIEBREAK_BRACKET } from "./match-format-resolution";
 import type { BracketMatch, PhaseFormat, TournamentFormat } from "./types";
 
 /**
@@ -16,6 +17,11 @@ import type { BracketMatch, PhaseFormat, TournamentFormat } from "./types";
 /** Vue minimale d'un match, commune aux lignes SQL et au type `BracketMatch`. */
 export interface MatchScoreState {
   id: number;
+  /**
+   * Tableau du match. Seule une phase de poules le lit : ses barrages
+   * (`GROUP_TIEBREAK`) y dépendent des matchs de leur poule.
+   */
+  bracket?: string;
   roundNumber: number;
   team1Id: number | null;
   team2Id: number | null;
@@ -76,6 +82,7 @@ function phaseRank(match: MatchScoreState): number {
 export function fromBracketMatch(match: BracketMatch): MatchScoreState {
   return {
     id: match.id,
+    bracket: match.bracket,
     roundNumber: match.roundNumber,
     team1Id: match.team1Id,
     team2Id: match.team2Id,
@@ -127,6 +134,7 @@ export function hasScoreInput(match: MatchScoreState): boolean {
  * · Élimination simple / double : les matchs cibles du vainqueur et du perdant,
  *   **à travers** les rencontres que le moteur a closes d'office (exemptions,
  *   matchs fantômes) — voir {@link bracketDependents}.
+ * · Poules : les seuls barrages de la poule du match — les affiches sont fixes.
  * · Survie / ronde suisse / BlueGenji Survie : pas de liens de bracket — les
  *   appariements du round suivant sont recalculés à partir du classement, donc
  *   tout round ultérieur dépend du résultat.
@@ -134,7 +142,7 @@ export function hasScoreInput(match: MatchScoreState): boolean {
 export function dependentMatches(
   match: MatchScoreState,
   allMatches: MatchScoreState[],
-  format: TournamentFormat,
+  format: TournamentFormat | PhaseFormat,
   phaseFormat?: PhaseFormat,
 ): MatchScoreState[] {
   const ownRank = phaseRank(match);
@@ -155,11 +163,48 @@ export function dependentMatches(
   let intraPhase: MatchScoreState[];
   if (effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE") {
     intraPhase = samePhase.filter((m) => m.roundNumber > match.roundNumber);
+  } else if (effective === "GROUPS") {
+    const lockedBy = groupTiebreaksByTeam(samePhase);
+    intraPhase = isGroupTiebreak(match) ? [] : (lockedBy.get(match.team1Id ?? -1) ?? []);
   } else {
     intraPhase = bracketDependents(match, samePhase);
   }
 
   return [...intraPhase, ...laterPhases];
+}
+
+const isGroupTiebreak = (match: MatchScoreState): boolean => match.bracket === GROUP_TIEBREAK_BRACKET;
+
+/**
+ * Barrages de la poule de chaque équipe d'une phase de poules.
+ *
+ * Les affiches y sont fixes : aucun round n'en verrouille un autre, seuls les
+ * barrages, déduits du classement, dépendent des matchs de **leur** poule. La
+ * poule n'est pas portée par le match ; elle se lit dans le calendrier, où
+ * chaque équipe rencontre toutes les siennes et personne d'autre.
+ */
+function groupTiebreaksByTeam(samePhase: MatchScoreState[]): Map<number, MatchScoreState[]> {
+  const poolOf = new Map<number, Set<number>>();
+  const meet = (team: number, rival: number) => {
+    const pool = poolOf.get(team) ?? new Set([team]);
+    pool.add(rival);
+    poolOf.set(team, pool);
+  };
+  for (const match of samePhase) {
+    if (isGroupTiebreak(match) || match.team1Id === null || match.team2Id === null) continue;
+    meet(match.team1Id, match.team2Id);
+    meet(match.team2Id, match.team1Id);
+  }
+  const byTeam = new Map<number, MatchScoreState[]>();
+  for (const match of samePhase) {
+    if (!isGroupTiebreak(match) || match.team1Id === null) continue;
+    for (const team of poolOf.get(match.team1Id) ?? []) {
+      const list = byTeam.get(team);
+      if (list) list.push(match);
+      else byTeam.set(team, [match]);
+    }
+  }
+  return byTeam;
 }
 
 /**
@@ -211,7 +256,7 @@ function bracketDependents(
 export function isScoreEditLocked(
   match: MatchScoreState,
   allMatches: MatchScoreState[],
-  format: TournamentFormat,
+  format: TournamentFormat | PhaseFormat,
   phaseFormat?: PhaseFormat,
 ): boolean {
   // Rien à protéger tant que la rencontre n'est pas tranchée — et « tranchée »
@@ -239,12 +284,11 @@ export function isScoreEditLocked(
  */
 export function lockedScoreMatchIds(
   allMatches: MatchScoreState[],
-  format: TournamentFormat,
+  format: TournamentFormat | PhaseFormat,
   phaseFormat?: PhaseFormat,
 ): Set<number> {
   const effective: TournamentFormat | PhaseFormat =
     format === "MULTI" ? (phaseFormat ?? "SINGLE") : format;
-  const roundBased = effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE";
 
   // Rang de phase le plus élevé portant une saisie, et, par rang, la manche la
   // plus tardive qui en porte une.
@@ -260,18 +304,40 @@ export function lockedScoreMatchIds(
     if (round === undefined || m.roundNumber > round) latestInputRound.set(rank, m.roundNumber);
   }
 
+  const intraPhaseLocked = intraPhaseLock(effective, allMatches, latestInputRound, byId);
   const locked = new Set<number>();
   for (const m of allMatches) {
-    if (!m.decided) continue;
-    const rank = phaseRank(m);
-    const isLocked =
-      latestInputRank > rank ||
-      (roundBased
-        ? (latestInputRound.get(rank) ?? Number.NEGATIVE_INFINITY) > m.roundNumber
-        : bracketDependentHasInput(m, rank, byId));
-    if (isLocked) locked.add(m.id);
+    if (m.decided && (latestInputRank > phaseRank(m) || intraPhaseLocked(m))) locked.add(m.id);
   }
   return locked;
+}
+
+/** Le verrou interne à une phase, préparé une fois selon son format. */
+function intraPhaseLock(
+  effective: TournamentFormat | PhaseFormat,
+  allMatches: MatchScoreState[],
+  latestInputRound: ReadonlyMap<number, number>,
+  byId: Map<number, MatchScoreState>,
+): (match: MatchScoreState) => boolean {
+  if (effective === "SURVIVAL" || effective === "SWISS" || effective === "BG_SURVIE") {
+    return (m) => (latestInputRound.get(phaseRank(m)) ?? Number.NEGATIVE_INFINITY) > m.roundNumber;
+  }
+  if (effective !== "GROUPS") return (m) => bracketDependentHasInput(m, phaseRank(m), byId);
+
+  const byRank = new Map<number, MatchScoreState[]>();
+  for (const m of allMatches) {
+    const list = byRank.get(phaseRank(m));
+    if (list) list.push(m);
+    else byRank.set(phaseRank(m), [m]);
+  }
+  const lockedTeams = new Map<number, Set<number>>();
+  for (const [rank, matches] of byRank) {
+    const teams = [...groupTiebreaksByTeam(matches)]
+      .filter(([, tiebreaks]) => tiebreaks.some(hasScoreInput))
+      .map(([team]) => team);
+    lockedTeams.set(rank, new Set(teams));
+  }
+  return (m) => !isGroupTiebreak(m) && (lockedTeams.get(phaseRank(m))?.has(m.team1Id ?? -1) ?? false);
 }
 
 /**

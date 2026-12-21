@@ -19,8 +19,11 @@ import type { Messages } from "./i18n-messages";
 import { fallbackRoundLabel, tournamentPageMessages, tournamentPageText, type TournamentPageText } from "./tournament-page-text-core";
 import type { BracketMatch, TournamentPhase, TournamentSnapshot } from "./types";
 
-/** Mot de manche d'un mode à classement : « Ronde » (suisse), « Manche » (Survie, qualification). */
-export type ShareRoundNoun = "swiss" | "survival" | "round";
+/**
+ * Mot de manche d'un mode à classement : « Ronde » (suisse), « Manche »
+ * (Survie, qualification, poules), « Barrage de poule · Manche ».
+ */
+export type ShareRoundNoun = "swiss" | "survival" | "round" | "groupTiebreak";
 
 /** Ce qui nomme la manche d'un match, sans texte. */
 export type ShareRound =
@@ -82,6 +85,10 @@ function roundIndexes(group: readonly RoundMatch[]): { indexOf: Map<number, numb
 function numberedOrFixedRound(format: string, match: RoundMatch): ShareRound | "playoff" | null {
   if (format === "SWISS") return { kind: "numbered", noun: "swiss", number: match.roundNumber };
   if (format === "SURVIVAL") return { kind: "numbered", noun: "survival", number: match.roundNumber };
+  if (format === "GROUPS") {
+    const noun = match.bracket === "GROUP_TIEBREAK" ? "groupTiebreak" : "round";
+    return { kind: "numbered", noun, number: match.roundNumber };
+  }
   if (format !== "BG_SURVIE") return null;
   if (match.bracket === "THIRD_PLACE") return { kind: "stage", stage: "thirdPlace", lower: false, round: 1 };
   if (isEndurancePlayoffRound(match.roundNumber)) return "playoff";
@@ -210,7 +217,9 @@ export function shareRoundPageText(
  */
 function numberedRoundLabel(text: TournamentPageText, noun: ShareRoundNoun, value: number): string {
   const number = String(value);
-  return noun === "swiss" ? text.t("bracket.swissRoundN", { number }) : text.t("bracket.roundN", { number });
+  if (noun === "swiss") return text.t("bracket.swissRoundN", { number });
+  const label = text.t("bracket.roundN", { number });
+  return noun === "groupTiebreak" ? `${text.t("page.bracketLabels.GROUP_TIEBREAK")} · ${label}` : label;
 }
 
 /**

@@ -415,14 +415,22 @@ export function visibleLiveViewerCount(viewers: number): number | null {
 }
 
 /** Manche du match mis en avant : sa nature, et son numéro. */
-export type LandingRound = { kind: "final" | "semi" | "quarter" | "round"; number: number };
+export type LandingRound = { kind: "final" | "semi" | "quarter" | "round" | "groupTiebreak"; number: number };
 
 /**
  * Nature d'une manche d'après son tableau et le nombre de ses matchs : un seul
  * match du tableau principal (ou de la grande finale) est la finale, deux une
- * demi-finale, quatre des quarts ; sinon une manche numérotée.
+ * demi-finale, quatre des quarts ; sinon une manche numérotée. En **poules**
+ * (`groupPhase`), le nombre de matchs ne dit rien du stade : toujours numérotée.
  */
-export function landingRound(bracket: string, roundNumber: number, matchCount: number): LandingRound {
+export function landingRound(
+  bracket: string,
+  roundNumber: number,
+  matchCount: number,
+  groupPhase = false,
+): LandingRound {
+  if (bracket === "GROUP_TIEBREAK") return { kind: "groupTiebreak", number: roundNumber };
+  if (groupPhase) return { kind: "round", number: roundNumber };
   if ((bracket === "UPPER" || bracket === "GRAND") && matchCount === 1) return { kind: "final", number: roundNumber };
   if (matchCount === 2) return { kind: "semi", number: roundNumber };
   if (matchCount === 4) return { kind: "quarter", number: roundNumber };
@@ -438,6 +446,8 @@ export function frenchRoundLabel(round: LandingRound): string {
       return "Demi-finale";
     case "quarter":
       return "Quarts de finale";
+    case "groupTiebreak":
+      return "Barrage de poule";
     default:
       return `Manche ${round.number}`;
   }

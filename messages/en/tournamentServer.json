@@ -69,7 +69,11 @@
       "phaseFirstCut": "first cut after {count, plural, one {# round} other {# rounds}}",
       "phaseEveryRound": "then every round",
       "phaseEveryN": "then every {count} rounds",
-      "phaseThirdPlace": "third-place match"
+      "phaseThirdPlace": "third-place match",
+      "phaseGroups": "{count, plural, one {# group} other {# groups}}",
+      "phaseGroupQualifiers": "{count, plural, one {# qualifies} other {# qualify}} from each group",
+      "phaseMatchFormat": "{format} matches",
+      "phaseFinalFormat": "{format} final"
     }
   },
   "share": {

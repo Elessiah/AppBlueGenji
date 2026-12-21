@@ -51,7 +51,8 @@
       "UPPER": "Upper bracket",
       "LOWER": "Lower bracket",
       "GRAND": "Grand final",
-      "THIRD_PLACE": "Third-place match"
+      "THIRD_PLACE": "Third-place match",
+      "GROUP_TIEBREAK": "Group tiebreaker"
     },
     "phaseContext": "Stage {position}",
     "phaseContextNamed": "Stage {position} — {name}"

@@ -8,11 +8,13 @@
  * Module pur : aucune dépendance base de données.
  */
 import { nextPowerOfTwo } from "./bracket-seeds";
-import { PLAYOFF_ROUND_OFFSET, tournamentMatchFormat } from "./bg-survie/rounds";
-import { formatAllowsTiebreak, matchMaxMaps, parseMatchFormat, type MatchFormat } from "./match-format";
+import { PLAYOFF_ROUND_OFFSET } from "./bg-survie/rounds";
+import { GROUP_TIEBREAK_BRACKET, groupPhaseRoundCount } from "./group-stage";
+import { formatAllowsTiebreak, matchMaxMaps, parseMatchFormat } from "./match-format";
+import { resolveMatchFormat, type MatchFormatSource, type PhaseFormatSource } from "./match-format-resolution";
 import { ROUND_MAP_SLOTS_MAX, roundKeysOf, type RoundKey, type RoundTiebreak } from "./round-maps";
 import { computeRecommendedRounds } from "./swiss";
-import { resolvePhaseQualifiers } from "./tournament-phases";
+import { resolvePhaseQualifiers, type PhaseConfig } from "./tournament-phases";
 import type { PhaseFormat, TournamentFormat, TournamentPhase, TournamentState } from "./types";
 
 /** Ce que le plan lit du tournoi (carte et métadonnées de l'instantané). */
@@ -67,10 +69,21 @@ function upperRounds(phaseId: number, total: number | null): RoundKey[] {
 /** Tours annoncés par le format d'une phase (ou du tournoi mono-mode, `phaseId = 0`). */
 function formatRounds(
   phaseId: number,
-  format: TournamentFormat,
+  format: TournamentFormat | PhaseFormat,
   entrants: number,
-  settings: { thirdPlace: boolean; swissTotalRounds: number | null },
+  settings: {
+    thirdPlace: boolean;
+    swissTotalRounds: number | null;
+    groupCount?: number | null;
+    groupQualifiers?: number | null;
+  },
 ): RoundKey[] {
+  if (format === "GROUPS") {
+    const rounds = groupPhaseRoundCount(entrants, settings.groupCount ?? 1, settings.groupQualifiers ?? 1);
+    // Barrages : leur nombre dépend des égalités, un seul tour est annoncé. Les
+    // suivants (égalité à trois ou plus) apparaissent dès qu'ils existent.
+    return [...upperRounds(phaseId, rounds), { phaseId, bracket: GROUP_TIEBREAK_BRACKET, roundNumber: 1 }];
+  }
   if (format === "SINGLE") return eliminationRounds(phaseId, entrants, false, settings.thirdPlace);
   if (format === "DOUBLE") return eliminationRounds(phaseId, entrants, true, false);
   if (format === "SWISS") {
@@ -96,22 +109,43 @@ function enduranceRounds(input: RoundPlanInput): RoundKey[] {
   return keys;
 }
 
+/** Ce qu'il faut d'une phase pour prévoir son effectif. */
+type ProjectablePhase = PhaseConfig & { entrants?: number | null; qualifiers?: number | null };
+
+/**
+ * Phases dans l'ordre, chacune avec son effectif : celui figé à son lancement,
+ * sinon celui que lui laissera la précédente. C'est lui qui situe la finale d'un
+ * arbre pas encore tiré, donc le format qu'elle jouera (`singleFinalRound`).
+ */
+export function phasesWithEntrants<T extends ProjectablePhase>(
+  phases: readonly T[],
+  entrants: number,
+): (T & { entrants: number })[] {
+  const ordered = [...phases].sort((a, b) => a.position - b.position);
+  let current = entrants;
+  return ordered.map((phase, index) => {
+    const phaseEntrants = phase.entrants ?? current;
+    current = phase.qualifiers ?? resolvePhaseQualifiers(phaseEntrants, phase, index === ordered.length - 1);
+    return { ...phase, entrants: phaseEntrants };
+  });
+}
+
+/** Effectif de départ retenu pour un plan : la capacité avant le coup d'envoi, les inscrites ensuite. */
+export function plannedEntrants(input: Pick<RoundPlanInput, "state" | "maxTeams" | "registeredTeams">): number {
+  const started = input.state === "RUNNING" || input.state === "FINISHED";
+  return started ? input.registeredTeams : Math.max(input.registeredTeams, input.maxTeams);
+}
+
 /** Tours du multi-phases : chaque phase selon son format, effectif déduit de la précédente. */
 function phaseRounds(input: RoundPlanInput, entrants: number): RoundKey[] {
-  const phases = [...(input.phases ?? [])].sort((a, b) => a.position - b.position);
-  const keys: RoundKey[] = [];
-  let current = entrants;
-  phases.forEach((phase, index) => {
-    const phaseEntrants = phase.entrants ?? current;
-    keys.push(
-      ...formatRounds(phase.id, phase.format, phaseEntrants, {
-        thirdPlace: phase.hasThirdPlaceMatch,
-        swissTotalRounds: phase.swissTotalRounds,
-      }),
-    );
-    current = phase.qualifiers ?? resolvePhaseQualifiers(phaseEntrants, phase, index === phases.length - 1);
-  });
-  return keys;
+  return phasesWithEntrants(input.phases ?? [], entrants).flatMap((phase) =>
+    formatRounds(phase.id, phase.format, phase.entrants, {
+      thirdPlace: phase.hasThirdPlaceMatch,
+      swissTotalRounds: phase.swissTotalRounds,
+      groupCount: phase.groupCount,
+      groupQualifiers: phase.groupQualifiers,
+    }),
+  );
 }
 
 /**
@@ -152,8 +186,7 @@ export function plannedRoundKeys(
   generated: readonly RoundKey[],
   configured: readonly RoundKey[],
 ): RoundKey[] {
-  const started = input.state === "RUNNING" || input.state === "FINISHED";
-  const entrants = started ? input.registeredTeams : Math.max(input.registeredTeams, input.maxTeams);
+  const entrants = plannedEntrants(input);
   let planned: RoundKey[];
   if (input.format === "MULTI") planned = phaseRounds(input, entrants);
   else if (input.format === "BG_SURVIE") planned = enduranceRounds(input);
@@ -168,31 +201,18 @@ export function plannedRoundKeys(
 }
 
 /**
- * Maps au plus d'un match de ce tour selon le format de match du tournoi
- * (FT3 → 5, plafond abaissé compris ; arbre final de BlueGenji Survie selon le
- * sien), `null` en score libre. Sert l'indication « 5 cartes max » et borne
- * l'ajout de cartes, sans dépasser {@link ROUND_MAP_SLOTS_MAX}.
+ * Maps au plus d'un match de ce tour selon **son** format (`resolveMatchFormat` :
+ * phase, finale, barrage de poule, arbre final de BlueGenji Survie ; FT3 → 5,
+ * plafond abaissé compris), `null` en score libre. Sert l'indication « 5 cartes
+ * max » et borne l'ajout de cartes, sans dépasser {@link ROUND_MAP_SLOTS_MAX}.
  */
-export function roundMaxMaps(
-  tournament: { format: TournamentFormat; matchFormat: MatchFormat | null; endurancePlayoffFormat: MatchFormat | null },
-  roundNumber: number,
-): number | null {
-  const format = tournamentMatchFormat(
-    tournament.format,
-    tournament.matchFormat,
-    tournament.endurancePlayoffFormat,
-    roundNumber,
-  );
+export function roundMaxMaps(tournament: MatchFormatSource, round: RoundKey): number | null {
+  const format = resolveMatchFormat(tournament, round);
   return format ? Math.min(ROUND_MAP_SLOTS_MAX, matchMaxMaps(format)) : null;
 }
 
 /** Ce que l'éligibilité d'une map de départage lit du tournoi (carte de l'instantané). */
-export type TiebreakTournament = {
-  format: TournamentFormat;
-  matchFormat: MatchFormat | null;
-  endurancePlayoffFormat: MatchFormat | null;
-  phases: ReadonlyArray<Pick<TournamentPhase, "id" | "format">> | null;
-};
+export type TiebreakTournament = MatchFormatSource & { phases: readonly PhaseFormatSource[] | null };
 
 /** Colonnes de `bg_tournaments` d'où se lit un {@link TiebreakTournament}. */
 export type TiebreakTournamentColumns = {
@@ -230,6 +250,27 @@ export function tiebreakTournamentFromRow(
   };
 }
 
+/** Ce que {@link tournamentFormatSource} lit d'une carte de tournoi. */
+type FormatSourceCard = Omit<MatchFormatSource, "phases"> &
+  Pick<RoundPlanInput, "state" | "maxTeams" | "registeredTeams">;
+
+/**
+ * Source de la résolution du format pour un tournoi servi (instantané, fiche) :
+ * la carte et ses phases, effectif prévu compris. Sans lui, la finale d'une
+ * phase pas encore lancée s'annoncerait au format des demi-finales.
+ */
+export function tournamentFormatSource<T extends ProjectablePhase & { id: number }>(
+  card: FormatSourceCard,
+  phases: readonly T[] | null,
+): TiebreakTournament {
+  return {
+    format: card.format,
+    matchFormat: card.matchFormat,
+    endurancePlayoffFormat: card.endurancePlayoffFormat,
+    phases: phases === null ? null : phasesWithEntrants(phases, plannedEntrants(card)),
+  };
+}
+
 const ELIMINATION_FORMATS: ReadonlySet<TournamentFormat | PhaseFormat> = new Set(["SINGLE", "DOUBLE"]);
 
 /**
@@ -256,14 +297,12 @@ export function isPlayoffRound(
  * format de match défini, quelle que soit sa taille (BO 1 à BO 15, FT) —
  * décision du 2026-11-09, `docs/features/ROUND_MAPS.md`. Ni score libre (aucune
  * map régulière à compter), ni égalités ouvertes (un play-off les ferme
- * toujours, `tournamentMatchFormat` ; le test reste un filet pour une ligne
+ * toujours, `resolveMatchFormat` ; le test reste un filet pour une ligne
  * écrite à la main). Le serveur et l'écran lisent cette règle.
  */
 export function roundAllowsTiebreak(tournament: TiebreakTournament, round: RoundKey): boolean {
   if (!isPlayoffRound(tournament, round)) return false;
-  return formatAllowsTiebreak(
-    tournamentMatchFormat(tournament.format, tournament.matchFormat, tournament.endurancePlayoffFormat, round.roundNumber),
-  );
+  return formatAllowsTiebreak(resolveMatchFormat(tournament, round));
 }
 
 /**

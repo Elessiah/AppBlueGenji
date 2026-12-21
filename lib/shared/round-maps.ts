@@ -54,7 +54,7 @@ export const ROUND_MAPS_NOTICE_KEYS_MAX = 200;
  */
 export const ROUND_NUMBER_MAX = 2000;
 /** Tableaux d'une manche (ceux de `bg_matches.bracket`). */
-export const ROUND_BRACKETS: readonly string[] = ["UPPER", "LOWER", "GRAND", "THIRD_PLACE"];
+export const ROUND_BRACKETS: readonly string[] = ["UPPER", "LOWER", "GRAND", "THIRD_PLACE", "GROUP_TIEBREAK"];
 
 /** Réglage des cartes d'une manche, tel que l'instantané le porte. */
 export type RoundMapConfig = {

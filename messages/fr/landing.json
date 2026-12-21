@@ -72,12 +72,14 @@
       "waiting": "EN ATTENTE",
       "final": "PHASE FINALE",
       "knockout": "PHASE ÉLIMINATOIRE",
+      "groupTiebreak": "BARRAGE DE POULE",
       "round": "MANCHE {n}"
     },
     "round": {
       "final": "Finale",
       "semi": "Demi-finale",
       "quarter": "Quarts de finale",
+      "groupTiebreak": "Barrage de poule",
       "round": "Manche {n}"
     },
     "carousel": {
