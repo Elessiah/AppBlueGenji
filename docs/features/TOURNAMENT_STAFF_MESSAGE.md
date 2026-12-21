@@ -14,7 +14,7 @@ portes appellent **le même service** : `lib/server/tournament-staff-message.ts`
   d'inscrites ; un tournoi terminé n'a plus rien à organiser.
 - **Engagés** : les inscrites du tournoi, sans équipe fantôme (`is_ghost`, aucun
   vrai joueur), sans équipe dissoute, sans engagé qui a abandonné (`FORFEIT`
-  dans les classements suisse et endurance) ; un engagé éliminé reste
+  dans les classements suisse et endurance, ou sur l'équipe d'une phase de poules) ; un engagé éliminé reste
   participant. Il n'existe pas de liste d'attente. Une entrée solo
   (`solo_user_id`) vaut un joueur.
 - **Membres** : les membres **actuels** (`left_at IS NULL`) ; le site ne garde
