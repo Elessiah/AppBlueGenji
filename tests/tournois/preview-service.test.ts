@@ -240,6 +240,21 @@ describe("loadTournamentPreview", () => {
     expect(preview?.notes[0]).toBe("Aperçu de la phase 1 — Qualifs.");
   });
 
+  it("prévoit autant de poules et de qualifiées que la phase en demande", async () => {
+    mockQueries(entrantRows(["A", "B", "C", "D", "E", "F"]));
+    jest.mocked(loadPhases).mockResolvedValue([
+      phaseRow({ id: 1, position: 1, format: "GROUPS", qualifier_mode: "COUNT", qualifier_value: 4, group_count: 2, group_qualifiers: 2 }),
+      phaseRow({ id: 2, position: 2, format: "SINGLE" }),
+    ]);
+
+    const preview = await run(tournament({ format: "MULTI" }));
+
+    expect(preview?.format).toBe("GROUPS");
+    expect(preview?.phasePlan?.[0]).toBe("Phase 1 — Poules : 6 équipes en 2 poules → 4 qualifiées");
+    expect(preview?.phasePlan?.[1]).not.toContain("ignorée");
+    expect(preview?.notes.filter((note) => /^Poule [A-Z] :/.test(note))).toHaveLength(2);
+  });
+
   it("rend un aperçu vide mais complet sans aucune inscription", async () => {
     mockQueries([]);
 

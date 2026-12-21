@@ -134,6 +134,7 @@
     "stage": {
       "round": "manche {round}",
       "playoffRound": "tour {round} des play-offs",
+      "tiebreaks": "série des barrages de poule",
       "inPhase": "{round} de la phase {phase}",
       "theRound": "la {stage}",
       "thePlayoffRound": "le {stage}"

@@ -815,7 +815,11 @@ export function TournamentForm({
               tournamentState === "RUNNING" && values.refereeScheduling && !initialValues.refereeScheduling
             }
             launchPhase={values.launchPhase}
-            onChange={(checked) => set("refereeScheduling", checked)}
+            onChange={(checked) => {
+              set("refereeScheduling", checked);
+              // Son absence se signale sur la phase de lancement (poules) : la cocher lève ce refus.
+              clearIdle("launchPhase");
+            }}
           />
 
           <LaunchPhaseField

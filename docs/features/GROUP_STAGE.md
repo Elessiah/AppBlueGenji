@@ -88,7 +88,10 @@ rang de départ) et les abandons sont stockés en entrée. Logique pure dans
   format de match par phase, le format de la finale, l'aperçu du plan.
 - **Fiche** : un classement par poule (points, V, N, D, maps, statut de
   qualification), les matchs par round, les barrages à part ; phase close comme en
-  cours. Vue spectateur `/suivre` comprise.
+  cours. Vue spectateur `/suivre` comprise. Chaque poule s'ouvre sur le **round qui
+  se joue** (`currentPoolRound`), pas sur le dernier ; sous 720 px, le statut passe
+  sous le nom. L'en-tête annonce le format de **chaque phase** et de la finale dès
+  que l'un diffère de celui du tournoi (`_lib/header-meta.ts`).
 - **Règles publiques** : page des poules, FR et EN.
 
 ## Hors périmètre
@@ -171,7 +174,9 @@ l'image de leur transaction, et aucun ne clorait la poule.
 | `INVALID_ROUND` | 400 | Tour d'une date butoir illisible |
 
 La page d'édition envoie la planification **avant** les champs quand elle vient
-d'être allumée et que les poules l'exigent : l'ordre habituel serait refusé.
+d'être allumée et que les poules l'exigent : l'ordre habituel serait refusé
+(`saveFieldsAfterPlanning` : refusée, les champs ne partent pas ; enregistrée, elle
+est confirmée même si les champs sont refusés ensuite).
 
 ## Tests
 
@@ -179,7 +184,7 @@ d'être allumée et que les poules l'exigent : l'ordre habituel serait refusé.
 `match-format-resolution.test.ts` (règles) ·
 `tests/lib/server/tournaments/groups.test.ts` (moteur, base en mémoire) ·
 `tests/tournois/group-stage-view.test.tsx`, `phase-format-fields.test.tsx`,
-`phase-form.test.ts` (écrans) · `tests/lib/server/seed/group-stage-script.test.ts`.
+`phase-form.test.ts`, `header-phase-formats.test.ts` (écrans) · `tests/lib/server/seed/group-stage-script.test.ts`.
 `npm run seed` rejoue quatre tournois calqués sur le Short Strike et **échoue** si
 tirage, barrage, demi-finales ou classements diffèrent de l'attendu écrit à la main.
 

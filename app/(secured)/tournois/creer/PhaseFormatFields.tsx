@@ -135,6 +135,7 @@ function GroupDraws({
           <label htmlFor={maxId}>{t("form.maxMaps")}</label>
           <NumberInput
             id={maxId}
+            aria-describedby={`${maxId}-hint`}
             min={matchWinsRequired(format)}
             max={natural}
             disabled={disabled}
@@ -142,7 +143,9 @@ function GroupDraws({
             // Le plafond naturel n'est pas un réglage : il ne se stocke pas.
             onValueChange={(value) => onChange(patchPhaseFormat(format, { maxMaps: value >= natural ? null : value }))}
           />
-          <p style={HINT}>{t("form.maxMapsHint", { max: natural })}</p>
+          <p id={`${maxId}-hint`} style={HINT}>
+            {t("phases.maxMapsHint", { max: natural })}
+          </p>
         </div>
       )}
     </>

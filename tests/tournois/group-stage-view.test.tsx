@@ -9,10 +9,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { GroupStageView } from "@/app/(secured)/tournois/[id]/_components/GroupStageView";
 import { deadlineRounds } from "@/app/(secured)/tournois/[id]/_lib/deadline-rounds";
 import { EntrantProvider } from "@/app/(secured)/tournois/[id]/_lib/entrant-link";
-import { groupStageView, signedPoints } from "@/app/(secured)/tournois/[id]/_lib/group-stage-view";
+import { currentPoolRound, groupStageView, signedPoints } from "@/app/(secured)/tournois/[id]/_lib/group-stage-view";
 import { MatchFormatProvider } from "@/app/(secured)/tournois/[id]/_lib/match-format-context";
 import { ToastProvider } from "@/components/ui/toast";
 import { buildEntrantLogoMap } from "@/lib/shared/entrant-logos";
+import { SCROLL_REVEAL_ATTRIBUTE } from "@/lib/shared/scroll-reveal";
 import { FR_TOURNAMENT_PAGE_TEXT } from "@/lib/shared/tournament-page-text";
 import type { BracketMatch, TournamentPhase, TournamentPhaseStanding } from "@/lib/shared/types";
 import { bracketMatch } from "../helpers/bracket-match";
@@ -116,6 +117,12 @@ describe("groupStageView", () => {
     expect(view([], TEAMS.map((row) => ({ ...row, groupIndex: null })))).toEqual([]);
   });
 
+  it("ouvre sur la première manche encore à jouer, sur aucune une fois tout joué", () => {
+    expect(currentPoolRound(poolB())).toBe(1);
+    expect(currentPoolRound([match(2, 3, 1, [3, 0]), match(3, 6, 2, null), match(6, 2, 3, null)])).toBe(2);
+    expect(currentPoolRound(poolA())).toBeNull();
+  });
+
   it("signe les points", () => {
     expect([3, 0, -2].map(signedPoints)).toEqual(["+3", "0", "−2"]);
   });
@@ -178,6 +185,12 @@ describe("GroupStageView", () => {
 
   it("montre les barrages à part dès qu'il y en a", () => {
     expect(render([...poolA(), match(4, 1, 1, null, { bracket: "GROUP_TIEBREAK" }), ...poolB()])).toContain("Barrages (FT1)");
+  });
+
+  it("amène à l'écran la manche qui se joue, pas la dernière", () => {
+    const revealed = render(poolB()).split(SCROLL_REVEAL_ATTRIBUTE).slice(1);
+    expect(revealed).toHaveLength(1);
+    expect(revealed[0]).toMatch(/^[^>]*>.*?Manche 1</);
   });
 
   it("n'offre l'abandon que sur la phase en cours", () => {

@@ -108,6 +108,16 @@ export function groupStageView(
   });
 }
 
+/**
+ * Manche qui se joue : la première à porter un match non tranché, `null` une
+ * fois tout joué. Les manches d'une poule existent toutes dès le lancement, la
+ * dernière est la plus lointaine.
+ */
+export function currentPoolRound(matches: readonly Pick<BracketMatch, "roundNumber" | "status">[]): number | null {
+  const open = matches.filter((match) => match.status !== "COMPLETED").map((match) => match.roundNumber);
+  return open.length > 0 ? Math.min(...open) : null;
+}
+
 /** Points signés (« +3 », « −2 », « 0 ») : un total négatif est courant ici. */
 export function signedPoints(points: number): string {
   if (points === 0) return "0";

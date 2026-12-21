@@ -71,6 +71,8 @@
       "currentPhase": "Phase en cours",
       "qualifierFormat": "Format des qualifications",
       "matchFormat": "Format des matchs",
+      "phaseFormat": "Format · {phase}",
+      "finalFormat": "Format de la finale",
       "playoffFormat": "Format des play-offs",
       "thirdPlace": "Troisième place",
       "thirdPlaceMatch": "Petite finale",

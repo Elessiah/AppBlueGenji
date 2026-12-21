@@ -134,6 +134,7 @@
     "stage": {
       "round": "round {round}",
       "playoffRound": "playoff round {round}",
+      "tiebreaks": "the group tiebreakers",
       "inPhase": "{round} of stage {phase}",
       "theRound": "{stage}",
       "thePlayoffRound": "{stage}"

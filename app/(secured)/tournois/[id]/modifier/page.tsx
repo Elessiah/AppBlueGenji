@@ -21,7 +21,7 @@ import {
   type TournamentApiValues,
   type TournamentFormValues,
 } from "../../_components/TournamentForm";
-import { editLockNoticeText, editSavedText, type PlanningSaveResult } from "../_lib/edit-entry";
+import { editLockNoticeText, editSavedText, saveFieldsAfterPlanning, type PlanningSaveResult } from "../_lib/edit-entry";
 import { canToggleLiveTournamentOption } from "@/lib/shared/tournament-state";
 import type { TournamentState } from "@/lib/shared/types";
 import { mapError, useErrorsText } from "../_lib/error-map";
@@ -357,7 +357,13 @@ export default function EditTournamentPage() {
           const [savedPlanning] = fieldsSent && planningFirst
             ? await Promise.allSettled([saveRefereeScheduling(tournamentId, true, text)])
             : [null];
-          if (fieldsSent) await saveEditableFields(tournamentId, body, text, errorsText);
+          await saveFieldsAfterPlanning(
+            savedPlanning,
+            async () => {
+              if (fieldsSent) await saveEditableFields(tournamentId, body, text, errorsText);
+            },
+            (planning) => showSuccess(editSavedText(text, false, planning, true)),
+          );
 
           // La planification a sa route : bascule tenue sous verrou du
           // tournoi, qui défait les lancements à défaire — et après l'édition,

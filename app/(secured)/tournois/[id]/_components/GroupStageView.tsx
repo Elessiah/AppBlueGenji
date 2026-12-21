@@ -12,7 +12,7 @@ import { matchFormatText, participantText, type TournamentPageText } from "@/lib
 import type { BracketMatch, TournamentPhase, TournamentPhaseStanding } from "@/lib/shared/types";
 import { useActionsText } from "../_lib/actions-text";
 import { useEntrantParticipantType } from "../_lib/entrant-link";
-import { groupStageView, signedPoints, type PoolRow, type PoolView } from "../_lib/group-stage-view";
+import { currentPoolRound, groupStageView, signedPoints, type PoolRow, type PoolView } from "../_lib/group-stage-view";
 import { ENGLISH_VIEWS } from "../_lib/view-loaders";
 import { FR_VIEWS_TEXT } from "../_lib/views-text";
 import { EntrantName } from "./EntrantName";
@@ -111,6 +111,7 @@ function Pool({ pool, text, ...props }: Readonly<GroupStageViewProps & { pool: P
           <RoundColumns
             {...columns}
             matches={pool.matches}
+            currentRound={currentPoolRound(pool.matches)}
             ariaLabel={t("groups.roundsLabel", { pool: name })}
             roundNote={(round) => {
               const resting = pool.resting.get(round);
@@ -127,6 +128,7 @@ function Pool({ pool, text, ...props }: Readonly<GroupStageViewProps & { pool: P
               <RoundColumns
                 {...columns}
                 matches={pool.tiebreaks}
+                currentRound={currentPoolRound(pool.tiebreaks)}
                 ariaLabel={t("groups.tiebreaksLabel", { pool: name })}
               />
             </>
@@ -215,7 +217,7 @@ function PoolTable({
               <span role="columnheader" className={styles.end} aria-label={t("groups.maps")} title={t("groups.maps")}>
                 {t("groups.mapsShort")}
               </span>
-              <span role="columnheader" className={styles.end}>
+              <span role="columnheader" className={`${styles.end} ${styles.status}`}>
                 {t("swiss.status")}
               </span>
               {withAction && (
@@ -261,7 +263,7 @@ function PoolTable({
                   </span>
                   <span
                     role="cell"
-                    className={`${styles.end} ${styles.outcome}`}
+                    className={`${styles.end} ${styles.status} ${styles.outcome}`}
                     data-outcome={row.outcome === "IN" && !pool.started ? "OUT" : row.outcome}
                   >
                     {outcomeText(row, pool, text)}

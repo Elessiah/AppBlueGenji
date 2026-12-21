@@ -32,9 +32,12 @@ const GRID: CSSProperties = { gap: 16 };
  * l'intitulé, et la ligne garde sa mise en page dans le conteneur.
  */
 const TOGGLE: CSSProperties = {
-  flex: 1,
+  // Trop étroit pour l'intitulé et les commandes (mobile) : elles passent
+  // dessous, comme la pastille, au lieu de le tronquer ou de se recouvrir.
+  flex: "1 1 200px",
   minWidth: 0,
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
   gap: 12,
   padding: 0,
@@ -145,7 +148,9 @@ export function PhaseCard({
         style={{
           width: "100%",
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
+          justifyContent: "flex-end",
           gap: 12,
           padding: "14px 16px",
           backgroundColor: isExpanded ? "rgba(90, 200, 255, 0.07)" : "transparent",
@@ -181,7 +186,7 @@ export function PhaseCard({
           </div>
 
           {/* Name or format label + summary */}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: "1 1 120px", minWidth: 0 }}>
             <div
               style={{
                 fontSize: 14,

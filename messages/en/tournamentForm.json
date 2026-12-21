@@ -341,6 +341,7 @@
       "FT": "Final: maps to win"
     },
     "draws": "Draws allowed in the group stage",
-    "drawsHint": "A match can end without a winner (2-2 in FT3): each map still counts in the standings."
+    "drawsHint": "A match can end without a winner (2-2 in FT3): each map still counts in the standings.",
+    "maxMapsHint": "Maximum sum of both scores; a drawn map doesn't count. Below {max}, a match can end level even without a drawn map."
   }
 }

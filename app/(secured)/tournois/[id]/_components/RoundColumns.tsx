@@ -104,6 +104,8 @@ export interface RoundColumnsProps {
   roundNote?: (roundNum: number) => ReactNode;
   adminResolvable: (m: BracketMatch) => boolean;
   onOpenAdminModal: (match: BracketMatch) => void;
+  /** Manche sur laquelle la zone s'ouvre ; absente, la dernière (celle qui se joue en ronde suisse). */
+  currentRound?: number | null;
   emptyLabel: string;
 }
 
@@ -111,8 +113,9 @@ export interface RoundColumnsProps {
  * Manches en colonnes (même esprit que les arbres d'élimination), une carte
  * par match et une carte « Victoire d'office » par exemption.
  *
- * La zone s'ouvre sur la **dernière** manche : c'est celle qui se joue, et
- * posées côte à côte elle était hors champ à droite sur mobile.
+ * La zone s'ouvre sur la manche qui se joue, hors champ à droite sur mobile :
+ * la **dernière**, sauf `currentRound` (poules, dont toutes les manches
+ * existent dès le lancement).
  */
 export function RoundColumns({
   matches,
@@ -124,6 +127,7 @@ export function RoundColumns({
   roundNote,
   adminResolvable,
   onOpenAdminModal,
+  currentRound,
   emptyLabel,
 }: Readonly<RoundColumnsProps>) {
   const byeWin = useTournamentPageText().t("match.byeWin");
@@ -140,12 +144,12 @@ export function RoundColumns({
     return byRound;
   }, [matches]);
   const roundNums = [...matchesByRound.keys()].sort((a, b) => a - b);
-  const lastRound = roundNums.at(-1) ?? null;
+  const shownRound = currentRound ?? roundNums.at(-1) ?? null;
   return (
     <ScrollArea
       ariaLabel={ariaLabel}
       style={{ flex: 1, minWidth: 0, paddingBottom: 12 }}
-      revealKey={lastRound}
+      revealKey={shownRound}
     >
       {roundNums.length === 0 ? (
         <p style={{ color: "var(--ink-quiet)", fontSize: 14 }}>{emptyLabel}</p>
@@ -157,7 +161,7 @@ export function RoundColumns({
               <div
                 key={roundNum}
                 style={{ flexShrink: 0, width: COL_W }}
-                {...(roundNum === lastRound ? { [SCROLL_REVEAL_ATTRIBUTE]: "" } : {})}
+                {...(roundNum === shownRound ? { [SCROLL_REVEAL_ATTRIBUTE]: "" } : {})}
               >
                 <div
                   style={{

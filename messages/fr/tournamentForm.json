@@ -341,6 +341,7 @@
       "FT": "Finale : manches à gagner"
     },
     "draws": "Matchs nuls autorisés en poule",
-    "drawsHint": "Un match peut se clore sans vainqueur (2-2 en FT3) : chaque map compte quand même au classement."
+    "drawsHint": "Un match peut se clore sans vainqueur (2-2 en FT3) : chaque map compte quand même au classement.",
+    "maxMapsHint": "Somme des deux scores au maximum ; une map nulle n'y compte pas. Sous {max}, un match peut finir à égalité même sans map nulle."
   }
 }

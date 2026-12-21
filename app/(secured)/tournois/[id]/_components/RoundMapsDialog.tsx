@@ -137,8 +137,10 @@ function useRoundLabel(detail: TournamentDetail, t: RoundMapsText["t"]) {
   return useCallback(
     (round: RoundKey) => {
       const playoff = format === "BG_SURVIE" && round.roundNumber >= PLAYOFF_ROUND_OFFSET;
+      const phase = phases?.find((item) => item.id === round.phaseId);
       return [
-        phases?.find((phase) => phase.id === round.phaseId)?.name ?? null,
+        // Sans nom, sa position : le tour 1 des poules et celui de l'arbre se liraient pareil.
+        phase ? phase.name || pageText.t("page.phaseContext", { position: String(phase.position) }) : null,
         round.bracket === "UPPER" ? null : pageText.t(`page.bracketLabels.${round.bracket as BracketType}`),
         playoff
           ? t("dialog.playoffRoundN", { number: round.roundNumber - PLAYOFF_ROUND_OFFSET + 1 })

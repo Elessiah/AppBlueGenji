@@ -566,7 +566,7 @@
       "principles": [
         "A group stage opens a multi-stage tournament: it is never the last stage.",
         "Every map counts: +1 point per map won, −1 per map lost, even in a lost match.",
-        "The top teams of each group qualify; the pairings keep two teams of the same group from meeting straight away."
+        "The top teams of each group qualify; their place decides who they face next."
       ],
       "diagramCaption": "Example: two groups of four, two qualifiers per group, then crossed semi-finals 1A–2B and 1B–2A.",
       "sections": [
@@ -576,7 +576,7 @@
             "Teams are split into groups when the stage starts, following the starting order. The draw doesn't change afterwards."
           ],
           "bullets": [
-            "Snake draw: 1st in A, 2nd and 3rd in B, 4th and 5th in A, and so on. If the starting order is drawn at random, so are the groups.",
+            "Snake draw. With two groups: 1st in A, 2nd and 3rd in B, 4th and 5th in A, and so on. If the starting order is drawn at random, so are the groups.",
             "Group sizes are equal, give or take one team.",
             "All matches are shown from the start, round by round, and each pairing is played only once.",
             "In an odd-sized group, one team rests each round: no match, no points."

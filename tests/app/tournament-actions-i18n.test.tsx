@@ -354,7 +354,9 @@ describe("français inchangé — les messages égalent les textes d'origine", (
     for (const plan of [
       { stage: { phaseRank: 0, index: 3 }, roundNumber: 4, playoffRound: false },
       { stage: { phaseRank: 2, index: 1 }, roundNumber: 1001, playoffRound: true },
+      { stage: { phaseRank: 1, index: 500 }, roundNumber: 500, playoffRound: false, tiebreakStage: true },
     ]) {
+      expect(rollbackStageText(EN_ACTIONS, plan)).not.toContain("500");
       expect(rollbackStageText(FR_ACTIONS_TEXT, plan)).toBe(rollbackStageLabel(plan));
       expect(rollbackStageText(FR_ACTIONS_TEXT, plan, true)).toBe(rollbackStageLabelWithArticle(plan));
     }

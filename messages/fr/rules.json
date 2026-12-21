@@ -566,7 +566,7 @@
       "principles": [
         "Les poules ouvrent un tournoi multi-phases : elles ne sont jamais la dernière phase.",
         "Chaque map compte : +1 point par map gagnée, −1 par map perdue, même dans un match perdu.",
-        "Les premières de chaque poule se qualifient ; les croisements évitent que deux équipes d'une même poule se retrouvent d'entrée."
+        "Les premières de chaque poule se qualifient ; leur place décide de leur adversaire au tour suivant."
       ],
       "diagramCaption": "Exemple : deux poules de quatre, deux qualifiées par poule, puis les demi-finales croisées 1A–2B et 1B–2A.",
       "sections": [
@@ -576,7 +576,7 @@
             "Les équipes sont réparties au lancement de la phase, selon l'ordre de départ, puis le tirage ne bouge plus."
           ],
           "bullets": [
-            "Répartition en serpentin : 1ʳᵉ en A, 2ᵉ et 3ᵉ en B, 4ᵉ et 5ᵉ en A, etc. Si l'ordre de départ est tiré au sort, les poules le sont aussi.",
+            "Répartition en serpentin. Avec deux poules : 1ʳᵉ en A, 2ᵉ et 3ᵉ en B, 4ᵉ et 5ᵉ en A, etc. Si l'ordre de départ est tiré au sort, les poules le sont aussi.",
             "Les effectifs sont égaux à une équipe près.",
             "Tous les matchs sont affichés dès le départ, manche par manche, et chaque affiche ne se joue qu'une fois.",
             "Dans une poule impaire, une équipe se repose à chaque manche : ni match, ni point."

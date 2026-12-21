@@ -37,9 +37,13 @@ export function rollbackStageText(
   withArticle = false,
 ): string {
   const { t } = text;
-  const round = plan.playoffRound
-    ? t("rollback.stage.playoffRound", { round: String(plan.roundNumber - PLAYOFF_ROUND_OFFSET + 1) })
-    : t("rollback.stage.round", { round: String(plan.roundNumber) });
+  let round = t("rollback.stage.round", { round: String(plan.roundNumber) });
+  if (plan.playoffRound) {
+    round = t("rollback.stage.playoffRound", { round: String(plan.roundNumber - PLAYOFF_ROUND_OFFSET + 1) });
+  } else if (plan.tiebreakStage) {
+    // Le stade des barrages porte un numéro de rang, pas de manche.
+    round = t("rollback.stage.tiebreaks");
+  }
   const stage = plan.stage.phaseRank > 0 ? t("rollback.stage.inPhase", { round, phase: String(plan.stage.phaseRank) }) : round;
   if (!withArticle) return stage;
   return t(plan.playoffRound ? "rollback.stage.thePlayoffRound" : "rollback.stage.theRound", { stage });

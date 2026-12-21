@@ -71,6 +71,8 @@
       "currentPhase": "Current stage",
       "qualifierFormat": "Qualifier format",
       "matchFormat": "Match format",
+      "phaseFormat": "Format · {phase}",
+      "finalFormat": "Final format",
       "playoffFormat": "Playoff format",
       "thirdPlace": "Third place",
       "thirdPlaceMatch": "Third-place match",
