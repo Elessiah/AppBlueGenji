@@ -421,7 +421,7 @@ export function TournamentForm({
           <div className="form-grid" style={GRID}>
             <div className="field">
               {/* Le fonctionnement des formats qui ne se devinent pas (ronde
-                  suisse), derrière le « i » du libellé (INFO_HINTS.md). */}
+                  suisse, Tournoi annuel), derrière le « i » du libellé (INFO_HINTS.md). */}
               <InfoHintRow>
                 <label htmlFor="tournament-format">{t("form.bracketFormat")}</label>
                 {formatExplain !== null && (

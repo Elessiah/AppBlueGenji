@@ -234,6 +234,7 @@
   },
   "settings": {
     "endurancePoints": "Endurance pool",
+    "enduranceExplain": "Everyone starts with an endurance pool: a map won adds to it, a map lost eats into it, and at zero you're out. At the playoff headcount, or after the last planned round, a final bracket decides the winner.",
     "endurancePointsHint": "Each team's starting points. At 0, it's eliminated.",
     "enduranceWin": "Points per map won",
     "enduranceLoss": "Points per map lost",

@@ -40,7 +40,7 @@ export async function forfeitEnduranceTeam(
 ): Promise<void> {
   const tournament = await loadTournament(conn, tournamentId, true);
   if (tournament?.format !== "BG_SURVIE") throw new Error("NOT_BG_SURVIE");
-  // Avant le contrôle des play-offs, comme en Survie et en Ronde suisse : sur un
+  // Avant le contrôle des play-offs, comme en Ronde suisse : sur un
   // tournoi clos, « le tournoi n'est pas en cours » est le vrai motif, et il
   // reste juste dans le cas que le contrôle suivant ne voit pas — un tournoi
   // fini faute de qualifiées garde `endurance_playoffs_started` à 0.

@@ -12,7 +12,7 @@
  * attendre la fin (`enduranceEliminationCut`, `qualification.ts`). L'arbre
  * final se tire dans `playoffs.ts`.
  *
- * Comme la Survie et la Ronde suisse, **tout est rejoué** depuis l'historique
+ * Comme la Ronde suisse, **tout est rejoué** depuis l'historique
  * des matchs : l'endurance, les éliminations et le classement sont dérivés, ce
  * qui rend une correction de score idempotente. Seules les **décisions
  * humaines** sont fournies en entrée — le classement initial (classement du

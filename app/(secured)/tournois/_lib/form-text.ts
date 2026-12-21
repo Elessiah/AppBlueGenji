@@ -49,7 +49,7 @@ export function formatDescriptionText(text: TournamentFormText, format: MatchFor
 }
 
 /**
- * Fonctionnement d'un format qui ne se devine pas (ronde suisse), posé
+ * Fonctionnement d'un format qui ne se devine pas (ronde suisse, Tournoi annuel), posé
  * derrière le « i » du libellé « Format » — `null` pour les autres formats,
  * dont le nom suffit.
  */
@@ -59,6 +59,7 @@ export function formatExplainText(
   swissRounds: number,
 ): string | null {
   if (format === "SWISS") return text.t("settings.swissExplain", { rounds: swissRounds });
+  if (format === "BG_SURVIE") return text.t("settings.enduranceExplain");
   return null;
 }
 

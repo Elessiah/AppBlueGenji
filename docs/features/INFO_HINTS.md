@@ -142,7 +142,7 @@ le détail pour le « i ».
 - `/joueurs/[id]` : BattleTag masqué, pour son titulaire.
 - Formulaire de tournoi (`/tournois/creer`, `/tournois/[id]/modifier`) : intro
   des conditions d'inscription (« i » du titre de section), exigences Discord et
-  Battle.net, fonctionnement de la ronde suisse (« i » du libellé
+  Battle.net, fonctionnement de la ronde suisse et du Tournoi annuel (« i » du libellé
   « Format », `formatExplainText`), réglages du Tournoi annuel (effectif des play-offs,
   manches maximum, sortie anticipée, égalités, format des play-offs), cartes
   « Phase de lancement » et « Matchs planifiés par l'arbitrage ». La raison d'une

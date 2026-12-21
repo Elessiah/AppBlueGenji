@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import nextConfig from "@/next.config";
+import { parseShareImageSegments } from "@/lib/shared/page-share-cards";
 import { RULE_MODE_DEFINITIONS } from "@/lib/shared/rule-mode-definitions";
 
 /**
@@ -85,6 +86,23 @@ describe("anciennes pages de règles", () => {
     for (const rule of rules) {
       expect(live).not.toContain(rule.source);
       expect(live).toContain(rule.destination);
+    }
+  });
+});
+
+describe("anciennes images d'aperçu des règles", () => {
+  it.each<[string, string]>([
+    ["rules-bluegenji-survie", "rules-tournoi-annuel"],
+    ["rules-survie", "rules"],
+  ])("%s mène à la carte %s, qui existe, dans la même langue", async (oldKey, key) => {
+    const rules = await nextConfig.redirects!();
+    for (const locale of ["fr", "en"]) {
+      const source = `/og/${locale}/${oldKey}.png`;
+      expect(rules.filter((rule) => rule.source === source)).toEqual([
+        { source, destination: `/og/${locale}/${key}.png`, permanent: false },
+      ]);
+      expect(parseShareImageSegments(locale, `${oldKey}.png`)).toBeNull();
+      expect(parseShareImageSegments(locale, `${key}.png`)).toEqual({ locale, key });
     }
   });
 });

@@ -9,7 +9,8 @@ est imposé.
 > internes gardent l'ancien nom : `BG_SURVIE`, les dossiers `bg-survie/`, ce
 > fichier. L'ancienne adresse `/regles/bluegenji-survie` redirige (308) vers
 > `/regles/tournoi-annuel`, en français comme sous `/en` (`next.config.ts`,
-> `OLD_RULES_REDIRECTS`).
+> `OLD_RULES_REDIRECTS`), comme son image d'aperçu `/og/<langue>/rules-….png`
+> (`OLD_RULES_IMAGE_REDIRECTS`).
 >
 > **Ancien format `SURVIVAL`** (« Survie par coupes ») : supprimé. `/regles/survie`
 > redirige (308) vers `/regles`. Sa migration

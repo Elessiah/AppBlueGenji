@@ -234,6 +234,7 @@
   },
   "settings": {
     "endurancePoints": "Capital d'endurance",
+    "enduranceExplain": "Chacun part avec un capital d'endurance : une map gagnée l'augmente, une map perdue l'entame, et à zéro c'est l'élimination. À l'effectif des play-offs, ou au bout des manches prévues, un arbre final désigne le vainqueur.",
     "endurancePointsHint": "Points de départ de chaque équipe. À 0, elle est éliminée.",
     "enduranceWin": "Points par victoire de map",
     "enduranceLoss": "Points par défaite de map",

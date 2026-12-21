@@ -204,9 +204,10 @@ describe("formulaire de tournoi : le fonctionnement derrière le « i »", () =>
     expect(html).toContain("Indisponible en saisie de score libre");
   });
 
-  it("formatExplainText : ronde suisse seulement", () => {
+  it("formatExplainText : ronde suisse et Tournoi annuel seulement", () => {
     expect(formatExplainText(FR_FORM_TEXT, "SWISS", 5)).toContain("les 5 rondes");
-    for (const format of ["SINGLE", "DOUBLE", "BG_SURVIE", "MULTI"] as const) {
+    expect(formatExplainText(FR_FORM_TEXT, "BG_SURVIE", 5)).toContain("capital d'endurance");
+    for (const format of ["SINGLE", "DOUBLE", "MULTI"] as const) {
       expect(formatExplainText(FR_FORM_TEXT, format, 5)).toBeNull();
     }
   });
