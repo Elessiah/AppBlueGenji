@@ -438,16 +438,31 @@ export function validatePhases(phases: PhaseConfig[]): string | null {
 }
 
 /**
- * Première phase dont une poule dépasserait {@link GROUP_SIZE_MAX}, tournoi
- * plein. À part de {@link findPhaseIssue} : elle seule dépend de la capacité.
+ * Équipes que `phase` peut laisser passer **au plus**, pour `entrants` ou moins.
+ * Une cible fixe se transmet entière quand la phase est sautée (`NO_CUT`) : une
+ * élimination simple « 100 qualifiées » en rend 64 à 128 équipes, mais 100 à 100.
+ */
+function mostQualifiers(entrants: number, phase: PhaseConfig): number {
+  const { qualifierMode, qualifierValue } = phaseQualification(phase);
+  return qualifierMode === "COUNT" ? Math.min(entrants, qualifierValue) : resolvePhaseQualifiers(entrants, phase, false);
+}
+
+/**
+ * Première phase dont une poule pourrait dépasser {@link GROUP_SIZE_MAX}, que le
+ * tournoi soit plein ou non. À part de {@link findPhaseIssue} : elle seule
+ * dépend de la capacité.
  */
 export function findOversizedGroups(maxTeams: number, phases: PhaseConfig[]): PhaseIssue | null {
-  const oversized = resolvePhasePlan(maxTeams, phases).findIndex(
-    (phase) =>
+  let entrants = maxTeams;
+  const oversized = phases.findIndex((phase) => {
+    const reached = entrants;
+    entrants = mostQualifiers(reached, phase);
+    return (
       phase.format === "GROUPS" &&
-      !phase.skipped &&
-      largestGroupSize(phase.entrants, phase.groupCount ?? 1, phase.groupQualifiers ?? 1) > GROUP_SIZE_MAX,
-  );
+      rawQualifierTarget(reached, phase) < reached &&
+      largestGroupSize(reached, phase.groupCount ?? 1, phase.groupQualifiers ?? 1) > GROUP_SIZE_MAX
+    );
+  });
   return oversized === -1 ? null : issue("PHASE_GROUP_TOO_LARGE", oversized, "groupCount");
 }
 

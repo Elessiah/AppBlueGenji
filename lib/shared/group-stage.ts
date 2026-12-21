@@ -286,12 +286,21 @@ function orderTied(
   return clustersBy(sorted, points).flatMap((cluster) => orderByLastResort(cluster, poolMatches, format));
 }
 
+/** Barrages d'un groupe à égalité : chacune contre chacune, dans l'ordre de départ. */
+function tiebreakPairs(tied: readonly Entry[]): GroupPair[] {
+  const bySeed = [...tied].sort((a, b) => a.team.seed - b.team.seed).map((entry) => entry.team.teamId);
+  return roundRobin(bySeed).flatMap((round, index) =>
+    round.map(([team1Id, team2Id]): GroupPair => ({ roundNumber: index + 1, team1Id, team2Id })),
+  );
+}
+
 function computeTable(
   groupIndex: number,
   teams: readonly GroupTeam[],
   matches: readonly GroupMatch[],
   qualifiers: number,
   format: MatchFormat | null,
+  closed: boolean,
 ): GroupTable {
   const ids = new Set(teams.map((team) => team.teamId));
   const own = matches.filter(
@@ -321,17 +330,14 @@ function computeTable(
     // Le groupe touche-t-il une place qualificative ? Sa meilleure place suffit
     // à le dire : 1ʳᵉ et 2ᵉ comptent aussi, elles décident du croisement.
     const due = complete && cluster.length > 1 && ordered.length + 1 <= qualifiers;
-    if (due) {
-      const bySeed = [...cluster].sort((a, b) => a.team.seed - b.team.seed).map((entry) => entry.team.teamId);
-      const pairs = roundRobin(bySeed).flatMap((round, index) =>
-        round.map(([team1Id, team2Id]): GroupPair => ({ roundNumber: index + 1, team1Id, team2Id })),
-      );
+    const pairs = due ? tiebreakPairs(cluster) : [];
+    const pending = pairs.some((pair) => !decidedPairs.has(pairKey(pair.team1Id, pair.team2Id)));
+    if (!closed) {
       tiebreaks.push(...pairs);
-      if (pairs.some((pair) => !decidedPairs.has(pairKey(pair.team1Id, pair.team2Id)))) {
-        for (const teamId of bySeed) open.add(teamId);
-      }
+      if (pending) cluster.forEach((entry) => open.add(entry.team.teamId));
     }
-    ordered.push(...orderTied(cluster, due, poolMatches, tiebreakMatches, format));
+    // Phase close : plus rien ne se jouera, une série incomplète ne départage pas.
+    ordered.push(...orderTied(cluster, due && !(closed && pending), poolMatches, tiebreakMatches, format));
   }
 
   const outcome = (entry: Entry, place: number): GroupOutcome => {
@@ -357,12 +363,16 @@ function computeTable(
  * Classement de chaque poule, rejoué depuis les matchs de la phase.
  *
  * @param format format de match **de la phase** (score plein d'un forfait).
+ * @param closed le tournoi s'est terminé sur cette phase : aucun barrage ne peut
+ *   plus se jouer. Aucun n'est dû, et une égalité née d'une correction suit les
+ *   critères de dernier recours (règle 9).
  */
 export function computeGroupStandings(
   teams: readonly GroupTeam[],
   matches: readonly GroupMatch[],
   qualifiers: number,
   format: MatchFormat | null,
+  closed = false,
 ): GroupTable[] {
   const byGroup = new Map<number, GroupTeam[]>();
   for (const team of teams) {
@@ -372,7 +382,7 @@ export function computeGroupStandings(
   }
   return [...byGroup.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([groupIndex, members]) => computeTable(groupIndex, members, matches, qualifiers, format));
+    .map(([groupIndex, members]) => computeTable(groupIndex, members, matches, qualifiers, format, closed));
 }
 
 /** Ce que la base doit changer pour que les barrages existants soient ceux dus. */

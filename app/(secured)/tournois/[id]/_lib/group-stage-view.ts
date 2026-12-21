@@ -61,7 +61,7 @@ function restingTeams(
  * (aucun tirage).
  */
 export function groupStageView(
-  phase: Pick<TournamentPhase, "format" | "groupQualifiers" | "matchFormat">,
+  phase: Pick<TournamentPhase, "format" | "groupQualifiers" | "matchFormat" | "state">,
   standings: readonly TournamentPhaseStanding[],
   matches: readonly BracketMatch[],
   tournamentFormat: MatchFormat | null,
@@ -81,6 +81,7 @@ export function groupStageView(
     matches.map((match) => ({ ...match, decided: match.status === "COMPLETED" })),
     Math.max(1, phase.groupQualifiers ?? 1),
     phaseMatchFormat(phase, tournamentFormat),
+    phase.state === "FINISHED",
   );
   return tables.map((table) => {
     const ids = new Set(table.rows.map((row) => row.teamId));

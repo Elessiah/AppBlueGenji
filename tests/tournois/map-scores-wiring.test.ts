@@ -114,7 +114,7 @@ describe("détail map par map — focus et interblocages", () => {
 
   it("le forfait déclaré par une engagée est rejoué sur interblocage", () => {
     const index = readSource("lib/server/tournaments/index.ts");
-    expect(index).toMatch(/await retryOnDeadlock\(\(\) =>\s*runPlayerMatchWrite\(tournamentId, matchId, \(connection\) =>\s*forfeitOwnMatch\(/);
+    expect(index).toMatch(/await retryOnDeadlock\(\(\) =>\s*runPlayerMatchWrite\(\s*tournamentId,\s*matchId,\s*\(connection\) =>\s*forfeitOwnMatch\(/);
   });
 });
 

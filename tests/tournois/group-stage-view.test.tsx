@@ -81,7 +81,7 @@ function match(team1Id: number, team2Id: number, roundNumber: number, score: [nu
 
 const poolA = () => [match(1, 4, 1, [2, 2]), match(4, 5, 2, [3, 0]), match(5, 1, 3, [0, 3])];
 const poolB = () => [match(2, 3, 1, null), match(3, 6, 2, null), match(6, 2, 3, null)];
-const view = (matches: BracketMatch[], standings = TEAMS) => groupStageView(PHASE, standings, matches, null);
+const view = (matches: BracketMatch[], standings = TEAMS, phase = PHASE) => groupStageView(phase, standings, matches, null);
 
 describe("groupStageView", () => {
   it("rejoue une poule par section, et dit qui se repose", () => {
@@ -90,6 +90,12 @@ describe("groupStageView", () => {
     expect(a.rows.slice(0, 2).map((row) => row.outcome)).toEqual(["TIEBREAK", "TIEBREAK"]);
     expect(a.resting.get(1)?.teamName).toBe("Echo");
     expect(b).toMatchObject({ started: false, settled: false });
+  });
+
+  it("phase close : une égalité corrigée après coup n'attend plus de barrage", () => {
+    const [a] = view([...poolA(), ...poolB()], TEAMS, { ...PHASE, state: "FINISHED" });
+    expect(a.settled).toBe(true);
+    expect(a.rows.map((row) => row.outcome)).toEqual(["QUALIFIED", "ELIMINATED", "ELIMINATED"]);
   });
 
   it("range les barrages à part et leur vainqueur devant", () => {

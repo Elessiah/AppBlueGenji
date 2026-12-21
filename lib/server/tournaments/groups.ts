@@ -350,12 +350,17 @@ function loadPoolFormat(conn: PoolConnection, tournamentId: number, phaseId: num
  * Rejoue la phase : clôt ce qu'un abandon laisse ouvert, aligne les barrages
  * dus, et rend son classement quand toutes les poules sont tranchées.
  *
+ * `finished` : tournoi clos sur cette phase (une seule qualifiée, plus d'arbre à
+ * jouer). Une correction y rejoue le classement sans créer ni effacer de
+ * barrage : personne ne pourrait plus le jouer.
+ *
  * @returns le classement de la phase, ou `null` tant qu'une poule n'est pas tranchée.
  */
 export async function reconcileGroupPhase(
   conn: PoolConnection,
   tournamentId: number,
   phase: GroupPhase,
+  finished = false,
 ): Promise<RankedGroupTeam[] | null> {
   const phaseId = Number(phase.id);
   const qualifiers = qualifiersPerGroup(phase);
@@ -365,8 +370,8 @@ export async function reconcileGroupPhase(
   if (await closeAbandonedMatches(conn, phaseId, teams, matches, format)) {
     matches = await loadGroupMatches(conn, tournamentId, phaseId);
   }
-  const tables = computeGroupStandings(teams, matches, qualifiers, format);
-  await syncTiebreaks(conn, tournamentId, phaseId, teams, matches, tables);
+  const tables = computeGroupStandings(teams, matches, qualifiers, format, finished);
+  if (!finished) await syncTiebreaks(conn, tournamentId, phaseId, teams, matches, tables);
   return tables.every((table) => table.settled) ? rankGroupPhase(tables, qualifiers) : null;
 }
 

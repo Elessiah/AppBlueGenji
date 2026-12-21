@@ -282,6 +282,30 @@ describe("reconcileGroupPhase", () => {
   });
 });
 
+describe("reconcileGroupPhase, tournoi terminé sur ses poules", () => {
+  const reconcileFinished = () => reconcileGroupPhase(conn(), 1, PHASE, true);
+
+  it("une correction qui crée une égalité se départage sans barrage", async () => {
+    finishPoolB();
+    finishPoolAWithTie();
+    const ranked = await reconcileFinished();
+    expect(world.tiebreaks).toHaveLength(0);
+    expect(ranked).toHaveLength(8);
+    // Confrontation directe, maps gagnées, puis ordre de départ (règle 9).
+    expect(ranked?.filter((row) => row.qualified).map((row) => row.teamId)).toEqual([1, 2, 4, 3]);
+  });
+
+  it("garde l'issue d'un barrage joué", async () => {
+    finishPoolB();
+    finishPoolAWithTie();
+    await reconcile();
+    world.score(4, 1, 1, 0, "GROUP_TIEBREAK");
+    const ranked = await reconcileFinished();
+    expect(ranked?.[0].teamId).toBe(4);
+    expect(world.tiebreaks).toHaveLength(1);
+  });
+});
+
 describe("abandon en poules", () => {
   it("clôt ses matchs restants au score plein et garde les joués", async () => {
     world.score(1, 5, 3, 0);

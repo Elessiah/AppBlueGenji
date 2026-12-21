@@ -28,7 +28,7 @@ import { canDeclareTeamReady, type UnreadyTeams } from "@/lib/shared/match-launc
 import { canViewTournament } from "@/lib/shared/tournament-visibility";
 import { computeTournamentState as sharedComputeTournamentState } from "@/lib/shared/tournament-state";
 import { parseTournamentDates } from "./validation";
-import type { TournamentListRow } from "./_internal";
+import type { TournamentListRow, TournamentRow } from "./_internal";
 
 // Internal types
 export type { TournamentRow, RegistrationRow, MatchRow, TournamentListRow } from "./_internal";
@@ -1621,7 +1621,7 @@ export async function reportMatchScorePublic(
       // laisse pas son `true` à l'essai suivant.
       completed = false;
       completed = await reportMatchScore(connection, tournamentId, matchId, userId, maps, confirm, seenOpponentReport);
-    }),
+    }, "reported", userId),
   );
   return { completed };
 }
@@ -1640,8 +1640,12 @@ export async function forfeitOwnMatchPublic(
   // L'entretien qui suit (reports expirés) écrit dans `bg_match_maps` : même
   // risque d'interblocage que le report d'un score (`retryOnDeadlock`).
   await retryOnDeadlock(() =>
-    runPlayerMatchWrite(tournamentId, matchId, (connection) =>
-      forfeitOwnMatch(connection, tournamentId, matchId, userId),
+    runPlayerMatchWrite(
+      tournamentId,
+      matchId,
+      (connection) => forfeitOwnMatch(connection, tournamentId, matchId, userId),
+      "reported",
+      userId,
     ),
   );
 }
@@ -1749,6 +1753,20 @@ export async function forfeitUnreadyLaunchesPublic(
 /** Rendu par l'écriture de `runPlayerMatchWrite` quand rien n'a été écrit. */
 const NOTHING_WRITTEN = Symbol("nothing-written");
 
+type PoolMatchHead = RowDataPacket &
+  Pick<TournamentRow, "participant_type"> & {
+    tournament_id: number;
+    phase_id: number;
+    team1_id: number | null;
+    team2_id: number | null;
+  };
+
+/** Ce joueur mène-t-il l'une des deux engagées du match ? */
+async function leadsMatch(connection: PoolConnection, match: PoolMatchHead, userId: number): Promise<boolean> {
+  const { teamId, canConductMatch } = await resolveUserEntrant(connection, match, userId);
+  return teamId !== null && canConductMatch && [match.team1_id, match.team2_id].some((id) => Number(id) === teamId);
+}
+
 /**
  * Ouvre la transaction d'un résultat. Match d'une phase de **poules** : verrou
  * du tournoi en toute première instruction, puis des matchs de la phase, avant
@@ -1760,16 +1778,28 @@ const NOTHING_WRITTEN = Symbol("nothing-written");
  * n'ouvre aucune image avant le verrou. `tournamentId`, celui de l'adresse pour
  * un joueur : un match d'un **autre** tournoi, que l'écriture refusera, ne fait
  * pas attendre ce tournoi-là.
+ *
+ * `userId`, le joueur qui écrit : s'il ne mène aucune des deux engagées, rien
+ * n'est verrouillé ici — l'écriture le refuse, et un compte étranger au match ne
+ * doit pas pouvoir faire attendre les scores de toute la phase. Simple tri : le
+ * droit se juge dans la transaction, jamais ici.
  */
-async function beginMatchWrite(connection: PoolConnection, matchId: number, tournamentId?: number): Promise<void> {
-  const [rows] = await connection.execute<(RowDataPacket & { tournament_id: number; phase_id: number })[]>(
-    `SELECT m.tournament_id, m.phase_id FROM bg_matches m
+async function beginMatchWrite(
+  connection: PoolConnection,
+  matchId: number,
+  tournamentId?: number,
+  userId?: number,
+): Promise<void> {
+  const [rows] = await connection.execute<PoolMatchHead[]>(
+    `SELECT m.tournament_id, m.phase_id, m.team1_id, m.team2_id, t.participant_type FROM bg_matches m
        JOIN bg_tournament_phases p ON p.id = m.phase_id AND p.format = 'GROUPS'
+       JOIN bg_tournaments t ON t.id = m.tournament_id
       WHERE m.id = ?${tournamentId === undefined ? "" : " AND m.tournament_id = ?"} LIMIT 1`,
     tournamentId === undefined ? [matchId] : [matchId, tournamentId],
   );
+  const locks = rows[0] !== undefined && (userId === undefined || (await leadsMatch(connection, rows[0], userId)));
   await connection.beginTransaction();
-  if (!rows[0]) return;
+  if (!locks) return;
   const ownerId = Number(rows[0].tournament_id);
   await lockTournamentRow(connection, ownerId);
   await lockGroupPhaseMatches(connection, ownerId, Number(rows[0].phase_id));
@@ -1792,6 +1822,8 @@ async function runPlayerMatchWrite(
   // « reported » : un score attend la confirmation de l'adversaire ;
   // « resolved » : le match est clos (forfait d'arbitrage), rien à confirmer.
   outcome: "reported" | "resolved" = "reported",
+  // Le joueur qui écrit, quand c'en est un (`beginMatchWrite`).
+  userId?: number,
 ): Promise<void> {
   const stateBefore = await readTournamentState(tournamentId);
   const db = await getDatabase();
@@ -1799,7 +1831,7 @@ async function runPlayerMatchWrite(
 
   try {
     // Un id choisi pendant l'écriture : ces gestes prennent déjà le tournoi d'abord.
-    if (typeof matchId === "number") await beginMatchWrite(connection, matchId, tournamentId);
+    if (typeof matchId === "number") await beginMatchWrite(connection, matchId, tournamentId, userId);
     else await connection.beginTransaction();
 
     if ((await write(connection)) === NOTHING_WRITTEN) {
@@ -2117,8 +2149,8 @@ async function forfeitTournamentTeamOnce(
  * multi-phases —, puis la réconciliation des phases.
  */
 async function runForfeitEngine(connection: PoolConnection, tournamentId: number, teamId: number): Promise<void> {
-  const [formatRows] = await connection.execute<(RowDataPacket & { format: string })[]>(
-    `SELECT format FROM bg_tournaments WHERE id = ? LIMIT 1`,
+  const [formatRows] = await connection.execute<(RowDataPacket & { format: string; state?: TournamentState })[]>(
+    `SELECT format, state FROM bg_tournaments WHERE id = ? LIMIT 1`,
     [tournamentId],
   );
   const format = formatRows[0]?.format ?? null;
@@ -2147,6 +2179,9 @@ async function runForfeitEngine(connection: PoolConnection, tournamentId: number
     const { forfeitSwissTeam } = await import("./swiss");
     await forfeitSwissTeam(tournamentId, teamId, connection, forfeitPhaseId);
   } else if (engineFormat === "GROUPS") {
+    // Un tournoi peut se clore **sur** ses poules (une seule qualifiée) : un
+    // abandon y réécrirait le palmarès, sans annulation possible.
+    if (formatRows[0]?.state !== "RUNNING") throw new Error("TOURNAMENT_NOT_RUNNING");
     const { forfeitGroupTeam } = await import("./groups");
     await forfeitGroupTeam(connection, forfeitPhaseId, teamId);
   } else if (engineFormat === "BG_SURVIE") {

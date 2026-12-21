@@ -371,7 +371,7 @@ function evaluatePhase(
   if (currentPhase.format === "SWISS") {
     return evaluateSwissPhase(tournamentId, conn, currentPhaseId);
   }
-  if (currentPhase.format === "GROUPS") return evaluateGroupPhase(tournamentId, conn, currentPhase);
+  if (currentPhase.format === "GROUPS") return evaluateGroupPhase(tournamentId, conn, currentPhase, finished);
   // Phase restée à un format retiré (`SURVIVAL`, gardée par la migration) : elle
   // ne se juge pas comme un plateau, qui qualifierait sur un faux classement.
   if (currentPhase.format !== "SINGLE" && currentPhase.format !== "DOUBLE") {
@@ -384,8 +384,9 @@ async function evaluateGroupPhase(
   tournamentId: number,
   conn: PoolConnection,
   currentPhase: PhaseRow,
+  finished: boolean,
 ): Promise<PhaseOutcome> {
-  const ranked = await reconcileGroupPhase(conn, tournamentId, currentPhase);
+  const ranked = await reconcileGroupPhase(conn, tournamentId, currentPhase, finished);
   if (ranked === null) return strictOutcome(false);
   return { ...strictOutcome(true, ranked.map((entry) => entry.teamId)), ranked };
 }

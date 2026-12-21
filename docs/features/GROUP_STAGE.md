@@ -104,7 +104,9 @@ l'Elo et des remplaçants.
 ## Précisions d'implémentation
 
 - **Bornes** : 2 à 16 poules, 1 à 15 qualifiées par poule, **16 équipes par poule
-  au plus** (`GROUP_SIZE_MAX`) tournoi plein : au-delà, `PHASE_GROUP_TOO_LARGE`.
+  au plus** (`GROUP_SIZE_MAX`), jugées sur le plus grand effectif que la phase peut
+  recevoir : au-delà, `PHASE_GROUP_TOO_LARGE`. Ce n'est pas toujours celui d'un
+  tournoi plein : une phase d'avant, sautée faute d'inscrites, n'élimine personne.
 - **Classement des non-qualifiées** (règle 12) : place, points, puis maps gagnées
   et ordre de départ, dans l'ordre de la règle 9.
 - **Abandon** : l'équipe passe dernière, les autres remontent ; si une poule n'a
@@ -121,6 +123,10 @@ l'Elo et des remplaçants.
 - **Poule corrigée après la clôture** : tant que la phase suivante est lancée mais
   **vierge**, une correction qui change l'issue (qualifiées, ordre, barrage dû) la
   défait et la reforme (`reopenCorrectedGroupPhase`).
+- **Tournoi clos sur ses poules** (une seule qualifiée en tout, plus d'arbre à
+  jouer) : l'abandon et son annulation sont refusés (`TOURNAMENT_NOT_RUNNING`). Une
+  correction de score y reclasse sans créer ni supprimer de barrage, que personne ne
+  jouerait : une égalité s'y tranche par la règle 9, une série déjà jouée compte.
 - **Retour en arrière** : les barrages d'une phase forment **un** stade, défait
   avant les manches ; les matchs perdus par abandon ne comptent pas comme joués
   (`isAbandonForfeit`), ils se reposeraient aussitôt.
@@ -172,7 +178,8 @@ sa suppression.
   chaque paire de scores simultanés s'interbloquait, et dès 8 saisies ensemble une sur
   quatre échouait malgré les trois essais de `retryOnDeadlock`. Les matchs verrouillés
   plus tard, un « Prêt » validé pendant la saisie la faisait refuser (`ER_CHECKREAD`).
-  Les scores d'une même phase passent donc un par un (20 ms environ chacun), et un
+  Un joueur qui ne mène aucune des deux équipes du match est refusé sans prendre ces
+  verrous. Les scores d'une même phase passent donc un par un (20 ms environ chacun), et un
   « Prêt » attend la saisie en cours ; les autres tournois n'attendent pas.
 - **L'entretien passif suit le même ordre** pendant une phase de poules (instantané et
   balayage, `CURRENT_GROUP_PHASE_SQL`) : la validation d'office d'un report prenait le
@@ -190,7 +197,7 @@ sa suppression.
 |---|---|---|
 | `GROUPS_CANNOT_BE_LAST_PHASE` | 400 | Poules en dernière phase |
 | `INVALID_PHASE_GROUP_COUNT`, `INVALID_PHASE_GROUP_QUALIFIERS` | 400 | Hors bornes |
-| `PHASE_GROUP_TOO_LARGE` | 400 | Plus de 16 équipes dans une poule, tournoi plein |
+| `PHASE_GROUP_TOO_LARGE` | 400 | Une poule pourrait recevoir plus de 16 équipes |
 | `INVALID_PHASE_MATCH_FORMAT`, `INVALID_PHASE_FINAL_FORMAT` | 400 | Format de phase ou de finale |
 | `LAUNCH_PHASE_NEEDS_SCHEDULING` | 400 ; 409 par la bascule | Phase de lancement sans planification |
 | `INVALID_ROUND` | 400 | Tour d'une date butoir illisible |

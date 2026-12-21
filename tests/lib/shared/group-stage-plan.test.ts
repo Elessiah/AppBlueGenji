@@ -90,6 +90,21 @@ describe("plan de phases avec des poules", () => {
     expect(findOversizedGroups(33, shortStrike())).toMatchObject({ code: "PHASE_GROUP_TOO_LARGE", phaseIndex: 0 });
   });
 
+  it("poules après un arbre : compte aussi l'effectif où l'arbre est sauté", () => {
+    // 128 équipes : l'arbre en rend 64 (16 par poule). 100 équipes : il n'élimine
+    // personne, est sauté, et les poules en recevraient 25 chacune.
+    const plan = (qualifierValue: number) =>
+      normalizePhaseConfigs([
+        { format: "SINGLE", qualifierValue },
+        { format: "GROUPS", groupCount: 4, groupQualifiers: 2 },
+        { format: "SINGLE" },
+      ]);
+    expect(findOversizedGroups(128, plan(100))).toMatchObject({ code: "PHASE_GROUP_TOO_LARGE", phaseIndex: 1 });
+    expect(findOversizedGroups(128, plan(64))).toBeNull();
+    // Une phase de poules toujours sautée (cible atteinte par l'effectif) ne se juge pas.
+    expect(findOversizedGroups(8, plan(100))).toBeNull();
+  });
+
   it("désigne le nombre de poules quand deux phases ne décroissent pas", () => {
     const phases = normalizePhaseConfigs([
       { format: "SWISS", qualifierValue: 4, swissTotalRounds: 3 },

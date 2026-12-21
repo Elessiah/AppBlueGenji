@@ -16,7 +16,6 @@ import {
   frenchRoundLabel,
   inferPhaseLabel,
   landingRound,
-  
   isFeaturedMatchPhase,
   carouselMatchOrder,
   pickFeaturedMatchIndex,
