@@ -145,7 +145,7 @@ export async function createTournamentTables(db: Pool): Promise<void> {
       id BIGINT AUTO_INCREMENT PRIMARY KEY,
       tournament_id BIGINT NOT NULL,
       phase_id BIGINT NOT NULL DEFAULT 0,
-      bracket ENUM('UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE') NOT NULL,
+      bracket ENUM('UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK') NOT NULL,
       round_number INT NOT NULL,
       match_number INT NOT NULL,
       swiss_round INT NULL,

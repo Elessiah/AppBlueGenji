@@ -101,8 +101,8 @@ describe("Schéma — les ENUM sont à leur état final", () => {
     ]);
   });
 
-  it("le tableau d'un match connaît la petite finale", () => {
-    expect(table("bg_matches")).toContain("ENUM('UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE')");
+  it("le tableau d'un match connaît la petite finale et les barrages de poule", () => {
+    expect(table("bg_matches")).toContain("ENUM('UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK')");
   });
 
   it("le mode d'antenne connaît START_TIME", () => {

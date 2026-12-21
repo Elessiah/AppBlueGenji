@@ -719,6 +719,35 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     // à côté des empreintes qu'il permet de recalculer. La table, retirée du
     // `CREATE TABLE`, est effacée des bases qui tournent ; no-op ailleurs.
     `DROP TABLE IF EXISTS bg_audience_salts`,
+    // Poules d'un multi-phases (`docs/features/GROUP_STAGE.md`) : format de
+    // phase, ses deux réglages, le tableau des barrages, le tirage et les
+    // abandons. Formats de match propres à une phase et à sa finale : nuls
+    // partout au départ, le format du tournoi continue de valoir.
+    {
+      when: columnTypeContains("bg_tournament_phases", "format", "NOT LIKE '%''GROUPS''%'"),
+      steps: [
+        `ALTER TABLE bg_tournament_phases MODIFY COLUMN format
+           ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL', 'GROUPS') NOT NULL`,
+      ],
+    },
+    {
+      when: columnTypeContains("bg_matches", "bracket", "NOT LIKE '%''GROUP_TIEBREAK''%'"),
+      steps: [
+        `ALTER TABLE bg_matches MODIFY COLUMN bracket
+           ENUM('UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK') NOT NULL`,
+      ],
+    },
+    `ALTER TABLE bg_tournament_phases ADD COLUMN group_count INT NULL AFTER survival_barrage_rounds`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN group_qualifiers INT NULL AFTER group_count`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_type ENUM('BO', 'FT') NULL AFTER group_qualifiers`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_value INT NULL AFTER match_format_type`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_max_maps INT NULL AFTER match_format_value`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_draws TINYINT(1) NOT NULL DEFAULT 0 AFTER match_format_max_maps`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN final_format_type ENUM('BO', 'FT') NULL AFTER match_format_draws`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN final_format_value INT NULL AFTER final_format_type`,
+    `ALTER TABLE bg_tournament_phase_teams ADD COLUMN group_index INT NULL AFTER qualified`,
+    `ALTER TABLE bg_tournament_phase_teams ADD COLUMN status ENUM('ACTIVE', 'FORFEIT') NOT NULL DEFAULT 'ACTIVE' AFTER group_index`,
+    `ALTER TABLE bg_tournament_phase_teams ADD COLUMN forfeit_match_ids TEXT NULL AFTER status`,
   ];
 
   for (const change of RECENT_SCHEMA_CHANGES) await applySchemaChange(db, change);
