@@ -98,7 +98,7 @@
     "withMaps": "{base} · {maps} maps",
     "noLimit": "Aucune limite de score.",
     "race": "premier à {wins, plural, one {# manche gagnée} other {# manches gagnées}}, {maps} au maximum.",
-    "raceWithDraw": "premier à {wins, plural, one {# manche gagnée} other {# manches gagnées}}, {maps} au maximum. Le match peut se clore sans vainqueur (map nulle)."
+    "raceWithDraw": "premier à {wins, plural, one {# manche gagnée} other {# manches gagnées}}, {maps} au maximum. Le match peut se clore sans vainqueur."
   },
   "live": {
     "upToDate": "À jour",

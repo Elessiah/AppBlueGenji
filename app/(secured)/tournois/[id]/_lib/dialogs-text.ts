@@ -12,7 +12,7 @@ import {
   type MatchScoreViolation,
 } from "@/lib/shared/match-format";
 import { MAP_SCORE_MAX, mapListLimit, type MapListViolation } from "@/lib/shared/match-maps";
-import type { TournamentGame } from "@/lib/shared/types";
+import type { BracketMatch, TournamentGame } from "@/lib/shared/types";
 import type { PendingScoreProposal, ScoreFormBlocker } from "./score-form";
 
 /**
@@ -167,4 +167,15 @@ export function adminProposalText(
     score1: proposal.team1Score,
     score2: proposal.team2Score,
   });
+}
+
+/** Sous-titre d'un dialogue de score ; un barrage de poule se nomme, sa « manche 1 » étant aussi celle d'une poule. */
+export function scoreOpponentsText(
+  text: TournamentDialogsText,
+  match: Pick<BracketMatch, "bracket" | "roundNumber">,
+  team1: string,
+  team2: string,
+): string {
+  const key = match.bracket === "GROUP_TIEBREAK" ? "score.opponentsTiebreak" : "score.opponents";
+  return text.t(key, { round: match.roundNumber, team1, team2 });
 }

@@ -285,6 +285,8 @@
     "locked": "Score locked",
     "lockedTitle": "The next round already has scores: this match's result can no longer be changed.",
     "lockedReason": ": the next round already has scores, this match's result can no longer be changed.",
+    "lockedTitleGroups": "A group tiebreaker or the next stage already has scores: this match's result can no longer be changed.",
+    "lockedReasonGroups": ": a group tiebreaker or the next stage already has scores, this match's result can no longer be changed.",
     "hostChanged": "Host team changed.",
     "casting": "You're casting this match.",
     "castingTriggerKept": "You're casting this match. Going on air stayed as it was: set by someone else in the meantime, or reserved to the staff when the match carries the organisation's link.",

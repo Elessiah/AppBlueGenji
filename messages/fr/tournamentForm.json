@@ -146,7 +146,7 @@
       "withMaps": "{base} · {maps} maps",
       "noLimit": "Aucune limite de score.",
       "race": "premier à {wins, plural, one {# manche gagnée} other {# manches gagnées}}, {maps} au maximum.",
-      "raceWithDraw": "premier à {wins, plural, one {# manche gagnée} other {# manches gagnées}}, {maps} au maximum. Le match peut se clore sans vainqueur (map nulle)."
+      "raceWithDraw": "premier à {wins, plural, one {# manche gagnée} other {# manches gagnées}}, {maps} au maximum. Le match peut se clore sans vainqueur."
     },
     "maxMaps": "Maps décisives au maximum",
     "maxMapsHint": "Somme des deux scores au maximum ; une map nulle n'y compte pas. Sous {max}, l'égalité devient possible.",

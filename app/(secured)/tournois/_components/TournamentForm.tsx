@@ -180,6 +180,8 @@ export function TournamentForm({
       if (isBusy()) return;
       setValuesState((prev) => ({ ...prev, [key]: value }));
       if (key in FIELD_IDS) clearFieldError(key as TournamentFormField);
+      // Le refus de la phase de lancement vient des poules : le plan retouché, il ne vaut plus.
+      if (key === "phases") clearFieldError("launchPhase");
     },
     [isBusy, clearFieldError],
   );
@@ -448,13 +450,14 @@ export function TournamentForm({
                 )}
                 disabled={locked("format")}
                 value={format}
-                onChange={(e) =>
+                onChange={(e) => {
                   setValues((prev) => ({
                     ...prev,
                     format: e.target.value as TournamentFormat,
                     hasThirdPlaceMatch: false,
-                  }))
-                }
+                  }));
+                  clearIdle("launchPhase");
+                }}
               >
                 {(["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE", "MULTI"] as const).map((value) => (
                   <option key={value} value={value}>

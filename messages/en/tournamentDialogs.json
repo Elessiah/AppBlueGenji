@@ -2,6 +2,7 @@
   "score": {
     "team": "Team {side}",
     "opponents": "Round {round} · {team1} vs {team2}",
+    "opponentsTiebreak": "Group tiebreaker · Round {round} · {team1} vs {team2}",
     "close": "Close",
     "cancel": "Cancel",
     "violation": {
@@ -94,6 +95,8 @@
         "open": "Declare a forfeit on this round",
         "cancel": "Cancel the forfeit",
         "double": "{team1} and {team2} both forfeit: the match is lost for both, no one advances, and in a bracket their next opponent gets a bye.",
+        "doubleGroups": "{team1} and {team2} both forfeit: each loses the match {maps}-0, and as many points in the group standings.",
+        "doubleTiebreak": "{team1} and {team2} both forfeit: the tiebreaker is lost for both, without changing their group points.",
         "single": "{out} forfeits this round: {through} wins {maps}-0, with no map played.",
         "question": "Who forfeits this round? Their opponent wins {maps}-0, and any entered scores are ignored.",
         "questionClosed": "Who forfeits this round? Their opponent wins {maps}-0.",

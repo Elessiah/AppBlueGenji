@@ -62,7 +62,7 @@ import { useLiveControls, useRefereeNameOf } from "../_lib/live-context";
 import { launchErrorText, useActionsText } from "../_lib/actions-text";
 import { useErrorsText, useMapError } from "../_lib/error-map";
 import { useMatchCardModel } from "../_lib/match-card-model";
-import { useMatchFormat } from "../_lib/match-format-context";
+import { useIsGroupStageMatch, useMatchFormat } from "../_lib/match-format-context";
 import { useMatchPageText, type MatchPageText } from "../_lib/match-page-text";
 import { matchPageHeaderScore, matchPageMapFacts, type MatchPageMapFact } from "../_lib/match-page-facts";
 import { matchSideViews } from "../_lib/match-row-sides";
@@ -1240,6 +1240,7 @@ function MatchPageContent({
   const matchLabel = versusText(text, sides[0].displayName, sides[1].displayName);
   const editable = match.status !== "COMPLETED" && match.team1Id !== null && match.team2Id !== null;
   const locked = adminResolvable && scoreLocked;
+  const inGroups = useIsGroupStageMatch(match);
   const voice = useMatchVoice(match, organizes && !frozen && match.status !== "COMPLETED", streamLive);
   // Vidage d'un salon (D13, D36) : droits lus du contexte du lecteur, servi par les deux portes.
   const voiceClearer = useMemo<VoiceClearViewer>(
@@ -1311,9 +1312,9 @@ function MatchPageContent({
                 </SharedMatchContactsContext.Provider>
               )}
               {locked && (
-                <p className={styles.locked} title={actionText.t("cardActions.lockedTitle")}>
+                <p className={styles.locked} title={actionText.t(inGroups ? "cardActions.lockedTitleGroups" : "cardActions.lockedTitle")}>
                   <span aria-hidden="true">🔒</span> {actionText.t("cardActions.locked")}
-                  <span className="sr-only"> {actionText.t("cardActions.lockedReason")}</span>
+                  <span className="sr-only"> {actionText.t(inGroups ? "cardActions.lockedReasonGroups" : "cardActions.lockedReason")}</span>
                 </p>
               )}
             </section>

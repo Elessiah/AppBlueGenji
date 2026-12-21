@@ -285,6 +285,8 @@
     "locked": "Score verrouillé",
     "lockedTitle": "La manche suivante a déjà des scores : le résultat de ce match ne peut plus être modifié.",
     "lockedReason": ": la manche suivante a déjà des scores, le résultat de ce match ne peut plus être modifié.",
+    "lockedTitleGroups": "Un barrage de la poule ou la phase suivante a déjà des scores : le résultat de ce match ne peut plus être modifié.",
+    "lockedReasonGroups": ": un barrage de la poule ou la phase suivante a déjà des scores, le résultat de ce match ne peut plus être modifié.",
     "hostChanged": "Équipe hôte modifiée.",
     "casting": "Tu castes ce match.",
     "castingTriggerKept": "Tu castes ce match. Le passage à l'antenne n'a pas changé : réglé entre-temps par un autre, ou réservé au staff quand le match porte le lien de l'organisation.",

@@ -78,6 +78,19 @@ export function useMatchFormat(
   return resolveMatchFormat(source, match ? { ...match, phaseId: match.phaseId ?? 0 } : null);
 }
 
+/** Match d'une phase de poules, barrages compris : ses conséquences ne sont pas celles d'un tableau. */
+export function useIsGroupStageMatch(match: Pick<BracketMatch, "phaseId">): boolean {
+  const { source } = useContext(MatchFormatContext);
+  return source.phases?.some((phase) => phase.id === match.phaseId && phase.format === "GROUPS") ?? false;
+}
+
+/** Ce qu'un match est dans sa phase de poules : match de poule, barrage, ou rien de tel. */
+export function useGroupMatchKind(match: Pick<BracketMatch, "phaseId" | "bracket">): "POOL" | "TIEBREAK" | null {
+  const inGroups = useIsGroupStageMatch(match);
+  if (match.bracket === "GROUP_TIEBREAK") return "TIEBREAK";
+  return inGroups ? "POOL" : null;
+}
+
 /** Jeu du tournoi, pour juger les codes de replay (`lib/shared/match-maps.ts`). */
 export function useTournamentGame(): TournamentGame | null {
   return useContext(MatchFormatContext).game;

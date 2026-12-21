@@ -92,6 +92,8 @@ rang de départ) et les abandons sont stockés en entrée. Logique pure dans
   se joue** (`currentPoolRound`), pas sur le dernier ; sous 720 px, le statut passe
   sous le nom. L'en-tête annonce le format de **chaque phase** et de la finale dès
   que l'un diffère de celui du tournoi (`_lib/header-meta.ts`).
+  Un score verrouillé, un double forfait et le titre d'un barrage y ont leurs propres
+  phrases (`useIsGroupStageMatch`) : celles d'un tableau seraient fausses en poule.
 - **Règles publiques** : page des poules, FR et EN.
 
 ## Hors périmètre

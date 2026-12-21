@@ -203,6 +203,12 @@ describe("formulaire de tournoi et image", () => {
     expect(form).toMatch(/const setLastMatchFormatValue = useCallback\(\s+\(next: number\) => \{\s+if \(!isBusy\(\)\) setLastMatchFormatValueState\(next\);/);
   });
 
+  it("TournamentForm_launchPhaseRefusal_clearedByPlanFormatOrScheduling", () => {
+    // Refus né des poules (`LAUNCH_PHASE_NEEDS_SCHEDULING`) : chaque réglage qui le lève l'efface.
+    expect(form).toContain('if (key === "phases") clearFieldError("launchPhase");');
+    expect(form.match(/clearIdle\("launchPhase"\)/g)).toHaveLength(2);
+  });
+
   it("TournamentForm_numberInputs_allReadOnlyThroughContext", () => {
     // Sous-formulaires compris (réglages de format, Duel / Arcade, phases).
     expect(form).toMatch(/<form onSubmit=\{handleSubmit\}[^>]*>\s+\{\/\*[^*]*\*\/\}\s+<NumberInputReadOnlyContext\.Provider value=\{loading\}>/);

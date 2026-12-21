@@ -2,6 +2,7 @@
   "score": {
     "team": "Équipe {side}",
     "opponents": "Manche {round} · {team1} vs {team2}",
+    "opponentsTiebreak": "Barrage de poule · Manche {round} · {team1} vs {team2}",
     "close": "Fermer",
     "cancel": "Annuler",
     "violation": {
@@ -94,6 +95,8 @@
         "open": "Déclarer un forfait sur cette manche",
         "cancel": "Annuler le forfait",
         "double": "{team1} et {team2} déclarent toutes les deux forfait : le match est perdu pour les deux, personne ne se qualifie, et dans un tableau leur prochain adversaire passe le tour par exemption.",
+        "doubleGroups": "{team1} et {team2} déclarent toutes les deux forfait : le match est perdu {maps}-0 pour chacune, et chacune perd autant de points au classement de la poule.",
+        "doubleTiebreak": "{team1} et {team2} déclarent toutes les deux forfait : le barrage est perdu pour les deux, sans changer leurs points de poule.",
         "single": "{out} déclare forfait sur cette manche : {through} l'emporte {maps}-0, sans map jouée.",
         "question": "Qui déclare forfait sur cette manche ? Son adversaire l'emporte {maps}-0, et les scores saisis sont ignorés.",
         "questionClosed": "Qui déclare forfait sur cette manche ? Son adversaire l'emporte {maps}-0.",

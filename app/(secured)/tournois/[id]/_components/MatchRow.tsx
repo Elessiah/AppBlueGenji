@@ -18,6 +18,7 @@ import styles from "./MatchRow.module.css";
 import { useTournamentPageText } from "@/components/i18n/tournament-page-text";
 import { localizedPlaceholder, versusText } from "@/lib/shared/tournament-page-text";
 import { useActionsText } from "../_lib/actions-text";
+import { useIsGroupStageMatch } from "../_lib/match-format-context";
 
 
 /** Ligne d'état d'une proposition en attente — définie avec le modèle de la carte, partagé par la page du match. */
@@ -54,6 +55,7 @@ export const MatchRow = memo(function MatchRow({
 }: MatchRowProps) {
   const text = useTournamentPageText();
   const actionText = useActionsText();
+  const inGroups = useIsGroupStageMatch(match);
   // Phase, diffusion, gestes du lecteur : le modèle partagé avec la page du
   // match (`useMatchCardModel`), qui offre exactement les mêmes actions.
   const { launchPhase, liveState, actions, reportNotice, openPlayerScore, openReport } = useMatchCardModel(
@@ -182,14 +184,14 @@ export const MatchRow = memo(function MatchRow({
       {adminResolvable && scoreLocked && (
         <div
           className={styles.locked}
-          title={actionText.t("cardActions.lockedTitle")}
+          title={actionText.t(inGroups ? "cardActions.lockedTitleGroups" : "cardActions.lockedTitle")}
         >
           <span aria-hidden="true">🔒</span>
           {actionText.t("cardActions.locked")}
           {/* Le motif n'était qu'en infobulle, qu'un bloc non focalisable ne
               montre ni au clavier ni aux lecteurs d'écran. */}
           <span className="sr-only">
-            {actionText.t("cardActions.lockedReason")}
+            {actionText.t(inGroups ? "cardActions.lockedReasonGroups" : "cardActions.lockedReason")}
           </span>
         </div>
       )}

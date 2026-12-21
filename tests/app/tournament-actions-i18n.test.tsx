@@ -87,6 +87,7 @@ import { registerBlockedNotice } from "@/app/(secured)/tournois/[id]/_lib/regist
 import { registrationConfirmText } from "@/app/(secured)/tournois/[id]/_lib/registration-confirm";
 import type { ScoreFormBlocker } from "@/app/(secured)/tournois/[id]/_lib/score-form";
 import { EntrantProvider } from "@/app/(secured)/tournois/[id]/_lib/entrant-link";
+import { MatchFormatProvider } from "@/app/(secured)/tournois/[id]/_lib/match-format-context";
 import { AdvanceTournamentDialog } from "@/app/(secured)/tournois/[id]/_components/AdvanceTournamentDialog";
 import { AdminScoreDialog } from "@/app/(secured)/tournois/[id]/_components/AdminScoreDialog";
 import { DeleteTournamentDialog } from "@/app/(secured)/tournois/[id]/_components/DeleteTournamentDialog";
@@ -574,6 +575,30 @@ describe("rendu anglais — aucun français dans les gestes", () => {
     expect(en).toContain("Replay code (optional)");
     expect(en).toContain("Referees: the replay code is optional");
     expectNoFrench(en);
+  });
+
+  it("score (arbitrage) d'un double forfait : points perdus en poule, barrage nommé, tableau inchangé", () => {
+    const out = { ...versus, phaseId: 9, status: "COMPLETED" as const, team1Score: null, team2Score: null, winnerTeamId: null, doubleForfeit: true };
+    const phase = { id: 9, matchFormat: { type: "FT" as const, value: 3, maxMaps: 4, drawsAllowed: true }, finalFormat: null, entrants: 8 };
+    const ui = (locale: "fr" | "en", bracket: "UPPER" | "GROUP_TIEBREAK", format: "GROUPS" | "SINGLE") =>
+      render(
+        locale,
+        <MatchFormatProvider
+          source={{ format: "MULTI", matchFormat: null, endurancePlayoffFormat: null, phases: [{ ...phase, format }] }}
+        >
+          <AdminScoreDialog match={{ ...out, bracket }} onClose={noop} onSubmitted={noop} />
+        </MatchFormatProvider>,
+      );
+    expect(ui("fr", "UPPER", "GROUPS")).toContain("le match est perdu 3-0 pour chacune, et chacune perd autant de points");
+    expect(ui("fr", "UPPER", "GROUPS")).not.toContain("personne ne se qualifie");
+    expect(ui("fr", "UPPER", "SINGLE")).toContain("personne ne se qualifie");
+    expect(ui("fr", "GROUP_TIEBREAK", "GROUPS")).toContain("Barrage de poule · Manche");
+    expect(ui("fr", "GROUP_TIEBREAK", "GROUPS")).toContain("sans changer leurs points de poule");
+    expect(ui("en", "UPPER", "GROUPS")).toContain("each loses the match 3-0");
+    const tiebreak = ui("en", "GROUP_TIEBREAK", "GROUPS");
+    expect(tiebreak).toContain("Group tiebreaker · Round");
+    expect(tiebreak).toContain("without changing their group points");
+    expectNoFrench(tiebreak);
   });
 
   it("score (engagé) : le code de replay reste exigé", () => {

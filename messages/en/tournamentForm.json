@@ -146,7 +146,7 @@
       "withMaps": "{base} · {maps, plural, one {# map} other {# maps}}",
       "noLimit": "No score limit.",
       "race": "first to {wins, plural, one {# map won} other {# maps won}}, {maps} at most.",
-      "raceWithDraw": "first to {wins, plural, one {# map won} other {# maps won}}, {maps} at most. The match can end without a winner (drawn map)."
+      "raceWithDraw": "first to {wins, plural, one {# map won} other {# maps won}}, {maps} at most. The match can end without a winner."
     },
     "maxMaps": "Maximum deciding maps",
     "maxMapsHint": "Maximum sum of both scores; a drawn map doesn't count. Below {max}, a draw becomes possible.",

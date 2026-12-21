@@ -142,7 +142,7 @@ describe("deadlineRounds", () => {
   });
 });
 
-function render(matches: BracketMatch[], canForfeit = false, isCurrent = true): string {
+function render(matches: BracketMatch[], canForfeit = false, isCurrent = true, referee = false): string {
   return renderToStaticMarkup(
     <ToastProvider>
       <EntrantProvider participantType="TEAM" soloUserIds={{}} logos={buildEntrantLogoMap([])}>
@@ -158,7 +158,7 @@ function render(matches: BracketMatch[], canForfeit = false, isCurrent = true): 
             tournamentFormat={null}
             myTeamId={1}
             isCurrent={isCurrent}
-            adminResolvable={() => false}
+            adminResolvable={() => referee}
             onOpenAdminModal={() => {}}
             canForfeit={() => canForfeit}
             onForfeit={() => {}}
@@ -185,6 +185,12 @@ describe("GroupStageView", () => {
 
   it("montre les barrages à part dès qu'il y en a", () => {
     expect(render([...poolA(), match(4, 1, 1, null, { bracket: "GROUP_TIEBREAK" }), ...poolB()])).toContain("Barrages (FT1)");
+  });
+
+  it("dit qu'un barrage, et non la manche suivante, verrouille un score de poule", () => {
+    const html = render([...poolA(), match(4, 1, 1, [1, 0], { bracket: "GROUP_TIEBREAK" }), ...poolB()], false, true, true);
+    expect(html).toContain("Un barrage de la poule ou la phase suivante a déjà des scores");
+    expect(html).not.toContain("a manche suivante a déjà des scores");
   });
 
   it("amène à l'écran la manche qui se joue, pas la dernière", () => {
