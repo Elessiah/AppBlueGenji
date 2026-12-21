@@ -27,6 +27,10 @@ function toPhaseConfigs(phases: SeedPhase[]) {
     survivalRoundsBeforeFirstCut: phase.survivalRoundsBeforeFirstCut ?? null,
     survivalRoundsPerCut: phase.survivalRoundsPerCut ?? null,
     hasThirdPlaceMatch: phase.hasThirdPlaceMatch ?? false,
+    groupCount: phase.groupCount ?? null,
+    groupQualifiers: phase.groupQualifiers ?? null,
+    matchFormat: phase.matchFormat ?? null,
+    finalFormat: phase.finalFormat ?? null,
   }));
 }
 

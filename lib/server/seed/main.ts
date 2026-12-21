@@ -1,3 +1,4 @@
+import { checkGroupStages } from "./group-stage";
 import "dotenv/config";
 // `dotenv/config` et non `../script-env`, à dessein : ce script **écrase** des
 // données, et son incapacité à lire `.env.production` a longtemps été sa seule
@@ -150,6 +151,7 @@ async function seed(db: Pool): Promise<void> {
   await checkDiscordChallengeRules(db);
   await checkLaunchPartyEquivalence(db);
   await checkTeamPlayersEquivalence(db);
+  await checkGroupStages(db);
 
   const byState = (state: TournamentDef["state"]) =>
     TOURNAMENTS.filter((t) => t.state === state).length;
