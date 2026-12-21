@@ -106,7 +106,7 @@ l'Elo et des remplaçants.
 - **Bornes** : 2 à 16 poules, 1 à 15 qualifiées par poule, **16 équipes par poule
   au plus** (`GROUP_SIZE_MAX`), jugées sur le plus grand effectif que la phase peut
   recevoir : au-delà, `PHASE_GROUP_TOO_LARGE`. Ce n'est pas toujours celui d'un
-  tournoi plein : une phase d'avant, sautée faute d'inscrites, n'élimine personne.
+  tournoi plein : à effectif réduit, une phase d'avant peut n'éliminer personne.
 - **Classement des non-qualifiées** (règle 12) : place, points, puis maps gagnées
   et ordre de départ, dans l'ordre de la règle 9.
 - **Abandon** : l'équipe passe dernière, les autres remontent ; si une poule n'a
@@ -132,6 +132,8 @@ l'Elo et des remplaçants.
   (`isAbandonForfeit`), ils se reposeraient aussitôt.
 - **Nuls hors poules** : retirés sans refus du format d'une autre phase
   (`withoutDraws`).
+- **Nom de phase** : nettoyé (`visibleText`) et coupé à 60 caractères
+  (`PHASE_NAME_MAX`), à la création comme à l'édition.
 - **Date butoir** : la route accepte aussi `bracket` (barrages) ; la fenêtre garde
   « tous les matchs » par défaut.
 - **Vocabulaire** : « Manche N » pour les rounds de poule ; en anglais *Group
@@ -178,8 +180,9 @@ sa suppression.
   chaque paire de scores simultanés s'interbloquait, et dès 8 saisies ensemble une sur
   quatre échouait malgré les trois essais de `retryOnDeadlock`. Les matchs verrouillés
   plus tard, un « Prêt » validé pendant la saisie la faisait refuser (`ER_CHECKREAD`).
-  Un joueur qui ne mène aucune des deux équipes du match est refusé sans prendre ces
-  verrous. Les scores d'une même phase passent donc un par un (20 ms environ chacun), et un
+  Une demande de joueur vouée au refus (match déjà tranché, équipe étrangère au match,
+  rôle insuffisant pour ce geste) ne prend pas ces verrous ; le droit se rejuge dans la
+  transaction. Les scores d'une même phase passent donc un par un (20 ms environ chacun), et un
   « Prêt » attend la saisie en cours ; les autres tournois n'attendent pas.
 - **L'entretien passif suit le même ordre** pendant une phase de poules (instantané et
   balayage, `CURRENT_GROUP_PHASE_SQL`) : la validation d'office d'un report prenait le

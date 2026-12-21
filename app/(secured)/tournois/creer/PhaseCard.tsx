@@ -3,7 +3,7 @@
 import { CSSProperties } from "react";
 import type { PhaseConfig, PhaseIssueField } from "@/lib/shared/tournament-phases";
 import type { PhaseFormat } from "@/lib/shared/types";
-import { MIN_PHASES } from "@/lib/shared/tournament-phases";
+import { MIN_PHASES, PHASE_NAME_MAX } from "@/lib/shared/tournament-phases";
 import { Pill } from "@/components/cyber";
 import { fieldAria } from "@/lib/shared/field-errors";
 import { FieldErrorText } from "@/components/ui/field-error-text";
@@ -376,6 +376,7 @@ export function PhaseCard({
               <input
                 id={`phase-name-${phase.position}`}
                 type="text"
+                maxLength={PHASE_NAME_MAX}
                 disabled={disabled}
                 value={phase.name || ""}
                 onChange={(e) =>

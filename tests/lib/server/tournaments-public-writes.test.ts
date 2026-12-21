@@ -37,7 +37,7 @@ import {
   reportMatchScorePublic,
 } from "@/lib/server/tournaments";
 import { getDatabase } from "@/lib/server/database";
-import type { TournamentFormat } from "@/lib/shared/types";
+import type { MatchStatus, TournamentFormat } from "@/lib/shared/types";
 import {
   publishMatchUpdatedEvent,
   publishScoreReportedEvent,
@@ -904,11 +904,11 @@ describe("résultat d'un match de poule — verrou du tournoi d'abord", () => {
   });
 
   /** La lecture hors transaction trouve une phase `GROUPS`, ou rien. */
-  function poolPhase(found: boolean): void {
+  function poolPhase(found: boolean, status: MatchStatus = "READY"): void {
     connection.execute.mockImplementation(async (sql) =>
       String(sql).includes("p.format = 'GROUPS'") && !found
         ? [[], undefined]
-        : [[{ tournament_id: 8, phase_id: 5, team1_id: 3, team2_id: 4, participant_type: "TEAM" }], undefined],
+        : [[{ tournament_id: 8, phase_id: 5, team1_id: 3, team2_id: 4, status, participant_type: "TEAM" }], undefined],
     );
   }
   const writes: [string, () => Promise<unknown>, () => number][] = [
@@ -965,6 +965,26 @@ describe("résultat d'un match de poule — verrou du tournoi d'abord", () => {
     jest.mocked(resolveUserEntrant).mockResolvedValue({ ...leader, teamId: 9 });
     await forfeitOwnMatchPublic(8, 70, 12);
     expect(lockTournamentRow).not.toHaveBeenCalled();
+  });
+
+  it("capitaine : son score verrouille la phase, son forfait (sans qualité pour engager l'équipe) non", async () => {
+    poolPhase(true);
+    jest.mocked(resolveUserEntrant).mockResolvedValue({ ...leader, canActForEntrant: false });
+
+    await forfeitOwnMatchPublic(8, 70, 12);
+    expect(lockTournamentRow).not.toHaveBeenCalled();
+    await reportMatchScorePublic(8, 70, 12, mapsFor(3, 1));
+    expect(lockTournamentRow).toHaveBeenCalledWith(fakeConnection(connection), 8);
+  });
+
+  it("match déjà tranché : un joueur ne verrouille pas la phase, l'arbitrage si", async () => {
+    poolPhase(true, "COMPLETED");
+    jest.mocked(reportMatchScore).mockRejectedValue(new Error("MATCH_ALREADY_COMPLETED"));
+
+    await expect(reportMatchScorePublic(8, 70, 12, mapsFor(3, 1))).rejects.toThrow("MATCH_ALREADY_COMPLETED");
+    expect(lockTournamentRow).not.toHaveBeenCalled();
+    await adminResolveMatchPublic(70, { forfeitTeamId: 3 });
+    expect(lockTournamentRow).toHaveBeenCalledWith(fakeConnection(connection), 8);
   });
 
   it("score d'un engagé : un match d'un autre tournoi ne verrouille pas ce dernier", async () => {

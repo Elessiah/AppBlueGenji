@@ -105,6 +105,35 @@ describe("plan de phases avec des poules", () => {
     expect(findOversizedGroups(8, plan(100))).toBeNull();
   });
 
+  it("poules après un arbre en pourcentage : compte aussi l'effectif où l'arrondi n'élimine personne", () => {
+    // 99 % de 128 : 127, ramené à 64 (16 par poule). 99 % de 99 : 99, personne ne sort, poules de 25.
+    const plan = (qualifierValue: number) =>
+      normalizePhaseConfigs([
+        { format: "SINGLE", qualifierMode: "PERCENT", qualifierValue },
+        { format: "GROUPS", groupCount: 4, groupQualifiers: 2 },
+        { format: "SINGLE" },
+      ]);
+    expect(findOversizedGroups(128, plan(99))).toMatchObject({ code: "PHASE_GROUP_TOO_LARGE", phaseIndex: 1 });
+    // 98 % : personne n'est éliminé jusqu'à 49 équipes, l'arbre rend 64 au plus.
+    expect(findOversizedGroups(128, plan(98))).toBeNull();
+    expect(findOversizedGroups(64, plan(99))).toBeNull();
+    expect(findOversizedGroups(65, plan(99))).toMatchObject({ code: "PHASE_GROUP_TOO_LARGE" });
+  });
+
+  it("nettoie et borne le nom d'une phase, et oublie les rondes suisses hors ronde suisse", () => {
+    // Un appel direct envoie n'importe quoi : ni « [object Object] » en base, ni 500 sur une colonne trop courte.
+    const name = (value: unknown) =>
+      normalizePhaseConfigs([{ format: "GROUPS", groupCount: 2, groupQualifiers: 2, name: value as string }])[0].name;
+    expect(name({ a: 1 })).toBeNull();
+    expect(name("  Poules\u202e  du soir ")).toBe("Poules du soir");
+    expect(name("\u200b")).toBeNull();
+    expect(name("n".repeat(5000))).toHaveLength(60);
+
+    const rounds = (format: "GROUPS" | "SWISS") => normalizePhaseConfigs([{ format, swissTotalRounds: 5 }])[0].swissTotalRounds;
+    expect(rounds("GROUPS")).toBeNull();
+    expect(rounds("SWISS")).toBe(5);
+  });
+
   it("désigne le nombre de poules quand deux phases ne décroissent pas", () => {
     const phases = normalizePhaseConfigs([
       { format: "SWISS", qualifierValue: 4, swissTotalRounds: 3 },

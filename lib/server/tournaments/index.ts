@@ -10,6 +10,7 @@ import type {
   MatchProposalMaps,
   TournamentSnapshot,
   TournamentState,
+  MatchStatus,
   TournamentViewerContext,
   PhaseFormat,
 } from "@/lib/shared/types";
@@ -26,6 +27,7 @@ import type { PhaseConfig } from "@/lib/shared/tournament-phases";
 import { hasTeamManagementRole } from "@/lib/shared/team-roles";
 import { canDeclareTeamReady, type UnreadyTeams } from "@/lib/shared/match-launch";
 import { canViewTournament } from "@/lib/shared/tournament-visibility";
+import { isMatchPlayed } from "@/lib/shared/match-outcome";
 import { computeTournamentState as sharedComputeTournamentState } from "@/lib/shared/tournament-state";
 import { parseTournamentDates } from "./validation";
 import type { TournamentListRow, TournamentRow } from "./_internal";
@@ -1621,7 +1623,7 @@ export async function reportMatchScorePublic(
       // laisse pas son `true` à l'essai suivant.
       completed = false;
       completed = await reportMatchScore(connection, tournamentId, matchId, userId, maps, confirm, seenOpponentReport);
-    }, "reported", userId),
+    }, "reported", { userId, right: "canConductMatch" }),
   );
   return { completed };
 }
@@ -1645,7 +1647,7 @@ export async function forfeitOwnMatchPublic(
       matchId,
       (connection) => forfeitOwnMatch(connection, tournamentId, matchId, userId),
       "reported",
-      userId,
+      { userId, right: "canActForEntrant" },
     ),
   );
 }
@@ -1759,12 +1761,21 @@ type PoolMatchHead = RowDataPacket &
     phase_id: number;
     team1_id: number | null;
     team2_id: number | null;
+    status: MatchStatus;
   };
 
-/** Ce joueur mène-t-il l'une des deux engagées du match ? */
-async function leadsMatch(connection: PoolConnection, match: PoolMatchHead, userId: number): Promise<boolean> {
-  const { teamId, canConductMatch } = await resolveUserEntrant(connection, match, userId);
-  return teamId !== null && canConductMatch && [match.team1_id, match.team2_id].some((id) => Number(id) === teamId);
+/** Le joueur qui écrit, et la qualité que son geste demande : mener le match (score), ou engager l'équipe (forfait). */
+type MatchWriter = { userId: number; right: "canConductMatch" | "canActForEntrant" };
+
+/** L'écriture de ce joueur peut-elle aboutir : match à jouer, l'une des deux engagées est la sienne, il en a la charge ? */
+async function mayWriteMatch(connection: PoolConnection, match: PoolMatchHead, writer: MatchWriter): Promise<boolean> {
+  if (isMatchPlayed({ status: match.status })) return false;
+  const entrant = await resolveUserEntrant(connection, match, writer.userId);
+  return (
+    entrant.teamId !== null &&
+    entrant[writer.right] &&
+    [match.team1_id, match.team2_id].some((id) => Number(id) === entrant.teamId)
+  );
 }
 
 /**
@@ -1779,25 +1790,26 @@ async function leadsMatch(connection: PoolConnection, match: PoolMatchHead, user
  * un joueur : un match d'un **autre** tournoi, que l'écriture refusera, ne fait
  * pas attendre ce tournoi-là.
  *
- * `userId`, le joueur qui écrit : s'il ne mène aucune des deux engagées, rien
- * n'est verrouillé ici — l'écriture le refuse, et un compte étranger au match ne
- * doit pas pouvoir faire attendre les scores de toute la phase. Simple tri : le
- * droit se juge dans la transaction, jamais ici.
+ * `writer`, le joueur qui écrit : s'il n'a pas qualité pour ce geste sur l'une des
+ * deux engagées, ou si le match est déjà tranché, rien n'est verrouillé ici —
+ * l'écriture le refuse, et une demande vouée au refus ne doit pas pouvoir faire
+ * attendre les scores de toute la phase. Simple tri : le droit et l'état du match
+ * se jugent dans la transaction, jamais ici.
  */
 async function beginMatchWrite(
   connection: PoolConnection,
   matchId: number,
   tournamentId?: number,
-  userId?: number,
+  writer?: MatchWriter,
 ): Promise<void> {
   const [rows] = await connection.execute<PoolMatchHead[]>(
-    `SELECT m.tournament_id, m.phase_id, m.team1_id, m.team2_id, t.participant_type FROM bg_matches m
+    `SELECT m.tournament_id, m.phase_id, m.team1_id, m.team2_id, m.status, t.participant_type FROM bg_matches m
        JOIN bg_tournament_phases p ON p.id = m.phase_id AND p.format = 'GROUPS'
        JOIN bg_tournaments t ON t.id = m.tournament_id
       WHERE m.id = ?${tournamentId === undefined ? "" : " AND m.tournament_id = ?"} LIMIT 1`,
     tournamentId === undefined ? [matchId] : [matchId, tournamentId],
   );
-  const locks = rows[0] !== undefined && (userId === undefined || (await leadsMatch(connection, rows[0], userId)));
+  const locks = rows[0] !== undefined && (writer === undefined || (await mayWriteMatch(connection, rows[0], writer)));
   await connection.beginTransaction();
   if (!locks) return;
   const ownerId = Number(rows[0].tournament_id);
@@ -1823,7 +1835,7 @@ async function runPlayerMatchWrite(
   // « resolved » : le match est clos (forfait d'arbitrage), rien à confirmer.
   outcome: "reported" | "resolved" = "reported",
   // Le joueur qui écrit, quand c'en est un (`beginMatchWrite`).
-  userId?: number,
+  writer?: MatchWriter,
 ): Promise<void> {
   const stateBefore = await readTournamentState(tournamentId);
   const db = await getDatabase();
@@ -1831,7 +1843,7 @@ async function runPlayerMatchWrite(
 
   try {
     // Un id choisi pendant l'écriture : ces gestes prennent déjà le tournoi d'abord.
-    if (typeof matchId === "number") await beginMatchWrite(connection, matchId, tournamentId, userId);
+    if (typeof matchId === "number") await beginMatchWrite(connection, matchId, tournamentId, writer);
     else await connection.beginTransaction();
 
     if ((await write(connection)) === NOTHING_WRITTEN) {

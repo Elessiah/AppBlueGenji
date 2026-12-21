@@ -17,11 +17,14 @@ import {
 import { withoutDraws, type MatchFormat, isValidMatchFormat } from "./match-format";
 import { phaseQualification, rawQualifierTarget, resolveGroupCount, resolvePhaseQualifiers } from "./phase-qualifiers";
 import type { PhaseFormat, PhaseQualifierMode } from "./types";
+import { visibleText } from "./visible-text";
 
 export { phaseQualification, previousPowerOfTwo, resolvePhaseQualifiers } from "./phase-qualifiers";
 
 export const MIN_PHASES = 2;
 export const MAX_PHASES = 8;
+/** Colonne `bg_tournament_phases.name`. */
+export const PHASE_NAME_MAX = 60;
 
 /**
  * Forme d'entrée pour créer une phase. Contient la configuration de base,
@@ -158,12 +161,19 @@ export function normalizePhaseConfigs(raw: readonly Partial<PhaseConfig>[]): Pha
   return raw.map((phase, index) => ({
     position: index + 1,
     format: (phase.format ?? "SINGLE") as PhaseFormat,
-    name: phase.name ?? null,
+    name: normalizedPhaseName(phase.name),
     ...normalizedQualification(phase),
     ...normalizedPhaseFormats(phase, index === raw.length - 1),
     hasThirdPlaceMatch: Boolean(phase.hasThirdPlaceMatch),
-    swissTotalRounds: phase.swissTotalRounds ?? null,
+    // Comme les réglages de poules : ne survit que sur son format, le seul où il est contrôlé.
+    swissTotalRounds: phase.format === "SWISS" ? (phase.swissTotalRounds ?? null) : null,
   }));
+}
+
+/** Nom d'une phase, saisi librement et affiché à tous : nettoyé, borné à sa colonne ; rien de lisible = aucun nom. */
+function normalizedPhaseName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  return [...visibleText(raw)].slice(0, PHASE_NAME_MAX).join("").trim() || null;
 }
 
 /** Qualification et réglages de poules : ceux-ci ne survivent que sur une phase `GROUPS`. */
@@ -437,14 +447,21 @@ export function validatePhases(phases: PhaseConfig[]): string | null {
   return findPhaseIssue(phases)?.code ?? null;
 }
 
+/** Au-delà, un pourcentage (99 au plus) élimine toujours : ⌈n × 99 / 100⌉ < n dès 100 équipes. */
+const PERCENT_NO_CUT_MAX = 99;
+
 /**
  * Équipes que `phase` peut laisser passer **au plus**, pour `entrants` ou moins.
- * Une cible fixe se transmet entière quand la phase est sautée (`NO_CUT`) : une
- * élimination simple « 100 qualifiées » en rend 64 à 128 équipes, mais 100 à 100.
+ * Une phase qui n'élimine personne les transmet toutes : une élimination simple
+ * « 100 qualifiées » en rend 64 à 128 équipes, mais 100 à 100 ; « 99 % » en rend
+ * 64 à 128 équipes, mais 99 à 99.
  */
 function mostQualifiers(entrants: number, phase: PhaseConfig): number {
   const { qualifierMode, qualifierValue } = phaseQualification(phase);
-  return qualifierMode === "COUNT" ? Math.min(entrants, qualifierValue) : resolvePhaseQualifiers(entrants, phase, false);
+  if (qualifierMode === "COUNT") return Math.min(entrants, qualifierValue);
+  let uncut = Math.min(entrants, PERCENT_NO_CUT_MAX);
+  while (uncut > 1 && rawQualifierTarget(uncut, phase) < uncut) uncut -= 1;
+  return Math.max(uncut, resolvePhaseQualifiers(entrants, phase, false));
 }
 
 /**
@@ -483,7 +500,7 @@ export function launchPhaseNeedsScheduling(
 
 /**
  * Contrôle complet d'un plan normalisé, création et édition : le plan lui-même,
- * la taille des poules tournoi plein, puis la phase de lancement.
+ * la taille des poules au plus grand effectif possible, puis la phase de lancement.
  */
 export function phasePlanError(phases: PhaseConfig[], context: PhasePlanContext): string | null {
   const code = validatePhases(phases) ?? findOversizedGroups(context.maxTeams, phases)?.code ?? null;
