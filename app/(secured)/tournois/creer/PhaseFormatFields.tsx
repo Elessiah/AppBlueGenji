@@ -178,22 +178,26 @@ export function PhaseFormatFields(props: PhaseFieldsProps) {
 /** Nombre de poules et qualifiées par poule : la cible totale est leur produit. */
 export function GroupFields({ phase, disabled, errorOf, invalidAttrs, onUpdate }: PhaseFieldsProps) {
   const { t } = useFormText();
-  return (["groupCount", "groupQualifiers"] as const).map((field) => {
-    const id = phaseFieldId(phase.position, field);
-    return (
-      <div className="field" key={field}>
-        <label htmlFor={id}>{t(`phases.${field}`)}</label>
-        <NumberInput
-          id={id}
-          {...invalidAttrs(field)}
-          min={GROUP_FIELD_BOUNDS[field].min}
-          max={GROUP_FIELD_BOUNDS[field].max}
-          disabled={disabled}
-          value={phase[field] ?? GROUP_FIELD_BOUNDS[field].min}
-          onValueChange={(next) => onUpdate({ ...phase, [field]: next })}
-        />
-        <FieldErrorText fieldId={id} message={errorOf(field)} />
-      </div>
-    );
-  });
+  return (
+    <>
+      {(["groupCount", "groupQualifiers"] as const).map((field) => {
+        const id = phaseFieldId(phase.position, field);
+        return (
+          <div className="field" key={field}>
+            <label htmlFor={id}>{t(`phases.${field}`)}</label>
+            <NumberInput
+              id={id}
+              {...invalidAttrs(field)}
+              min={GROUP_FIELD_BOUNDS[field].min}
+              max={GROUP_FIELD_BOUNDS[field].max}
+              disabled={disabled}
+              value={phase[field] ?? GROUP_FIELD_BOUNDS[field].min}
+              onValueChange={(next) => onUpdate({ ...phase, [field]: next })}
+            />
+            <FieldErrorText fieldId={id} message={errorOf(field)} />
+          </div>
+        );
+      })}
+    </>
+  );
 }

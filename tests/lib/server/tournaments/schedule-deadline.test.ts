@@ -807,6 +807,35 @@ describe("setTournamentScheduleDeadlines", () => {
     expect(publishMatchUpdatedEvent).toHaveBeenCalledWith(10);
   });
 
+  it("setTournamentScheduleDeadlines_oneRound_readsOnlyThatRound", async () => {
+    routeSql(connection, tournamentRoutes(1));
+
+    const round = { phaseId: 9, roundNumber: 2 };
+    await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW, round)).resolves.toBe(1);
+
+    const [sql, params] = executed(connection, /FROM bg_matches\s+WHERE tournament_id/)[0];
+    expect(sql).toContain("AND phase_id = ? AND round_number = ?");
+    expect(sql).not.toContain("bracket = ?");
+    expect(params).toEqual([10, 9, 2]);
+  });
+
+  it("setTournamentScheduleDeadlines_roundWithBracket_narrowsToIt", async () => {
+    routeSql(connection, tournamentRoutes(1));
+
+    const round = { phaseId: 9, roundNumber: 1, bracket: "GROUP_TIEBREAK" };
+    await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW, round);
+
+    expect(executed(connection, /AND bracket = \?/)[0][1]).toEqual([10, 9, 1, "GROUP_TIEBREAK"]);
+  });
+
+  it("setTournamentScheduleDeadlines_noRound_keepsTheWholeTournament", async () => {
+    routeSql(connection, tournamentRoutes(1));
+
+    await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW);
+
+    expect(executed(connection, /FROM bg_matches\s+WHERE tournament_id/)[0][1]).toEqual([10]);
+  });
+
   it("setTournamentScheduleDeadlines_sameDeadlineAlreadySet_notRewritten", async () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],

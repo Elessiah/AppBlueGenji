@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import {
   computeGroupStandings,
+  groupForfeitCancellable,
+  isAbandonForfeit,
   GROUP_TIEBREAK_BRACKET,
   groupFixtures,
   groupLetter,
@@ -352,5 +354,32 @@ describe("rankGroupPhase", () => {
     const matches = fullPool({ "1-2": [3, 0], "1-3": [3, 0], "2-3": [3, 0] });
     const ranked = rankGroupPhase(computeGroupStandings(teams, matches, 2, FT3), 2);
     expect(ranked.filter((row) => row.qualified).map((row) => row.teamId)).toEqual([1]);
+  });
+});
+
+describe("abandon — retour en arrière et annulation", () => {
+  const gone = (id: number) => id === 1;
+  const lost = { team1Id: 1, team2Id: 2, forfeitTeamId: 1, doubleForfeit: false, decided: true };
+
+  it.each([
+    ["forfait de l'équipe partie", lost, true],
+    ["forfait prononcé contre une équipe en lice", { ...lost, forfeitTeamId: 2 }, false],
+    ["double forfait avec une équipe en lice", { ...lost, forfeitTeamId: null, doubleForfeit: true }, false],
+    ["match joué", { ...lost, forfeitTeamId: null }, false],
+    ["match pas encore clos", { ...lost, decided: false }, false],
+  ])("%s", (_label, match, expected) => {
+    expect(isAbandonForfeit(match, gone)).toBe(expected);
+  });
+
+  it("double forfait de deux équipes parties : dû à l'abandon", () => {
+    expect(isAbandonForfeit({ ...lost, forfeitTeamId: null, doubleForfeit: true }, () => true)).toBe(true);
+  });
+
+  it("l'annulation se ferme sur un barrage saisi de la même poule seulement", () => {
+    const teams = [team(1, 0, true), team(2), team(3, 1), team(4, 1)];
+    expect(groupForfeitCancellable(1, teams, [{ team1Id: 3, hasInput: true }])).toBe(true);
+    expect(groupForfeitCancellable(1, teams, [{ team1Id: 2, hasInput: false }])).toBe(true);
+    expect(groupForfeitCancellable(1, teams, [{ team1Id: 2, hasInput: true }])).toBe(false);
+    expect(groupForfeitCancellable(2, teams, [])).toBe(false);
   });
 });

@@ -591,6 +591,23 @@ describe("validateTournamentInput — caractérisation des refus", () => {
     else expect(result).toEqual({ error: expected });
   });
 
+  const groups = (over: Record<string, unknown> = {}) => ({ format: "GROUPS", groupCount: 2, groupQualifiers: 2, ...over });
+
+  it.each<[string, unknown, string | null]>([
+    ["réglages du Short Strike", [groups({ matchFormat: { type: "FT", value: 3, maxMaps: 4, drawsAllowed: true } }), phase({ matchFormat: { type: "FT", value: 2 }, finalFormat: { type: "FT", value: 3 } })], null],
+    ["en dernière phase", [phase({}), groups()], "GROUPS_CANNOT_BE_LAST_PHASE"],
+    ["une seule poule", [groups({ groupCount: 1 }), phase({})], "INVALID_PHASE_GROUP_COUNT"],
+    ["dix-sept poules", [groups({ groupCount: 17 }), phase({})], "INVALID_PHASE_GROUP_COUNT"],
+    ["aucune qualifiée", [groups({ groupQualifiers: 0 }), phase({})], "INVALID_PHASE_GROUP_QUALIFIERS"],
+    ["best of pair", [groups({ matchFormat: { type: "BO", value: 4 } }), phase({})], "INVALID_PHASE_MATCH_FORMAT"],
+    ["finale sans valeur", [groups(), phase({ finalFormat: { type: "FT" } })], "INVALID_PHASE_FINAL_FORMAT"],
+    ["qualifiées non décroissantes", [phase({ qualifierValue: 4 }), groups(), phase({})], "INVALID_QUALIFIER_COUNT"],
+  ])("poules : %s", (_label, phases, expected) => {
+    const result = multi(phases);
+    if (expected === null) expect("value" in result).toBe(true);
+    else expect(result).toEqual({ error: expected });
+  });
+
   it("l'erreur de format précède celle de double élimination", () => {
     expect(multi([phase({ format: "DOUBLE" }), phase({ format: "X" })])).toEqual({
       error: "INVALID_PHASE_FORMAT",
