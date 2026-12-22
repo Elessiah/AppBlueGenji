@@ -1,6 +1,6 @@
 "use client";
 
-import { launchPhaseNeedsScheduling } from "@/lib/shared/tournament-phases";
+import { requiresRefereeScheduling } from "@/lib/shared/tournament-phases";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { LocaleLink, useLocaleRouter } from "@/components/i18n/locale-navigation";
@@ -147,17 +147,10 @@ function editBody(
 
 /** Vrai quand les champs seraient refusés tant que la planification n'est pas allumée en base. */
 function planningGoesFirst(
-  values: Pick<TournamentFormValues, "format" | "phases" | "launchPhase" | "refereeScheduling">,
+  values: Pick<TournamentFormValues, "format" | "phases">,
   storedRefereeScheduling: boolean,
 ): boolean {
-  return (
-    values.format === "MULTI" &&
-    values.refereeScheduling &&
-    launchPhaseNeedsScheduling(values.phases, {
-      launchPhase: values.launchPhase,
-      refereeScheduling: storedRefereeScheduling,
-    })
-  );
+  return !storedRefereeScheduling && requiresRefereeScheduling(values);
 }
 
 /**
@@ -350,9 +343,9 @@ export default function EditTournamentPage() {
           // d'édition refuserait — seule la planification part.
           const fieldsSent = Object.keys(body).length > 0;
 
-          // Des poules avec phase de lancement exigent la planification par
-          // l'arbitrage : allumée dans le même envoi, elle part **avant** les
-          // champs, que la route refuserait sinon (`GROUP_STAGE.md`).
+          // Des poules exigent la planification par l'arbitrage : allumée dans
+          // le même envoi, elle part **avant** les champs, que la route
+          // refuserait sinon (`GROUP_STAGE.md`).
           const planningFirst = planningEditable && planningGoesFirst(values, loaded.refereeScheduling);
           const [savedPlanning] = fieldsSent && planningFirst
             ? await Promise.allSettled([saveRefereeScheduling(tournamentId, true, text)])

@@ -124,8 +124,8 @@ export const REFEREE_SCHEDULING_ERRORS: Readonly<Record<string, string>> = {
   TOURNAMENT_NOT_FOUND: "Tournoi introuvable.",
   TOURNAMENT_FINISHED: "Le tournoi est terminé : l'option ne peut plus être modifiée.",
   INVALID_REFEREE_SCHEDULING: "Valeur invalide pour la planification par l'arbitrage.",
-  LAUNCH_PHASE_NEEDS_SCHEDULING:
-    "Les poules et la phase de lancement demandent des horaires posés par l'arbitrage : la planification reste active.",
+  GROUPS_NEED_SCHEDULING:
+    "Un tournoi à poules demande des horaires posés par l'arbitrage : la planification reste active.",
 };
 
 export function refereeSchedulingErrorMessage(code: string | null | undefined): string {

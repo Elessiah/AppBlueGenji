@@ -35,7 +35,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournoi introuvable.",
       "TOURNAMENT_FINISHED": "Le tournoi est terminé : l'option ne peut plus être modifiée.",
       "INVALID_REFEREE_SCHEDULING": "Valeur invalide pour la planification par l'arbitrage.",
-      "LAUNCH_PHASE_NEEDS_SCHEDULING": "Les poules et la phase de lancement demandent des horaires posés par l'arbitrage : la planification reste active.",
+      "GROUPS_NEED_SCHEDULING": "Un tournoi à poules demande des horaires posés par l'arbitrage : la planification reste active.",
       "fallback": "La planification n'a pas pu être modifiée. Réessaie dans un instant."
     },
     "fields": {
@@ -192,6 +192,7 @@
       "finished": "Le tournoi est terminé : l'option n'est plus modifiable.",
       "create": "Modifiable ensuite, jusqu'à la clôture du tournoi — même en cours.",
       "edit": "Modifiable jusqu'à la clôture du tournoi — même en cours.",
+      "required": "Obligatoire avec une phase de poules : tous les matchs de poule existent dès le départ, l'arbitrage fixe leurs horaires.",
       "warning": "À l'enregistrement, les matchs sans date et pas encore lancés quittent le lancement — leurs « Prêt » sont effacés — et attendent qu'un arbitre fixe leur horaire. Les matchs déjà lancés continuent.",
       "warningDirect": "À l'enregistrement, les matchs sans date et pas encore lancés attendent qu'un arbitre fixe leur horaire. Les matchs déjà lancés continuent."
     },

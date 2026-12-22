@@ -602,7 +602,6 @@ export async function createTournament(
 
       const error = phasePlanError(phases, {
         maxTeams: payload.maxTeams,
-        launchPhase: payload.launchPhase === true,
         refereeScheduling: payload.refereeScheduling === true,
       });
       if (error) {

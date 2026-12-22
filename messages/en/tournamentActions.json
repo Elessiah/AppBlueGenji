@@ -511,7 +511,7 @@
       "TOURNAMENT_NOT_FOUND": "Tournament not found.",
       "TOURNAMENT_FINISHED": "The tournament is finished: this option can no longer be changed.",
       "INVALID_REFEREE_SCHEDULING": "Invalid value for referee scheduling.",
-      "LAUNCH_PHASE_NEEDS_SCHEDULING": "The group stage and the launch phase need times set by the referees: scheduling stays on.",
+      "GROUPS_NEED_SCHEDULING": "A tournament with a group stage needs times set by the referees: scheduling stays on.",
       "TOO_MANY_REQUESTS": "Too many requests in a row. Wait a few minutes before trying again.",
       "fallback": "Scheduling couldn't be changed. Try again in a moment."
     }

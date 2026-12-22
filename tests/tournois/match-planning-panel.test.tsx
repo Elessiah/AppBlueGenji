@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MatchPlanningPanel } from "@/app/(secured)/tournois/[id]/_components/MatchPlanningPanel";
 import { ToastProvider } from "@/components/ui/toast";
+import { normalizePhaseConfigs } from "@/lib/shared/tournament-phases";
 import type { TournamentDetail, TournamentState } from "@/lib/shared/types";
 import { bracketMatch } from "../helpers/bracket-match";
 import { withoutInfoHintButtons } from "../helpers/info-hint-markup";
@@ -75,6 +76,31 @@ describe("MatchPlanningPanel — arbitrage", () => {
     expect(render(detailOf({ enabled: false, isAdmin: true, state: "FINISHED" }))).not.toContain("<section");
     const html = render(detailOf({ enabled: true, isAdmin: true, state: "FINISHED" }));
     expect(html).not.toContain("Désactiver la planification");
+  });
+
+  it("n'offre pas d'éteindre l'option qu'imposent des poules, et le dit", () => {
+    const withGroups = (enabled: boolean): TournamentDetail => {
+      const detail = detailOf({ enabled, isAdmin: true });
+      return {
+        ...detail,
+        card: { ...detail.card, format: "MULTI" },
+        phases: normalizePhaseConfigs([{ format: "GROUPS", groupCount: 2, groupQualifiers: 2 }, { format: "SINGLE" }]).map((phase, index) => ({
+          ...phase,
+          id: index + 1,
+          state: "PENDING",
+          entrants: null,
+          qualifiers: null,
+          maxRounds: null,
+          startedAt: null,
+          finishedAt: null,
+        })),
+      };
+    };
+    const html = render(withGroups(true));
+    expect(html).not.toContain("Désactiver la planification");
+    expect(html).toContain("Obligatoire dans un tournoi à poules");
+    // Un tournoi à poules qui ne l'aurait pas peut toujours l'allumer.
+    expect(render(withGroups(false))).toContain("Activer la planification");
   });
 
   it("retire toute action sur un plateau figé", () => {

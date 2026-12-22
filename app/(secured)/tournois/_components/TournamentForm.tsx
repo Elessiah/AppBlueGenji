@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useState, type ReactNode, type SetStateAction }
 import { LocaleLink } from "@/components/i18n/locale-navigation";
 import { richNodes } from "@/components/i18n/shell-text";
 import type { TournamentFormat, TournamentGame, TournamentState } from "@/lib/shared/types";
-import { findPhaseIssue, findOversizedGroups, launchPhaseNeedsScheduling } from "@/lib/shared/tournament-phases";
+import { findPhaseIssue, findOversizedGroups, requiresRefereeScheduling } from "@/lib/shared/tournament-phases";
 import { computeRecommendedRounds } from "@/lib/shared/swiss";
 import {
   DEFAULT_MATCH_FORMAT,
@@ -31,7 +31,7 @@ import { BusyLabel } from "@/components/ui/busy-label";
 import { useBusyGuard } from "@/lib/shared/hooks/useBusyGuard";
 import { CyberCard, CyberButton } from "@/components/cyber";
 import { conditionsText, formatExplainText, formatHintText, invalidFormatText, phaseIssueText, useFormText } from "../_lib/form-text";
-import { useErrorsText, mapError } from "../[id]/_lib/error-map";
+import { useErrorsText } from "../[id]/_lib/error-map";
 import { EARLY_EXIT_FIELD_ID, EARLY_EXIT_HINT_ID, FormatSettings } from "./FormatSettings";
 import { TournamentImagePicker } from "./TournamentImagePicker";
 import { RefereeSchedulingField } from "./RefereeSchedulingField";
@@ -180,8 +180,6 @@ export function TournamentForm({
       if (isBusy()) return;
       setValuesState((prev) => ({ ...prev, [key]: value }));
       if (key in FIELD_IDS) clearFieldError(key as TournamentFormField);
-      // Le refus de la phase de lancement vient des poules : le plan retouché, il ne vaut plus.
-      if (key === "phases") clearFieldError("launchPhase");
     },
     [isBusy, clearFieldError],
   );
@@ -238,6 +236,11 @@ export function TournamentForm({
   );
 
   const { format, maxTeams, phases } = values;
+  // Des poules imposent la planification (`GROUP_STAGE.md`) : la valeur est
+  // **dérivée**, le choix de l'organisateur reste en mémoire et revient si le
+  // plan perd ses poules. Tournoi terminé : la valeur enregistrée, telle quelle.
+  const schedulingRequired = togglesEditable && requiresRefereeScheduling({ format, phases });
+  const refereeScheduling = schedulingRequired || values.refereeScheduling;
   const entrantType = toParticipantType(values.participantType);
   const isSolo = values.participantType === "SOLO";
   const conditionsSummary = conditionsText(
@@ -335,18 +338,9 @@ export function TournamentForm({
       return;
     }
 
-    // Tous les matchs de poule naissent au départ : sans horaires posés par
-    // l'arbitrage, la phase de lancement ouvrirait toutes les manches à la fois.
-    if (format === "MULTI" && launchPhaseNeedsScheduling(phases, values)) {
-      const message = mapError("LAUNCH_PHASE_NEEDS_SCHEDULING", errorsText);
-      fieldErrors.flag("launchPhase", message);
-      showError(message);
-      return;
-    }
-
     await run(async () => {
       try {
-        await onSubmit(values, image);
+        await onSubmit({ ...values, refereeScheduling }, image);
         hold();
       } catch (e) {
         const message = (e as Error).message;
@@ -450,14 +444,13 @@ export function TournamentForm({
                 )}
                 disabled={locked("format")}
                 value={format}
-                onChange={(e) => {
+                onChange={(e) =>
                   setValues((prev) => ({
                     ...prev,
                     format: e.target.value as TournamentFormat,
                     hasThirdPlaceMatch: false,
-                  }));
-                  clearIdle("launchPhase");
-                }}
+                  }))
+                }
               >
                 {(["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE", "MULTI"] as const).map((value) => (
                   <option key={value} value={value}>
@@ -812,17 +805,14 @@ export function TournamentForm({
 
           <RefereeSchedulingField
             mode={mode}
-            checked={values.refereeScheduling}
+            checked={refereeScheduling}
             editable={togglesEditable}
+            required={schedulingRequired}
             warnUndoesLaunches={
-              tournamentState === "RUNNING" && values.refereeScheduling && !initialValues.refereeScheduling
+              tournamentState === "RUNNING" && refereeScheduling && !initialValues.refereeScheduling
             }
             launchPhase={values.launchPhase}
-            onChange={(checked) => {
-              set("refereeScheduling", checked);
-              // Son absence se signale sur la phase de lancement (poules) : la cocher lève ce refus.
-              clearIdle("launchPhase");
-            }}
+            onChange={(checked) => set("refereeScheduling", checked)}
           />
 
           <LaunchPhaseField

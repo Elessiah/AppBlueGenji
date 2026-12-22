@@ -189,7 +189,7 @@ describe("formulaire de tournoi et image", () => {
 
   it("TournamentForm_success_staysWaitingUntilNavigation", () => {
     // La page restait montée le temps du `router.push` : un second clic créait un doublon.
-    expect(form).toMatch(/await onSubmit\(values, image\);\s+hold\(\);/);
+    expect(form).toMatch(/await onSubmit\(\{ \.\.\.values, refereeScheduling \}, image\);\s+hold\(\);/);
     expect(form).toContain("const { busy: loading, isBusy, run, hold } = useBusyGuard();");
     expect(form).toMatch(/event\.preventDefault\(\);\s+if \(isBusy\(\)\) return;/);
   });
@@ -201,12 +201,6 @@ describe("formulaire de tournoi et image", () => {
     // déplace la valeur retenue du format.
     expect(form).toMatch(/const setSwissRoundsTouched = useCallback\(\s+\(next: boolean\) => \{\s+if \(!isBusy\(\)\) setSwissRoundsTouchedState\(next\);/);
     expect(form).toMatch(/const setLastMatchFormatValue = useCallback\(\s+\(next: number\) => \{\s+if \(!isBusy\(\)\) setLastMatchFormatValueState\(next\);/);
-  });
-
-  it("TournamentForm_launchPhaseRefusal_clearedByPlanFormatOrScheduling", () => {
-    // Refus né des poules (`LAUNCH_PHASE_NEEDS_SCHEDULING`) : chaque réglage qui le lève l'efface.
-    expect(form).toContain('if (key === "phases") clearFieldError("launchPhase");');
-    expect(form.match(/clearIdle\("launchPhase"\)/g)).toHaveLength(2);
   });
 
   it("TournamentForm_numberInputs_allReadOnlyThroughContext", () => {

@@ -78,9 +78,14 @@ rang de départ) et les abandons sont stockés en entrée. Logique pure dans
 
 - La pose en masse d'une date butoir accepte un **round** (phase et numéro) ; sans
   round, comportement actuel.
-- « Phase de lancement » allumée **sans** planification par l'arbitrage est refusée
-  (création, édition, bascule de l'option) sur un tournoi qui a une phase `GROUPS` :
-  tous ses matchs sans horaire finiraient en forfait 15 minutes après le lancement.
+- **La planification par l'arbitrage est obligatoire** (décision de l'utilisateur,
+  2026-12-22) sur tout tournoi qui a une phase `GROUPS`, phase de lancement ou non :
+  tous ses matchs naissent au départ et s'ouvriraient sinon d'un coup. Elle vaut pour
+  le tournoi entier, play-offs et barrages compris. Refusée sans elle : création,
+  édition, extinction de l'option (`GROUPS_NEED_SCHEDULING`).
+- Formulaire : la case est cochée et verrouillée tant que le plan a des poules
+  (`requiresRefereeScheduling`) ; la valeur est **dérivée**, le choix d'avant revient
+  si les poules sont retirées. Fiche : « Désactiver la planification » n'est pas offert.
 
 ## Écrans
 
@@ -145,7 +150,7 @@ l'Elo et des remplaçants.
 |---|---|
 | `lib/shared/group-stage.ts` | Règles pures : tirage, calendrier, points, classement, barrages, qualification, abandon |
 | `lib/shared/match-format-resolution.ts` | Format d'un match (phase, tableau, round), forfaits compris |
-| `lib/shared/tournament-phases.ts` | Réglages, bornes et refus (`findPhaseIssue`, `findOversizedGroups`, `phasePlanError`, `launchPhaseNeedsScheduling`) |
+| `lib/shared/tournament-phases.ts` | Réglages, bornes et refus (`findPhaseIssue`, `findOversizedGroups`, `phasePlanError`, `requiresRefereeScheduling`) |
 | `lib/shared/phase-qualifiers.ts`, `tournament-format-source.ts` | Qualifiées et effectif prévu d'une phase, seule part des poules que **toute** fiche de tournoi charge : ne pas y importer `group-stage` ni `round-plan` (chargés avec leurs écrans) |
 | `lib/shared/match-lock.ts`, `tournament-rollback.ts` | Verrous et retour en arrière |
 | `lib/server/tournaments/groups.ts` | Lancement, réconciliation, abandon et son annulation |
@@ -202,7 +207,7 @@ sa suppression.
 | `INVALID_PHASE_GROUP_COUNT`, `INVALID_PHASE_GROUP_QUALIFIERS` | 400 | Hors bornes |
 | `PHASE_GROUP_TOO_LARGE` | 400 | Une poule pourrait recevoir plus de 16 équipes |
 | `INVALID_PHASE_MATCH_FORMAT`, `INVALID_PHASE_FINAL_FORMAT` | 400 | Format de phase ou de finale |
-| `LAUNCH_PHASE_NEEDS_SCHEDULING` | 400 ; 409 par la bascule | Phase de lancement sans planification |
+| `GROUPS_NEED_SCHEDULING` | 400 ; 409 par la bascule | Poules sans planification par l'arbitrage |
 | `INVALID_ROUND` | 400 | Tour d'une date butoir illisible |
 
 La page d'édition envoie la planification **avant** les champs quand elle vient

@@ -26,6 +26,9 @@ que personne n'a planifié.
 
 ## Modifier l'option en cours de tournoi
 
+Un tournoi qui a une phase de poules l'**impose** : elle ne s'éteint pas
+(`GROUPS_NEED_SCHEDULING`, `GROUP_STAGE.md` § Planification).
+
 Réglée à la création (case « Matchs planifiés par l'arbitrage » du formulaire),
 elle se bascule ensuite dans tous les états sauf `FINISHED` — y compris
 `RUNNING` —, par une seule route (`PUT /api/admin/tournaments/[id]/referee-scheduling`)

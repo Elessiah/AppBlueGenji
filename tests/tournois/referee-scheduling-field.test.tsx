@@ -38,6 +38,15 @@ describe("RefereeSchedulingField", () => {
     expect(html).toContain("Le tournoi est terminé");
   });
 
+  it("se verrouille cochée quand des poules l'imposent, et dit pourquoi", () => {
+    const html = render({ mode: "create", required: true, checked: true });
+    expect(html).toContain("disabled");
+    expect(html).toContain('checked=""');
+    expect(html).toContain("Obligatoire avec une phase de poules");
+    // Un tournoi terminé garde sa propre explication.
+    expect(render({ editable: false, required: true, checked: true })).toContain("Le tournoi est terminé");
+  });
+
   it("prévient avant d'enregistrer un allumage qui défait des lancements", () => {
     const html = render({ checked: true, warnUndoesLaunches: true });
     expect(html).toContain("<output");

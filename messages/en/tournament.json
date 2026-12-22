@@ -378,7 +378,8 @@
     "titleOn": "Matches scheduled by the referees",
     "titleOff": "Match scheduling",
     "descriptionOn": "Each match waits for a referee or an admin to set its date (“To schedule”), then stays “Waiting to start” until that time, when it moves to launch.",
-    "descriptionOff": "Off: a match without a date moves to launch as soon as both its entrants are known."
+    "descriptionOff": "Off: a match without a date moves to launch as soon as both its entrants are known.",
+    "requiredByGroups": "Required in a tournament with a group stage: it can't be turned off."
   },
   "matchPage": {
     "backToTournament": "Back to the tournament",

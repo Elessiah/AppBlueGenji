@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { useBusyGuard } from "@/lib/shared/hooks/useBusyGuard";
 import { InfoHint, InfoHintRow } from "@/components/ui/info-hint";
 import { matchesToPlan } from "@/lib/shared/match-planning";
+import { requiresRefereeScheduling } from "@/lib/shared/tournament-phases";
 import { canToggleLiveTournamentOption } from "@/lib/shared/tournament-state";
 import type { BracketMatch, TournamentDetail } from "@/lib/shared/types";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -22,6 +23,17 @@ interface MatchPlanningPanelProps {
   onBulkDeadline?: (count: number) => void;
   /** Le suivi est arrêté : aucune action n'est offerte sur un plateau figé. */
   frozen: boolean;
+}
+
+/** Ce que le lecteur peut faire de l'option, et si des poules l'imposent. */
+function planningRights(detail: TournamentDetail, frozen: boolean) {
+  const canManage = detail.isAdmin && !frozen;
+  const toggleable = canManage && canToggleLiveTournamentOption(detail.card.state);
+  // Des poules l'imposent (`GROUP_STAGE.md`) : l'extinction serait refusée, elle
+  // n'est pas offerte. L'allumage le reste, pour un tournoi qui ne l'aurait pas.
+  const required = requiresRefereeScheduling({ format: detail.card.format, phases: detail.phases });
+  const offersToggle = toggleable && !(detail.card.refereeScheduling && required);
+  return { canManage, toggleable, required, offersToggle };
 }
 
 /**
@@ -49,8 +61,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
   const { busy, isBusy, run } = useBusyGuard();
   const [confirmEnable, setConfirmEnable] = useState(false);
   const enabled = detail.card.refereeScheduling;
-  const canManage = detail.isAdmin && !frozen;
-  const toggleable = canManage && canToggleLiveTournamentOption(detail.card.state);
+  const { canManage, toggleable, required, offersToggle } = planningRights(detail, frozen);
   // Activé ailleurs, ou geste retiré (droit, plateau figé) entre-temps : la
   // confirmation en attente est oubliée, pour ne pas se rouvrir seule plus tard.
   if (confirmEnable && (enabled || !toggleable)) setConfirmEnable(false);
@@ -128,6 +139,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
           {enabled && (
             <InfoHint id="match-planning-more" subject={text.t("planning.titleOn")}>
               <p>{text.t("planning.descriptionOn")}</p>
+              {required && <p>{text.t("planning.requiredByGroups")}</p>}
             </InfoHint>
           )}
         </InfoHintRow>
@@ -142,7 +154,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
         )}
       </div>
 
-      {canManage && (
+      {canManage && (first !== null || offersToggle) && (
         <div className={styles.actions}>
           {enabled && first && (
             <button
@@ -163,7 +175,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
               ⏳ {a("scheduleDeadline.bulkOpen")}
             </button>
           )}
-          {toggleable && (
+          {offersToggle && (
             <BusyButton
               busy={busy}
               type="button"

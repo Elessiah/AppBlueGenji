@@ -16,6 +16,8 @@ import {
   findOversizedGroups,
   findPhaseIssue,
   normalizePhaseConfigs,
+  phasePlanError,
+  requiresRefereeScheduling,
   resolvePhasePlan,
   type PhaseConfig,
 } from "@/lib/shared/tournament-phases";
@@ -38,6 +40,25 @@ const shortStrike = (groups: Partial<PhaseConfig> = {}, last: Partial<PhaseConfi
       ...last,
     },
   ]);
+
+describe("planification par l'arbitrage imposée par les poules", () => {
+  it("refuse un plan à poules sans elle, l'accepte avec", () => {
+    expect(phasePlanError(shortStrike(), { maxTeams: 8, refereeScheduling: false })).toBe("GROUPS_NEED_SCHEDULING");
+    expect(phasePlanError(shortStrike(), { maxTeams: 8, refereeScheduling: true })).toBeNull();
+  });
+
+  it("ne demande rien à un plan sans poules", () => {
+    const phases = normalizePhaseConfigs([{ format: "SWISS", qualifierMode: "COUNT", qualifierValue: 8 }, { format: "SINGLE" }]);
+    expect(phasePlanError(phases, { maxTeams: 16, refereeScheduling: false })).toBeNull();
+    expect(requiresRefereeScheduling({ format: "MULTI", phases })).toBe(false);
+  });
+
+  it("ignore des poules gardées en mémoire par un autre format, et un plan absent", () => {
+    expect(requiresRefereeScheduling({ format: "MULTI", phases: shortStrike() })).toBe(true);
+    expect(requiresRefereeScheduling({ format: "SINGLE", phases: shortStrike() })).toBe(false);
+    expect(requiresRefereeScheduling({ format: "MULTI", phases: null })).toBe(false);
+  });
+});
 
 describe("plan de phases avec des poules", () => {
   it("déduit la cible des deux réglages, jamais de la valeur envoyée", () => {

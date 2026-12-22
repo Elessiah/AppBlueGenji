@@ -27,9 +27,8 @@ absente, correction) : son chemin n'est pas concerné.
 Décision de l'utilisateur (2026-10-13) : la phase de lancement est une **option
 du tournoi**, `bg_tournaments.match_launch_phase` (`TINYINT(1)`, défaut `0`).
 Le défaut **est** la migration : tout tournoi existant passe sans lancement.
-Sur un tournoi qui a une phase de poules, elle exige la planification par
-l'arbitrage (`LAUNCH_PHASE_NEEDS_SCHEDULING`, `GROUP_STAGE.md`) : tous ses matchs
-s'ouvriraient sinon en même temps.
+Un tournoi qui a une phase de poules impose de toute façon la planification par
+l'arbitrage (`GROUPS_NEED_SCHEDULING`, `GROUP_STAGE.md`).
 
 - **Éteinte** : un match jouable dont l'heure est atteinte (ou sans heure, hors
   planification par l'arbitrage) est **lancé** d'emblée. La règle pure le dit

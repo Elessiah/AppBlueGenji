@@ -197,8 +197,8 @@ describe("setRefereeScheduling", () => {
   });
 
   it.each([
-    ["poules et phase de lancement", true, 1, "LAUNCH_PHASE_NEEDS_SCHEDULING"],
-    ["poules sans phase de lancement", true, 0, null],
+    ["poules et phase de lancement", true, 1, "GROUPS_NEED_SCHEDULING"],
+    ["poules sans phase de lancement", true, 0, "GROUPS_NEED_SCHEDULING"],
     ["phase de lancement sans poules", false, 1, null],
   ])("extinction — %s", async (_label, groups, launchPhase, code) => {
     const { connection } = world({ state: "REGISTRATION", referee_scheduling: 1, match_launch_phase: launchPhase });

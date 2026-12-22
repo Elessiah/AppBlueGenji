@@ -54,7 +54,7 @@ const TO_PLAN_CANDIDATES_DIRECT_SQL = `tournament_id = ? AND status = 'READY' AN
 const SCORE_NOTED_SQL = `(team1_score IS NOT NULL OR team2_score IS NOT NULL)`;
 
 /**
- * @throws `TOURNAMENT_NOT_FOUND` | `TOURNAMENT_FINISHED` | `LAUNCH_PHASE_NEEDS_SCHEDULING`
+ * @throws `TOURNAMENT_NOT_FOUND` | `TOURNAMENT_FINISHED` | `GROUPS_NEED_SCHEDULING`
  */
 export async function setRefereeScheduling(
   tournamentId: number,
@@ -91,14 +91,14 @@ export async function setRefereeScheduling(
         return { tournamentName: tournament.name, changed, movedToPlanning: 0 };
       }
 
-      // Poules et phase de lancement : sans horaires, tous les rounds de poule
+      // Des poules imposent la planification : sans horaires, tous leurs rounds
       // s'ouvriraient d'un coup (`docs/features/GROUP_STAGE.md`).
-      if (!enabled && Number(tournament.match_launch_phase ?? 0) === 1) {
+      if (!enabled) {
         const [groups] = await connection.execute<RowDataPacket[]>(
           `SELECT 1 FROM bg_tournament_phases WHERE tournament_id = ? AND format = 'GROUPS' LIMIT 1`,
           [tournamentId],
         );
-        if (groups.length > 0) throw new Error("LAUNCH_PHASE_NEEDS_SCHEDULING");
+        if (groups.length > 0) throw new Error("GROUPS_NEED_SCHEDULING");
       }
 
       await connection.execute(`UPDATE bg_tournaments SET referee_scheduling = ? WHERE id = ?`, [

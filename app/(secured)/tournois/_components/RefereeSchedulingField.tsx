@@ -5,8 +5,9 @@ import { useFormText } from "../_lib/form-text";
 import { SettingToggleCard } from "./SettingToggleCard";
 
 /** Précision sous la description, selon l'écran. */
-function scopeHint(text: TournamentFormText, mode: "create" | "edit", editable: boolean): string {
+function scopeHint(text: TournamentFormText, mode: "create" | "edit", editable: boolean, required: boolean): string {
   if (!editable) return text.t("form.referee.finished");
+  if (required) return text.t("form.referee.required");
   return text.t(mode === "create" ? "form.referee.create" : "form.referee.edit");
 }
 
@@ -18,6 +19,9 @@ function scopeHint(text: TournamentFormText, mode: "create" | "edit", editable: 
  * l'enregistre par sa route dédiée, pas par `PATCH .../edit`). D'où un
  * `editable` propre plutôt que la liste des champs de la fenêtre.
  *
+ * `required` : une phase de poules l'impose — la case est montrée cochée et
+ * verrouillée, et la ligne visible dit pourquoi (`GROUP_STAGE.md`).
+ *
  * La carte porte la case, son titre (libellé natif) et le bouton « i » du
  * parcours d'un match (`docs/features/INFO_HINTS.md`) — un bouton ne se pose
  * pas dans un `<label>`. La ligne visible dit jusqu'à quand l'option se
@@ -27,6 +31,7 @@ export function RefereeSchedulingField({
   mode,
   checked,
   editable,
+  required = false,
   warnUndoesLaunches,
   launchPhase = true,
   onChange,
@@ -35,6 +40,8 @@ export function RefereeSchedulingField({
   checked: boolean;
   /** Faux sur un tournoi terminé : la case est montrée, verrouillée. */
   editable: boolean;
+  /** Imposée par une phase de poules : cochée, sans pouvoir être décochée. */
+  required?: boolean;
   /** Cocher défera des lancements à l'enregistrement (tournoi en cours). */
   warnUndoesLaunches: boolean;
   /** Option « phase de lancement » : éteinte, aucun « Prêt » n'est effacé. Absente = allumée. */
@@ -48,10 +55,10 @@ export function RefereeSchedulingField({
       <SettingToggleCard
         id="referee-scheduling"
         checked={checked}
-        editable={editable}
+        editable={editable && !required}
         label={t("form.referee.label")}
         description={<p>{t("form.referee.description")}</p>}
-        scopeHint={scopeHint(text, mode, editable)}
+        scopeHint={scopeHint(text, mode, editable, required)}
         extraDescribedBy={warnUndoesLaunches ? "referee-scheduling-warning" : undefined}
         onChange={onChange}
       />

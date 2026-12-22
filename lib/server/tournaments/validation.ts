@@ -196,7 +196,7 @@ export const PHASE_ERROR_CODES: ReadonlySet<string> = new Set([
   "PHASE_GROUP_TOO_LARGE",
   "INVALID_PHASE_MATCH_FORMAT",
   "INVALID_PHASE_FINAL_FORMAT",
-  "LAUNCH_PHASE_NEEDS_SCHEDULING",
+  "GROUPS_NEED_SCHEDULING",
 ]);
 
 export type TournamentInputBody = {
