@@ -26,6 +26,7 @@
       "bgSurvieManual": "The starting seeding is the order set by the staff below; the endurance rounds will be generated when the tournament starts.",
       "bgSurvieRanking": "The starting seeding is the site ranking, in the order of the registrations below; the endurance rounds will be generated when the tournament starts.",
       "swiss": "The starting seeding and the first round will be generated when the tournament starts.",
+      "groups": "The groups and all their matches will be generated when the tournament starts.",
       "bracket": "The bracket will be generated automatically when the tournament starts.",
       "random": "Starting order drawn at random when registration closes; board generated at start.",
       "randomDrawn": "Starting order drawn at random; board generated at start."
@@ -49,7 +50,8 @@
       "UPPER": "Upper bracket",
       "LOWER": "Lower bracket",
       "GRAND": "Grand final",
-      "THIRD_PLACE": "Third-place match"
+      "THIRD_PLACE": "Third-place match",
+      "GROUP_TIEBREAK": "Group tiebreaker"
     },
     "phaseContext": "Stage {position}",
     "phaseContextNamed": "Stage {position} — {name}"
@@ -69,6 +71,8 @@
       "currentPhase": "Current stage",
       "qualifierFormat": "Qualifier format",
       "matchFormat": "Match format",
+      "phaseFormat": "Format · {phase}",
+      "finalFormat": "Final format",
       "playoffFormat": "Playoff format",
       "thirdPlace": "Third place",
       "thirdPlaceMatch": "Third-place match",
@@ -94,7 +98,7 @@
     "withMaps": "{base} · {maps, plural, one {# map} other {# maps}}",
     "noLimit": "No score limit.",
     "race": "first to {wins, plural, one {# map won} other {# maps won}}, {maps} at most.",
-    "raceWithDraw": "first to {wins, plural, one {# map won} other {# maps won}}, {maps} at most. The match can end without a winner (drawn map)."
+    "raceWithDraw": "first to {wins, plural, one {# map won} other {# maps won}}, {maps} at most. The match can end without a winner."
   },
   "live": {
     "upToDate": "Up to date",
@@ -214,6 +218,7 @@
     "timelineLabel": "Tournament stages — horizontal scroll",
     "formats": {
       "SWISS": "Swiss",
+      "GROUPS": "Group stage",
       "DOUBLE": "Double elimination",
       "SINGLE": "Single elimination"
     },

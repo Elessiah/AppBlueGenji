@@ -502,7 +502,9 @@ Avant de déployer, vérifier qu'aucun tournoi ni aucune phase n'est à ce forma
 `SELECT id, 'tournoi' FROM bg_tournaments WHERE format = 'SURVIVAL' UNION ALL SELECT id, 'phase' FROM bg_tournament_phases WHERE format = 'SURVIVAL'`.
 Une version antérieure lit les colonnes `survival_*` dans la liste et la fiche de
 **tous** les tournois. Avant de revenir en deçà, les rendre aux deux tables (la
-table `bg_survival_standings`, elle, est recréée au démarrage de cette version) :
+table `bg_survival_standings`, elle, est recréée au démarrage de cette version).
+`GROUPS` reste dans l'`ENUM` des phases : l'en retirer viderait le format des
+phases de poules déjà jouées :
 
 ```sql
 ALTER TABLE bg_tournaments
@@ -512,7 +514,7 @@ ALTER TABLE bg_tournaments
   ADD COLUMN survival_current_round INT NOT NULL DEFAULT 0,
   ADD COLUMN survival_barrage_rounds INT NOT NULL DEFAULT 0;
 ALTER TABLE bg_tournament_phases
-  MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL') NOT NULL,
+  MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'SURVIVAL', 'GROUPS') NOT NULL,
   ADD COLUMN survival_rounds_before_first_cut INT NULL,
   ADD COLUMN survival_rounds_per_cut INT NULL,
   ADD COLUMN survival_current_round INT NOT NULL DEFAULT 0,

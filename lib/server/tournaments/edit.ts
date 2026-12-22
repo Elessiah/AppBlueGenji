@@ -6,6 +6,9 @@
  * l'interface — ni si les valeurs sont saines — c'est `./validation.ts`,
  * partagé avec la création. Il orchestre : verrou, contrôle, écriture, event.
  */
+import { phaseFormatsFromRow } from "@/lib/shared/match-format-resolution";
+import { PHASE_FORMAT_COLUMNS } from "./match-format-source";
+import { type RoundKey } from "@/lib/shared/round-maps";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { getDatabase } from "@/lib/server/database";
 import {
@@ -21,7 +24,7 @@ import {
 } from "@/lib/shared/registration-filters";
 import type { ParticipantType } from "@/lib/shared/participants";
 import type { PhaseConfig } from "@/lib/shared/tournament-phases";
-import { normalizePhaseConfigs, validatePhases } from "@/lib/shared/tournament-phases";
+import { normalizePhaseConfigs, phasePlanError } from "@/lib/shared/tournament-phases";
 import type { PhaseFormat, TournamentFormat, TournamentGame, TournamentState } from "@/lib/shared/types";
 import { toIso } from "@/lib/server/serialization";
 import {
@@ -29,12 +32,12 @@ import {
   validateTournamentInput,
   type ValidatedTournamentInput,
 } from "./validation";
-import { insertPhases } from "./phases-repository";
+import { insertPhases, loadPlannedPhases } from "./phases-repository";
 import { drawRandomSeedingIfDue, writeSeedOrder } from "./random-seeding";
 import { retryOnDeadlock } from "./deadlock-retry";
 import { publishUpdatedEvent } from "./notifications";
 import { invalidateSpectatorSnapshot } from "./snapshot";
-import { assertMapPointsUnlocked } from "./map-points";
+import { assertMapPointsUnlocked, matchRoundKey } from "./map-points";
 import { queueRoundMapsNotice, roundPointsFingerprint, scheduleRoundMapsNotice } from "./round-maps-notice";
 import {
   bracketFitsFormat,
@@ -43,7 +46,7 @@ import {
   parseStoredMapPointTargets,
   serializeMapPointTargets,
 } from "@/lib/shared/map-points";
-import { roundMaxMaps } from "@/lib/shared/round-plan";
+import { roundMaxMaps, type TiebreakTournament } from "@/lib/shared/round-plan";
 
 /** Valeurs éditables d'un tournoi. Dates en ISO, comme partout côté client. */
 export type EditableTournamentValues = {
@@ -187,7 +190,8 @@ async function loadPhaseConfigs(
 ): Promise<PhaseConfig[]> {
   const [rows] = await connection.execute<RowDataPacket[]>(
     `SELECT position, name, format, qualifier_mode, qualifier_value,
-            has_third_place_match, swiss_total_rounds
+            has_third_place_match, swiss_total_rounds,
+            group_count, group_qualifiers, ${PHASE_FORMAT_COLUMNS.join(", ")}
      FROM bg_tournament_phases
      WHERE tournament_id = ?
      ORDER BY position ASC`,
@@ -202,6 +206,9 @@ async function loadPhaseConfigs(
     qualifierValue: Number(row.qualifier_value),
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
     swissTotalRounds: row.swiss_total_rounds === null ? null : Number(row.swiss_total_rounds),
+    groupCount: row.group_count == null ? null : Number(row.group_count),
+    groupQualifiers: row.group_qualifiers == null ? null : Number(row.group_qualifiers),
+    ...phaseFormatsFromRow(row),
   }));
 }
 
@@ -292,8 +299,8 @@ async function pruneRoundPointTargets(
     matchFormatChanged: boolean;
     format: TournamentFormat;
     hasThirdPlaceMatch: boolean;
-    /** Cartes au plus d'un match du tour `roundNumber` sous le format édité (`roundMaxMaps`). */
-    maxMaps: (roundNumber: number) => number | null;
+    /** Formats édités, phases à part : elles se relisent en base, effectif prévu compris. */
+    formats: Omit<TiebreakTournament, "phases">;
   },
 ): Promise<boolean> {
   if (!change.turnedOff && !change.structureChanged && !change.matchFormatChanged) return false;
@@ -323,9 +330,14 @@ async function pruneRoundPointTargets(
       ? await roundFitter(connection, tournamentId, change.format, change.hasThirdPlaceMatch)
       : () => true;
     doomed = rows.filter((row) => !fits(Number(row.phase_id), String(row.bracket)));
+    const source: TiebreakTournament = {
+      ...change.formats,
+      phases:
+        rows.length > 0 && change.format === "MULTI" ? await loadPlannedPhases(connection, tournamentId) : null,
+    };
     shortened = shortenedMapTargets(
       rows.filter((row) => fits(Number(row.phase_id), String(row.bracket))),
-      change.maxMaps,
+      (round) => roundMaxMaps(source, round),
     );
     if (doomed.length === 0 && shortened.length === 0) return false;
     await writePrunedRoundTargets(connection, tournamentId, doomed, shortened);
@@ -397,13 +409,13 @@ async function writePrunedRoundTargets(
  * Un format de match raccourci (BO3 → BO1) : les cartes qu'il ne joue plus
  * perdent leur réglage propre, sans quoi chaque écran le citerait encore.
  */
-function shortenedMapTargets<R extends { round_number: number; map_point_targets?: string | null }>(
+function shortenedMapTargets<R extends RoundKeyRow & { map_point_targets?: string | null }>(
   rows: readonly R[],
-  maxMaps: (roundNumber: number) => number | null,
+  maxMaps: (round: RoundKey) => number | null,
 ): { row: R; targets: (number | null)[] }[] {
   return rows.flatMap((row) => {
     const stored = parseStoredMapPointTargets(row.map_point_targets);
-    const kept = clipMapPointTargets(stored, maxMaps(Number(row.round_number)));
+    const kept = clipMapPointTargets(stored, maxMaps(matchRoundKey(row)));
     return kept.length === stored.length ? [] : [{ row, targets: kept }];
   });
 }
@@ -446,7 +458,11 @@ function roundPointsChange(
       !sameMatchFormat(valid.endurancePlayoffFormat ?? null, current.endurancePlayoffFormat),
     format: valid.format,
     hasThirdPlaceMatch: valid.hasThirdPlaceMatch,
-    maxMaps: (roundNumber) => roundMaxMaps(valid, roundNumber),
+    formats: {
+      format: valid.format,
+      matchFormat: valid.matchFormat ?? null,
+      endurancePlayoffFormat: valid.endurancePlayoffFormat ?? null,
+    },
   };
 }
 
@@ -530,7 +546,7 @@ async function applyTournamentUpdate(
 
     const next: EditableTournamentValues = { ...current, ...patch };
 
-    const { valid, normalizedPhases } = validateEditedValues(next);
+    const { valid, normalizedPhases } = validateEditedValues(next, Number(row.referee_scheduling) === 1);
     name = valid.name;
     await assertPointTargetChangeAllowed(connection, tournamentId, current.mapPointTarget, valid.mapPointTarget);
 
@@ -717,7 +733,7 @@ function scheduleRoundPointsNotice(pruned: boolean): void {
  * Valide les valeurs **résultantes** d'une édition — champs modifiés et champs
  * conservés mêlés — par les mêmes règles que la création.
  */
-function validateEditedValues(next: EditableTournamentValues): {
+function validateEditedValues(next: EditableTournamentValues, refereeScheduling: boolean): {
   valid: ValidatedTournamentInput;
   normalizedPhases: PhaseConfig[] | null;
 } {
@@ -771,7 +787,11 @@ function validateEditedValues(next: EditableTournamentValues): {
   let normalizedPhases: PhaseConfig[] | null = null;
   if (valid.format === "MULTI" && valid.phases) {
     normalizedPhases = normalizePhaseConfigs(valid.phases);
-    const phaseError = validatePhases(normalizedPhases);
+    const phaseError = phasePlanError(normalizedPhases, {
+      maxTeams: valid.maxTeams,
+      launchPhase: valid.launchPhase,
+      refereeScheduling,
+    });
     if (phaseError) throw new Error(phaseError);
   }
   return { valid, normalizedPhases };

@@ -97,12 +97,12 @@ describe("abandon — câblage des vues à classement", () => {
   const page = read("app/(secured)/tournois/[id]/_components/TournamentSheet.tsx");
   const enduranceView = read("app/(secured)/tournois/[id]/_components/EnduranceView.tsx");
 
-  it("passe la règle d'éligibilité et l'action aux deux vues", () => {
+  it("passe la règle d'éligibilité et l'action aux trois vues", () => {
     const wired = page.match(/canForfeit=\{canForfeit\}/g) ?? [];
     const handlers = page.match(/onForfeit=\{forfeitTeam\}/g) ?? [];
-    // Ronde suisse, Tournoi annuel.
-    expect(wired).toHaveLength(2);
-    expect(handlers).toHaveLength(2);
+    // Ronde suisse, Tournoi annuel, poules.
+    expect(wired).toHaveLength(3);
+    expect(handlers).toHaveLength(3);
   });
 
   it("n'offre l'abandon en Tournoi annuel que sur une équipe encore en lice", () => {

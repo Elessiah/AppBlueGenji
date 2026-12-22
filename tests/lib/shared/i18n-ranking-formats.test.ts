@@ -16,7 +16,7 @@ import {
 } from "@/lib/shared/ranking";
 import { FORMAT_STAT_LABELS, GAME_STAT_LABELS, formatRate, formatRecord, formatStreak, type StatsStreak } from "@/lib/shared/stats";
 import { statsPointsHint, statsRate, statsRecord, statsSplitLabel, statsStreak, statsText } from "@/lib/shared/stats-text";
-import { FORMAT_LABELS, GAME_LABELS, localizedTournamentLabel } from "@/lib/shared/tournament-labels";
+import { FORMAT_LABELS, GAME_LABELS, PHASE_FORMAT_LABELS, localizedTournamentLabel } from "@/lib/shared/tournament-labels";
 import type { TournamentFormat } from "@/lib/shared/types";
 
 /**
@@ -33,7 +33,7 @@ describe("libellés de format, de jeu et d'état — espace `labels`", () => {
   const en = messagesFor("en").labels;
 
   it("le français égale les tables des écrans non traduits", () => {
-    expect(fr.format).toEqual(FORMAT_LABELS);
+    expect(fr.format).toEqual({ ...FORMAT_LABELS, ...PHASE_FORMAT_LABELS });
     expect(fr.formatShort).toEqual(FORMAT_STAT_LABELS);
     expect(fr.game).toEqual(GAME_LABELS);
     expect(fr.game).toEqual(GAME_STAT_LABELS);
@@ -45,6 +45,7 @@ describe("libellés de format, de jeu et d'état — espace `labels`", () => {
       SINGLE: "Single elimination",
       DOUBLE: "Double elimination",
       SWISS: "Swiss",
+      GROUPS: "Group stage",
       MULTI: "Multi-stage",
       BG_SURVIE: "Annual Tournament",
     });

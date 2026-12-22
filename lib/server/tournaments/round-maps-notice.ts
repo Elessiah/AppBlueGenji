@@ -259,7 +259,7 @@ async function writePendingNotice(
  * petite finale. Trié par nom, la grande finale et les perdants passaient avant
  * le tableau principal, dont les tours se repliaient dans « et N autres ».
  */
-const BRACKET_ORDER: readonly string[] = ["UPPER", "LOWER", "GRAND", "THIRD_PLACE"];
+const BRACKET_ORDER: readonly string[] = ["UPPER", "LOWER", "GRAND", "THIRD_PLACE", "GROUP_TIEBREAK"];
 
 function bracketRank(bracket: string): number {
   const rank = BRACKET_ORDER.indexOf(bracket);

@@ -1,11 +1,12 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import type { TournamentGame, TournamentState } from "@/lib/shared/types";
+import type { BracketType, TournamentFormat, TournamentGame, TournamentState } from "@/lib/shared/types";
 import { playsMatchSql } from "./match-players";
 import { prodRoleSql } from "./prod-sql";
 import { userSuspendedSql } from "@/lib/server/suspension-sql";
 import { refereeKeptColumns } from "./cast-eligibility";
 import { forfeitMapCount, matchMaxMaps, parseMatchFormat, type MatchFormat } from "@/lib/shared/match-format";
-import { tournamentMatchFormat } from "@/lib/shared/bg-survie/rounds";
+import { resolveMatchFormat } from "@/lib/shared/match-format-resolution";
+import { loadPhaseFormatSources } from "./match-format-source";
 import { TournamentRow, RegistrationRow, MatchRow, TournamentListRow } from "./_internal";
 import { queueBotLog } from "./bot-logs";
 import { AUTO_VALIDATION_PAUSED_SQL } from "./score-report-sql";
@@ -13,28 +14,21 @@ import { loadMatchPointRules } from "./map-points";
 import { ROUND_MAP_SLOTS_MAX, type RoundKey } from "@/lib/shared/round-maps";
 
 /**
- * Format de match applicable à une manche (`null` = saisie libre).
+ * Format de match applicable à un match (`null` = saisie libre), par la
+ * résolution unique (`lib/shared/match-format-resolution.ts`) : barrage de
+ * poule, finale puis format propre de la phase, format du tournoi — et, en
+ * « Tournoi annuel », celui de l'arbre final.
  *
- * Il se lit sur le **tournoi**, phases comprises : le réglage vaut pour toute la
- * compétition (`docs/features/MATCH_FORMAT.md`), une phase n'en redéfinit pas.
- *
- * **Une seule exception, et elle est de nature.** « Tournoi annuel » joue deux
- * formats : la phase qualificative peut clore un match sans vainqueur (une map
- * nulle arrête un BO5 sur 2-2, et le capital, compté map par map, s'en
- * accommode), l'arbre final ne le peut pas — il lui faut savoir qui joue le
- * tour suivant. `round` désigne la manche du match ; l'omettre rend le format
- * de la **qualification**, ce qui convient à tous les autres modes.
- *
- * Partout ailleurs les égalités sont fermées de force : la validation les refuse
- * déjà à la création, mais une ligne écrite avant cette règle — ou à la main —
- * ne doit pas rendre un tableau à élimination directe indécidable.
+ * `slot` situe le match (phase, tableau, manche) ; l'omettre rend le format du
+ * **tournoi** (de la qualification en Tournoi annuel), ce qui ne convient
+ * qu'aux appelants qui ne visent aucun match.
  */
 export async function loadTournamentMatchFormat(
   connection: PoolConnection,
   tournamentId: number,
-  round?: number | null,
+  slot?: RoundKey | null,
 ): Promise<MatchFormat | null> {
-  return (await loadTournamentMatchRules(connection, tournamentId, round)).format;
+  return (await loadTournamentMatchRules(connection, tournamentId, slot ?? null, false)).format;
 }
 
 /**
@@ -50,15 +44,16 @@ export async function loadTournamentMatchFormat(
  * match.
  *
  * `pointTarget` : points qui gagnent une carte en format Duel / Arcade
- * (`docs/features/DUEL_ARCADE.md`) pour la manche `roundKey` — réglage du tour,
- * sinon du tournoi, `null` format éteint (ou sans `roundKey`) ; `pointTargets` :
- * N effectif des cartes réglées une à une sur le tour (`null` sans réglage).
+ * (`docs/features/DUEL_ARCADE.md`) pour la manche `slot` — réglage du tour,
+ * sinon du tournoi, `null` format éteint, sans `slot` ou sans `withPoints` ;
+ * `pointTargets` : N effectif des cartes réglées une à une sur le tour (`null`
+ * sans réglage).
  */
 export async function loadTournamentMatchRules(
   connection: PoolConnection,
   tournamentId: number,
-  round?: number | null,
-  roundKey?: RoundKey | null,
+  slot: RoundKey | null,
+  withPoints = true,
 ): Promise<{
   format: MatchFormat | null;
   game: TournamentGame | null;
@@ -68,7 +63,7 @@ export async function loadTournamentMatchRules(
 }> {
   const [rows] = await connection.execute<
     (RowDataPacket & {
-      format: string;
+      format: TournamentFormat;
       game?: TournamentGame | null;
       match_format_type: "BO" | "FT" | null;
       match_format_value: number | null;
@@ -101,17 +96,22 @@ export async function loadTournamentMatchRules(
     row.match_format_draws,
   );
 
-  const format = tournamentMatchFormat(
-    row.format,
-    qualification,
-    parseMatchFormat(row.endurance_playoff_format_type, row.endurance_playoff_format_value),
-    round,
+  const format = resolveMatchFormat(
+    {
+      format: row.format,
+      matchFormat: qualification,
+      endurancePlayoffFormat: parseMatchFormat(row.endurance_playoff_format_type, row.endurance_playoff_format_value),
+      // La seule phase du match : elle est lancée, son effectif est donc figé.
+      phases:
+        row.format === "MULTI" && slot ? await loadPhaseFormatSources(connection, tournamentId, slot.phaseId) : null,
+    },
+    slot,
   );
   const game = row.game === "OW" || row.game === "MR" ? row.game : null;
   // Même borne que `roundMaxMaps` (instantané, brief) : le format de ce match.
   const maxMaps = format ? Math.min(ROUND_MAP_SLOTS_MAX, matchMaxMaps(format)) : null;
-  const points = roundKey
-    ? await loadMatchPointRules(connection, tournamentId, row.map_point_target, roundKey, maxMaps)
+  const points = slot && withPoints
+    ? await loadMatchPointRules(connection, tournamentId, row.map_point_target, slot, maxMaps)
     : { pointTarget: null, pointTargets: null };
   return { format, game, refereeScheduling: Number(row.referee_scheduling ?? 0) === 1, ...points };
 }
@@ -134,9 +134,9 @@ export async function forfeitMatchScores(
   connection: PoolConnection,
   tournamentId: number,
   team1Forfeits: boolean,
-  round?: number | null,
+  slot?: RoundKey | null,
 ): Promise<{ team1Score: number; team2Score: number }> {
-  const maps = forfeitMapCount(await loadTournamentMatchFormat(connection, tournamentId, round));
+  const maps = forfeitMapCount(await loadTournamentMatchFormat(connection, tournamentId, slot));
 
   return {
     team1Score: team1Forfeits ? 0 : maps,
@@ -218,7 +218,7 @@ export async function loadRegisteredTeamIds(
 export async function createMatch(
   connection: PoolConnection,
   tournamentId: number,
-  bracket: "UPPER" | "LOWER" | "GRAND" | "THIRD_PLACE",
+  bracket: BracketType,
   roundNumber: number,
   matchNumber: number,
   phaseId = 0,
@@ -394,7 +394,7 @@ export async function getMatchRows(
      WHERE m.tournament_id = ?
      ORDER BY
       COALESCE(p.position, 0) ASC,
-      FIELD(m.bracket, 'UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE') ASC,
+      FIELD(m.bracket, 'UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK') ASC,
       m.round_number ASC,
       m.match_number ASC`,
     [tournamentId],

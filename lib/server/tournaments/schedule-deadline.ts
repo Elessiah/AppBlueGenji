@@ -17,6 +17,7 @@
  *
  * Toute la règle vit dans `lib/shared/schedule-deadline.ts`.
  */
+import { ROUND_BRACKETS, ROUND_NUMBER_MAX } from "@/lib/shared/round-maps";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabase, withConnection } from "@/lib/server/database";
 import { failureReason } from "@/lib/server/failure-reason";
@@ -49,7 +50,7 @@ import { adminResolveMatch } from "./admin";
 import { markDeadlineForfeit } from "./bot-logs";
 import { retryOnDeadlock } from "./deadlock-retry";
 import { publishMatchUpdatedEvent } from "./notifications";
-import { lockTournamentRow } from "./registration";
+import { lockTournamentRow, lockTournamentRowShared } from "./registration";
 import { startPeriodicClock } from "@/lib/server/periodic-clock";
 import { transact } from "./transaction";
 
@@ -271,11 +272,43 @@ export async function setMatchScheduleDeadline(
   return written;
 }
 
+/** Tour visé par la date butoir commune ; `phaseId` vaut 0 hors multi-phases. */
+export type DeadlineRoundFilter = { phaseId: number; roundNumber: number; bracket?: string };
+
+/**
+ * Lit le tour reçu par la route : `null` s'il est absent (tout le tournoi).
+ *
+ * @throws `INVALID_ROUND`
+ */
+export function readDeadlineRound(raw: unknown): DeadlineRoundFilter | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object") throw new Error("INVALID_ROUND");
+  const { phaseId, roundNumber, bracket } = raw as Record<string, unknown>;
+  if (!Number.isSafeInteger(phaseId) || Number(phaseId) < 0) throw new Error("INVALID_ROUND");
+  if (!Number.isSafeInteger(roundNumber) || Number(roundNumber) < 1 || Number(roundNumber) > ROUND_NUMBER_MAX) {
+    throw new Error("INVALID_ROUND");
+  }
+  if (bracket === undefined) return { phaseId: Number(phaseId), roundNumber: Number(roundNumber) };
+  if (typeof bracket !== "string" || !ROUND_BRACKETS.includes(bracket)) throw new Error("INVALID_ROUND");
+  return { phaseId: Number(phaseId), roundNumber: Number(roundNumber), bracket };
+}
+
+function roundScope(round: DeadlineRoundFilter | null): { sql: string; params: (string | number)[] } {
+  if (!round) return { sql: "", params: [] };
+  const sql = " AND phase_id = ? AND round_number = ?";
+  const params = [round.phaseId, round.roundNumber];
+  return round.bracket ? { sql: `${sql} AND bracket = ?`, params: [...params, round.bracket] } : { sql, params };
+}
+
 /**
  * Fixe (ou efface, `null`) la date butoir de **tous** les matchs encore à
  * planifier d'un tournoi (deux engagées connues, sans horaire) — le geste de
  * l'ouverture d'une manche. Effacer vise les mêmes matchs : celle d'un match
  * déjà programmé ou lancé (retirée, lue par le planning) n'est pas touchée.
+ *
+ * `round` restreint le geste à un tour (phase, numéro, tableau s'il est dit) :
+ * une phase de poules ouvre toutes ses semaines d'un coup
+ * (`docs/features/GROUP_STAGE.md` § Planification). Sans lui, tout le tournoi.
  *
  * @returns le nombre de matchs visés, qui portent désormais cette date butoir
  *          (une date identique déjà en place n'est ni réécrite ni réannoncée).
@@ -288,6 +321,7 @@ export async function setTournamentScheduleDeadlines(
   raw: unknown,
   actor: StaffActor,
   now: number = Date.now(),
+  round: DeadlineRoundFilter | null = null,
 ): Promise<number> {
   let input = readScheduleDeadline(raw, now);
   // Trop proche pour une date neuve, mais peut-être celle de la manche, reposée pour les matchs
@@ -297,6 +331,7 @@ export async function setTournamentScheduleDeadlines(
   if (reapplyOnly) input = readScheduleDeadline(raw, now, SCHEDULE_DEADLINE_REAPPLY_MIN_MS);
   if (input.kind === "invalid") throw new Error(reapplyOnly ? "SCHEDULE_DEADLINE_TOO_SOON" : input.code);
   const deadlineAt = input.kind === "set" ? input.at : null;
+  const scope = roundScope(round);
   const { count, changed, tournamentName } = await retryOnDeadlock(() =>
     withConnection((connection) =>
       transact(connection, async () => {
@@ -305,12 +340,13 @@ export async function setTournamentScheduleDeadlines(
         if (deadlineAt !== null && (!tournament.refereeScheduling || tournament.state === "FINISHED")) {
           throw new Error("SCHEDULE_DEADLINE_NOT_ALLOWED");
         }
-        // Table seule sous verrou (MariaDB : ni jointure ni `FOR UPDATE OF`).
+        // Table seule sous verrou (MariaDB : ni jointure ni `FOR UPDATE OF`). `FORCE INDEX` : un gros
+        // tournoi ferait parcourir, donc verrouiller, la table entière (`GROUP_STAGE.md` § Verrous).
         const [rows] = await connection.execute<DeadlineRow[]>(
-          `SELECT ${MATCH_COLUMNS} FROM bg_matches
-            WHERE tournament_id = ? AND is_bye = 0 AND status <> 'COMPLETED'
+          `SELECT ${MATCH_COLUMNS} FROM bg_matches FORCE INDEX (idx_bg_matches_phase_round)
+            WHERE tournament_id = ? AND is_bye = 0 AND status <> 'COMPLETED'${scope.sql}
             FOR UPDATE`,
-          [tournamentId],
+          [tournamentId, ...scope.params],
         );
         // Effacer vise, comme poser, les matchs à planifier : la date butoir retirée d'un match déjà
         // programmé ou lancé reste lue par le planning (confirmation d'office), et celle d'une
@@ -330,7 +366,8 @@ export async function setTournamentScheduleDeadlines(
     ),
   );
   const written = deadlineAt === null ? null : new Date(deadlineAt).toISOString();
-  const auditLine = `[schedule-deadline] tournoi ${tournamentId} : date butoir ${written ?? "effacée"} sur ${count} match(s) (${changed} changée(s))`;
+  const target = round ? `, phase ${round.phaseId} tour ${round.roundNumber}` : "";
+  const auditLine = `[schedule-deadline] tournoi ${tournamentId}${target} : date butoir ${written ?? "effacée"} sur ${count} match(s) (${changed} changée(s))`;
   if (changed === 0) {
     // Rien de changé : la trace pm2 seule (un geste relancé ne remplit pas le journal Discord).
     auditStaffAction(auditLine, actor);
@@ -821,7 +858,10 @@ async function applySweepAction(
   // date échue, et une date changée efface tous les avis : aucun état atteignable ne les réunit).
   // Une seule transaction : l'effacement des anciens avis et la réservation des nouveaux ne se
   // séparent pas (un arrêt entre les deux laisserait un match sans aucun avis, donc jamais armé).
+  // Tournoi (partagé) puis match : la réservation relit l'un et l'autre sous verrou, et prise dans l'ordre
+  // inverse, elle s'interbloquait avec chaque score de poule (`GROUP_STAGE.md` § Verrous).
   const claimed = await transact(connection, async () => {
+    await lockTournamentRowShared(connection, Number(row.tournament_id));
     if (sent.stale) {
       await connection.execute(
         `DELETE FROM bg_schedule_deadline_notices WHERE match_id = ? AND NOT (pairing <=> ?) AND notice_key <> ?`,

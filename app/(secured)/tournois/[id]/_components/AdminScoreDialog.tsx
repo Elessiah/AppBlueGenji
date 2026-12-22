@@ -29,7 +29,7 @@ import {
   storedResultSignature,
 } from "../_lib/score-form";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
-import { useMatchFormat } from "../_lib/match-format-context";
+import { useGroupMatchKind, useMatchFormat } from "../_lib/match-format-context";
 import { MapScoreList, mapFieldIds } from "./MapScoreList";
 import { MapResultList } from "./MapResultList";
 import mapStyles from "./MatchMapDetails.module.css";
@@ -40,7 +40,7 @@ import {
   type MapListViolation,
   type MatchMapInput,
 } from "@/lib/shared/match-maps";
-import { adminProposalText, mapViolationText, scoreBlockerText, useDialogsText } from "../_lib/dialogs-text";
+import { adminProposalText, mapViolationText, scoreBlockerText, scoreOpponentsText, useDialogsText } from "../_lib/dialogs-text";
 import { useFieldErrors } from "@/lib/shared/hooks/useFieldErrors";
 import styles from "./ScoreDialog.module.css";
 
@@ -53,13 +53,19 @@ function forfeitHint(text: TournamentDialogsText, input: {
   team1: string;
   team2: string;
   doubleForfeit: boolean;
+  /** Match de poule : le double forfait s'y paie en points ; barrage : il n'en déplace aucun. */
+  groupMatch: "POOL" | "TIEBREAK" | null;
   forfeiting: { out: string; through: string } | null;
   forfeitMaps: number;
   scoreEntryClosed: boolean;
 }): string {
   const { team1, team2, forfeiting, forfeitMaps } = input;
   const { t } = text;
-  if (input.doubleForfeit) return t("score.admin.forfeit.double", { team1, team2 });
+  if (input.doubleForfeit) {
+    if (input.groupMatch === "TIEBREAK") return t("score.admin.forfeit.doubleTiebreak", { team1, team2 });
+    if (input.groupMatch === "POOL") return t("score.admin.forfeit.doubleGroups", { team1, team2, maps: forfeitMaps });
+    return t("score.admin.forfeit.double", { team1, team2 });
+  }
   if (forfeiting) {
     return t("score.admin.forfeit.single", { out: forfeiting.out, through: forfeiting.through, maps: forfeitMaps });
   }
@@ -342,6 +348,7 @@ export function AdminScoreDialog({
     onMapsReset: () => mapFieldErrors.clear(),
   });
   const matchFormat = useMatchFormat(match);
+  const groupMatch = useGroupMatchKind(match);
   // Infobulle d'un bouton : une map refusée passe avant le score, puisque
   // c'est elle que le clic désignera (`mapsRefused`).
   // Détail de la proposition encore en lecture : il va pré-remplir les maps,
@@ -516,7 +523,7 @@ export function AdminScoreDialog({
                 {t("score.admin.title")}
               </h3>
               <p className={styles.opponents}>
-                {t("score.opponents", { round: match.roundNumber, team1, team2 })}
+                {scoreOpponentsText(text, match, team1, team2)}
               </p>
             </div>
             {/* Le format n'apparaît que s'il en existe un : « Score libre —
@@ -686,6 +693,7 @@ export function AdminScoreDialog({
                     team1,
                     team2,
                     doubleForfeit,
+                    groupMatch,
                     forfeiting,
                     forfeitMaps,
                     scoreEntryClosed,

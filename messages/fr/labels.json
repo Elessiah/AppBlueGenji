@@ -3,6 +3,7 @@
     "SINGLE": "Simple élimination",
     "DOUBLE": "Double élimination",
     "SWISS": "Ronde suisse",
+    "GROUPS": "Poules",
     "MULTI": "Multi-phases",
     "BG_SURVIE": "Tournoi annuel"
   },

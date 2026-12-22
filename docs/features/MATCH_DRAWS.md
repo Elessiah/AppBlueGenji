@@ -28,7 +28,9 @@ Trois refus, indépendants les uns des autres :
 ## Deux réglages, et une règle unique
 
 `MatchFormat` porte deux champs facultatifs. Absents, **rien ne change** : c'est
-l'état de tous les tournois antérieurs.
+l'état de tous les tournois antérieurs. Les nuls valent aussi dans une phase de
+poules dont le format propre les ouvre (`GROUP_STAGE.md`), jamais ailleurs en
+multi-phases.
 
 ```ts
 export interface MatchFormat {

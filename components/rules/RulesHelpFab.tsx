@@ -2,7 +2,7 @@
 
 import { LocaleLink } from "@/components/i18n/locale-navigation";
 import { useTournamentsText } from "@/components/i18n/tournaments-text";
-import type { TournamentFormat } from "@/lib/shared/types";
+import type { TournamentFormat, PhaseFormat } from "@/lib/shared/types";
 import { rulesHrefForFormat } from "@/lib/shared/rule-mode-definitions";
 import { rulesHrefWithTournament } from "@/lib/shared/rules-tournament-link";
 
@@ -21,7 +21,7 @@ export function RulesHelpFab({
   contextLabel,
   tournamentId,
 }: Readonly<{
-  format?: TournamentFormat;
+  format?: TournamentFormat | PhaseFormat;
   contextLabel?: string;
   tournamentId?: number;
 }>) {

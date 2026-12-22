@@ -98,6 +98,8 @@ async function loadPhaseConfigs(
     qualifierValue: Number(row.qualifier_value),
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
     swissTotalRounds: row.swiss_total_rounds === null ? null : Number(row.swiss_total_rounds),
+    groupCount: row.group_count == null ? null : Number(row.group_count),
+    groupQualifiers: row.group_qualifiers == null ? null : Number(row.group_qualifiers),
   }));
 }
 

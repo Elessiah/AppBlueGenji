@@ -326,7 +326,8 @@ describe("route et référencement", () => {
     // 20 500 : « Arbitre : <pseudo> » (MATCH-UI-NAMES) a passé l'ancien plafond de 20 000 de quelques
     // octets ; sans les vues (EF-17), l'espace de la fiche redescend sous 15 000. 15 200 : la phrase
     // d'attente du tirage au sort (`page.preLaunch.random`, RANDOM_SEEDING.md) l'a passé de ~120 octets.
-    expect(JSON.stringify(messages?.page).length).toBeLessThan(15_200);
+    // 15 400 : les poules (format de phase, libellé de barrage, attente du tirage — GROUP_STAGE.md).
+    expect(JSON.stringify(messages?.page).length).toBeLessThan(15_400);
     const sheetText = (props: unknown) => TournamentSheetText(props as Parameters<typeof TournamentSheetText>[0]);
     expect(renderToStaticMarkup(sheetText(layout.props))).toContain("Loading the tournament…");
     // Réponse du routeur (navigation, `router.refresh()`) : rien n'est sérialisé.
@@ -806,7 +807,7 @@ describe("tournament — équivalence avec next-intl, message par message", () =
       prefix: "Alpha · round 1", capital: "x", penalty: "1", every: "every round", list: "a, b", draw: "1", bye: "3", value: "50",
       title: "Round 1", progress: "done", registered: "3", max: "8", day: "May 12, 2026", hour: "20:00",
       seed: "6", rank: "2", losses: "1", draws: "0", id: "7", map: "Ilios", url: "https://example.org/suivre/tournois/1",
-      delay: "every 5 seconds",
+      delay: "every 5 seconds", pools: 2, pool: "Group A", letter: "A", format: "FT3", phase: "Pools",
     };
     for (const { key, source } of messages) {
       const reference = createTranslator({ locale, messages: { m: source }, timeZone: SITE_TIME_ZONE });

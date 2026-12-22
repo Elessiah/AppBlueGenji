@@ -53,7 +53,7 @@ import { useLiveControls } from "../_lib/live-context";
 import { useMatchLaunchPhase } from "@/lib/shared/hooks/useMatchLaunchPhase";
 import { formatMatchStartAtFull } from "@/lib/shared/match-schedule";
 import { useMapError } from "../_lib/error-map";
-import { mapViolationText, useDialogsText } from "../_lib/dialogs-text";
+import { mapViolationText, scoreOpponentsText, useDialogsText } from "../_lib/dialogs-text";
 import type { MatchLaunchPhase } from "@/lib/shared/match-launch";
 import { MapScoreList, mapFieldIds } from "./MapScoreList";
 import { MapResultList } from "./MapResultList";
@@ -794,7 +794,7 @@ export function PlayerScoreDialog({
                 {t("score.player.title")}
               </h3>
               <p className={styles.opponents}>
-                {t("score.opponents", { round: match.roundNumber, team1, team2 })}
+                {scoreOpponentsText(text, match, team1, team2)}
               </p>
             </div>
             {matchFormat && <Pill variant="blue">{matchFormatText(pageText, matchFormat)}</Pill>}

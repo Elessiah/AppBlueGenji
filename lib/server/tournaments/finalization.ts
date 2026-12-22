@@ -1,3 +1,5 @@
+import { roundKeyId } from "@/lib/shared/round-maps";
+import { matchRoundKey } from "./map-points";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { MIN_ENTRANTS_FOR_MATCHES, SCORE_REPORT_TIMEOUT_MINUTES } from "@/lib/shared/constants";
 import { queueBotLog, queueRefereeAlert } from "./bot-logs";
@@ -480,6 +482,8 @@ export async function resolveExpiredScoreReports(
       next_winner_slot,
       next_loser_match_id,
       next_loser_slot,
+      phase_id,
+      bracket,
       round_number,
       (score_deadline_at <= DATE_SUB(NOW(), INTERVAL ? MINUTE)) AS conflict_stalled
      FROM bg_matches m
@@ -495,12 +499,14 @@ export async function resolveExpiredScoreReports(
 
   // Format lu une fois par ronde, pas une fois par match : les
   // matchs expirés d'une même ronde partagent le même.
-  const formats = new Map<number, Promise<MatchFormat | null>>();
-  const formatOfRound = (round: number): Promise<MatchFormat | null> => {
-    let format = formats.get(round);
+  const formats = new Map<string, Promise<MatchFormat | null>>();
+  const formatOfRound = (match: ExpiredMatchRow): Promise<MatchFormat | null> => {
+    const round = matchRoundKey(match);
+    const key = roundKeyId(round);
+    let format = formats.get(key);
     if (!format) {
       format = loadTournamentMatchFormat(connection, tournamentId, round);
-      formats.set(round, format);
+      formats.set(key, format);
     }
     return format;
   };
@@ -522,7 +528,7 @@ export async function resolveExpiredScoreReports(
       // saisi par une seule équipe fait foi après deux heures de silence de
       // l'autre, **exactement** comme si elle l'avait confirmé.
       const { team1Score, team2Score } = singleReportScores(match);
-      const format = await formatOfRound(Number(match.round_number));
+      const format = await formatOfRound(match);
       const result = { team1Score, team2Score, ...resolveSides(match, format, team1Score, team2Score) };
 
       // Un seul `UPDATE` conditionnel tranche, et son `affectedRows` dit qui l'a

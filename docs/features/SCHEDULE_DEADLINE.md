@@ -29,7 +29,10 @@ Code : `lib/shared/schedule-deadline.ts` (règle pure),
     `{ deadlineAt: ISO | null }` (bouton de la fenêtre « Planifier ») ;
   - tous les matchs à planifier d'un tournoi :
     `POST /api/admin/tournaments/[id]/schedule-deadlines` → `{ count }`
-    (bouton « ⏳ » du panneau de planification).
+    (bouton « ⏳ » du panneau de planification). Un `round`
+    `{ phaseId, roundNumber, bracket? }` facultatif n'en vise qu'un tour — les
+    poules les ouvrent tous d'un coup (`GROUP_STAGE.md`) ; illisible : 400
+    `INVALID_ROUND`.
 - Acceptée sur un match non joué, sans horaire ni lancement, dans un tournoi
   `referee_scheduling` (`acceptsScheduleDeadline`) ; ses engagées peuvent être
   encore inconnues (date butoir d'une manche posée d'avance). Sinon

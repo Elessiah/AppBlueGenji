@@ -204,6 +204,8 @@ describe("previewTournamentStaffMessage — destinataires", () => {
     expect(sql).toContain("t.solo_user_id IS NULL");
     expect(sql).toContain("bg_swiss_standings st WHERE st.tournament_id = r.tournament_id AND st.team_id = r.team_id AND st.status = 'FORFEIT'");
     expect(sql).toContain("bg_endurance_standings");
+    // Abandon en poules, gardé sur l'équipe de la phase : les deux moitiés de la requête (équipes, solo).
+    expect(sql.match(/bg_tournament_phase_teams st WHERE [^)]*st\.status = 'FORFEIT'/g)).toHaveLength(2);
   });
 
   it("previewTournamentStaffMessage_neverReservesQuotaNorSends", async () => {

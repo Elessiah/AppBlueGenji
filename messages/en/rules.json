@@ -130,6 +130,18 @@
       "legendEndurance": "Remaining endurance",
       "legendDepleted": "Pool depleted",
       "legendThirdPlace": "Third-place match"
+    },
+    "groups": {
+      "ariaLabel": "Group stage: two groups of four teams, then crossed semi-finals 1A against 2B and 1B against 2A, then the final.",
+      "pool": "Group {letter}",
+      "semis": "Semi-finals",
+      "final": "Final",
+      "seed1": "1st",
+      "seed2": "2nd",
+      "seed3": "3rd",
+      "seed4": "4th",
+      "legendQualified": "Qualified",
+      "legendOut": "Eliminated"
     }
   },
   "seedingRule": "Initial seeding comes from the site ranking: every team starts at {basePoints} points, and each match transfers points from the loser to the winner — the more unlikely the result, the more points move. When a tournament ends, it hands out points again based on its final standings — the stronger its field, the more points. Seed 1 = best team.",
@@ -530,6 +542,90 @@
         }
       ]
     },
+    "GROUPS": {
+      "label": "Group stage",
+      "tagline": "Small groups where every team meets each other once; the best of each group move on to the next stage.",
+      "facts": [
+        {
+          "label": "Groups",
+          "value": "2 to 16"
+        },
+        {
+          "label": "Matches",
+          "value": "Everyone plays everyone"
+        },
+        {
+          "label": "Points",
+          "value": "+1 / −1 per map"
+        },
+        {
+          "label": "Ties",
+          "value": "FT1 tiebreaker"
+        }
+      ],
+      "principles": [
+        "A group stage opens a multi-stage tournament: it is never the last stage.",
+        "Every map counts: +1 point per map won, −1 per map lost, even in a lost match.",
+        "The top teams of each group qualify; their place decides who they face next."
+      ],
+      "diagramCaption": "Example: two groups of four, two qualifiers per group, then crossed semi-finals 1A–2B and 1B–2A.",
+      "sections": [
+        {
+          "title": "Draw and schedule",
+          "body": [
+            "Teams are split into groups when the stage starts, following the starting order. The draw doesn't change afterwards."
+          ],
+          "bullets": [
+            "Snake draw. With two groups: 1st in A, 2nd and 3rd in B, 4th and 5th in A, and so on. If the starting order is drawn at random, so are the groups.",
+            "Group sizes are equal, give or take one team.",
+            "All matches are shown from the start, round by round, and each pairing is played only once.",
+            "In an odd-sized group, one team rests each round: no match, no points."
+          ]
+        },
+        {
+          "title": "Points",
+          "body": [
+            "The standings add up maps, not wins."
+          ],
+          "bullets": [
+            "Map won: <b>+1</b>. Map lost: <b>−1</b>. A drawn map doesn't count.",
+            "Drawn match, if the tournament allows it: only its maps count.",
+            "Forfeit: the match is lost with a full score. In FT3, −3 for the absent team and +3 for the other.",
+            "Double forfeit: −3 for <b>each</b> team in FT3."
+          ]
+        },
+        {
+          "title": "Ties and tiebreakers",
+          "body": [
+            "Once every match of a group has been played, a tie on points touching a qualifying place is settled by tiebreakers."
+          ],
+          "bullets": [
+            "Each tied team plays the others in FT1, with no draw possible.",
+            "A tie between qualified teams counts too: the place decides the next opponent.",
+            "No tiebreaker for a tie entirely below the qualifying line.",
+            "A tiebreaker doesn't change the group points.",
+            "If the tie remains after the tiebreakers: map points in the matches between those teams, then maps won, then starting order."
+          ]
+        },
+        {
+          "title": "Withdrawal",
+          "body": [
+            "A team that withdraws loses its remaining matches with a full score; the ones it has played stand. It finishes last in its group, with no tiebreaker and no qualification."
+          ]
+        },
+        {
+          "title": "Rest of the tournament",
+          "body": [
+            "Qualifiers are ordered by place, then by group: 1A, 1B, 2A, 2B…"
+          ],
+          "bullets": [
+            "With two groups and two qualifiers per group, the semi-finals are 1A–2B and 1B–2A.",
+            "The other teams are ranked by their place in the group, then by their points.",
+            "If there aren't enough teams to eliminate any, the group stage is skipped."
+          ]
+        }
+      ]
+    },
     "MULTI": {
       "label": "Multi-stage tournament",
       "tagline": "Several stages in a row, each one eliminating the weakest, down to the champion.",
@@ -561,7 +657,7 @@
         {
           "title": "Stage sequence",
           "body": [
-            "The tournament is split into a series of numbered stages. Each stage plays independently in its format — single elimination, double elimination or Swiss — and sets its own standings."
+            "The tournament is split into a series of numbered stages. Each stage plays independently in its format — group stage, single elimination, double elimination or Swiss — and sets its own standings."
           ],
           "bullets": [
             "Only the qualified teams of stage N reach stage N+1.",
@@ -585,6 +681,7 @@
             "Swiss naturally trims the field and can start a cascade. Double elimination is only allowed as the final stage (it needs too many matches to be used earlier)."
           ],
           "bullets": [
+            "Workable example: group stage → single elimination. A group stage can't be the last stage.",
             "Workable example: Swiss → single elimination → double elimination.",
             "Workable example: single elimination → double elimination (last stage).",
             "Not workable: Swiss → double elimination → another stage (double elimination can only be the last stage)."

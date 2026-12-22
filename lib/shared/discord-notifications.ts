@@ -553,7 +553,7 @@ export function buildMatchWithdrawnNotice(context: MatchReminderContext, locale:
  * manche au même staff, et deux formulations différentes pour un seul match
  * rendraient un signalement plus difficile à rapprocher de son rappel.
  *
- * @param bracket Partie de plateau (`UPPER`, `LOWER`, `GRAND`, `THIRD_PLACE`).
+ * @param bracket Partie de plateau (`UPPER`, `LOWER`, `GRAND`, `THIRD_PLACE`, `GROUP_TIEBREAK`).
  * @param roundNumber Numéro de manche.
  * @param swiss La manche est une ronde suisse (`swissRoundSql`).
  * @returns Le libellé en français.
@@ -573,6 +573,8 @@ export function matchRoundLabel(bracket: string, roundNumber: number, swiss = fa
       return "Grande finale";
     case "THIRD_PLACE":
       return "Petite finale";
+    case "GROUP_TIEBREAK":
+      return `Barrage de poule · ${round}`;
     default:
       return swiss ? `Ronde ${roundNumber}` : `Manche ${roundNumber}`;
   }

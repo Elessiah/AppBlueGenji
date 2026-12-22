@@ -14,7 +14,10 @@ import type { TournamentViewMessages } from "@/lib/shared/tournament-page-text";
  * (`views-text.ts`, `endurance-text.ts`, `endurance-chart-text.ts`).
  */
 export const ENGLISH_VIEWS = /* @__PURE__ */ onceLoader<TournamentViewMessages>(() =>
-  import("@/messages/en/tournamentViews.json").then((module) => ({ swiss: module.default.swiss })),
+  import("@/messages/en/tournamentViews.json").then((module) => ({
+    swiss: module.default.swiss,
+    groups: module.default.groups,
+  })),
 );
 
 export const ENGLISH_ENDURANCE = /* @__PURE__ */ onceLoader<TournamentViewMessages>(() =>

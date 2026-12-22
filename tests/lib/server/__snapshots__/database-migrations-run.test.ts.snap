@@ -2,7 +2,7 @@
 
 exports[`runMigrations — une base déjà à jour émet la passe à l'octet près (empreinte figée) 1`] = `
 {
-  "sha256": "a9f1d87c2f9d6a114b052f9ab1f43dd66716969710009309089eae6242af3fdf",
-  "statements": 257,
+  "sha256": "215b37ed48806b9829a161d01efcad3dedceb3d8b27cc6ec9a4a2ca3b4283518",
+  "statements": 272,
 }
 `;

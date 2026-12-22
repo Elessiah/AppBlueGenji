@@ -10,7 +10,7 @@
  * Module pur, importable partout (`lib/shared`).
  */
 import type frLabels from "@/messages/fr/labels.json";
-import type { TournamentFormat, TournamentGame } from "./types";
+import type { PhaseFormat, TournamentFormat, TournamentGame } from "./types";
 
 export const FORMAT_LABELS: Record<TournamentFormat, string> = {
   SINGLE: "Simple élimination",
@@ -18,6 +18,14 @@ export const FORMAT_LABELS: Record<TournamentFormat, string> = {
   SWISS: "Ronde suisse",
   MULTI: "Multi-phases",
   BG_SURVIE: "Tournoi annuel",
+};
+
+/** Formats d'une **phase** : `GROUPS` n'existe que là, aucun tournoi ne le porte seul. */
+export const PHASE_FORMAT_LABELS: Record<PhaseFormat, string> = {
+  SINGLE: FORMAT_LABELS.SINGLE,
+  DOUBLE: FORMAT_LABELS.DOUBLE,
+  SWISS: FORMAT_LABELS.SWISS,
+  GROUPS: "Poules",
 };
 
 export const GAME_LABELS: Record<TournamentGame, string> = {

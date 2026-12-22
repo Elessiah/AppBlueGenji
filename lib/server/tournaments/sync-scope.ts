@@ -40,6 +40,8 @@ import {
 } from "./score-report-sql";
 import { isRandomDrawDue, randomDrawInputOf } from "@/lib/shared/random-seeding";
 import { computeTournamentState, writesRegistrations } from "./state";
+import { nullableId } from "@/lib/shared/nullable-id";
+import { CURRENT_GROUP_PHASE_SQL } from "./group-phase-lock";
 import type { TournamentRow } from "./_internal";
 
 /** Prédicats de report (`./score-report-sql`), réexportés pour les appelants existants. */
@@ -132,13 +134,13 @@ async function findCrossedMilestones(connection: PoolConnection): Promise<Schedu
  * - plateau sans adversaires resté « en cours » (`finalizeUnderfilledTournament`,
  *   qui s'applique aussi à un tournoi *déjà* `RUNNING`).
  */
-async function findDueMaintenance(connection: PoolConnection): Promise<number[]> {
-  const [rows] = await connection.execute<(RowDataPacket & { id: number })[]>(
+async function findDueMaintenance(connection: PoolConnection): Promise<SyncCandidate[]> {
+  const [rows] = await connection.execute<(RowDataPacket & { id: number; group_phase_id?: number | null })[]>(
     // `MIN_ENTRANTS_FOR_MATCHES`, `LAUNCH_AUTO_DELAY_MINUTES`, le prédicat de
     // report expiré (`./score-report-sql`) et les deux prédicats de `./byes`
     // sont des constantes de module, jamais une entrée : rien d'externe
     // n'atteint ces interpolations.
-    `SELECT t.id
+    `SELECT t.id, ${CURRENT_GROUP_PHASE_SQL} AS group_phase_id
      FROM bg_tournaments t
      WHERE t.state = 'RUNNING'
        AND (
@@ -166,7 +168,10 @@ async function findDueMaintenance(connection: PoolConnection): Promise<number[]>
        )`,
   );
 
-  return rows.map((row) => Number(row.id));
+  return rows.map((row) => {
+    const groupPhaseId = nullableId(row.group_phase_id ?? null);
+    return { id: Number(row.id), lockFirst: groupPhaseId !== null, groupPhaseId };
+  });
 }
 
 /**
@@ -184,12 +189,15 @@ export async function findTournamentsNeedingSync(
 export type SyncCandidate = {
   id: number;
   /**
-   * État stocké d'avant le départ (`writesRegistrations`) : l'entretien peut
-   * écrire les inscrites (tirage au sort, semis au coup d'envoi) et prend le
-   * verrou du tournoi en première instruction. Lu ici, pas relu : un tournoi
-   * lancé ne revient jamais avant le départ.
+   * L'entretien prend le verrou du tournoi en première instruction. État stocké
+   * d'avant le départ (`writesRegistrations`) : il peut écrire les inscrites
+   * (tirage au sort, semis au coup d'envoi) — lu ici, pas relu : un tournoi
+   * lancé ne revient jamais avant le départ. Phase de poules en cours :
+   * l'ordre de ses scores.
    */
   lockFirst: boolean;
+  /** Phase de poules en cours, dont les matchs se verrouillent ensuite (`lockGroupPhaseMatches`). */
+  groupPhaseId: number | null;
 };
 
 /** {@link findTournamentsNeedingSync}, avec ce qu'en sait déjà le repérage. */
@@ -199,11 +207,14 @@ export async function findSyncCandidates(connection: PoolConnection): Promise<Sy
   const milestones = await findCrossedMilestones(connection);
   const maintenance = await findDueMaintenance(connection);
 
-  const lockFirst = new Map<number, boolean>();
-  for (const row of milestones) lockFirst.set(Number(row.id), writesRegistrations(row.state));
-  // L'entretien dû ne vise que des tournois `RUNNING` : aucun verrou en tête.
-  for (const id of maintenance) if (!lockFirst.has(id)) lockFirst.set(id, false);
-  return [...lockFirst.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([id, lock]) => ({ id, lockFirst: lock }));
+  const candidates = new Map<number, SyncCandidate>();
+  for (const row of milestones) {
+    const id = Number(row.id);
+    candidates.set(id, { id, lockFirst: writesRegistrations(row.state), groupPhaseId: null });
+  }
+  // L'entretien dû ne vise que des tournois `RUNNING` : verrou en tête pour les seules poules.
+  for (const due of maintenance) {
+    candidates.set(due.id, { ...due, lockFirst: due.lockFirst || candidates.get(due.id)?.lockFirst === true });
+  }
+  return [...candidates.values()].sort((a, b) => a.id - b.id);
 }

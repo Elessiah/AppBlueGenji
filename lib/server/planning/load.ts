@@ -4,6 +4,7 @@
  * Partagée par la page (`view.ts`), le calcul automatique (`auto-assign.ts`),
  * et les gestes du staff (`actions.ts`).
  */
+import { joinedMatchFormat, joinedMatchFormatSql, type JoinedMatchFormatRow } from "@/lib/server/tournaments/match-format-source";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { resolveRoles } from "@/lib/server/auth";
 import { jsonRoleLiteral } from "@/lib/server/privacy-consent";
@@ -162,12 +163,11 @@ type TournamentRow = RowDataPacket & {
   live_url: string | null;
   referee_scheduling: number;
   hidden: number;
-  match_format_type: "BO" | "FT" | null;
-  match_format_value: number | null;
-  match_format_max_maps: number | null;
 };
 
-type MatchRow = RowDataPacket & {
+type MatchRow = RowDataPacket & JoinedMatchFormatRow & {
+  phase_id: number | null;
+  bracket: string;
   id: number;
   tournament_id: number;
   start_at: Date | string;
@@ -250,19 +250,24 @@ function nullableNumber(value: number | null): number | null {
   return value === null ? null : Number(value);
 }
 
-/** L'entrée d'un match planifié ; sa fin suit le format de match du tournoi. */
+/** L'entrée d'un match planifié ; sa fin suit le format de ce match (phase et finale comprises). */
 function matchEntry(match: MatchRow, tournament: TournamentRow, durations: PlanningDurationSettings, now: number): LoadedEntry {
   const startAt = time(match.start_at);
   // Un match resté à jouer d'un tournoi terminé (revanche de grande finale non jouée) est clos
   // comme le tournoi : plus rien ne s'y planifie, il rejoint les matchs passés.
   const finished = tournament.state === "FINISHED";
   const playable = match.status !== "COMPLETED" && !finished;
+  const format = joinedMatchFormat(match, {
+    phaseId: Number(match.phase_id ?? 0),
+    bracket: match.bracket,
+    roundNumber: Number(match.round_number ?? 0),
+  });
   const minutes = estimateMatchMinutes(
     {
       game: tournament.game,
-      type: tournament.match_format_type,
-      value: nullableNumber(tournament.match_format_value),
-      maxMaps: nullableNumber(tournament.match_format_max_maps),
+      type: format?.type ?? null,
+      value: format?.value ?? null,
+      maxMaps: format?.maxMaps ?? null,
     },
     durations,
   );
@@ -326,7 +331,6 @@ export async function loadPlanningEntries(executor: Executor, options: EntriesOp
     only?.kind === "MATCH" ? " AND EXISTS (SELECT 1 FROM bg_matches om WHERE om.id = ? AND om.tournament_id = t.id)" : "";
   const [tournaments] = await executor.execute<TournamentRow[]>(
     `SELECT t.id, t.name, t.game, t.state, t.start_at, t.live_url, t.referee_scheduling,
-            t.match_format_type, t.match_format_value, t.match_format_max_maps,
             (t.start_visibility_at > NOW()) AS hidden
        FROM bg_tournaments t
       WHERE ((t.start_at >= ? AND t.start_at < ?)
@@ -347,8 +351,11 @@ export async function loadPlanningEntries(executor: Executor, options: EntriesOp
     const [matches] = await executor.execute<MatchRow[]>(
       `SELECT m.id, m.tournament_id, m.start_at, m.status, m.round_number, m.team1_id, m.team2_id,
               t1.name AS team1_name, t2.name AS team2_name, t1.solo_user_id AS team1_solo, t2.solo_user_id AS team2_solo,
-              m.referee_user_id, m.prod_user_id, m.self_managed, m.schedule_deadline_at, ${firstStreamUrlSql("m")} AS stream_url
+              m.referee_user_id, m.prod_user_id, m.self_managed, m.schedule_deadline_at, ${firstStreamUrlSql("m")} AS stream_url,
+              m.phase_id, m.bracket, ${joinedMatchFormatSql("t", "p")}
          FROM bg_matches m
+         JOIN bg_tournaments t ON t.id = m.tournament_id
+         LEFT JOIN bg_tournament_phases p ON p.id = m.phase_id
          LEFT JOIN bg_teams t1 ON t1.id = m.team1_id
          LEFT JOIN bg_teams t2 ON t2.id = m.team2_id
         WHERE m.tournament_id IN (${inList(scheduled.length)})

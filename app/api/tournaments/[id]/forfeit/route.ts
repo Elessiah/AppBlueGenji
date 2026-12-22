@@ -8,6 +8,7 @@ import { ACCOUNT_WRITE_RULE, enforceRateLimit } from "@/lib/server/api-guard";
 
 /**
  * Déclare le forfait d'un engagé dans un tournoi « Tournoi annuel » ou « Ronde suisse »
+ * ou dans une phase de poules
  * — les formats où l'on reste en lice sans être éliminé par une défaite.
  * - Un joueur déclare le forfait de son engagé : son équipe active, ou lui-même
  *   si le tournoi est individuel. **Il lui faut la charge de l'équipe**

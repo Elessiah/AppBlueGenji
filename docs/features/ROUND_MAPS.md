@@ -40,7 +40,7 @@ ceux que le format annonce et ceux déjà réglés (`plannedRoundKeys`) :
 élimination simple (+ petite finale), double (haut, bas, grande finale), ronde
 suisse (rondes annoncées, sinon ⌈log₂(N)⌉ + 1 comme le moteur au coup d'envoi), Tournoi annuel (manches qualificatives jusqu'au
 plafond, puis play-offs à partir de `PLAYOFF_ROUND_OFFSET`), multi-phases (phase
-par phase, effectif déduit des qualifiés). Avant le coup d'envoi, l'effectif
+par phase, effectif déduit des qualifiés ; poules : leurs manches, puis un tour de barrages). Avant le coup d'envoi, l'effectif
 retenu est la capacité (au moins les inscrites) ; ensuite, les inscrites. Le
 Tournoi annuel sans plafond ne dit pas d'avance son nombre de tours :
 seul le **suivant** est proposé. Un réglage est une clé, pas une ligne de match :

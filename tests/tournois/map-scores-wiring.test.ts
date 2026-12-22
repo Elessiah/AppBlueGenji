@@ -30,7 +30,7 @@ describe("détail map par map — effacé avec ce qu'il documente", () => {
 describe("détail map par map — entretien de l'instantané", () => {
   it("un interblocage de l'entretien rend l'instantané sur l'état d'avant, sans 500", () => {
     const snapshot = readSource("lib/server/tournaments/snapshot.ts");
-    expect(snapshot).toMatch(/if \(isTransactionAborted\(error\)\) \{[\s\S]{0,300}?return tournamentRow;/);
+    expect(snapshot).toMatch(/if \(isTransactionAborted\(error\) \|\| isSnapshotConflict\(error\)\) \{[\s\S]{0,300}?return tournamentRow;/);
   });
 });
 
@@ -114,7 +114,7 @@ describe("détail map par map — focus et interblocages", () => {
 
   it("le forfait déclaré par une engagée est rejoué sur interblocage", () => {
     const index = readSource("lib/server/tournaments/index.ts");
-    expect(index).toMatch(/await retryOnDeadlock\(\(\) =>\s*runPlayerMatchWrite\(tournamentId, matchId, \(connection\) =>\s*forfeitOwnMatch\(/);
+    expect(index).toMatch(/await retryOnDeadlock\(\(\) =>\s*runPlayerMatchWrite\(\s*tournamentId,\s*matchId,\s*\(connection\) =>\s*forfeitOwnMatch\(/);
   });
 });
 

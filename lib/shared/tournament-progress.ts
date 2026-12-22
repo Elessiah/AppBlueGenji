@@ -312,7 +312,8 @@ function phaseInnerRatio(
   phase: Pick<TournamentPhase, "format" | "swissTotalRounds">,
   matches: Pick<BracketMatch, "status" | "roundNumber">[],
 ): number {
-  if (phase.format === "SINGLE" || phase.format === "DOUBLE") {
+  // Poules : tous leurs matchs naissent aussi au lancement ; un barrage dû s'y ajoute.
+  if (phase.format === "SINGLE" || phase.format === "DOUBLE" || phase.format === "GROUPS") {
     return completedRatio(matches) ?? 0;
   }
 

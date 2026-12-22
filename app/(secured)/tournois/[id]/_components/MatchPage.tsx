@@ -55,7 +55,6 @@ import {
 import { visibleText } from "@/lib/shared/visible-text";
 import { shownTiebreakMap } from "@/lib/shared/match-maps";
 import { canPickMatchMap, firstBanOrder, roundMapsOf, roundTiebreakOf, shownMapName } from "@/lib/shared/round-maps";
-import { roundMaxMaps } from "@/lib/shared/round-plan";
 import type { BracketMatch, TournamentDetail } from "@/lib/shared/types";
 import { hasPerMapTargets } from "@/lib/shared/map-points";
 import { matchMaxMaps, type MatchFormat } from "@/lib/shared/match-format";
@@ -63,7 +62,7 @@ import { useLiveControls, useRefereeNameOf } from "../_lib/live-context";
 import { launchErrorText, useActionsText } from "../_lib/actions-text";
 import { useErrorsText, useMapError } from "../_lib/error-map";
 import { useMatchCardModel } from "../_lib/match-card-model";
-import { useMatchFormat } from "../_lib/match-format-context";
+import { useIsGroupStageMatch, useMatchFormat } from "../_lib/match-format-context";
 import { useMatchPageText, type MatchPageText } from "../_lib/match-page-text";
 import { matchPageHeaderScore, matchPageMapFacts, type MatchPageMapFact } from "../_lib/match-page-facts";
 import { matchSideViews } from "../_lib/match-row-sides";
@@ -709,7 +708,8 @@ function MapsSection({
   // Une carte 1 réglée pour la manche (imposée ou pool) remplace la saisie libre.
   const firstSlotSet = (roundMapsOf(rules.rounds, match)?.slots.length ?? 0) > 0;
   // Un match en une seule carte n'a pas de « cartes suivantes » : la règle n'y dirait rien.
-  const singleMap = roundMaxMaps(detail.card, match.roundNumber) === 1;
+  const format = useMatchFormat(match);
+  const singleMap = format !== null && matchMaxMaps(format) === 1;
   const picking = canPick && editable;
   // Un match arbitré suit la règle de l'arbitre hôte (`firstBanTeamId`), pas
   // celle du tournoi : seul le côté qui bannit en premier décide de la ligne.
@@ -1240,6 +1240,7 @@ function MatchPageContent({
   const matchLabel = versusText(text, sides[0].displayName, sides[1].displayName);
   const editable = match.status !== "COMPLETED" && match.team1Id !== null && match.team2Id !== null;
   const locked = adminResolvable && scoreLocked;
+  const inGroups = useIsGroupStageMatch(match);
   const voice = useMatchVoice(match, organizes && !frozen && match.status !== "COMPLETED", streamLive);
   // Vidage d'un salon (D13, D36) : droits lus du contexte du lecteur, servi par les deux portes.
   const voiceClearer = useMemo<VoiceClearViewer>(
@@ -1311,9 +1312,9 @@ function MatchPageContent({
                 </SharedMatchContactsContext.Provider>
               )}
               {locked && (
-                <p className={styles.locked} title={actionText.t("cardActions.lockedTitle")}>
+                <p className={styles.locked} title={actionText.t(inGroups ? "cardActions.lockedTitleGroups" : "cardActions.lockedTitle")}>
                   <span aria-hidden="true">🔒</span> {actionText.t("cardActions.locked")}
-                  <span className="sr-only"> {actionText.t("cardActions.lockedReason")}</span>
+                  <span className="sr-only"> {actionText.t(inGroups ? "cardActions.lockedReasonGroups" : "cardActions.lockedReason")}</span>
                 </p>
               )}
             </section>

@@ -723,12 +723,13 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
     // colonnes et son classement partent — **seulement** si aucun tournoi ni
     // aucune phase ne le porte encore (`survivalLeftoverUnused`), sans quoi
     // l'`ENUM` resserré viderait leur format. Un `ALTER` par table, d'un bloc :
-    // tout part, ou rien, et le passage se rejoue.
+    // tout part, ou rien, et le passage se rejoue. `GROUPS` y figure déjà : une
+    // base qui a connu les poules avant ce retrait peut en porter des lignes.
     ...["bg_tournaments", "bg_tournament_phases"].map((table) => ({
       when: survivalLeftoverUnused(columnTypeContains(table, "format", "LIKE '%''SURVIVAL''%'")),
       steps: [
         `ALTER TABLE ${table}
-           MODIFY COLUMN format ${table === "bg_tournaments" ? "ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE')" : "ENUM('SINGLE', 'DOUBLE', 'SWISS')"} NOT NULL,
+           MODIFY COLUMN format ${table === "bg_tournaments" ? "ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE')" : "ENUM('SINGLE', 'DOUBLE', 'SWISS', 'GROUPS')"} NOT NULL,
            DROP COLUMN survival_rounds_before_first_cut,
            DROP COLUMN survival_rounds_per_cut,
            DROP COLUMN survival_current_round,
@@ -742,6 +743,43 @@ export async function applyRecentSchemaChanges(db: Pool): Promise<void> {
       ),
       steps: [`DROP TABLE IF EXISTS bg_survival_standings`],
     },
+    // Poules d'un multi-phases (`docs/features/GROUP_STAGE.md`) : format de
+    // phase, ses deux réglages, le tableau des barrages, le tirage et les
+    // abandons. Formats de match propres à une phase et à sa finale : nuls
+    // partout au départ, le format du tournoi continue de valoir.
+    //
+    // `SURVIVAL` n'est gardé que s'il est encore là, c'est-à-dire si une ligne le
+    // porte (le passage ci-dessus l'a laissé) : jamais rétabli sur une base qui
+    // l'a déjà perdu.
+    ...[
+      { survival: "NOT LIKE", kept: "" },
+      { survival: "LIKE", kept: "'SURVIVAL', " },
+    ].map(({ survival, kept }) => ({
+      when: `${columnTypeContains("bg_tournament_phases", "format", "NOT LIKE '%''GROUPS''%'")}
+      AND COLUMN_TYPE ${survival} '%''SURVIVAL''%'`,
+      steps: [
+        `ALTER TABLE bg_tournament_phases MODIFY COLUMN format
+           ENUM('SINGLE', 'DOUBLE', 'SWISS', ${kept}'GROUPS') NOT NULL`,
+      ],
+    })),
+    {
+      when: columnTypeContains("bg_matches", "bracket", "NOT LIKE '%''GROUP_TIEBREAK''%'"),
+      steps: [
+        `ALTER TABLE bg_matches MODIFY COLUMN bracket
+           ENUM('UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK') NOT NULL`,
+      ],
+    },
+    `ALTER TABLE bg_tournament_phases ADD COLUMN group_count INT NULL AFTER swiss_current_round`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN group_qualifiers INT NULL AFTER group_count`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_type ENUM('BO', 'FT') NULL AFTER group_qualifiers`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_value INT NULL AFTER match_format_type`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_max_maps INT NULL AFTER match_format_value`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN match_format_draws TINYINT(1) NOT NULL DEFAULT 0 AFTER match_format_max_maps`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN final_format_type ENUM('BO', 'FT') NULL AFTER match_format_draws`,
+    `ALTER TABLE bg_tournament_phases ADD COLUMN final_format_value INT NULL AFTER final_format_type`,
+    `ALTER TABLE bg_tournament_phase_teams ADD COLUMN group_index INT NULL AFTER qualified`,
+    `ALTER TABLE bg_tournament_phase_teams ADD COLUMN status ENUM('ACTIVE', 'FORFEIT') NOT NULL DEFAULT 'ACTIVE' AFTER group_index`,
+    `ALTER TABLE bg_tournament_phase_teams ADD COLUMN forfeit_match_ids TEXT NULL AFTER status`,
   ];
 
   for (const change of RECENT_SCHEMA_CHANGES) await applySchemaChange(db, change);

@@ -17,6 +17,7 @@
 import { nextPowerOfTwo, seedSlots } from "./bracket-seeds";
 import { resolveEnduranceConfig } from "./bg-survie/config";
 import { planEnduranceRound, type EnduranceStanding } from "./bg-survie/standings";
+import { groupFixtures, groupLetter, groupRoundCount, resolveGroupCount, serpentineGroups } from "./group-stage";
 import { plural } from "./plural";
 import type { SeedingSource } from "./seeding";
 import { computeRecommendedRounds } from "./swiss";
@@ -27,7 +28,7 @@ import {
   type PhaseConfig,
   type ResolvedPhase,
 } from "./tournament-phases";
-import type { TournamentFormat } from "./types";
+import type { PhaseFormat, TournamentFormat } from "./types";
 
 /** Un engagé, à la place qu'il occupe dans l'ordre de seeding (1 = tête). */
 export type PreviewEntrant = {
@@ -61,7 +62,8 @@ export type PreviewSeedingSource = SeedingSource;
 export { SEEDING_SOURCE_LABELS } from "./seeding";
 
 export type TournamentPreviewInput = {
-  format: TournamentFormat;
+  /** Format du tournoi, ou de la phase prévisualisée d'un multi-phases. */
+  format: TournamentFormat | PhaseFormat;
   /**
    * Élimination simple **tronquée** : nombre de tours réellement joués, quand
    * le plateau ne sert qu'à qualifier (phase intermédiaire d'un multi-phases).
@@ -73,6 +75,9 @@ export type TournamentPreviewInput = {
   seedingSource: PreviewSeedingSource;
   /** Ronde suisse : nombre de rondes fixé à la création (null = recommandé). */
   swissTotalRounds?: number | null;
+  /** Poules : nombre demandé et qualifiées par poule. */
+  groupCount?: number | null;
+  groupQualifiers?: number | null;
   /** Tournoi annuel : effectif de la phase éliminatoire. */
   endurancePlayoffSize?: number | null;
   /** Tournoi annuel : plafond de manches qualificatives (`null` = aucun). */
@@ -86,7 +91,7 @@ export type TournamentPreview = {
    * Format réellement prévisualisé. En multi-phases, c'est celui de la première
    * phase **effectivement jouée** — une phase sautée ne produit aucun match.
    */
-  format: TournamentFormat;
+  format: TournamentFormat | PhaseFormat;
   seedingSource: PreviewSeedingSource;
   entrants: PreviewEntrant[];
   /** Libellé de la manche prévisualisée (« 1er tour », « Ronde 1 »…). */
@@ -117,7 +122,7 @@ function indexEntrants(entrants: readonly PreviewEntrant[]): Map<number, Preview
 /** Squelette commun : un aperçu sans appariement, porteur d'une remarque. */
 function emptyPreview(
   input: TournamentPreviewInput,
-  format: TournamentFormat,
+  format: TournamentFormat | PhaseFormat,
   notes: string[],
   phasePlan: string[] | null = null,
 ): TournamentPreview {
@@ -324,6 +329,44 @@ function previewEndurance(input: TournamentPreviewInput): TournamentPreview {
   };
 }
 
+/** Poules : répartition en serpentin, première manche, et la composition de chacune. */
+function previewGroups(input: TournamentPreviewInput): TournamentPreview {
+  const entrants = [...input.entrants];
+  const lookup = indexEntrants(entrants);
+  const count = resolveGroupCount(entrants.length, input.groupCount ?? 1, input.groupQualifiers ?? 1);
+  const indexes = serpentineGroups(entrants.length, count);
+  const groups = Array.from({ length: count }, (_, group) => entrants.filter((_entrant, i) => indexes[i] === group));
+  const fixtures = groupFixtures(groups.map((group) => group.map((entrant) => entrant.teamId)));
+  const largest = Math.max(...groups.map((group) => group.length));
+
+  return {
+    format: "GROUPS",
+    seedingSource: input.seedingSource,
+    entrants,
+    roundLabel: "Manche 1",
+    roundsUnit: "manche",
+    pairings: fixtures
+      .filter((fixture) => fixture.roundNumber === 1)
+      .map((fixture) => ({
+        position: fixture.matchNumber,
+        teamA: lookup.get(fixture.team1Id) ?? null,
+        teamB: lookup.get(fixture.team2Id) ?? null,
+        kind: "MATCH",
+      })),
+    bracketSize: null,
+    rounds: Math.max(...groups.map((group) => groupRoundCount(group.length))),
+    byeCount: 0,
+    notes: [
+      ...groups.map((group, index) => `Poule ${groupLetter(index)} : ${group.map((entrant) => entrant.teamName).join(", ")}.`),
+      ...(groups.some((group) => group.length % 2 === 1)
+        ? ["Poule impaire : une équipe se repose à chaque manche, sans point d'office."]
+        : []),
+      `${plural(fixtures.length, "match")} créés au lancement, ${plural(largest - 1, "match")} au plus par équipe.`,
+    ],
+    phasePlan: null,
+  };
+}
+
 /**
  * Multi-phases : le plan est résolu pour l'effectif courant, puis la première
  * phase **non sautée** est prévisualisée. Une phase sautée ne joue rien et
@@ -358,6 +401,8 @@ function previewMulti(input: TournamentPreviewInput): TournamentPreview {
     format: first.format,
     maxRounds: first.maxRounds,
     swissTotalRounds: first.swissTotalRounds,
+    groupCount: first.groupCount,
+    groupQualifiers: first.groupQualifiers,
     phases: null,
   });
 
@@ -401,6 +446,8 @@ export function buildTournamentPreview(input: TournamentPreviewInput): Tournamen
       return previewSwiss(input);
     case "BG_SURVIE":
       return previewEndurance(input);
+    case "GROUPS":
+      return previewGroups(input);
     case "MULTI":
       return previewMulti(input);
   }

@@ -3,11 +3,12 @@
 import { CSSProperties } from "react";
 import type { PhaseConfig, PhaseIssueField } from "@/lib/shared/tournament-phases";
 import type { PhaseFormat } from "@/lib/shared/types";
-import { MIN_PHASES } from "@/lib/shared/tournament-phases";
+import { MIN_PHASES, PHASE_NAME_MAX } from "@/lib/shared/tournament-phases";
 import { Pill } from "@/components/cyber";
 import { fieldAria } from "@/lib/shared/field-errors";
 import { FieldErrorText } from "@/components/ui/field-error-text";
-import { phaseFieldId } from "./phase-form";
+import { phaseFieldId, switchPhase } from "./phase-form";
+import { GroupFields, PhaseFormatFields } from "./PhaseFormatFields";
 import { phaseFormatText, phaseSummaryText, useFormText } from "../_lib/form-text";
 import { checkboxCardChrome } from "../_lib/form-styles";
 import { NumberInput } from "@/components/ui/number-input";
@@ -31,9 +32,12 @@ const GRID: CSSProperties = { gap: 16 };
  * l'intitulé, et la ligne garde sa mise en page dans le conteneur.
  */
 const TOGGLE: CSSProperties = {
-  flex: 1,
+  // Trop étroit pour l'intitulé et les commandes (mobile) : elles passent
+  // dessous, comme la pastille, au lieu de le tronquer ou de se recouvrir.
+  flex: "1 1 200px",
   minWidth: 0,
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
   gap: 12,
   padding: 0,
@@ -119,6 +123,15 @@ export function PhaseCard({
     <FieldErrorText fieldId={fieldId(field)} message={issue?.field === field ? issue.message : null} />
   );
 
+  const phaseFields = {
+    phase,
+    isLast,
+    disabled,
+    errorOf: (field: PhaseIssueField) => (issue?.field === field ? issue.message : null),
+    invalidAttrs,
+    onUpdate,
+  };
+
   return (
     <div
       style={{
@@ -135,7 +148,9 @@ export function PhaseCard({
         style={{
           width: "100%",
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
+          justifyContent: "flex-end",
           gap: 12,
           padding: "14px 16px",
           backgroundColor: isExpanded ? "rgba(90, 200, 255, 0.07)" : "transparent",
@@ -171,7 +186,7 @@ export function PhaseCard({
           </div>
 
           {/* Name or format label + summary */}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: "1 1 120px", minWidth: 0 }}>
             <div
               style={{
                 fontSize: 14,
@@ -361,6 +376,7 @@ export function PhaseCard({
               <input
                 id={`phase-name-${phase.position}`}
                 type="text"
+                maxLength={PHASE_NAME_MAX}
                 disabled={disabled}
                 value={phase.name || ""}
                 onChange={(e) =>
@@ -382,14 +398,12 @@ export function PhaseCard({
                 disabled={disabled}
                 value={phase.format}
                 onChange={(e) =>
-                  onUpdate({
-                    ...phase,
-                    format: e.target.value as PhaseFormat,
-                  })
+                  onUpdate(switchPhase(phase, e.target.value as PhaseFormat))
                 }
               >
-                {(["SINGLE", "DOUBLE", "SWISS"] as const).map((value) => (
-                  <option key={value} value={value}>
+                {(["SINGLE", "DOUBLE", "SWISS", "GROUPS"] as const).map((value) => (
+                  // Des poules ne sacrent personne : jamais en dernière phase.
+                  <option key={value} value={value} disabled={value === "GROUPS" && isLast && phase.format !== "GROUPS"}>
                     {phaseFormatText(text, value)}
                   </option>
                 ))}
@@ -398,7 +412,9 @@ export function PhaseCard({
             </div>
 
             {/* Qualifier mode and value (hidden on last phase) */}
-            {!isLast && (
+            {phase.format === "GROUPS" && <GroupFields {...phaseFields} />}
+
+            {!isLast && phase.format !== "GROUPS" && (
               <>
                 <div className="field">
                   <label htmlFor={`phase-mode-${phase.position}`}>
@@ -442,6 +458,8 @@ export function PhaseCard({
                 </div>
               </>
             )}
+
+            <PhaseFormatFields {...phaseFields} />
 
             {/* Swiss rounds */}
             {phase.format === "SWISS" && (

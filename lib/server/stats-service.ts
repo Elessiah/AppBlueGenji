@@ -13,10 +13,10 @@
  *   décompte — mais une arrivée en cours de tournoi compte bien.
  */
 
+import { joinedMatchFormat, joinedMatchFormatSql, type JoinedMatchFormatRow } from "@/lib/server/tournaments/match-format-source";
 import type { RowDataPacket } from "mysql2";
 import { getDatabase } from "./database";
 import { toIso } from "./serialization";
-import { parseMatchFormat } from "@/lib/shared/match-format";
 import { PLAYED_MATCH_SQL } from "@/lib/shared/ranking";
 import {
   computeDeepStats,
@@ -92,7 +92,7 @@ function summarize(collected: Collected): EntityStats {
   return { stats: computeDeepStats(collected.matches, collected.tournaments), tournaments };
 }
 
-type MatchStatRow = RowDataPacket & {
+type MatchStatRow = RowDataPacket & JoinedMatchFormatRow & {
   id: number;
   tournament_id: number;
   tournament_name: string;
@@ -109,10 +109,8 @@ type MatchStatRow = RowDataPacket & {
   /** `null` = match nul : `PLAYED_MATCH_SQL` n'en laisse pas passer d'autre. */
   winner_team_id: number | null;
   forfeit_team_id: number | null;
-  match_format_type: "BO" | "FT" | null;
-  match_format_value: number | null;
-  match_format_max_maps: number | null;
-  match_format_draws: number | null;
+  phase_id: number | null;
+  round_number: number;
 };
 
 type RegistrationStatRow = RowDataPacket & {
@@ -190,12 +188,12 @@ async function loadMatchRows(
       m.team2_score,
       m.winner_team_id,
       m.forfeit_team_id,
-      t.match_format_type,
-      t.match_format_value,
-      t.match_format_max_maps,
-      t.match_format_draws
+      m.phase_id,
+      m.round_number,
+      ${joinedMatchFormatSql("t", "p")}
      FROM bg_matches m
      JOIN bg_tournaments t ON t.id = m.tournament_id
+     LEFT JOIN bg_tournament_phases p ON p.id = m.phase_id
      LEFT JOIN bg_teams t1 ON t1.id = m.team1_id
      LEFT JOIN bg_teams t2 ON t2.id = m.team2_id
      WHERE ${PLAYED_MATCH_SQL}${teamIds === null ? "" : `
@@ -243,16 +241,15 @@ function toStatsMatch(row: MatchStatRow, teamId: number): StatsMatch {
   let forfeit: StatsMatch["forfeit"] = "NONE";
   if (forfeitTeamId !== null) forfeit = forfeitTeamId === teamId ? "GIVEN" : "RECEIVED";
 
-  // Le bilan de maps d'un forfait vient du **format** du tournoi, pas des
+  // Le bilan de maps d'un forfait vient du **format** du match, pas des
   // colonnes : elles sont vides sur les forfaits antérieurs à la règle.
   const maps = forfeitAwareMapScore(
     forfeit,
-    parseMatchFormat(
-      row.match_format_type,
-      row.match_format_value,
-      row.match_format_max_maps,
-      row.match_format_draws,
-    ),
+    joinedMatchFormat(row, {
+      phaseId: Number(row.phase_id ?? 0),
+      bracket: row.bracket,
+      roundNumber: Number(row.round_number),
+    }),
     isTeam1 ? row.team1_score : row.team2_score,
     isTeam1 ? row.team2_score : row.team1_score,
   );

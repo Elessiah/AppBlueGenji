@@ -3,13 +3,14 @@ import { enforceRateLimit, MATCH_SCHEDULE_WRITE_RULE } from "@/lib/server/api-gu
 import { unexpectedFailureCode } from "@/lib/server/failure-reason";
 import { fail, ok } from "@/lib/server/http";
 import { bodyReadRefusal, readJsonBody } from "@/lib/server/request-body";
-import { setTournamentScheduleDeadlines } from "@/lib/server/tournaments/schedule-deadline";
+import { setTournamentScheduleDeadlines, readDeadlineRound } from "@/lib/server/tournaments/schedule-deadline";
 import { can } from "@/lib/shared/permissions";
 
 const REFUSALS = new Set([
   "INVALID_SCHEDULE_DEADLINE",
   "SCHEDULE_DEADLINE_TOO_SOON",
   "SCHEDULE_DEADLINE_TOO_FAR",
+  "INVALID_ROUND",
 ]);
 
 function parseTournamentId(raw: string): number | null {
@@ -20,7 +21,9 @@ function parseTournamentId(raw: string): number | null {
 /**
  * Fixe (ou efface) d'un coup la date butoir de planification de tous les
  * matchs encore à planifier d'un tournoi (`docs/features/SCHEDULE_DEADLINE.md`).
- * Corps : `{ deadlineAt: string | null }`. Réponse : `{ count }`, les matchs touchés.
+ * Corps : `{ deadlineAt: string | null, round?: { phaseId, roundNumber, bracket? } }`
+ * — `round` ne vise qu'un tour (poules), sans lui tout le tournoi. Réponse :
+ * `{ count }`, les matchs touchés.
  *
  * Réservé à la permission `tournaments`.
  */
@@ -45,7 +48,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   if (body === null || typeof body !== "object" || !("deadlineAt" in body)) return fail("INVALID_SCHEDULE_DEADLINE", 400);
 
   try {
-    const count = await setTournamentScheduleDeadlines(tournamentId, body.deadlineAt, { id: user.id, pseudo: user.pseudo });
+    const actor = { id: user.id, pseudo: user.pseudo };
+    const round = readDeadlineRound("round" in body ? body.round : undefined);
+    const count = round
+      ? await setTournamentScheduleDeadlines(tournamentId, body.deadlineAt, actor, Date.now(), round)
+      : await setTournamentScheduleDeadlines(tournamentId, body.deadlineAt, actor);
     return ok({ count });
   } catch (error) {
     const message = (error as Error).message;

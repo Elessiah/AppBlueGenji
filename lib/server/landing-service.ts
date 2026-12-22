@@ -16,7 +16,6 @@ import {
   frenchRoundLabel,
   inferPhaseLabel,
   landingRound,
-  type LandingRound,
   isFeaturedMatchPhase,
   carouselMatchOrder,
   pickFeaturedMatchIndex,
@@ -48,7 +47,13 @@ import { entrantHref } from "@/lib/shared/participants";
 import { loadProfilelessPlayerIds } from "@/lib/server/users/profileless-players";
 import { seedingSource } from "@/lib/shared/seeding";
 import { loadFrozenRankingSeeds } from "@/lib/server/tournaments/frozen-seeds";
-import { tournamentMatchFormat } from "@/lib/shared/bg-survie/rounds";
+import { resolveMatchFormat } from "@/lib/shared/match-format-resolution";
+import {
+  joinedFormatSource,
+  joinedMatchFormat,
+  joinedMatchFormatSql,
+  type JoinedMatchFormatRow,
+} from "@/lib/server/tournaments/match-format-source";
 import { localUploadUrl } from "@/lib/shared/uploads";
 import { launchPairingKey, matchLaunchPhase } from "@/lib/shared/match-launch";
 import { toIso } from "@/lib/server/serialization";
@@ -56,7 +61,6 @@ import { getDiscordCommunity } from "@/lib/server/discord-community";
 import { readSiteCounts } from "@/lib/server/site-counts";
 import { landingServerText } from "@/lib/server/i18n-landing";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/shared/locales";
-import { parseMatchFormat } from "@/lib/shared/match-format";
 import { tickerOutcomes, tickerScores, type TickerItem, type TickerOutcome } from "@/lib/shared/ticker-items";
 import { shownEntrantName, withoutInvisibles } from "@/lib/shared/visible-text";
 
@@ -104,8 +108,9 @@ async function loadSiteCounts(): Promise<SiteCounts> {
   }
 }
 
-type LiveMatchRow = RowDataPacket & {
+type LiveMatchRow = RowDataPacket & JoinedMatchFormatRow & {
   id: number;
+  phase_id: number | null;
   bracket: BracketType;
   round_number: number;
   match_number: number;
@@ -182,10 +187,6 @@ function toLiveInput(row: LiveMatchRow) {
   };
 }
 
-function roundOf(bracket: BracketType, roundNumber: number, matchCount: number): LandingRound {
-  return landingRound(bracket, roundNumber, matchCount);
-}
-
 /**
  * Direct de la vitrine : le tournoi en cours et son match du moment.
  *
@@ -255,9 +256,12 @@ async function loadLandingLive(): Promise<LandingLive | null> {
         m.launched_at,
         m.launch_pairing,
         t.referee_scheduling,
-        t.match_launch_phase
+        t.match_launch_phase,
+        m.phase_id,
+        ${joinedMatchFormatSql("t", "p")}
        FROM bg_matches m
        JOIN bg_tournaments t ON t.id = m.tournament_id
+       LEFT JOIN bg_tournament_phases p ON p.id = m.phase_id
        LEFT JOIN bg_teams t1 ON t1.id = m.team1_id
        LEFT JOIN bg_teams t2 ON t2.id = m.team2_id
        LEFT JOIN bg_tournament_registrations r1
@@ -265,7 +269,7 @@ async function loadLandingLive(): Promise<LandingLive | null> {
        LEFT JOIN bg_tournament_registrations r2
          ON r2.tournament_id = m.tournament_id AND r2.team_id = m.team2_id
        WHERE m.tournament_id = ?
-       ORDER BY FIELD(m.bracket, 'UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE') ASC,
+       ORDER BY FIELD(m.bracket, 'UPPER', 'LOWER', 'GRAND', 'THIRD_PLACE', 'GROUP_TIEBREAK') ASC,
                 m.round_number ASC,
                 m.match_number ASC`,
       [tournament.id],
@@ -331,10 +335,14 @@ async function loadLandingLive(): Promise<LandingLive | null> {
       // Un match à l'antenne se joue, quelle que soit sa phase de lancement : la
       // carte ne doit pas dire « En direct » et « Prochain match » à la fois.
       const phase = candidates[index].onAir ? "LAUNCHED" : phases[index];
-      const round = roundOf(
+      const phaseId = Number(row.phase_id ?? 0);
+      const roundNumber = Number(row.round_number);
+      const round = landingRound(
         row.bracket,
-        Number(row.round_number),
-        rows.filter((other) => other.bracket === row.bracket).length,
+        roundNumber,
+        // Par phase : les matchs de poule ne comptent pas dans la taille de l'arbre qui les suit.
+        rows.filter((other) => other.bracket === row.bracket && Number(other.phase_id ?? 0) === phaseId).length,
+        row.phase_format === "GROUPS",
       );
       return {
         id: Number(row.id),
@@ -354,15 +362,13 @@ async function loadLandingLive(): Promise<LandingLive | null> {
         bracket: row.bracket,
         roundLabel: frenchRoundLabel(round),
         round,
-        // Le format **de cette manche** : « Tournoi annuel » en joue deux,
-        // et une demi-finale ne se joue pas au format de la qualification.
-        // Même règle que la fiche du tournoi et que le garde-fou de saisie.
-        matchFormat: tournamentMatchFormat(
-          tournament.format,
-          tournament.matchFormat,
-          tournament.endurancePlayoffFormat,
-          Number(row.round_number),
-        ),
+        // Le format **de ce match** (phase, finale, arbre final de « Tournoi
+        // annuel ») : même règle que la fiche et que le garde-fou de saisie.
+        matchFormat: resolveMatchFormat(joinedFormatSource(row, tournament.format, phaseId), {
+          phaseId,
+          bracket: row.bracket,
+          roundNumber,
+        }),
         liveState: resolveMatchLiveState(toLiveInput(row)),
         liveUrl: normalizeStreamUrl(row.live_url),
         launchPhase: isFeaturedMatchPhase(phase) ? phase : "LAUNCHED",
@@ -636,7 +642,7 @@ function formatTickerEntry(entry: TickerEntry, locale: Locale): TickerItem | nul
   }
 }
 
-type MatchResultRow = RowDataPacket & {
+type MatchResultRow = RowDataPacket & JoinedMatchFormatRow & {
   updated_at: Date;
   tournament_id: number;
   tournament_name: string;
@@ -651,10 +657,9 @@ type MatchResultRow = RowDataPacket & {
   winner_team_id: number | null;
   forfeit_team_id: number | null;
   double_forfeit: number | boolean | null;
-  match_format_type: "BO" | "FT" | null;
-  match_format_value: number | null;
-  match_format_max_maps: number | null;
-  match_format_draws: number | null;
+  phase_id: number | null;
+  bracket: BracketType;
+  round_number: number;
 };
 
 type RegistrationRow = RowDataPacket & {
@@ -796,13 +801,14 @@ async function loadLandingTicker(): Promise<TickerEntry[]> {
             m.winner_team_id,
             m.forfeit_team_id,
             m.double_forfeit,
-            t.match_format_type,
-            t.match_format_value,
-            t.match_format_max_maps,
-            t.match_format_draws,
+            m.phase_id,
+            m.bracket,
+            m.round_number,
+            ${joinedMatchFormatSql("t", "p")},
             t.start_visibility_at AS tournament_visible_at
            FROM bg_matches m
            LEFT JOIN bg_tournaments t ON t.id = m.tournament_id
+           LEFT JOIN bg_tournament_phases p ON p.id = m.phase_id
            LEFT JOIN bg_teams t1 ON t1.id = m.team1_id
            LEFT JOIN bg_teams t2 ON t2.id = m.team2_id
            WHERE m.status = 'COMPLETED'
@@ -901,12 +907,11 @@ async function loadLandingTicker(): Promise<TickerEntry[]> {
           ...outcome,
           score1: row.team1_score,
           score2: row.team2_score,
-          format: parseMatchFormat(
-            row.match_format_type,
-            row.match_format_value,
-            row.match_format_max_maps,
-            row.match_format_draws,
-          ),
+          format: joinedMatchFormat(row, {
+            phaseId: Number(row.phase_id ?? 0),
+            bracket: row.bracket,
+            roundNumber: Number(row.round_number),
+          }),
         });
         const outcomes = tickerOutcomes(outcome);
         // Sans issue propre, seul un nul à scores égaux passe la requête : des

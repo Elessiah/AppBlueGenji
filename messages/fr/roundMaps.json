@@ -82,7 +82,7 @@
       "CLASH": "Affrontement",
       "ARCADE": "Arcade (Match à mort, Élimination)"
     },
-    "maxMaps": "{max} cartes au plus par match (format du tournoi).",
+    "maxMaps": "{max} cartes au plus par match (format de ce tour).",
     "overMaxMaps": "Ce tour a plus de cartes que le format n'en joue ({max} au plus).",
     "overMaxTarget": "Impossible : {round} joue {max} cartes au plus, et la sélection en compte davantage.",
     "mapEmpty": "Saisis un nom de carte.",

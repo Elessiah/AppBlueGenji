@@ -108,3 +108,24 @@ export function editSavedText(
   }
   return fieldsSent ? t("edit.savedWithPlanning", { planning: toggled }) : toggled;
 }
+
+/**
+ * Envoie les champs après une planification allumée d'abord
+ * (`docs/features/GROUP_STAGE.md` § Refus). Refusée, elle dit son propre motif
+ * et les champs ne partent pas : leur refus demanderait d'activer une option
+ * déjà cochée. Enregistrée, elle est confirmée (`onPlanningKept`) même si les
+ * champs sont refusés ensuite.
+ */
+export async function saveFieldsAfterPlanning(
+  planning: PromiseSettledResult<PlanningSaveResult> | null,
+  saveFields: () => Promise<void>,
+  onPlanningKept: (planning: PlanningSaveResult) => void,
+): Promise<void> {
+  if (planning?.status === "rejected") throw planning.reason;
+  try {
+    await saveFields();
+  } catch (error) {
+    if (planning?.value.changed) onPlanningKept(planning.value);
+    throw error;
+  }
+}

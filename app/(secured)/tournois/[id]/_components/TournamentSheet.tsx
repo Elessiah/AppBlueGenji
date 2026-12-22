@@ -1,5 +1,7 @@
 "use client";
 
+import { deadlineRounds } from "../_lib/deadline-rounds";
+import { tournamentFormatSource } from "@/lib/shared/tournament-format-source";
 import { useTournamentPublished } from "../_lib/use-tournament-published";
 import { TERMS_ACCEPTANCE_REQUIRED, TERMS_REQUIRED_EVENT } from "@/lib/shared/terms-of-use";
 import { useCallback, useMemo, useState, useEffect, useRef, type ReactNode } from "react";
@@ -13,6 +15,8 @@ import type {
   EndurancePenaltyRow,
   TournamentDetail,
   TournamentFormat,
+  PhaseFormat,
+  TournamentPhaseStanding,
 } from "@/lib/shared/types";
 import { toParticipantType } from "@/lib/shared/participants";
 import { remainingSlots } from "@/lib/shared/ghost-registration";
@@ -40,7 +44,7 @@ import { canOpenPlayerScoreDialog } from "@/lib/shared/player-score-report";
 import { isPreLaunchState } from "@/lib/shared/seeding";
 import { randomDrawStatus, type RandomDrawStatus } from "@/lib/shared/random-seeding";
 import { preLaunchRandomKey } from "../_lib/random-draw-text";
-import { planRoundRollback } from "@/lib/shared/tournament-rollback";
+import { isAbandonForfeit, planRoundRollback, type RollbackMatch } from "@/lib/shared/tournament-rollback";
 import { canCancelForfeits, canForfeitTeam, requestForfeitCancellation } from "../_lib/forfeit";
 import { RulesHelpFab } from "@/components/rules/RulesHelpFab";
 import { PodiumTiersOff } from "@/components/podium-tiers";
@@ -85,6 +89,7 @@ import type { ScheduleDeadlineTarget } from "./ScheduleDeadlineDialog";
 // recharge la page au lieu de la faire tomber.
 const SwissView = dynamic(() => orReload(withViewText(import("./SwissView").then((m) => m.SwissView), ENGLISH_VIEWS)), { ssr: false });
 const SwissRounds = dynamic(() => orReload(withViewText(import("./SwissView").then((m) => m.SwissRounds), ENGLISH_VIEWS)), { ssr: false });
+const GroupStageView = dynamic(() => orReload(withViewText(import("./GroupStageView").then((m) => m.GroupStageView), ENGLISH_VIEWS)), { ssr: false });
 const EnduranceView = dynamic(() => orReload(withViewText(import("./EnduranceView").then((m) => m.EnduranceView), ENGLISH_ENDURANCE)), { ssr: false });
 const BracketPreview = dynamic(() => orReload(import("./BracketPreview").then((m) => m.BracketPreview)), { ssr: false });
 const PhaseStandingsBlock = dynamic(() => orReload(import("./PhaseStandingsBlock").then((m) => m.PhaseStandingsBlock)), { ssr: false });
@@ -212,6 +217,7 @@ function preLaunchBoardText(
     return seedingSource === "MANUAL" ? text.t("page.preLaunch.bgSurvieManual") : text.t("page.preLaunch.bgSurvieRanking");
   }
   if (format === "SWISS") return text.t("page.preLaunch.swiss");
+  if (formatForBracket === "GROUPS") return text.t("page.preLaunch.groups");
   return text.t("page.preLaunch.bracket");
 }
 
@@ -292,6 +298,24 @@ function useCloseSettledPlayerScore(
   }, [settled, shown, close, notify, ownSettle]);
 }
 
+/** Un match tel que le lit le retour en arrière : sa phase, et un forfait dû à un abandon. */
+function rollbackMatch(detail: TournamentDetail, match: BracketMatch): RollbackMatch {
+  const phaseId = match.phaseId ?? 0;
+  const state = {
+    ...fromBracketMatch(match),
+    bracket: match.bracket,
+    phaseFormat: detail.phases?.find((phase) => phase.id === phaseId)?.format ?? null,
+  };
+  if (state.phaseFormat !== "GROUPS") return state;
+  const standings = detail.phaseStandings?.[phaseId] ?? [];
+  return {
+    ...state,
+    abandonForfeit: isAbandonForfeit(state, (teamId) =>
+      standings.some((row) => row.teamId === teamId && row.forfeited === true),
+    ),
+  };
+}
+
 /** Retour en arrière : le plan du moment, son refus, et les rencontres qu'il efface. */
 function rollbackView(detail: TournamentDetail, frozen: boolean) {
   const rollbackTargetState =
@@ -299,10 +323,7 @@ function rollbackView(detail: TournamentDetail, frozen: boolean) {
   const rollbackPlan =
     detail.isAdmin && !frozen && rollbackTargetState
       ? planRoundRollback(
-          detail.matches.map((match) => ({
-            ...fromBracketMatch(match),
-            bracket: match.bracket,
-          })),
+          detail.matches.map((match) => rollbackMatch(detail, match)),
         )
       : null;
   const rollbackRefusal = typeof rollbackPlan === "string" ? rollbackPlan : null;
@@ -317,6 +338,9 @@ function rollbackView(detail: TournamentDetail, frozen: boolean) {
       : detail.matches.filter((match) => rollbackReady.clearedMatchIds.includes(match.id));
   return { rollbackPlan, rollbackRefusal, rollbackReady, rollbackMatches };
 }
+
+/** Phase pas encore tirée : une référence stable, la vue mémorise dessus. */
+const NO_STANDINGS: readonly TournamentPhaseStanding[] = [];
 
 type TournamentPhaseView = NonNullable<TournamentDetail["phases"]>[number];
 
@@ -347,7 +371,7 @@ function phaseBoardLayout(
   detail: TournamentDetail,
   isMulti: boolean,
   selectedPhase: TournamentPhaseView | null,
-  formatForBracket: TournamentFormat,
+  formatForBracket: TournamentFormat | PhaseFormat,
 ) {
   // Le classement suisse de l'instantané est celui du tournoi, ou — en
   // multi-phases — de la seule phase **en cours** (`snapshot.ts`). Il ne
@@ -932,7 +956,8 @@ function TournamentSheetView({
   const cancelForfeit = (teamId: number, teamName: string) => {
     setPendingConfirm({
       title: a("forfeitCancel.title", { name: teamName }),
-      body: [a(`forfeitCancel.body.${entrantType}`)],
+      // En poules, l'abandon avait perdu d'un coup les matchs restants : ils se rouvrent.
+      body: [a(`${forfeitFormat === "GROUPS" ? "forfeitCancel.groupsBody" : "forfeitCancel.body"}.${entrantType}`)],
       confirmLabel: a("forfeitCancel.confirm"),
       pendingLabel: a("forfeitCancel.pending"),
       // Le geste remet l'engagé en course : rien de destructeur à signaler en rouge.
@@ -1208,6 +1233,29 @@ function TournamentSheetView({
         </>
       );
     }
+    if (formatForBracket === "GROUPS" && selectedPhase) {
+      return (
+        // En cours comme close : la vue rejoue le classement des matchs
+        // affichés, elle n'attend aucune donnée propre à la phase en cours.
+        <GroupStageView
+          key={phaseViewKey}
+          phase={selectedPhase}
+          standings={detail.phaseStandings?.[selectedPhase.id] ?? NO_STANDINGS}
+          matches={filteredMatches}
+          allTournamentMatches={detail.matches}
+          tournamentFormat={detail.card.matchFormat}
+          myTeamId={detail.myTeamId}
+          isCurrent={rankingMetaIsSelectedPhase}
+          adminResolvable={canAdminResolve}
+          onOpenAdminModal={openAdminScore}
+          canForfeit={canForfeit}
+          onForfeit={forfeitTeam}
+          canCancelForfeit={canCancelForfeit}
+          onCancelForfeit={cancelForfeit}
+          emptyLabel={noMatchesLabel}
+        />
+      );
+    }
     if (!filteredMatches.length) {
       return (
         <p className={styles.empty}>
@@ -1249,9 +1297,7 @@ function TournamentSheetView({
         highlightedMatchId={highlightedMatchId}
       >
       <MatchFormatProvider
-        format={detail.card.matchFormat}
-        playoffFormat={detail.card.endurancePlayoffFormat}
-        tournamentFormat={detail.card.format}
+        source={tournamentFormatSource(detail.card, detail.phases ?? null)}
         game={detail.card.game}
       >
       <LiveProvider
@@ -1325,7 +1371,14 @@ function TournamentSheetView({
         <MatchPlanningPanel
           detail={detail}
           onPlan={openMatchSchedule}
-          onBulkDeadline={(count) => setDeadlineTarget({ kind: "tournament", tournamentId: detail.card.id, count })}
+          onBulkDeadline={(count) =>
+            setDeadlineTarget({
+              kind: "tournament",
+              tournamentId: detail.card.id,
+              count,
+              rounds: deadlineRounds(text, detail.matches, detail.phases ?? null),
+            })
+          }
           frozen={frozen}
         />
 

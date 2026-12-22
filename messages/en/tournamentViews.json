@@ -29,5 +29,30 @@
     "roundsLabel": "Tournament rounds — horizontal scroll",
     "roundNoun": "Round",
     "lastRound": "⚑ Last"
+  },
+  "groups": {
+    "summary": "{pools, plural, one {# group} other {# groups}} · {qualifiers, plural, one {# qualifier} other {# qualifiers}} per group · {format}",
+    "hintSubject": "Group standings",
+    "hintPoints": "+1 point per map won, −1 per map lost. A forfeit counts as a full score.",
+    "hintTies": "Once the group is over, a tie touching a qualifying place is settled by FT1 tiebreakers.",
+    "pool": "Group {letter}",
+    "roundNoun": "Round",
+    "resting": "Resting:",
+    "tiebreaksTitle": "Tiebreakers (FT1)",
+    "roundsLabel": "{pool}: rounds — horizontal scrolling",
+    "tiebreaksLabel": "{pool}: tiebreakers — horizontal scrolling",
+    "scrollLabel": "{pool}: standings — horizontal scrolling",
+    "tableLabel": "Standings, {pool}",
+    "points": "Points: maps won minus maps lost",
+    "maps": "Maps won-lost",
+    "mapsShort": "Maps",
+    "outcomes": {
+      "QUALIFIED": "Qualified",
+      "ELIMINATED": "Eliminated",
+      "FORFEIT": "Forfeit",
+      "TIEBREAK": "Tiebreaker",
+      "IN": "In position",
+      "OUT": "In contention"
+    }
   }
 }

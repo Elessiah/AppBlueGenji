@@ -24,6 +24,7 @@
  * l'entrée ({@link invalidateTournamentSnapshot}). Personne ne lit donc un
  * score périmé.
  */
+import { resolveMatchFormat, type MatchFormatSource } from "@/lib/shared/match-format-resolution";
 import {
   clipMapPointTargets,
   effectiveMapPointTargets,
@@ -32,8 +33,7 @@ import {
   type RoundPointTarget,
 } from "@/lib/shared/map-points";
 import type { MatchFormat } from "@/lib/shared/match-format";
-import { tournamentMatchFormat } from "@/lib/shared/bg-survie/rounds";
-import { isTransactionAborted } from "@/lib/server/mysql-errors";
+import { isSnapshotConflict, isTransactionAborted } from "@/lib/server/mysql-errors";
 import { failureReason } from "@/lib/server/failure-reason";
 import { createHash } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -69,6 +69,8 @@ import { isRandomDrawDue, randomDrawInputOf } from "@/lib/shared/random-seeding"
 import { discardBotLogs, flushBotLogs } from "./bot-logs";
 import { releaseWithServerLockWait, rollbackKeepingError } from "./lock-wait";
 import { DUE_LAUNCH_SQL } from "./sync-scope";
+import { nullableId } from "@/lib/shared/nullable-id";
+import { CURRENT_GROUP_PHASE_SQL, lockGroupPhaseMatches } from "./group-phase-lock";
 import { invalidateTournamentPreview } from "./preview-cache";
 import { publishTournamentEvent } from "@/lib/server/live";
 import { writesRegistrations } from "./state";
@@ -76,9 +78,21 @@ import { ACTIONABLE_EXPIRED_REPORT_SQL } from "./score-report-sql";
 import { localUploadUrl } from "@/lib/shared/uploads";
 import { pickChampion } from "@/lib/shared/tournament-card-summary";
 import { computeRunningRatio } from "@/lib/shared/tournament-progress";
-import { applyMapRules, roundKeyId, type RoundTiebreak, type TournamentMapRules } from "@/lib/shared/round-maps";
+import {
+  applyMapRules,
+  roundKeyId,
+  type RoundTiebreak,
+  type TournamentMapRules,
+  type RoundKey,
+} from "@/lib/shared/round-maps";
 import { loadMapRules } from "./round-maps";
-import { applicableTiebreaks, indexBuiltRounds, roundMaxMaps, withoutUnbuiltRounds } from "@/lib/shared/round-plan";
+import {
+  applicableTiebreaks,
+  indexBuiltRounds,
+  roundMaxMaps,
+  withoutUnbuiltRounds,
+  tournamentFormatSource,
+} from "@/lib/shared/round-plan";
 import { forgetLiveRefereeNames, withoutRefereeKeys } from "./referee-names";
 import { loadTournamentVoiceInfos } from "./match-voice";
 
@@ -194,21 +208,23 @@ export function invalidateSpectatorSnapshot(tournamentId: number): void {
  *   passe par la liste des tournois ou par sa modale de lancement.
  *
  * Posées sur la seule ligne du tournoi (clé primaire), les deux sous-requêtes
- * n'ont aucune jointure par match à payer.
+ * n'ont aucune jointure par match à payer. `groupPhaseId` : phase de
+ * poules en cours, dont l'entretien prend les verrous d'un score.
  */
-async function hasDueRunningMaintenance(
+async function readRunningMaintenance(
   db: Awaited<ReturnType<typeof getDatabase>>,
   tournamentId: number,
-): Promise<boolean> {
-  const [rows] = await db.execute<(RowDataPacket & { due: number | null })[]>(
+): Promise<{ due: boolean; groupPhaseId: number | null }> {
+  const [rows] = await db.execute<(RowDataPacket & { due: number | null; group_phase_id?: number | null })[]>(
     `SELECT (EXISTS (SELECT 1 FROM bg_matches m
                      WHERE m.tournament_id = t.id AND ${ACTIONABLE_EXPIRED_REPORT_SQL})
              OR EXISTS (SELECT 1 FROM bg_matches m
-                        WHERE m.tournament_id = t.id AND ${DUE_LAUNCH_SQL})) AS due
+                        WHERE m.tournament_id = t.id AND ${DUE_LAUNCH_SQL})) AS due,
+            ${CURRENT_GROUP_PHASE_SQL} AS group_phase_id
      FROM bg_tournaments t WHERE t.id = ? LIMIT 1`,
     [tournamentId],
   );
-  return Number(rows[0]?.due ?? 0) === 1;
+  return { due: Number(rows[0]?.due ?? 0) === 1, groupPhaseId: nullableId(rows[0]?.group_phase_id ?? null) };
 }
 
 /** Délai minimal entre deux avertissements d'entretien défait, par tournoi. */
@@ -271,13 +287,18 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
     (tournamentRow.format === "SINGLE" || tournamentRow.format === "DOUBLE") &&
     tournamentRow.bracket_size === null;
 
+  const maintenance =
+    tournamentRow.state === "RUNNING"
+      ? await readRunningMaintenance(db, tournamentId)
+      : { due: false, groupPhaseId: null };
+
   const needsSync =
     (await hasPendingStateTransition(tournamentRow)) ||
     // Tirage au sort dû sans changement d'état (clôture avancée dans le passé
     // alors que le tournoi attend déjà son départ) : `RANDOM_SEEDING.md`.
     isRandomDrawDue(randomDrawInputOf(tournamentRow)) ||
-    (tournamentRow.state === "RUNNING" &&
-      (missingBracket || (await hasDueRunningMaintenance(db, tournamentId))));
+    (tournamentRow.state === "RUNNING" && missingBracket) ||
+    maintenance.due;
 
   if (!needsSync) return tournamentRow;
 
@@ -290,9 +311,13 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
     // semis au coup d'envoi. Une lecture avant le verrou figerait un état
     // d'avant le travail d'une passe concurrente. L'entretien d'un tournoi en
     // cours garde son ordre (matchs d'abord) : le verrou du tournoi en tête y
-    // croiserait les gestes des joueurs, qui verrouillent le match avant lui.
-    if (writesRegistrations(tournamentRow.state)) {
+    // croiserait les gestes des joueurs, qui verrouillent le match avant lui —
+    // sauf en **poules**, où ces gestes prennent le tournoi d'abord.
+    if (writesRegistrations(tournamentRow.state) || maintenance.groupPhaseId !== null) {
       await connection.execute(`SELECT id FROM bg_tournaments WHERE id = ? FOR UPDATE`, [tournamentId]);
+    }
+    if (maintenance.groupPhaseId !== null) {
+      await lockGroupPhaseMatches(connection, tournamentId, maintenance.groupPhaseId);
     }
     const syncResult = await syncTournamentState(connection, tournamentId);
     await connection.commit();
@@ -364,8 +389,9 @@ async function loadMaintainedRow(tournamentId: number): Promise<TournamentRow | 
     // Interblocage (verrous de `bg_match_maps` pendant la clôture d'un report
     // expiré, `MAP_SCORES.md`) : l'entretien est rejoué au prochain passage, et
     // l'instantané se construit sur l'état d'avant plutôt que de rendre un 500
-    // à tous les spectateurs.
-    if (isTransactionAborted(error)) {
+    // à tous les spectateurs. Même suite pour une ligne changée sous l'image de
+    // la transaction (`ER_CHECKREAD`, MariaDB).
+    if (isTransactionAborted(error) || isSnapshotConflict(error)) {
       // Avalé, mais pas en silence : un entretien défait à répétition se voit
       // dans pm2.
       warnMaintenanceAborted(tournamentId, error);
@@ -454,7 +480,7 @@ export function attachPointTargets(
   roundTargets: ReadonlyArray<RoundPointTarget> | null | undefined,
   roundMapTargets?: ReadonlyArray<RoundMapPointTargets> | null,
   /** Cartes au plus d'un match du tour (`roundMaxMaps`) : un réglage au-delà n'est pas servi. */
-  maxMaps: (roundNumber: number) => number | null = () => null,
+  maxMaps: (round: RoundKey) => number | null = () => null,
 ): void {
   if (tournamentTarget == null) return;
   // Un index des réglages de tour, bâti une fois : une recherche linéaire par
@@ -475,7 +501,7 @@ export function attachPointTargets(
     if (perMap === undefined) {
       perMap = effectiveMapPointTargets(
         match.mapPointTarget,
-        clipMapPointTargets(configured, maxMaps(match.roundNumber)),
+        clipMapPointTargets(configured, maxMaps(match)),
       );
       resolved.set(id, perMap);
     }
@@ -493,15 +519,16 @@ export function attachPointTargets(
  */
 function attachDisplayScores(
   matches: BracketMatch[],
-  card: Pick<TournamentCard, "format" | "matchFormat" | "endurancePlayoffFormat">,
+  source: MatchFormatSource,
 ): void {
-  // Le format ne dépend que du numéro de manche : une résolution par manche.
-  const formats = new Map<number, MatchFormat | null>();
+  // Une résolution par tour (phase, tableau, manche) : ses matchs la partagent.
+  const formats = new Map<string, MatchFormat | null>();
   for (const match of matches) {
-    let format = formats.get(match.roundNumber);
+    const id = roundKeyId(match);
+    let format = formats.get(id);
     if (format === undefined) {
-      format = tournamentMatchFormat(card.format, card.matchFormat, card.endurancePlayoffFormat, match.roundNumber);
-      formats.set(match.roundNumber, format);
+      format = resolveMatchFormat(source, match);
+      formats.set(id, format);
     }
     const score = singleMapDisplayScore(match, format);
     if (score) match.displayScore = score;
@@ -659,12 +686,8 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
     );
     // Map de départage : celles des seuls tours éligibles (play-offs à format
     // défini) — un réglage resté d'un format changé depuis n'est pas montré.
-    const activeTiebreaks = applicableTiebreaks(storedMapRules.tiebreaks, {
-      format: card.format,
-      matchFormat: card.matchFormat,
-      endurancePlayoffFormat: card.endurancePlayoffFormat,
-      phases: phasesDetail?.phases ?? null,
-    });
+    const formatSource = tournamentFormatSource(card, phasesDetail?.phases ?? null);
+    const activeTiebreaks = applicableTiebreaks(storedMapRules.tiebreaks, formatSource);
     // Les inactives restent portées : le staff peut les retirer (`RoundMapsDialog`).
     // Champ omis quand rien n'est périmé (le cas courant) : les spectateurs ne le portent pas.
     const mapRules = {
@@ -682,10 +705,10 @@ async function buildSnapshot(tournamentId: number): Promise<TournamentSnapshotFr
       ), mapRules),
       await loadMapsByMatch(connection, matchIds),
     );
-    attachPointTargets(mappedMatches, card.mapPointTarget, mapRules.pointTargets, mapRules.mapPointTargets, (roundNumber) =>
-      roundMaxMaps(card, roundNumber),
+    attachPointTargets(mappedMatches, card.mapPointTarget, mapRules.pointTargets, mapRules.mapPointTargets, (round) =>
+      roundMaxMaps(formatSource, round),
     );
-    attachDisplayScores(mappedMatches, card);
+    attachDisplayScores(mappedMatches, formatSource);
     // Salons vocaux d'équipe : une lecture pour tout le plateau, aucune
     // option éteinte, hors tournoi en cours ni avant sa publication (`docs/features/MATCH_VOICE.md`).
     // Dans l'instantané commun — l'état de chaque salon, jamais qui —, servi

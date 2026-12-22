@@ -196,6 +196,25 @@ describe("setRefereeScheduling", () => {
     expect(publishUpdatedEvent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["poules et phase de lancement", true, 1, "LAUNCH_PHASE_NEEDS_SCHEDULING"],
+    ["poules sans phase de lancement", true, 0, null],
+    ["phase de lancement sans poules", false, 1, null],
+  ])("extinction — %s", async (_label, groups, launchPhase, code) => {
+    const { connection } = world({ state: "REGISTRATION", referee_scheduling: 1, match_launch_phase: launchPhase });
+    const answer = connection.execute.getMockImplementation();
+    connection.execute.mockImplementation(async (sql, params) =>
+      sql.includes("FROM bg_tournament_phases") ? [groups ? [{ 1: 1 }] : []] : answer?.(sql, params),
+    );
+
+    const result = setRefereeScheduling(7, false);
+    if (code === null) await expect(result).resolves.toMatchObject({ changed: true, enabled: false });
+    else {
+      await expect(result).rejects.toThrow(code);
+      expect(connection.commit).not.toHaveBeenCalled();
+    }
+  });
+
   it("refuse un tournoi introuvable", async () => {
     world(null);
     await expect(setRefereeScheduling(99, true)).rejects.toThrow("TOURNAMENT_NOT_FOUND");

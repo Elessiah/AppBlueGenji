@@ -18,7 +18,7 @@ jest.mock("@/lib/server/tournaments/bot-logs", () => ({
 jest.mock("@/lib/server/site-url", () => ({ siteCanonicalBase: () => "https://bluegenji.test" }));
 jest.mock("@/lib/server/tournaments/notifications", () => ({ publishMatchUpdatedEvent: jest.fn() }));
 jest.mock("@/lib/server/tournaments/admin", () => ({ adminResolveMatch: jest.fn() }));
-jest.mock("@/lib/server/tournaments/registration", () => ({ lockTournamentRow: jest.fn() }));
+jest.mock("@/lib/server/tournaments/registration", () => ({ lockTournamentRow: jest.fn(), lockTournamentRowShared: jest.fn() }));
 jest.mock("@/lib/server/tournaments/deadlock-retry", () => ({
   retryOnDeadlock: <T>(write: () => Promise<T>) => write(),
 }));
@@ -32,7 +32,7 @@ import { markDeadlineForfeit } from "@/lib/server/tournaments/bot-logs";
 import { adminResolveMatch } from "@/lib/server/tournaments/admin";
 import { forfeitMissedScheduleDeadlinePublic } from "@/lib/server/tournaments/index";
 import { publishMatchUpdatedEvent } from "@/lib/server/tournaments/notifications";
-import { lockTournamentRow } from "@/lib/server/tournaments/registration";
+import { lockTournamentRow, lockTournamentRowShared } from "@/lib/server/tournaments/registration";
 import {
   deadlineNoticesFor,
   forfeitMissedScheduleDeadline,
@@ -783,7 +783,7 @@ describe("setTournamentScheduleDeadlines", () => {
   ];
   const tournamentRoutes = (refereeScheduling: number): Route[] => [
     [/FROM bg_tournaments/, () => [[{ referee_scheduling: refereeScheduling, state: "RUNNING" }]]],
-    [/FROM bg_matches\s+WHERE tournament_id/, () => [rows]],
+    [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [rows]],
   ];
   const updatedIds = () => executed(connection, /UPDATE bg_matches SET schedule_deadline_at/).map(([, params]) => (params as unknown[])[1]);
 
@@ -807,10 +807,39 @@ describe("setTournamentScheduleDeadlines", () => {
     expect(publishMatchUpdatedEvent).toHaveBeenCalledWith(10);
   });
 
+  it("setTournamentScheduleDeadlines_oneRound_readsOnlyThatRound", async () => {
+    routeSql(connection, tournamentRoutes(1));
+
+    const round = { phaseId: 9, roundNumber: 2 };
+    await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW, round)).resolves.toBe(1);
+
+    const [sql, params] = executed(connection, /FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/)[0];
+    expect(sql).toContain("AND phase_id = ? AND round_number = ?");
+    expect(sql).not.toContain("bracket = ?");
+    expect(params).toEqual([10, 9, 2]);
+  });
+
+  it("setTournamentScheduleDeadlines_roundWithBracket_narrowsToIt", async () => {
+    routeSql(connection, tournamentRoutes(1));
+
+    const round = { phaseId: 9, roundNumber: 1, bracket: "GROUP_TIEBREAK" };
+    await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW, round);
+
+    expect(executed(connection, /AND bracket = \?/)[0][1]).toEqual([10, 9, 1, "GROUP_TIEBREAK"]);
+  });
+
+  it("setTournamentScheduleDeadlines_noRound_keepsTheWholeTournament", async () => {
+    routeSql(connection, tournamentRoutes(1));
+
+    await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW);
+
+    expect(executed(connection, /FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/)[0][1]).toEqual([10]);
+  });
+
   it("setTournamentScheduleDeadlines_sameDeadlineAlreadySet_notRewritten", async () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43, schedule_deadline_at: null })]]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43, schedule_deadline_at: null })]]],
     ]);
 
     // Les deux matchs visés portent la date butoir : le compte les dit tous deux.
@@ -822,7 +851,7 @@ describe("setTournamentScheduleDeadlines", () => {
   it("setTournamentScheduleDeadlines_allAlreadySet_returnsTargetedCountWithoutEvent", async () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43 })]]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40 }), row({ id: 43 })]]],
     ]);
 
     await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW)).resolves.toBe(2);
@@ -834,7 +863,7 @@ describe("setTournamentScheduleDeadlines", () => {
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
       [
-        /FROM bg_matches\s+WHERE tournament_id/,
+        /FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/,
         () => [
           [
             row({ id: 40 }),
@@ -987,7 +1016,11 @@ describe("sweepScheduleDeadlines : coût du passage", () => {
     const order = connection.execute.mock.invocationCallOrder;
     const deleteAt = order[sqls.findIndex((sql) => /DELETE FROM bg_schedule_deadline_notices/.test(sql))];
     const insertAt = order[sqls.findIndex((sql) => /INSERT IGNORE/.test(sql))];
-    expect(connection.beginTransaction.mock.invocationCallOrder[0]).toBeLessThan(deleteAt);
+    // Tournoi (partagé) avant le match que la réservation relit : l'ordre des scores de poule.
+    expect(lockTournamentRowShared).toHaveBeenCalledWith(expect.anything(), 10);
+    const lockAt = jest.mocked(lockTournamentRowShared).mock.invocationCallOrder[0];
+    expect(connection.beginTransaction.mock.invocationCallOrder[0]).toBeLessThan(lockAt);
+    expect(lockAt).toBeLessThan(deleteAt);
     expect(insertAt).toBeLessThan(connection.commit.mock.invocationCallOrder[0]);
   });
 
@@ -1028,7 +1061,7 @@ describe("setTournamentScheduleDeadlines : écritures groupées", () => {
     const rows = Array.from({ length: WRITE_CHUNK * 2 + 5 }, (_, index) => row({ id: 2000 + index, schedule_deadline_at: null }));
     routeSql(connection, [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [rows]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [rows]],
     ]);
 
     await expect(setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW)).resolves.toBe(rows.length);
@@ -1288,7 +1321,7 @@ describe("revue sécurité 1 : avis remis, réservations, traces", () => {
     it("setTournamentScheduleDeadlines_changed_publishesCountLog", async () => {
       routeSql(connection, [
         [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING", name: "Coupe" }]]],
-        [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40, schedule_deadline_at: null }), row({ id: 41, schedule_deadline_at: null })]]],
+        [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40, schedule_deadline_at: null }), row({ id: 41, schedule_deadline_at: null })]]],
       ]);
 
       await setTournamentScheduleDeadlines(10, "2026-11-17T20:00:00Z", ACTOR, NOW);
@@ -1300,7 +1333,7 @@ describe("revue sécurité 1 : avis remis, réservations, traces", () => {
     it("setTournamentScheduleDeadlines_unchanged_auditOnly", async () => {
       routeSql(connection, [
         [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING", name: "Coupe" }]]],
-        [/FROM bg_matches\s+WHERE tournament_id/, () => [[row({ id: 40 })]]],
+        [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [[row({ id: 40 })]]],
       ]);
 
       await setTournamentScheduleDeadlines(10, new Date(DEADLINE).toISOString(), ACTOR, NOW);
@@ -1525,7 +1558,7 @@ describe("revue sécurité 2 : date butoir des remises, bot injoignable, gestes 
     ];
     const roundRoutes = (matches: SweepRow[]): Route[] => [
       [/FROM bg_tournaments/, () => [[{ referee_scheduling: 1, state: "RUNNING" }]]],
-      [/FROM bg_matches\s+WHERE tournament_id/, () => [matches]],
+      [/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id/, () => [matches]],
     ];
     const updatedIds = () => executed(connection, /UPDATE bg_matches SET schedule_deadline_at/).map(([, params]) => (params as unknown[])[1]);
 

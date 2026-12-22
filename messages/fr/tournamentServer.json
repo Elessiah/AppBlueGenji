@@ -64,7 +64,11 @@
       "phasePercent": "{value} % qualifiées",
       "phaseCount": "{count, plural, one {# qualifiée} other {# qualifiées}}",
       "phaseSwissRounds": "{count, plural, one {# ronde} other {# rondes}}",
-      "phaseThirdPlace": "petite finale"
+      "phaseThirdPlace": "petite finale",
+      "phaseGroups": "{count, plural, one {# poule} other {# poules}}",
+      "phaseGroupQualifiers": "{count, plural, one {# qualifiée} other {# qualifiées}} par poule",
+      "phaseMatchFormat": "matchs en {format}",
+      "phaseFinalFormat": "finale en {format}"
     }
   },
   "share": {

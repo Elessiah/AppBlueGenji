@@ -1,9 +1,11 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { toIso } from "@/lib/server/serialization";
 import { toParticipantType } from "@/lib/shared/participants";
-import type { BracketMatch, MatchScoreReport, TournamentCard, TournamentGame, TournamentPhase } from "@/lib/shared/types";
+import type { BracketMatch, BracketType, MatchScoreReport, TournamentCard, TournamentGame, TournamentPhase } from "@/lib/shared/types";
 import type { MatchMapResult } from "@/lib/shared/match-maps";
 import { parseMatchFormat } from "@/lib/shared/match-format";
+import { phaseFormatsFromRow } from "@/lib/shared/match-format-resolution";
+import { phaseQualification } from "@/lib/shared/tournament-phases";
 import {
   parseRegistrationFilters,
   type PlayerRequirement,
@@ -118,7 +120,7 @@ export type RegistrationRow = RowDataPacket & {
 export type MatchRow = RowDataPacket & {
   id: number;
   tournament_id: number;
-  bracket: "UPPER" | "LOWER" | "GRAND" | "THIRD_PLACE";
+  bracket: BracketType;
   round_number: number;
   match_number: number;
   status: "PENDING" | "READY" | "AWAITING_CONFIRMATION" | "COMPLETED";
@@ -216,11 +218,19 @@ export type PhaseRow = RowDataPacket & {
   tournament_id: number;
   position: number;
   name: string | null;
-  format: "SINGLE" | "DOUBLE" | "SWISS";
+  format: "SINGLE" | "DOUBLE" | "SWISS" | "GROUPS";
   qualifier_mode: "COUNT" | "PERCENT";
   qualifier_value: number;
   has_third_place_match: number;
   swiss_total_rounds: number | null;
+  group_count?: number | null;
+  group_qualifiers?: number | null;
+  match_format_type?: "BO" | "FT" | null;
+  match_format_value?: number | null;
+  match_format_max_maps?: number | null;
+  match_format_draws?: number | null;
+  final_format_type?: "BO" | "FT" | null;
+  final_format_value?: number | null;
   state: "PENDING" | "RUNNING" | "FINISHED" | "SKIPPED";
   entrants: number | null;
   qualifiers: number | null;
@@ -231,14 +241,27 @@ export type PhaseRow = RowDataPacket & {
   created_at: Date;
 };
 
+const intOrNull = (value: number | null | undefined): number | null =>
+  value === null || value === undefined ? null : Number(value);
+
 export function mapPhase(row: PhaseRow): TournamentPhase {
+  const groupCount = intOrNull(row.group_count);
+  const groupQualifiers = intOrNull(row.group_qualifiers);
   return {
     id: Number(row.id),
     position: Number(row.position),
     name: row.name,
     format: row.format,
-    qualifierMode: row.qualifier_mode,
-    qualifierValue: Number(row.qualifier_value),
+    ...phaseQualification({
+      format: row.format,
+      qualifierMode: row.qualifier_mode,
+      qualifierValue: Number(row.qualifier_value),
+      groupCount,
+      groupQualifiers,
+    }),
+    groupCount,
+    groupQualifiers,
+    ...phaseFormatsFromRow(row),
     hasThirdPlaceMatch: Boolean(row.has_third_place_match),
     swissTotalRounds: row.swiss_total_rounds === null ? null : Number(row.swiss_total_rounds),
     state: row.state,

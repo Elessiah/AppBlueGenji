@@ -52,7 +52,7 @@ export type TournamentPageText = ScopedText<TournamentPageKey>;
  * avec la vue (`useTournamentViewText`) : ni la mise en page ni le morceau de la
  * fiche ne les portent.
  */
-export const TOURNAMENT_VIEW_PARTS = ["swiss", "endurance"] as const;
+export const TOURNAMENT_VIEW_PARTS = ["swiss", "groups", "endurance"] as const;
 export type TournamentViewPart = (typeof TOURNAMENT_VIEW_PARTS)[number];
 export type TournamentViewMessages = Partial<Pick<TournamentPageMessages, TournamentViewPart>>;
 /** Les espaces de la fiche, sans ceux des vues : ce que sérialise la mise en page. */

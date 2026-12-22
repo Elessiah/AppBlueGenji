@@ -1,4 +1,6 @@
 import { FORMAT_LABELS, GAME_LABELS } from "@/lib/shared/tournament-labels";
+import type { MatchFormat } from "@/lib/shared/match-format";
+import { phaseMatchFormat } from "@/lib/shared/match-format-resolution";
 import { isSoloTournament } from "@/lib/shared/participants";
 import { MIN_PLAYERS_BOUNDS, type RegistrationFilters } from "@/lib/shared/registration-filters";
 import { FR_TOURNAMENTS_TEXT, tournamentLabel, type TournamentsText } from "@/lib/shared/tournaments-text";
@@ -14,6 +16,7 @@ import type {
   TournamentPhase,
   TournamentState,
 } from "@/lib/shared/types";
+import { phaseFormatLabel } from "./phases";
 
 /**
  * Identité d'un tournoi, mise en fiche plutôt qu'en guirlande de pastilles.
@@ -135,27 +138,10 @@ export function headerMetaItems(
   // se précise quand la seconde est là : seul, « Format des matchs » se lit très
   // bien ; à côté d'un « Format des play-offs », il faut qu'il dise laquelle des
   // deux phases il décrit.
-  const playoffFormat = card.endurancePlayoffFormat;
-
-  if (card.matchFormat) {
-    items.push({
-      key: "match-format",
-      label: playoffFormat ? t("header.meta.qualifierFormat") : t("header.meta.matchFormat"),
-      value: matchFormatText(text, card.matchFormat),
-      kind: "text",
-      hint: matchFormatDescriptionText(text, card.matchFormat),
-    });
-  }
-
-  if (playoffFormat) {
-    items.push({
-      key: "playoff-match-format",
-      label: t("header.meta.playoffFormat"),
-      value: matchFormatText(text, playoffFormat),
-      kind: "text",
-      hint: matchFormatDescriptionText(text, playoffFormat),
-    });
-  }
+  //
+  // Même règle pour un multi-phases dont une phase, ou la finale, a son propre
+  // format : une case par phase, jamais le format du tournoi pour toutes.
+  items.push(...matchFormatItems(card, phases, text));
 
   if (card.hasThirdPlaceMatch) {
     items.push({
@@ -210,6 +196,52 @@ export function headerMetaItems(
   });
 
   return items;
+}
+
+/** Cases « format des matchs » : par phase, sinon celle du tournoi et, à côté, celle des play-offs. */
+function matchFormatItems(
+  card: TournamentCard,
+  phases: TournamentPhase[] | null,
+  text: TournamentPageText,
+): HeaderMetaItem[] {
+  const byPhase = phaseFormatItems(card, phases, text);
+  if (byPhase.length > 0) return byPhase;
+  const { t } = text;
+  const playoffFormat = card.endurancePlayoffFormat;
+  const items: HeaderMetaItem[] = [];
+  if (card.matchFormat) {
+    const label = playoffFormat ? t("header.meta.qualifierFormat") : t("header.meta.matchFormat");
+    items.push(formatItem(text, "match-format", label, card.matchFormat));
+  }
+  if (playoffFormat) {
+    items.push(formatItem(text, "playoff-match-format", t("header.meta.playoffFormat"), playoffFormat));
+  }
+  return items;
+}
+
+/** Une case de format : sa notation, et sa phrase d'aide. */
+function formatItem(text: TournamentPageText, key: string, label: string, format: MatchFormat | null): HeaderMetaItem {
+  return { key, label, value: matchFormatText(text, format), kind: "text", hint: matchFormatDescriptionText(text, format) };
+}
+
+/** Format de chaque phase, puis de la finale ; vide quand toutes jouent celui du tournoi. */
+function phaseFormatItems(
+  card: TournamentCard,
+  phases: TournamentPhase[] | null,
+  text: TournamentPageText,
+): HeaderMetaItem[] {
+  if (card.format !== "MULTI" || !phases?.some((phase) => phase.matchFormat || phase.finalFormat)) return [];
+  return phases.flatMap((phase) => {
+    const name = phase.name || phaseFormatLabel(phase.format, text);
+    const own = formatItem(
+      text,
+      `match-format-${phase.position}`,
+      text.t("header.meta.phaseFormat", { phase: name }),
+      phaseMatchFormat(phase, card.matchFormat),
+    );
+    if (!phase.finalFormat) return [own];
+    return [own, formatItem(text, `final-format-${phase.position}`, text.t("header.meta.finalFormat"), phase.finalFormat)];
+  });
 }
 
 /**

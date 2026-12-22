@@ -1,7 +1,7 @@
 "use client";
 
 import { CSSProperties, Fragment, useEffect, useRef, useState } from "react";
-import type { BracketMatch, BracketType, TournamentFormat } from "@/lib/shared/types";
+import type { BracketMatch, BracketType, TournamentFormat, PhaseFormat } from "@/lib/shared/types";
 import { ScrollArea } from "@/components/cyber";
 import { useSlotHeight } from "../_hooks/useSlotHeight";
 import { PROJECTED_BYE, type ProjectedGhostEntrants, type ProjectedSide } from "@/lib/shared/bg-survie/playoffs";
@@ -98,7 +98,7 @@ interface BracketTreeProps {
   onQualifyClick?: (sourceMatch: BracketMatch) => void;
   adminResolvable: (m: BracketMatch) => boolean;
   onOpenAdminModal: (match: BracketMatch) => void;
-  format: TournamentFormat;
+  format: TournamentFormat | PhaseFormat;
   /**
    * Match d'arrivée du vainqueur, quand il ne se lit pas sur la ligne du match.
    *

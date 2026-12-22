@@ -299,7 +299,7 @@ export function matchFormatDescription(format: MatchFormat | null): string {
   const course = `premier à ${wins} manche${plural} gagnée${plural}, ${matchMaxMaps(format)} au maximum.`;
 
   return matchAllowsDraw(format)
-    ? `${course} Le match peut se clore sans vainqueur (map nulle).`
+    ? `${course} Le match peut se clore sans vainqueur.`
     : course;
 }
 

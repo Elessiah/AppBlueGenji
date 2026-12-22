@@ -1,3 +1,5 @@
+import { type PhaseConfig } from "@/lib/shared/tournament-phases";
+import { createDefaultPhase } from "@/app/(secured)/tournois/creer/phase-form";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("@/lib/server/database");
@@ -248,6 +250,42 @@ describe("updateTournament", () => {
     });
     expect(executed.some((q) => /DELETE FROM bg_tournament_phases/i.test(q.sql))).toBe(true);
     expect(executed.some((q) => /INSERT INTO bg_tournament_phases/i.test(q.sql))).toBe(true);
+  });
+
+  describe("poules", () => {
+    const phases: PhaseConfig[] = [
+      {
+        ...createDefaultPhase(1, "GROUPS"),
+        matchFormat: { type: "FT", value: 3, maxMaps: 4, drawsAllowed: true },
+      },
+      {
+        ...createDefaultPhase(2, "SINGLE"),
+        matchFormat: { type: "FT", value: 2 },
+        finalFormat: { type: "FT", value: 3 },
+      },
+    ];
+
+    it("écrit les réglages de poules et les formats de chaque phase", async () => {
+      rowToReturn = hiddenRow({ format: "MULTI" });
+      await updateTournament(1, { format: "MULTI", phases });
+      const insert = executed.find((q) => /INSERT INTO bg_tournament_phases/i.test(q.sql));
+      expect(insert?.sql).toContain("group_count");
+      expect(insert?.sql).toContain("final_format_value");
+      expect(insert?.params).toEqual(expect.arrayContaining(["GROUPS", 2, "FT", 3, 4]));
+    });
+
+    it("refuse la phase de lancement sans planification par l'arbitrage", async () => {
+      rowToReturn = hiddenRow({ format: "MULTI", referee_scheduling: 0 });
+      await expect(updateTournament(1, { format: "MULTI", phases, launchPhase: true })).rejects.toThrow(
+        "LAUNCH_PHASE_NEEDS_SCHEDULING",
+      );
+      expect(executed.some((q) => /DELETE FROM bg_tournament_phases/i.test(q.sql))).toBe(false);
+    });
+
+    it("l'accepte quand la planification est active", async () => {
+      rowToReturn = hiddenRow({ format: "MULTI", referee_scheduling: 1 });
+      await expect(updateTournament(1, { format: "MULTI", phases, launchPhase: true })).resolves.not.toThrow();
+    });
   });
 
   it("efface les phases quand le format quitte MULTI", async () => {

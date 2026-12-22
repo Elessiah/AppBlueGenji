@@ -3,6 +3,7 @@
  * selon son format, puis états de match et visuel.
  */
 
+import { generateGroupStageTournament } from "./group-stage";
 import type { Pool, ResultSetHeader } from "mysql2/promise";
 import { matchWinsRequired } from "@/lib/shared/match-format";
 import { DEFAULT_REGISTRATION_FILTERS } from "@/lib/shared/registration-filters";
@@ -148,7 +149,15 @@ async function simulateSeedTournament(
     startAt: Date;
   }
 ): Promise<void> {
-  if (format === "MULTI" && def.phases) {
+  if (def.groupScript && def.phases) {
+    await insertPreLaunchSeedPhases(db, tournamentId, def.phases);
+    const connection = await db.getConnection();
+    try {
+      await generateGroupStageTournament(connection, tournamentId, def.groupScript);
+    } finally {
+      connection.release();
+    }
+  } else if (format === "MULTI" && def.phases) {
     await generateMultiPhaseTournament(db, tournamentId, def.phases, finish, def.playWaves ?? 2, winsRequired);
   } else if (format === "BG_SURVIE") {
     await generateEnduranceTournament(db, tournamentId, finish, def.playWaves ?? 3, def.forfeits ?? 0, winsRequired, matchFormatDraws, {

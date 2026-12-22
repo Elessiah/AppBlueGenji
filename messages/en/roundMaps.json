@@ -82,7 +82,7 @@
       "CLASH": "Clash",
       "ARCADE": "Arcade (Deathmatch, Elimination)"
     },
-    "maxMaps": "{max} maps at most per match (tournament format).",
+    "maxMaps": "{max} maps at most per match (this round's format).",
     "overMaxMaps": "This round has more maps than the format plays ({max} at most).",
     "overMaxTarget": "Not possible: {round} plays {max} maps at most and the selection has more.",
     "mapEmpty": "Type a map name.",

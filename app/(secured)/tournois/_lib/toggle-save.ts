@@ -10,6 +10,7 @@ export const TOGGLE_ROUTES = {
       TOURNAMENT_NOT_FOUND: "edit.planningErrors.TOURNAMENT_NOT_FOUND",
       TOURNAMENT_FINISHED: "edit.planningErrors.TOURNAMENT_FINISHED",
       INVALID_REFEREE_SCHEDULING: "edit.planningErrors.INVALID_REFEREE_SCHEDULING",
+      LAUNCH_PHASE_NEEDS_SCHEDULING: "edit.planningErrors.LAUNCH_PHASE_NEEDS_SCHEDULING",
       fallback: "edit.planningErrors.fallback",
     },
   },

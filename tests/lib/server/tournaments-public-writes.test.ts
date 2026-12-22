@@ -37,7 +37,7 @@ import {
   reportMatchScorePublic,
 } from "@/lib/server/tournaments";
 import { getDatabase } from "@/lib/server/database";
-import type { TournamentFormat } from "@/lib/shared/types";
+import type { MatchStatus, TournamentFormat } from "@/lib/shared/types";
 import {
   publishMatchUpdatedEvent,
   publishScoreReportedEvent,
@@ -774,11 +774,13 @@ describe("adminResolveMatchPublic", () => {
   };
 
   it("lit le litige sous verrou, sans jointure, avant de trancher", async () => {
+    connection.execute.mockResolvedValueOnce([[], undefined]);
     connection.execute.mockResolvedValue([[disputedHead], undefined]);
 
     await adminResolveMatchPublic(70, { forfeitTeamId: 3 }, actor);
 
-    const [sql] = connection.execute.mock.calls[0];
+    // Hors poules : le premier appel lit la phase, hors transaction (`beginMatchWrite`).
+    const [sql] = connection.execute.mock.calls[1];
     expect(String(sql)).toMatch(/FROM bg_matches WHERE id = \? LIMIT 1 FOR UPDATE$/);
     expect(String(sql)).not.toMatch(/JOIN/);
     expect(order(connection.execute)).toBeLessThan(order(jest.mocked(adminResolveMatch)));
@@ -838,6 +840,7 @@ describe("adminResolveMatchPublic", () => {
   };
 
   it("transmet la correction d'un match déjà tranché à l'alerte de correction, après le commit", async () => {
+    connection.execute.mockResolvedValueOnce([[], undefined]); // hors poules (`beginMatchWrite`)
     connection.execute.mockResolvedValueOnce([[completed], undefined]);
     // Après l'arbitrage : l'issue a changé (vainqueur renversé).
     connection.execute.mockResolvedValueOnce([[{ ...outcome, team1_score: 1, team2_score: 2, winner_team_id: 4 }], undefined]);
@@ -854,6 +857,7 @@ describe("adminResolveMatchPublic", () => {
   });
 
   it("revalider le même résultat n'est pas une correction : aucune alerte", async () => {
+    connection.execute.mockResolvedValueOnce([[], undefined]); // hors poules (`beginMatchWrite`)
     connection.execute.mockResolvedValueOnce([[completed], undefined]);
     connection.execute.mockResolvedValueOnce([[{ ...outcome, double_forfeit: null }], undefined]);
     connection.execute.mockResolvedValue([[{ tournament_id: 8 }], undefined]);
@@ -870,6 +874,134 @@ describe("adminResolveMatchPublic", () => {
     await expect(adminResolveMatchPublic(70, { forfeitTeamId: 3 }, actor)).rejects.toThrow("DRAW_NOT_ALLOWED");
     expect(alertSelfResolvedDispute).not.toHaveBeenCalled();
     expectRolledBack();
+  });
+});
+
+// Poules : leurs matchs se jouent en parallèle et la réconciliation relit toute
+// la phase sous verrou. Le match d'abord, les scores simultanés s'interbloquaient
+// au-delà de ce que le rejeu absorbe (`GROUP_STAGE.md` § Verrous).
+describe("abandon en poules — état du tournoi", () => {
+  it("tournoi terminé sur ses poules : refusé, rien n'est écrit ni rejoué", async () => {
+    connection.execute.mockImplementation(async (sql) =>
+      String(sql).includes("bg_tournament_phases")
+        ? [[{ id: 5, format: "GROUPS" }], undefined]
+        : [[{ format: "MULTI", state: "FINISHED" }], undefined],
+    );
+
+    await expect(forfeitTournamentTeamPublic(8, 3)).rejects.toThrow("TOURNAMENT_NOT_RUNNING");
+
+    expect(connection.execute.mock.calls.some(([sql]) => /UPDATE/.test(String(sql)))).toBe(false);
+    expect(reconcilePhases).not.toHaveBeenCalled();
+    expectRolledBack();
+  });
+});
+
+describe("résultat d'un match de poule — verrou du tournoi d'abord", () => {
+  const leader = { teamId: 3, canActForEntrant: true, canConductMatch: true };
+  beforeEach(() => {
+    jest.mocked(reportMatchScore).mockReset().mockResolvedValue(true);
+    jest.mocked(resolveUserEntrant).mockResolvedValue(leader);
+  });
+
+  /** La lecture hors transaction trouve une phase `GROUPS`, ou rien. */
+  function poolPhase(found: boolean, status: MatchStatus = "READY"): void {
+    connection.execute.mockImplementation(async (sql) =>
+      String(sql).includes("p.format = 'GROUPS'") && !found
+        ? [[], undefined]
+        : [[{ tournament_id: 8, phase_id: 5, team1_id: 3, team2_id: 4, status, participant_type: "TEAM" }], undefined],
+    );
+  }
+  const writes: [string, () => Promise<unknown>, () => number][] = [
+    [
+      "score d'un engagé",
+      () => reportMatchScorePublic(8, 70, 12, mapsFor(3, 1)),
+      () => order(jest.mocked(reportMatchScore)),
+    ],
+    [
+      "arbitrage",
+      () => adminResolveMatchPublic(70, { forfeitTeamId: 3 }),
+      () => order(jest.mocked(adminResolveMatch)),
+    ],
+  ];
+
+  it.each(writes)("%s : phase lue hors transaction, tournoi verrouillé avant toute lecture", async (_name, write, engineAt) => {
+    poolPhase(true);
+    await write();
+
+    expect(lockTournamentRow).toHaveBeenCalledWith(fakeConnection(connection), 8);
+    const lock = order(jest.mocked(lockTournamentRow));
+    const [phaseRead, ...inTransaction] = connection.execute.mock.invocationCallOrder;
+    expect(phaseRead).toBeLessThan(order(connection.beginTransaction));
+    expect(lock).toBeGreaterThan(order(connection.beginTransaction));
+    for (const call of [...inTransaction, engineAt()]) expect(call).toBeGreaterThan(lock);
+    // Puis les matchs de la phase, avant toute lecture ordinaire : un « Prêt »
+    // validé après la naissance de l'image ferait refuser leur relecture.
+    const [sql, params] = connection.execute.mock.calls[1];
+    expect(String(sql)).toMatch(/FROM bg_matches FORCE INDEX \(idx_bg_matches_phase_round\)\s+WHERE tournament_id = \? AND phase_id = \? FOR UPDATE$/);
+    expect(params).toEqual([8, 5]);
+  });
+
+  it.each([
+    ["sans engagée", { ...leader, teamId: null }],
+    ["d'une équipe tierce", { ...leader, teamId: 9 }],
+    ["sans rôle pour mener le match", { ...leader, canConductMatch: false }],
+  ])("joueur %s : refusé sans verrouiller la phase", async (_name, entrant) => {
+    poolPhase(true);
+    jest.mocked(resolveUserEntrant).mockResolvedValue(entrant);
+    jest.mocked(reportMatchScore).mockRejectedValue(new Error("NOT_IN_MATCH"));
+
+    await expect(reportMatchScorePublic(8, 70, 12, mapsFor(3, 1))).rejects.toThrow("NOT_IN_MATCH");
+
+    expect(lockTournamentRow).not.toHaveBeenCalled();
+    expect(connection.execute.mock.calls.some(([sql]) => /FOR UPDATE/.test(String(sql)))).toBe(false);
+  });
+
+  it("forfait d'un engagé : même tri que son score", async () => {
+    poolPhase(true);
+    await forfeitOwnMatchPublic(8, 70, 12);
+    expect(lockTournamentRow).toHaveBeenCalledWith(fakeConnection(connection), 8);
+
+    jest.mocked(lockTournamentRow).mockClear();
+    jest.mocked(resolveUserEntrant).mockResolvedValue({ ...leader, teamId: 9 });
+    await forfeitOwnMatchPublic(8, 70, 12);
+    expect(lockTournamentRow).not.toHaveBeenCalled();
+  });
+
+  it("capitaine : son score verrouille la phase, son forfait (sans qualité pour engager l'équipe) non", async () => {
+    poolPhase(true);
+    jest.mocked(resolveUserEntrant).mockResolvedValue({ ...leader, canActForEntrant: false });
+
+    await forfeitOwnMatchPublic(8, 70, 12);
+    expect(lockTournamentRow).not.toHaveBeenCalled();
+    await reportMatchScorePublic(8, 70, 12, mapsFor(3, 1));
+    expect(lockTournamentRow).toHaveBeenCalledWith(fakeConnection(connection), 8);
+  });
+
+  it("match déjà tranché : un joueur ne verrouille pas la phase, l'arbitrage si", async () => {
+    poolPhase(true, "COMPLETED");
+    jest.mocked(reportMatchScore).mockRejectedValue(new Error("MATCH_ALREADY_COMPLETED"));
+
+    await expect(reportMatchScorePublic(8, 70, 12, mapsFor(3, 1))).rejects.toThrow("MATCH_ALREADY_COMPLETED");
+    expect(lockTournamentRow).not.toHaveBeenCalled();
+    await adminResolveMatchPublic(70, { forfeitTeamId: 3 });
+    expect(lockTournamentRow).toHaveBeenCalledWith(fakeConnection(connection), 8);
+  });
+
+  it("score d'un engagé : un match d'un autre tournoi ne verrouille pas ce dernier", async () => {
+    poolPhase(false);
+    await reportMatchScorePublic(9, 70, 12, mapsFor(3, 1));
+
+    const [sql, params] = connection.execute.mock.calls[0];
+    expect(String(sql)).toContain("AND m.tournament_id = ?");
+    expect(params).toEqual([70, 9]);
+  });
+
+  it.each(writes)("%s : hors poules, le tournoi n'est pas verrouillé d'abord", async (_name, write, engineAt) => {
+    poolPhase(false);
+    await write();
+
+    expect(engineAt()).toBeGreaterThan(order(connection.beginTransaction));
+    expect(lockTournamentRow).not.toHaveBeenCalled();
   });
 });
 

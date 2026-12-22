@@ -22,6 +22,7 @@
       "DOUBLE": "Double elimination",
       "BG_SURVIE": "Annual Tournament",
       "SWISS": "Swiss",
+      "GROUPS": "Group stage",
       "MULTI": "Multi-stage tournament"
     }
   }

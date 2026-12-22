@@ -564,7 +564,6 @@ export async function reportMatchScore(
   const { format: matchFormat, game, pointTarget, pointTargets } = await loadTournamentMatchRules(
     connection,
     tournamentId,
-    Number(match.round_number),
     matchRoundKey(match),
   );
   const { myScore, opponentScore, reporterSource } = reporterView(

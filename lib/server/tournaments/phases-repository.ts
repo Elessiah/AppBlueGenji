@@ -1,9 +1,20 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { SqlParams } from "@/lib/server/database";
 import type { PhaseConfig } from "@/lib/shared/tournament-phases";
-import type { TournamentPhaseStanding } from "@/lib/shared/types";
-import { PhaseRow } from "./_internal";
+import type { TournamentPhaseStanding, TournamentPhase, TournamentState } from "@/lib/shared/types";
+import { mapPhase, type PhaseRow } from "./_internal";
+import { phasesWithEntrants, plannedEntrants } from "@/lib/shared/round-plan";
+import { PHASE_FORMAT_COLUMNS } from "./match-format-source";
 import { localUploadUrl } from "@/lib/shared/uploads";
+
+/** Toutes les colonnes d'une {@link PhaseRow}, en un seul endroit pour les deux lectures. */
+const PHASE_COLUMNS = `id, tournament_id, position, name, format,
+      qualifier_mode, qualifier_value, has_third_place_match,
+      swiss_total_rounds,
+      group_count, group_qualifiers,
+      ${PHASE_FORMAT_COLUMNS.join(", ")},
+      state, entrants, qualifiers, max_rounds, bracket_size,
+      started_at, finished_at, created_at`;
 
 /** Insère les phases dans la base de données dans l'ordre de position. */
 export async function insertPhases(
@@ -18,8 +29,10 @@ export async function insertPhases(
       `INSERT INTO bg_tournament_phases (
         tournament_id, position, name, format,
         qualifier_mode, qualifier_value, has_third_place_match,
-        swiss_total_rounds
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        swiss_total_rounds,
+        group_count, group_qualifiers,
+        ${PHASE_FORMAT_COLUMNS.join(", ")}
+      ) VALUES (${Array.from({ length: 10 + PHASE_FORMAT_COLUMNS.length }, () => "?").join(", ")})`,
       [
         tournamentId,
         phase.position,
@@ -29,6 +42,14 @@ export async function insertPhases(
         phase.qualifierValue,
         phase.hasThirdPlaceMatch ? 1 : 0,
         phase.swissTotalRounds,
+        phase.groupCount ?? null,
+        phase.groupQualifiers ?? null,
+        phase.matchFormat?.type ?? null,
+        phase.matchFormat?.value ?? null,
+        phase.matchFormat?.maxMaps ?? null,
+        phase.matchFormat?.drawsAllowed ? 1 : 0,
+        phase.finalFormat?.type ?? null,
+        phase.finalFormat?.value ?? null,
       ],
     );
 
@@ -45,11 +66,7 @@ export async function loadPhases(
 ): Promise<PhaseRow[]> {
   const [rows] = await connection.execute<PhaseRow[]>(
     `SELECT
-      id, tournament_id, position, name, format,
-      qualifier_mode, qualifier_value, has_third_place_match,
-      swiss_total_rounds,
-      state, entrants, qualifiers, max_rounds, bracket_size,
-      started_at, finished_at, created_at
+      ${PHASE_COLUMNS}
      FROM bg_tournament_phases
      WHERE tournament_id = ?
      ORDER BY position ASC`,
@@ -57,6 +74,37 @@ export async function loadPhases(
   );
 
   return rows;
+}
+
+/**
+ * Phases d'un tournoi avec leur effectif : celui figé au lancement, sinon celui
+ * que prévoit le plan (capacité avant le coup d'envoi). Il faut le connaître
+ * pour savoir quel tour d'une phase **à venir** sera sa finale, donc à quel
+ * format il se jouera : cartes et points s'y règlent d'avance.
+ */
+export async function loadPlannedPhases(
+  connection: PoolConnection,
+  tournamentId: number,
+): Promise<(TournamentPhase & { entrants: number })[]> {
+  const phases = (await loadPhases(connection, tournamentId)).map(mapPhase);
+  if (phases.length === 0) return [];
+  let entrants = 0;
+  if (phases.some((phase) => phase.entrants === null)) {
+    const [rows] = await connection.execute<
+      (RowDataPacket & { state: TournamentState; max_teams: number; registered: number })[]
+    >(
+      `SELECT t.state, t.max_teams,
+              (SELECT COUNT(*) FROM bg_tournament_registrations r WHERE r.tournament_id = t.id) AS registered
+         FROM bg_tournaments t WHERE t.id = ? LIMIT 1`,
+      [tournamentId],
+    );
+    entrants = plannedEntrants({
+      state: rows[0]?.state ?? "UPCOMING",
+      maxTeams: Number(rows[0]?.max_teams ?? 0),
+      registeredTeams: Number(rows[0]?.registered ?? 0),
+    });
+  }
+  return phasesWithEntrants(phases, entrants);
 }
 
 /** Charge une phase par ID, optionnellement avec verrou SELECT FOR UPDATE. */
@@ -68,11 +116,7 @@ export async function loadPhase(
   const suffix = forUpdate ? " FOR UPDATE" : "";
   const [rows] = await connection.execute<PhaseRow[]>(
     `SELECT
-      id, tournament_id, position, name, format,
-      qualifier_mode, qualifier_value, has_third_place_match,
-      swiss_total_rounds,
-      state, entrants, qualifiers, max_rounds, bracket_size,
-      started_at, finished_at, created_at
+      ${PHASE_COLUMNS}
      FROM bg_tournament_phases
      WHERE id = ?${suffix}
      LIMIT 1`,
@@ -222,7 +266,7 @@ export async function loadPhaseStandings(
   phaseId: number,
 ): Promise<TournamentPhaseStanding[]> {
   const [rows] = await connection.execute<
-    (RowDataPacket & TournamentPhaseStanding & { seed: number })[]
+    (RowDataPacket & TournamentPhaseStanding & { seed: number; status?: string })[]
   >(
     `SELECT
       pt.team_id AS teamId,
@@ -230,7 +274,9 @@ export async function loadPhaseStandings(
       t.logo_url AS logoUrl,
       pt.seed,
       pt.\`rank\`,
-      pt.qualified
+      pt.qualified,
+      pt.group_index AS groupIndex,
+      pt.status
      FROM bg_tournament_phase_teams pt
      JOIN bg_teams t ON t.id = pt.team_id
      WHERE pt.phase_id = ?
@@ -245,5 +291,9 @@ export async function loadPhaseStandings(
     seed: Number(row.seed),
     rank: row.rank === null ? null : Number(row.rank),
     qualified: Boolean(row.qualified),
+    // Poules seulement : les autres formats ne portent ni poule ni statut ici.
+    ...(row.groupIndex === null || row.groupIndex === undefined
+      ? {}
+      : { groupIndex: Number(row.groupIndex), forfeited: row.status === "FORFEIT" }),
   }));
 }

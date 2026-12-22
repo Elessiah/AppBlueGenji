@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { BracketMatch, BracketType, TournamentFormat } from "@/lib/shared/types";
+import type { BracketMatch, BracketType, TournamentFormat, PhaseFormat } from "@/lib/shared/types";
 import type { ProjectedGhostEntrants } from "@/lib/shared/bg-survie/playoffs";
 import type { ThirdPlaceSlot } from "../_lib/endurance-sections";
 import { BracketTree, ScrollRequest } from "./BracketTree";
@@ -51,7 +51,7 @@ interface BracketSectionsProps {
   myTeamId: number | null;
   adminResolvable: (m: BracketMatch) => boolean;
   onOpenAdminModal: (match: BracketMatch) => void;
-  format: TournamentFormat;
+  format: TournamentFormat | PhaseFormat;
   /**
    * Match d'arrivée du vainqueur, quand il ne se lit pas sur la ligne du match.
    * Voir {@link BracketTree} : seul l'arbre final du Tournoi annuel s'en sert.

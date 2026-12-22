@@ -14,7 +14,7 @@
  */
 import { matchAllowsDraw, matchFormatLabel, withoutDraws, type MatchFormat } from "./match-format";
 import { PLAYER_REQUIREMENT_LABELS } from "./registration-filters";
-import { FORMAT_LABELS, GAME_LABELS } from "./tournament-labels";
+import { FORMAT_LABELS, GAME_LABELS, PHASE_FORMAT_LABELS } from "./tournament-labels";
 import { earlyExitApplies } from "./bg-survie/config";
 import type {
   EnduranceMeta,
@@ -74,6 +74,7 @@ export function matchFormatSettingLabel(format: MatchFormat | null): string {
 
 function phaseQualification(phase: TournamentPhase, isLast: boolean): string {
   if (isLast) return "Désigne la championne";
+  if (phase.format === "GROUPS") return `${plural(phase.groupQualifiers ?? 0, "qualifiée")} par poule`;
   return phase.qualifierMode === "PERCENT"
     ? `${phase.qualifierValue} % qualifiées`
     : `${plural(phase.qualifierValue, "qualifiée")}`;
@@ -84,7 +85,11 @@ function phaseDetails(phase: TournamentPhase): string[] {
   if (phase.format === "SWISS" && phase.swissTotalRounds) {
     details.push(plural(phase.swissTotalRounds, "ronde"));
   }
+  if (phase.format === "GROUPS") details.push(plural(phase.groupCount ?? 0, "poule"));
   if (phase.format === "SINGLE" && phase.hasThirdPlaceMatch) details.push("petite finale");
+  // Le format n'est dit que s'il est propre à la phase : sans lui, celui du tournoi vaut.
+  if (phase.matchFormat) details.push(`matchs en ${matchFormatSettingLabel(phase.matchFormat)}`);
+  if (phase.finalFormat) details.push(`finale en ${matchFormatSettingLabel(phase.finalFormat)}`);
   return details;
 }
 
@@ -142,7 +147,7 @@ function modeSettings(input: TournamentSettingsInput): TournamentSetting[] {
       return phases.map((phase, index) => {
         const isLast = index === phases.length - 1;
         const name = phase.name ? ` — ${phase.name}` : "";
-        const parts = [FORMAT_LABELS[phase.format], ...phaseDetails(phase), phaseQualification(phase, isLast)];
+        const parts = [PHASE_FORMAT_LABELS[phase.format], ...phaseDetails(phase), phaseQualification(phase, isLast)];
         return { label: `Phase ${phase.position}${name}`, value: parts.join(" · ") };
       });
     }

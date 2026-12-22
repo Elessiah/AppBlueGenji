@@ -196,7 +196,7 @@ export async function listForfeitableSoloEntries(
 }
 
 /** Formats où un engagé abandonne d'un geste (tout le reste du tournoi). */
-const ABANDON_FORMATS: ReadonlySet<string> = new Set(["SWISS", "BG_SURVIE"]);
+const ABANDON_FORMATS: ReadonlySet<string> = new Set(["SWISS", "BG_SURVIE", "GROUPS"]);
 
 /** Le format qui décide d'un abandon : celui de la phase en cours d'un multi-phases. */
 async function engineFormat(tournamentId: number): Promise<string | null> {

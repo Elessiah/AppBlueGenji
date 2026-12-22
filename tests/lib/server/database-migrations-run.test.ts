@@ -85,6 +85,9 @@ function fail(match: RegExp, code: string): void {
 /** Lecture de garde du retrait de l'ancien mode à coupes (`survivalLeftoverUnused`). */
 const LEFTOVER_GUARD = /^SELECT 1 FROM information_schema\..* format = 'SURVIVAL'/;
 
+/** Lectures de garde de l'ajout de `GROUPS` au format d'une phase (sans et avec l'ancien mode à coupes). */
+const GROUPS_GUARD = /COLUMN_NAME = 'format' AND COLUMN_TYPE NOT LIKE '%''GROUPS''%'/;
+
 /** Colonnes de toutes les tables déclarées pendant la passe en cours. */
 function declaredRows(): { t: string; c: string }[] {
   return createdDdl
@@ -101,6 +104,7 @@ function healthyRules(): Rule[] {
     { match: /^SELECT COLUMN_DEFAULT/, reply: () => [[{ columnDefault: "0" }], undefined] },
     // Restes de l'ancien mode à coupes déjà partis : la garde ne rend rien.
     { match: LEFTOVER_GUARD, reply: () => [[], undefined] },
+    { match: GROUPS_GUARD, reply: () => [[], undefined] },
     { match: /DROP COLUMN/, reply: () => { throw mysqlError("ER_CANT_DROP_FIELD_OR_KEY"); } },
     { match: /^UPDATE bg_site_visits SET authenticated/, reply: () => { throw mysqlError("ER_BAD_FIELD_ERROR"); } },
     { match: /^SELECT 1 FROM bg_site_visitors/, reply: () => [[{ 1: 1 }], undefined] },
@@ -505,7 +509,7 @@ describe("retrait de l'ancien mode à coupes — gardé par survivalLeftoverUnus
     // Un seul `ALTER` par table, atomique : l'`ENUM` et les colonnes partent ensemble ou pas du tout.
     expect(issued.filter((sql) => TOUCHES_LEFTOVER.test(sql))).toEqual([
       `ALTER TABLE bg_tournaments MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'MULTI', 'BG_SURVIE') NOT NULL, ${DROPPED_COLUMNS}`,
-      `ALTER TABLE bg_tournament_phases MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS') NOT NULL, ${DROPPED_COLUMNS}`,
+      `ALTER TABLE bg_tournament_phases MODIFY COLUMN format ENUM('SINGLE', 'DOUBLE', 'SWISS', 'GROUPS') NOT NULL, ${DROPPED_COLUMNS}`,
       "DROP TABLE IF EXISTS bg_survival_standings",
     ]);
     expect(count(DROP_TABLE)).toBe(1);
@@ -564,6 +568,65 @@ describe("retrait de l'ancien mode à coupes — gardé par survivalLeftoverUnus
 
     expect(errors()).toContain("ALTER TABLE bg_tournaments MODIFY COLUMN format");
     expect(count(/^ALTER TABLE bg_tournament_phases MODIFY COLUMN format /)).toBe(1);
+  });
+});
+
+describe("format d'une phase — `GROUPS` ajouté, `SURVIVAL` retiré, quel que soit le point de départ", () => {
+  const FINAL = ["SINGLE", "DOUBLE", "SWISS", "GROUPS"];
+  const BEFORE_REMOVAL = ["SINGLE", "DOUBLE", "SWISS", "SURVIVAL"];
+  const MODIFY = /^ALTER TABLE bg_tournament_phases MODIFY COLUMN format ENUM\(([^)]*)\)/;
+
+  /**
+   * Base en mémoire réduite à cette colonne : elle évalue les vraies gardes et
+   * refuse, comme MySQL en mode strict, un `ENUM` qui perdrait une ligne.
+   */
+  function phaseFormatBase(initial: string[], rows: string[]): { values: string[]; rows: string[] } {
+    const base = { values: initial, rows };
+    on(/^SELECT 1 FROM information_schema\.COLUMNS .*TABLE_NAME = 'bg_tournament_phases' AND COLUMN_NAME = 'format'/, (sql) => {
+      const conditions = [...sql.matchAll(/COLUMN_TYPE (NOT )?LIKE '%''(\w+)''%'/g)];
+      const typeMatches = conditions.every(([, not, value]) => base.values.includes(value) === (not === undefined));
+      const blocked = sql.includes("NOT EXISTS (SELECT 1 FROM bg_tournament_phases") && base.rows.includes("SURVIVAL");
+      return [typeMatches && !blocked ? [{ 1: 1 }] : [], undefined];
+    });
+    on(MODIFY, (sql) => {
+      const values = [...(MODIFY.exec(sql)?.[1] ?? "").matchAll(/'(\w+)'/g)].map(([, value]) => value);
+      if (base.rows.some((row) => !values.includes(row))) throw mysqlError("WARN_DATA_TRUNCATED");
+      base.values = values;
+      return OK;
+    });
+    return base;
+  }
+
+  it.each([
+    ["neuve", FINAL, [], 0],
+    ["d'avant le retrait", BEFORE_REMOVAL, ["SINGLE", "SWISS"], 1],
+    ["déjà passée par le retrait", ["SINGLE", "DOUBLE", "SWISS"], ["SINGLE", "SWISS"], 1],
+    ["qui a connu les poules avant le retrait", [...BEFORE_REMOVAL, "GROUPS"], ["GROUPS", "SINGLE"], 1],
+  ])("phaseFormat_base %s, finit au même ENUM", async (_label, initial, rows, alters) => {
+    const base = phaseFormatBase(initial, rows);
+
+    await getDatabase();
+
+    expect(base.values).toEqual(FINAL);
+    expect(count(MODIFY)).toBe(alters);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("phaseFormat_leftoverPhase_gainsGroupsAndKeepsItsValue", async () => {
+    const base = phaseFormatBase(BEFORE_REMOVAL, ["SURVIVAL", "SINGLE"]);
+
+    await getDatabase();
+
+    expect(base.values).toEqual(["SINGLE", "DOUBLE", "SWISS", "SURVIVAL", "GROUPS"]);
+    expect(count(MODIFY)).toBe(1);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("phaseFormat_groupColumns_neverPlacedAfterADroppedColumn", async () => {
+    await getDatabase();
+
+    expect(issued).toContain("ALTER TABLE bg_tournament_phases ADD COLUMN group_count INT NULL AFTER swiss_current_round");
+    expect(count(/AFTER survival_/)).toBe(0);
   });
 });
 

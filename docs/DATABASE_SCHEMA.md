@@ -163,6 +163,7 @@ Ce qu'elle contient aujourd'hui :
 | — (ROLE-IMPERSONATE) | `bg_user_sessions` | `impersonated_roles_json` (`VARCHAR(255) NULL`) — rôles incarnés par une session d'administrateur, avec l'échéance `player_view_until` ; index `idx_bg_sessions_player_view (player_view_until)` — balayage des incarnations au démarrage (`liftStrayImpersonations`) sans parcourir toutes les sessions — `docs/features/ADMIN_ROLE_IMPERSONATION.md` |
 | — (PQ-1) | `bg_discord_login_challenges` | index `idx_bg_challenges_purpose_created` `(purpose, created_at, discord_id)` — plafond du site des codes de connexion (`siteLoginCodesPaused`, comptes distincts sur 24 h) lu dans l'index seul à chaque demande |
 | — (format `SURVIVAL` supprimé) | `bg_tournaments`, `bg_tournament_phases`, `bg_survival_standings` | valeur `'SURVIVAL'` retirée de l'`ENUM` `format`, quatre colonnes `survival_*` supprimées, table `bg_survival_standings` supprimée — migration **gardée**, voir ci-dessous |
+| — (GROUP-STAGE) | `bg_tournament_phases`, `bg_tournament_phase_teams`, `bg_matches` | `format` + `GROUPS`, `group_count`, `group_qualifiers`, format de match propre à la phase (`match_format_*`) et à sa finale (`final_format_*`) ; `group_index`, `status` (`ACTIVE`/`FORFEIT`), `forfeit_match_ids` ; `bracket` + `GROUP_TIEBREAK`. Les deux `ENUM` ne s'élargissent que si la valeur manque, `format` sans jamais rétablir `SURVIVAL` (`GROUP_STAGE.md`) |
 
 **Retrait du format `SURVIVAL`** (« Survie par coupes ») — ses trois entrées ne
 s'appliquent que si **aucun tournoi ni aucune phase** n'est encore à ce format

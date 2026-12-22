@@ -48,8 +48,10 @@ describe("TournamentProgress — étape courante", () => {
 
 describe("Rangées de manches — ouvertes sur la dernière", () => {
   it("les colonnes communes défilent jusqu'à la dernière manche", () => {
-    expect(rounds).toContain("revealKey={lastRound}");
-    expect(rounds).toContain("roundNum === lastRound ? { [SCROLL_REVEAL_ATTRIBUTE]");
+    // `currentRound` : les poules, dont toutes les manches existent dès le lancement (`group-stage-view.test.tsx`).
+    expect(rounds).toContain("const shownRound = currentRound ?? roundNums.at(-1) ?? null;");
+    expect(rounds).toContain("revealKey={shownRound}");
+    expect(rounds).toContain("roundNum === shownRound ? { [SCROLL_REVEAL_ATTRIBUTE]");
   });
 
   it("SwissView passe par les colonnes communes", () => {

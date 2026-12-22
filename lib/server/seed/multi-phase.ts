@@ -25,6 +25,10 @@ function toPhaseConfigs(phases: SeedPhase[]) {
     qualifierValue: phase.qualifierValue,
     swissTotalRounds: phase.swissTotalRounds ?? null,
     hasThirdPlaceMatch: phase.hasThirdPlaceMatch ?? false,
+    groupCount: phase.groupCount ?? null,
+    groupQualifiers: phase.groupQualifiers ?? null,
+    matchFormat: phase.matchFormat ?? null,
+    finalFormat: phase.finalFormat ?? null,
   }));
 }
 

@@ -279,9 +279,9 @@ describe("withViewText et chargeurs des vues", () => {
     await expect(withViewText(Promise.resolve("vue"), english, "en")).rejects.toThrow("ChunkLoadError");
   });
 
-  it("ENGLISH_VIEWS_load_swissOnly", async () => {
+  it("ENGLISH_VIEWS_load_rankedViewsOnly", async () => {
     const views = await ENGLISH_VIEWS.load();
-    expect(Object.keys(views)).toEqual(["swiss"]);
+    expect(Object.keys(views).sort((a, b) => a.localeCompare(b))).toEqual(["groups", "swiss"]);
     expect(views.swiss?.team).toBe(EN.tournamentViews.swiss.team);
   });
 

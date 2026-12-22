@@ -7,8 +7,11 @@ import {
   phaseFieldId,
   phaseFormatLabel,
   phaseIssueMessage,
+  patchPhaseFormat,
   phaseSummary,
   removePhase,
+  switchPhase,
+  switchPhaseFormat,
 } from "@/app/(secured)/tournois/creer/phase-form";
 import type { PhaseConfig } from "@/lib/shared/tournament-phases";
 import { validatePhases } from "@/lib/shared/tournament-phases";
@@ -280,4 +283,39 @@ describe("phase-form — phaseIssueMessage", () => {
       phaseErrorMessage("INVALID_PHASE_COUNT"),
     );
   });
+});
+
+describe("phase-form — poules et formats de match", () => {
+  it("passe en poules avec des réglages valides, gardés au retour", () => {
+    const groups = switchPhase(phase({ groupCount: 3 }), "GROUPS");
+    expect(groups).toMatchObject({ format: "GROUPS", groupCount: 3, groupQualifiers: 2 });
+    expect(validatePhases([groups, phase({ position: 2 })])).toBeNull();
+    expect(switchPhase(groups, "SWISS")).toMatchObject({ format: "SWISS", groupCount: 3 });
+  });
+
+  it("résume les poules, au singulier comme au pluriel", () => {
+    expect(phaseSummary(phase({ format: "GROUPS", groupCount: 2, groupQualifiers: 2 }), false)).toContain(
+      "2 poules, 2 qualifiées par poule",
+    );
+    expect(phaseFormatLabel("GROUPS")).toBe("Poules");
+  });
+
+  it("ramène la valeur dans les bornes et la parité du type choisi", () => {
+    expect(switchPhaseFormat(null, "FT")).toMatchObject({ type: "FT", value: 3 });
+    expect(switchPhaseFormat({ type: "FT", value: 4 }, "BO").value % 2).toBe(1);
+  });
+
+  it("retire le plafond avec les nuls, et quand le format le met hors bornes", () => {
+    const format = { type: "FT" as const, value: 3, maxMaps: 4, drawsAllowed: true };
+    expect(patchPhaseFormat(format, { drawsAllowed: false }).maxMaps).toBeNull();
+    expect(patchPhaseFormat(format, { value: 5 }).maxMaps).toBeNull();
+    expect(patchPhaseFormat(format, {}).maxMaps).toBe(4);
+  });
+
+  it.each(["groupCount", "groupQualifiers", "matchFormat", "finalFormat"] as const)(
+    "donne à %s un identifiant de champ propre à sa phase",
+    (field) => {
+      expect(phaseFieldId(1, field)).not.toBe(phaseFieldId(2, field));
+    },
+  );
 });

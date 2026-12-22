@@ -1,5 +1,6 @@
 "use client";
 
+import { findOversizedGroups } from "@/lib/shared/tournament-phases";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import type { PhaseConfig } from "@/lib/shared/tournament-phases";
 import { MAX_PHASES, resolvePhasePlan, findPhaseIssue } from "@/lib/shared/tournament-phases";
@@ -78,7 +79,7 @@ export function PhaseBuilder({
 
   const plan = resolvePhasePlan(maxTeams, phases);
   const descriptions = phasePlanText(text, plan);
-  const issue = findPhaseIssue(phases);
+  const issue = findPhaseIssue(phases) ?? findOversizedGroups(maxTeams, phases);
   const issueMessage = issue ? phaseIssueText(text, errorsText, issue) : null;
 
   // Lu par une référence : l'effet ne doit répondre qu'à une **nouvelle**

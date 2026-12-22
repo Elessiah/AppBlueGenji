@@ -10,7 +10,9 @@ réduit à 16, double élimination finale.
 ## Règles
 
 1. **Phases** — de 2 à 8 (`MIN_PHASES` / `MAX_PHASES`). Chaque phase a un format
-   parmi `SWISS`, `SINGLE`, `DOUBLE`, ses propres réglages (nombre de manches suisses, petite finale) et sa cible de qualification.
+   parmi `SWISS`, `SINGLE`, `DOUBLE`, `GROUPS` (poules, jamais en dernière phase :
+   `GROUP_STAGE.md`), ses propres réglages (nombre de manches suisses, petite
+   finale) et sa cible de qualification.
 2. **Seeding** — la phase 1 est seedée par le **classement du site**, au barème
    partagé de `lib/shared/ranking.ts` (le même que la Ronde suisse et le leaderboard de
    la landing). Chaque phase suivante est seedée par le **rang obtenu dans la
@@ -50,8 +52,10 @@ elle est déduite du rang (`normalizePhaseConfigs`). Cela évite qu'une position
 erronée contredise l'ordre affiché à l'écran.
 
 Chaque entrée : `format`, `qualifierMode` (`COUNT` | `PERCENT`), `qualifierValue`,
-et selon le format `swissTotalRounds`,
-`hasThirdPlaceMatch`.
+et selon le format `swissTotalRounds`, `hasThirdPlaceMatch`, `groupCount`,
+`groupQualifiers` ;
+et, facultatifs sur toute phase, `matchFormat` et `finalFormat` (dernière phase à
+élimination). La cible de poules est leur produit, jamais `qualifierValue`.
 
 Une valeur qui n'est pas un nombre fini est refusée comme une valeur hors
 bornes (`findPhaseIssue`, champ désigné) : `normalizePhaseConfigs` convertit
@@ -175,7 +179,8 @@ Une équipe sortie à une phase antérieure est classée par **sa** phase
 `lib/shared/match-lock.ts` applique deux règles cumulées :
 
 - **intra-phase** — la règle du format **de la phase** (liens de bracket en
-  élimination, toute ronde ultérieure en suisse) ;
+  élimination, toute ronde ultérieure en suisse, les seuls barrages de sa poule en
+  `GROUPS`) ;
 - **inter-phases** — toute phase **ultérieure** dépend de celle-ci, puisque son
   plateau est constitué de ses qualifiées.
 

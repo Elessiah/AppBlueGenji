@@ -154,13 +154,20 @@ describe("findTournamentsNeedingSync — tirage au sort dû (RANDOM_SEEDING.md)"
   it("marque « verrou d'abord » les candidats d'avant le départ, pas ceux en cours", async () => {
     const conn = makeConn(
       [waiting(), settledRow({ id: 3, state: "REGISTRATION", registration_close_at: at(-2), start_at: at(-1) })],
-      [{ id: 5 }],
+      [{ id: 5, group_phase_id: null }],
     );
     expect(await findSyncCandidates(conn)).toEqual([
-      { id: 3, lockFirst: true },
-      { id: 5, lockFirst: false },
-      { id: 9, lockFirst: true },
+      { id: 3, lockFirst: true, groupPhaseId: null },
+      { id: 5, lockFirst: false, groupPhaseId: null },
+      { id: 9, lockFirst: true, groupPhaseId: null },
     ]);
+  });
+
+  // Poules : les scores prennent le tournoi d'abord, l'entretien aussi
+  // (`GROUP_STAGE.md` § Verrous).
+  it("marque « verrou d'abord » un tournoi en cours de poules, avec sa phase", async () => {
+    const conn = makeConn([settledRow({ id: 5, state: "RUNNING", start_at: at(48) })], [{ id: 5, group_phase_id: 12 }]);
+    expect(await findSyncCandidates(conn)).toEqual([{ id: 5, lockFirst: true, groupPhaseId: 12 }]);
   });
 
   it("lit l'option et la date du tirage avec les dates", async () => {

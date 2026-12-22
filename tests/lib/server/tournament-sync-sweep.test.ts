@@ -19,6 +19,7 @@ type Connection = {
   execute: jest.Mock<(sql: string, params?: unknown[]) => Promise<unknown>>;
   beginTransaction: jest.Mock;
   commit: jest.Mock;
+  query: jest.Mock;
   rollback: jest.Mock;
   release: jest.Mock;
   destroy: jest.Mock;
@@ -41,6 +42,8 @@ async function runSweep(options: {
   failWithCode?: Record<number, { code: string; times: number }>;
   /** État stocké vu par le repérage, par tournoi (`RUNNING` par défaut). */
   states?: Record<number, string>;
+  /** Phase de poules en cours, par tournoi. */
+  groupPhases?: Record<number, number>;
 }): Promise<{
   connection: Connection;
   synced: number[];
@@ -59,7 +62,8 @@ async function runSweep(options: {
       findSyncCandidates: jest.fn(async () =>
         options.candidates.map((id) => ({
           id,
-          lockFirst: ["UPCOMING", "REGISTRATION"].includes(options.states?.[id] ?? "RUNNING"),
+          lockFirst: ["UPCOMING", "REGISTRATION"].includes(options.states?.[id] ?? "RUNNING") || options.groupPhases?.[id] !== undefined,
+          groupPhaseId: options.groupPhases?.[id] ?? null,
         })),
       ),
     }));
@@ -98,6 +102,7 @@ async function runSweep(options: {
     jest.doMock("@/lib/server/database", () => {
       connection = {
         execute: jest.fn<(sql: string, params?: unknown[]) => Promise<unknown>>(async () => [[], undefined]),
+        query: jest.fn(async () => [[], undefined]),
         beginTransaction: jest.fn(async () => undefined),
         commit: jest.fn(async () => undefined),
         rollback: jest.fn(async () => {
@@ -151,6 +156,16 @@ describe("syncVisibleTournaments — une transaction par tournoi", () => {
     const lockOrder = connection.execute.mock.invocationCallOrder[lockIndex]!;
     expect(connection.beginTransaction.mock.invocationCallOrder[0]).toBeLessThan(lockOrder);
     expect(connection.commit.mock.invocationCallOrder[0]).toBeGreaterThan(lockOrder);
+  });
+
+  it("poules en cours : verrouille le tournoi, puis les matchs de la phase, avant l'entretien", async () => {
+    const { connection, synced } = await runSweep({ candidates: [7], groupPhases: { 7: 12 } });
+
+    const locks = connection.execute.mock.calls.filter((call) => /FOR UPDATE/.test(String(call[0])));
+    expect(String(locks[0][0])).toContain("FROM bg_tournaments");
+    expect(String(locks[1][0])).toContain("FROM bg_matches FORCE INDEX (idx_bg_matches_phase_round)");
+    expect(locks.map((call) => call[1])).toEqual([[7], [7, 12]]);
+    expect(synced).toEqual([7]);
   });
 
   it("n'ouvre aucune transaction quand il n'y a rien à faire", async () => {
@@ -336,7 +351,7 @@ describe("syncVisibleTournaments — une transaction par tournoi", () => {
       jest.doMock("@/lib/server/tournaments/sync-scope", () => ({
         findSyncCandidates: jest.fn(async () => {
           openWhenScoped = connection.beginTransaction.mock.calls.length;
-          return [{ id: 1, lockFirst: false }];
+          return [{ id: 1, lockFirst: false, groupPhaseId: null }];
         }),
       }));
       jest.doMock("@/lib/server/tournaments/state", () => ({
@@ -351,6 +366,7 @@ describe("syncVisibleTournaments — une transaction par tournoi", () => {
       }));
       jest.doMock("@/lib/server/database", () => {
         connection = {
+          query: jest.fn(async () => [[], undefined]),
           execute: jest.fn(async () => [[], undefined]),
           beginTransaction: jest.fn(async () => undefined),
           commit: jest.fn(async () => undefined),

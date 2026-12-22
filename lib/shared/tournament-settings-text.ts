@@ -67,12 +67,20 @@ function phaseDetails(text: SettingsText, phase: TournamentPhase): string[] {
   if (phase.format === "SWISS" && phase.swissTotalRounds) {
     details.push(text.t("settings.mode.phaseSwissRounds", { count: phase.swissTotalRounds }));
   }
+  if (phase.format === "GROUPS") details.push(text.t("settings.mode.phaseGroups", { count: phase.groupCount ?? 0 }));
   if (phase.format === "SINGLE" && phase.hasThirdPlaceMatch) details.push(text.t("settings.mode.phaseThirdPlace"));
+  if (phase.matchFormat) {
+    details.push(text.t("settings.mode.phaseMatchFormat", { format: matchFormatSetting(text, phase.matchFormat) }));
+  }
+  if (phase.finalFormat) {
+    details.push(text.t("settings.mode.phaseFinalFormat", { format: matchFormatSetting(text, phase.finalFormat) }));
+  }
   return details;
 }
 
 function phaseQualification(text: SettingsText, phase: TournamentPhase, isLast: boolean): string {
   if (isLast) return text.t("settings.mode.phaseChampion");
+  if (phase.format === "GROUPS") return text.t("settings.mode.phaseGroupQualifiers", { count: phase.groupQualifiers ?? 0 });
   return phase.qualifierMode === "PERCENT"
     ? text.t("settings.mode.phasePercent", { value: String(phase.qualifierValue) })
     : text.t("settings.mode.phaseCount", { count: phase.qualifierValue });

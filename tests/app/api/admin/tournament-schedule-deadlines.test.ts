@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("@/lib/server/auth");
-jest.mock("@/lib/server/tournaments/schedule-deadline", () => ({ setTournamentScheduleDeadlines: jest.fn() }));
+jest.mock("@/lib/server/tournaments/schedule-deadline", () => ({
+  ...jest.requireActual<typeof import("@/lib/server/tournaments/schedule-deadline")>("@/lib/server/tournaments/schedule-deadline"),
+  setTournamentScheduleDeadlines: jest.fn(),
+}));
 
 import { POST } from "@/app/api/admin/tournaments/[id]/schedule-deadlines/route";
 import { getCurrentUser } from "@/lib/server/auth";
@@ -63,6 +66,32 @@ describe("POST /api/admin/tournaments/[id]/schedule-deadlines", () => {
     await expect(res.json()).resolves.toMatchObject({ count: 3 });
     expect(setTournamentScheduleDeadlines).toHaveBeenCalledWith(42, DEADLINE, { id: arbitre.id, pseudo: arbitre.pseudo });
   });
+
+  it("POST_oneRound_passesTheRoundOn", async () => {
+    jest.mocked(setTournamentScheduleDeadlines).mockResolvedValue(4);
+
+    const res = await POST(req({ deadlineAt: DEADLINE, round: { phaseId: 9, roundNumber: 2 } }), params("42"));
+
+    expect(res.status).toBe(200);
+    expect(setTournamentScheduleDeadlines).toHaveBeenCalledWith(
+      42,
+      DEADLINE,
+      { id: arbitre.id, pseudo: arbitre.pseudo },
+      expect.any(Number),
+      expect.objectContaining({ phaseId: 9, roundNumber: 2 }),
+    );
+  });
+
+  it.each([[{ phaseId: 9 }], [{ phaseId: -1, roundNumber: 1 }], [{ phaseId: 9, roundNumber: 0 }], ["1"]])(
+    "POST_invalidRound_returns400WithoutTouchingAnything %j",
+    async (round) => {
+      const res = await POST(req({ deadlineAt: DEADLINE, round }), params("42"));
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({ error: "INVALID_ROUND" });
+      expect(setTournamentScheduleDeadlines).not.toHaveBeenCalled();
+    },
+  );
 
   it("POST_nullDeadline_clearsThem", async () => {
     jest.mocked(setTournamentScheduleDeadlines).mockResolvedValue(0);

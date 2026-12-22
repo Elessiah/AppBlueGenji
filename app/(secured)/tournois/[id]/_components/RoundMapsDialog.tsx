@@ -55,7 +55,7 @@ import {
   type RoundKey,
   type RoundTiebreak,
 } from "@/lib/shared/round-maps";
-import { plannedRoundKeys, roundAllowsTiebreak, roundMaxMaps } from "@/lib/shared/round-plan";
+import { plannedRoundKeys, roundAllowsTiebreak, roundMaxMaps, tournamentFormatSource } from "@/lib/shared/round-plan";
 import type { BracketType, TournamentDetail } from "@/lib/shared/types";
 import { launchErrorText, useActionsText } from "../_lib/actions-text";
 import { useErrorsText } from "../_lib/error-map";
@@ -137,8 +137,10 @@ function useRoundLabel(detail: TournamentDetail, t: RoundMapsText["t"]) {
   return useCallback(
     (round: RoundKey) => {
       const playoff = format === "BG_SURVIE" && round.roundNumber >= PLAYOFF_ROUND_OFFSET;
+      const phase = phases?.find((item) => item.id === round.phaseId);
       return [
-        phases?.find((phase) => phase.id === round.phaseId)?.name ?? null,
+        // Sans nom, sa position : le tour 1 des poules et celui de l'arbre se liraient pareil.
+        phase ? phase.name || pageText.t("page.phaseContext", { position: String(phase.position) }) : null,
         round.bracket === "UPPER" ? null : pageText.t(`page.bracketLabels.${round.bracket as BracketType}`),
         playoff
           ? t("dialog.playoffRoundN", { number: round.roundNumber - PLAYOFF_ROUND_OFFSET + 1 })
@@ -1142,7 +1144,8 @@ export function RoundMapsDialog({
   const roundDirty = slotsDirty(slots, rules.rounds, round);
 
   const saved = round ? roundMapsOf(rules.rounds, round) : null;
-  const maxMaps = round ? roundMaxMaps(detail.card, round.roundNumber) : null;
+  const formatSource = tournamentFormatSource(detail.card, detail.phases ?? detail.card.phases ?? null);
+  const maxMaps = round ? roundMaxMaps(formatSource, round) : null;
   const slotCap = maxMaps ?? ROUND_MAP_SLOTS_MAX;
   const toSave = slotsToSave(slots);
   // Un tour déjà enregistré au-dessus du plafond (le serveur n'en impose pas) peut être retouché sans
@@ -1170,13 +1173,7 @@ export function RoundMapsDialog({
     })) ?? false;
   };
 
-  const tiebreakTournament = {
-    format: detail.card.format,
-    matchFormat: detail.card.matchFormat,
-    endurancePlayoffFormat: detail.card.endurancePlayoffFormat,
-    phases: detail.phases ?? detail.card.phases,
-  };
-  const tiebreakAllowed = round !== null && roundAllowsTiebreak(tiebreakTournament, round);
+  const tiebreakAllowed = round !== null && roundAllowsTiebreak(formatSource, round);
   // Un flux qui change le format du tour pendant la saisie ne démonte pas la
   // section (focus sur le body, texte perdu) : elle reste, grisée, avec son message.
   const { showTiebreak, staleTiebreaks } = useTiebreakSection(rules.staleTiebreaks, round, tiebreakAllowed);
@@ -1283,7 +1280,7 @@ export function RoundMapsDialog({
    */
   const targetOverMaxRefused = (targets: readonly RoundKey[], field: "copy" | "applyAll") => {
     const limitOf = (key: RoundKey) => {
-      const max = roundMaxMaps(detail.card, key.roundNumber);
+      const max = roundMaxMaps(formatSource, key);
       return max === null ? null : Math.max(max, roundMapsOf(rules.rounds, key)?.slots.length ?? 0);
     };
     const target = firstTargetOverMax(targets, toSave.length, limitOf);

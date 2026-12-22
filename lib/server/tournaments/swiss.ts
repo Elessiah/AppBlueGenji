@@ -698,7 +698,11 @@ export async function forfeitSwissTeam(
       // compte comme une rencontre pleine, et le bilan de maps des fiches le
       // chiffre déjà ainsi. Deux règles auraient affiché « 1 – FF » sur la
       // manche pendant que la fiche de l'adversaire en comptait trois.
-      const scores = await forfeitMatchScores(conn, tournamentId, team1IsForfeit);
+      const scores = await forfeitMatchScores(conn, tournamentId, team1IsForfeit, {
+        phaseId,
+        bracket: "UPPER",
+        roundNumber: currentRound,
+      });
       await conn.execute(
         `UPDATE bg_matches SET
           status = 'COMPLETED',

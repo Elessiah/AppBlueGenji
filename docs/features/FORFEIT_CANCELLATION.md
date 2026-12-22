@@ -43,11 +43,11 @@ message de succès dit seulement que le classement est recalculé.
 | Condition | Refus |
 | --- | --- |
 | Tournoi en cours (`RUNNING`) — un tournoi terminé ne se rouvre pas | `409 TOURNAMENT_NOT_RUNNING` |
-| Format (ou phase **en cours** d'un multi-phases) suisse ou Tournoi annuel | `409 FORMAT_WITHOUT_FORFEIT` |
+| Format (ou phase **en cours** d'un multi-phases) suisse, poules ou Tournoi annuel | `409 FORMAT_WITHOUT_FORFEIT` |
 | Tournoi annuel : play-offs non lancés (l'arbre final est posé, l'équipe ne peut plus y entrer) | `409 ENDURANCE_PLAYOFFS_STARTED` |
 | L'engagé figure au classement | `404 TEAM_NOT_IN_TOURNAMENT` |
 | L'engagé est `FORFEIT` | `409 TEAM_NOT_FORFEITED` |
-| Aucune manche **postérieure** à celle de l'abandon ne porte de saisie (même borne que le retrait d'une pénalité) — sinon l'équipe rentrerait sans que les manches manquées comptent contre elle | `409 FORFEIT_ROUND_PASSED` |
+| Aucune manche **postérieure** à celle de l'abandon ne porte de saisie (même borne que le retrait d'une pénalité) — sinon l'équipe rentrerait sans que les manches manquées comptent contre elle. **Poules** : aucun barrage de sa poule ne porte de saisie ; seuls les matchs clos par l'abandon se rouvrent (`GROUP_STAGE.md`) | `409 FORFEIT_ROUND_PASSED` |
 
 ### Concurrence
 

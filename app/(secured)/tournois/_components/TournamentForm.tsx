@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useState, type ReactNode, type SetStateAction }
 import { LocaleLink } from "@/components/i18n/locale-navigation";
 import { richNodes } from "@/components/i18n/shell-text";
 import type { TournamentFormat, TournamentGame, TournamentState } from "@/lib/shared/types";
-import { findPhaseIssue } from "@/lib/shared/tournament-phases";
+import { findPhaseIssue, findOversizedGroups, launchPhaseNeedsScheduling } from "@/lib/shared/tournament-phases";
 import { computeRecommendedRounds } from "@/lib/shared/swiss";
 import {
   DEFAULT_MATCH_FORMAT,
@@ -31,7 +31,7 @@ import { BusyLabel } from "@/components/ui/busy-label";
 import { useBusyGuard } from "@/lib/shared/hooks/useBusyGuard";
 import { CyberCard, CyberButton } from "@/components/cyber";
 import { conditionsText, formatExplainText, formatHintText, invalidFormatText, phaseIssueText, useFormText } from "../_lib/form-text";
-import { useErrorsText } from "../[id]/_lib/error-map";
+import { useErrorsText, mapError } from "../[id]/_lib/error-map";
 import { EARLY_EXIT_FIELD_ID, EARLY_EXIT_HINT_ID, FormatSettings } from "./FormatSettings";
 import { TournamentImagePicker } from "./TournamentImagePicker";
 import { RefereeSchedulingField } from "./RefereeSchedulingField";
@@ -180,6 +180,8 @@ export function TournamentForm({
       if (isBusy()) return;
       setValuesState((prev) => ({ ...prev, [key]: value }));
       if (key in FIELD_IDS) clearFieldError(key as TournamentFormField);
+      // Le refus de la phase de lancement vient des poules : le plan retouché, il ne vaut plus.
+      if (key === "phases") clearFieldError("launchPhase");
     },
     [isBusy, clearFieldError],
   );
@@ -322,7 +324,7 @@ export function TournamentForm({
     }
 
     // Validate phases for MULTI format
-    const phaseIssue = format === "MULTI" ? findPhaseIssue(phases) : null;
+    const phaseIssue = format === "MULTI" ? (findPhaseIssue(phases) ?? findOversizedGroups(maxTeams, phases)) : null;
     if (phaseIssue) {
       showError(phaseIssueText(text, errorsText, phaseIssue));
       // Le plan désigne lui-même le réglage fautif : `PhaseBuilder` déplie
@@ -330,6 +332,15 @@ export function TournamentForm({
       // d'édition, dont les champs désactivés ne prennent pas le focus :
       // la notification reste alors seule à parler.
       if (!locked("phases")) setPhaseFocusRequest((n) => n + 1);
+      return;
+    }
+
+    // Tous les matchs de poule naissent au départ : sans horaires posés par
+    // l'arbitrage, la phase de lancement ouvrirait toutes les manches à la fois.
+    if (format === "MULTI" && launchPhaseNeedsScheduling(phases, values)) {
+      const message = mapError("LAUNCH_PHASE_NEEDS_SCHEDULING", errorsText);
+      fieldErrors.flag("launchPhase", message);
+      showError(message);
       return;
     }
 
@@ -439,13 +450,14 @@ export function TournamentForm({
                 )}
                 disabled={locked("format")}
                 value={format}
-                onChange={(e) =>
+                onChange={(e) => {
                   setValues((prev) => ({
                     ...prev,
                     format: e.target.value as TournamentFormat,
                     hasThirdPlaceMatch: false,
-                  }))
-                }
+                  }));
+                  clearIdle("launchPhase");
+                }}
               >
                 {(["SINGLE", "DOUBLE", "SWISS", "BG_SURVIE", "MULTI"] as const).map((value) => (
                   <option key={value} value={value}>
@@ -806,7 +818,11 @@ export function TournamentForm({
               tournamentState === "RUNNING" && values.refereeScheduling && !initialValues.refereeScheduling
             }
             launchPhase={values.launchPhase}
-            onChange={(checked) => set("refereeScheduling", checked)}
+            onChange={(checked) => {
+              set("refereeScheduling", checked);
+              // Son absence se signale sur la phase de lancement (poules) : la cocher lève ce refus.
+              clearIdle("launchPhase");
+            }}
           />
 
           <LaunchPhaseField

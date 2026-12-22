@@ -6,6 +6,7 @@
  * l'instantané (flux SSE et REST de secours portent `mapRules`) et laisse une
  * ligne au journal du staff, sans nommer personne.
  */
+import { loadPlannedPhases } from "./phases-repository";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { withConnection } from "@/lib/server/database";
 import { sendBotLog } from "@/lib/server/bot-integration";
@@ -287,7 +288,7 @@ async function assertRoundPointsPosable(
   if (!duelOn) throw new Error("MAP_POINTS_DISABLED");
   if (tournament.state === "FINISHED") throw new Error("MAP_POINTS_FINISHED");
   if ((await roundsFittingTournament(connection, tournament, [round])).length === 0) throw new Error("INVALID_ROUND");
-  const maxMaps = roundMaxMapsOf(tournament, round);
+  const maxMaps = await roundMaxMapsOf(connection, tournament, round);
   // Un tour à une seule carte n'a pas de réglage carte par carte : son nombre
   // dit déjà tout (l'écran n'en montre aucun champ, `mapPointRowCount`).
   const settable = maxMaps !== null && maxMaps <= 1 ? 0 : maxMaps;
@@ -297,10 +298,15 @@ async function assertRoundPointsPosable(
 }
 
 /** Cartes au plus d'un match du tour sous le format du tournoi verrouillé (`roundMaxMaps`). */
-function roundMaxMapsOf(tournament: TournamentRow, round: RoundKey): number | null {
+async function roundMaxMapsOf(
+  connection: PoolConnection,
+  tournament: TournamentRow,
+  round: RoundKey,
+): Promise<number | null> {
+  const phases = tournament.format === "MULTI" ? await loadPlannedPhases(connection, Number(tournament.id)) : null;
   return roundMaxMaps(
-    tiebreakTournamentFromRow({ ...tournament, format: tournament.format as TournamentFormat }, null),
-    round.roundNumber,
+    tiebreakTournamentFromRow({ ...tournament, format: tournament.format as TournamentFormat }, phases),
+    round,
   );
 }
 
@@ -495,14 +501,7 @@ async function tiebreakAllowedUnderLock(
   );
   const row = rows[0];
   if (!row) throw new Error("TOURNAMENT_NOT_FOUND");
-  let phases: { id: number; format: PhaseFormat }[] | null = null;
-  if (row.format === "MULTI") {
-    const [phaseRows] = await connection.execute<(RowDataPacket & { id: number; format: PhaseFormat })[]>(
-      `SELECT id, format FROM bg_tournament_phases WHERE tournament_id = ?`,
-      [tournamentId],
-    );
-    phases = phaseRows.map((phase) => ({ id: Number(phase.id), format: phase.format }));
-  }
+  const phases = row.format === "MULTI" ? await loadPlannedPhases(connection, tournamentId) : null;
   return roundAllowsTiebreak(tiebreakTournamentFromRow(row, phases), round);
 }
 

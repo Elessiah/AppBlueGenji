@@ -6,6 +6,8 @@
  * est volontairement sans effet de bord ni accès base pour rester testable.
  */
 
+import { type PhaseFormat } from "@/lib/shared/types";
+import { SHORT_STRIKE_POOL_FORMAT, type SeedGroupScript } from "./group-stage-script";
 import type { MatchFormat } from "@/lib/shared/match-format";
 
 /**
@@ -40,11 +42,15 @@ export type SeedFormat = "SINGLE" | "DOUBLE" | "SWISS" | "MULTI" | "BG_SURVIE";
 export interface SeedPhase {
   // Une phase ne peut pas être un tournoi « Tournoi annuel » : ce mode porte
   // lui-même ses deux phases (endurance puis play-offs).
-  format: Exclude<SeedFormat, "MULTI" | "BG_SURVIE">;
+  format: PhaseFormat;
   qualifierMode: "COUNT" | "PERCENT";
   qualifierValue: number;
   swissTotalRounds?: number;
   hasThirdPlaceMatch?: boolean;
+  groupCount?: number; // GROUPS : nombre de poules
+  groupQualifiers?: number; // GROUPS : qualifiées par poule
+  matchFormat?: MatchFormat; // format propre à la phase (absent = celui du tournoi)
+  finalFormat?: MatchFormat; // dernière phase à élimination : format de la seule finale
 }
 
 export interface TournamentDef extends ReportStateCounts {
@@ -81,6 +87,7 @@ export interface TournamentDef extends ReportStateCounts {
   closesInHours?: number; // REGISTRATION : clôture imminente
   description?: string | null;
   phases?: SeedPhase[]; // MULTI : phases successives du tournoi
+  groupScript?: SeedGroupScript; // MULTI à poules : scénario écrit à la main (group-stage-script.ts)
   matchFormat?: MatchFormat; // format de match (BO5, FT3…) ; absent = score libre
   /**
    * Conditions d'inscription (`lib/shared/registration-filters.ts`). Absentes =
@@ -167,6 +174,33 @@ export interface SeedMatchSchedule {
 // × situation de match. Les commentaires disent ce que la ligne couvre.
 /** Préfixe du nom de tout tournoi seedé (`Test - <name>`). */
 export const SEED_TOURNAMENT_PREFIX = "Test - ";
+
+/** Deux poules de quatre en FT3 à nuls, puis demi-finales et petite finale en FT2, finale en FT3. */
+const SHORT_STRIKE = {
+  game: "MR",
+  format: "MULTI",
+  teamCount: 8,
+  maxTeams: 8,
+  matchFormat: { type: "FT", value: 2 },
+  refereeScheduling: true,
+  phases: [
+    {
+      format: "GROUPS",
+      qualifierMode: "COUNT",
+      qualifierValue: 4,
+      groupCount: 2,
+      groupQualifiers: 2,
+      matchFormat: SHORT_STRIKE_POOL_FORMAT,
+    },
+    {
+      format: "SINGLE",
+      qualifierMode: "COUNT",
+      qualifierValue: 1,
+      hasThirdPlaceMatch: true,
+      finalFormat: { type: "FT", value: 3 },
+    },
+  ],
+} satisfies Partial<TournamentDef>;
 
 export const TOURNAMENTS: TournamentDef[] = [
   // ---- UPCOMING : annoncés, inscriptions pas encore ouvertes ---------------
@@ -468,4 +502,26 @@ export const TOURNAMENTS: TournamentDef[] = [
   { name: "FT3 Ronde Suisse", game: "MR", state: "RUNNING", format: "SWISS", teamCount: 8, maxTeams: 8, daysOffset: -3, playWaves: 2, swissTotalRounds: 3, teamOffset: 44, matchFormat: { type: "FT", value: 3 } },
   // Vrai Bo3 en arbre : son premier tour encore ouvert porte une map de départage (`SEED_TIEBREAK_CASES`, `ROUND_MAPS.md`).
   { name: "BO3 Élimination", game: "OW", state: "RUNNING", format: "SINGLE", teamCount: 8, maxTeams: 8, daysOffset: -2, playWaves: 1, teamOffset: 36, matchFormat: { type: "BO", value: 3 } },
+
+  // ---- Poules (GROUP_STAGE.md) : calque du Short Strike, un cas par état. En fin de liste : le tirage
+  // des autres dépend de leur rang.
+  ...(
+    [
+      { name: "Poules En Cours", stop: "POOLS", state: "RUNNING", daysOffset: -6, teamOffset: 12 },
+      { name: "Poules Barrage Dû", stop: "TIEBREAK", state: "RUNNING", daysOffset: -21, teamOffset: 20 },
+      { name: "Poules Tableau Lancé", stop: "BRACKET", state: "RUNNING", daysOffset: -28, teamOffset: 28 },
+      { name: "Poules Terminé", stop: "FINISHED", state: "FINISHED", daysOffset: -40, teamOffset: 64 },
+    ] as const
+  ).map(({ stop, ...rest }): TournamentDef => ({ ...SHORT_STRIKE, ...rest, groupScript: { stop } })),
+  // Sept équipes : une poule de trois (une équipe au repos par manche), et un abandon.
+  {
+    ...SHORT_STRIKE,
+    name: "Poules Impaires (abandon)",
+    state: "RUNNING",
+    teamCount: 7,
+    daysOffset: -5,
+    teamOffset: 72,
+    groupScript: { stop: "POOLS", forfeitSeed: 4 },
+  },
+  { ...SHORT_STRIKE, name: "Poules Inscriptions", state: "REGISTRATION", teamCount: 6, daysOffset: 9, teamOffset: 80 },
 ];

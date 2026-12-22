@@ -45,7 +45,8 @@ export function staffToggleLog(
  * Déroulé, dans cet ordre : session (401 `UNAUTHORIZED`), permission
  * `tournaments` (403 `FORBIDDEN`), débit par compte (429), identifiant
  * (400 `INVALID_TOURNAMENT_ID`), corps, puis le service : tournoi introuvable
- * (404 `TOURNAMENT_NOT_FOUND`), terminé (409 `TOURNAMENT_FINISHED`), contention
+ * (404 `TOURNAMENT_NOT_FOUND`), terminé (409 `TOURNAMENT_FINISHED`), horaires
+ * dont dépend la phase de lancement (409 `LAUNCH_PHASE_NEEDS_SCHEDULING`), contention
  * passagère (409 `CONCURRENT_UPDATE_RETRY`), code du site levé par le service,
  * autre échec (500, code de l'option). Journalisé seulement s'il change la valeur.
  * Le débit est **réservé** puis rendu si la requête ne change rien ou échoue :
@@ -81,7 +82,7 @@ export async function putTournamentToggle<T extends TournamentToggleResult>(
   } catch (error) {
     const message = (error as Error).message;
     if (message === "TOURNAMENT_NOT_FOUND") return refused(fail(message, 404));
-    if (message === "TOURNAMENT_FINISHED") return refused(fail(message, 409));
+    if (message === "TOURNAMENT_FINISHED" || message === "LAUNCH_PHASE_NEEDS_SCHEDULING") return refused(fail(message, 409));
     return refused(fail(serviceErrorCode(error, spec.failedCode), 500));
   }
   if (!result.changed) slot.refund();

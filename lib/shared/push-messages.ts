@@ -225,6 +225,8 @@ export function pushRoundLabel(
       return text.t("round.grand");
     case "THIRD_PLACE":
       return text.t("round.thirdPlace");
+    case "GROUP_TIEBREAK":
+      return text.t("round.groupTiebreak", { round: roundNumber });
     default:
       return text.t(swiss ? "round.swiss" : "round.default", { round: roundNumber });
   }

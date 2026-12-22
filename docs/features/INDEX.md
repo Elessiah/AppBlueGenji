@@ -6,6 +6,7 @@ Une ligne par document de `docs/features/`, rangée par domaine. Lire le documen
 
 - `SWISS_MODE.md` — Ronde suisse : rondes fixes, appariement par retour sur trace, départages.
 - `MULTI_PHASE_TOURNAMENTS.md` — Multi-phases (`MULTI`) : 2 à 8 phases, qualification fixe ou en pourcentage, plan re-résolu à chaque fin de phase.
+- `GROUP_STAGE.md` — Poules (phase `GROUPS` d’un `MULTI`) : tous les matchs créés au lancement, points par map, nuls, barrages FT1, format de match par phase et de la finale ; date butoir par tour, correction, abandon annulable.
 - `BG_SURVIE_MODE.md` — Tournoi annuel (`BG_SURVIE`) : capital d'endurance, plafond de manches, sortie « hors course » anticipée en option (décochée par défaut), arbre final imposé.
 - `ENDURANCE_NEXT_ROUND_PREVIEW.md` — Tournoi annuel : aperçu, pour l'arbitrage, des rencontres de la manche suivante acquises quel que soit le score.
 - `ENDURANCE_PENALTIES.md` — Tournoi annuel : pénalités, entrées du rejeu, qui se **retirent** (jamais une pénalité inverse).

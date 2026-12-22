@@ -4,6 +4,8 @@ import {
   editLockNotice,
   editSavedMessage,
   FINISHED_EDIT_NOTICE,
+  saveFieldsAfterPlanning,
+  type PlanningSaveResult,
 } from "@/app/(secured)/tournois/[id]/_lib/edit-entry";
 
 const NOW = Date.parse("2026-08-27T12:00:00.000Z");
@@ -87,5 +89,43 @@ describe("editSavedMessage", () => {
     expect(editSavedMessage(true, { changed: true, movedToPlanning: 0 }, false)).toMatch(
       /^Tournoi modifié\. Planification par l'arbitrage désactivée/,
     );
+  });
+});
+
+describe("saveFieldsAfterPlanning", () => {
+  const saved = (changed: boolean): PromiseSettledResult<PlanningSaveResult> => ({
+    status: "fulfilled",
+    value: { changed, movedToPlanning: 0 },
+  });
+  const run = async (planning: PromiseSettledResult<PlanningSaveResult> | null, fieldsError?: Error) => {
+    const calls: string[] = [];
+    const outcome = await saveFieldsAfterPlanning(
+      planning,
+      async () => {
+        calls.push("fields");
+        if (fieldsError) throw fieldsError;
+      },
+      () => calls.push("planning kept"),
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    return { calls, outcome };
+  };
+
+  it("planification refusée : son motif, sans envoyer les champs", async () => {
+    const reason = new Error("Trop de demandes.");
+    expect(await run({ status: "rejected", reason })).toEqual({ calls: [], outcome: reason });
+  });
+
+  it("champs refusés : confirme la planification déjà allumée, puis rend le refus", async () => {
+    const refusal = new Error("Date invalide.");
+    expect(await run(saved(true), refusal)).toEqual({ calls: ["fields", "planning kept"], outcome: refusal });
+    expect(await run(saved(false), refusal)).toEqual({ calls: ["fields"], outcome: refusal });
+    expect(await run(null, refusal)).toEqual({ calls: ["fields"], outcome: refusal });
+  });
+
+  it("tout enregistré : rien de plus à dire ici", async () => {
+    expect(await run(saved(true))).toEqual({ calls: ["fields"], outcome: null });
   });
 });
