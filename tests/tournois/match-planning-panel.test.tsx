@@ -100,7 +100,9 @@ describe("MatchPlanningPanel — arbitrage", () => {
     expect(html).not.toContain("Désactiver la planification");
     expect(html).toContain("Obligatoire dans un tournoi à poules");
     // Un tournoi à poules qui ne l'aurait pas peut toujours l'allumer.
-    expect(render(withGroups(false))).toContain("Activer la planification");
+    const off = render(withGroups(false));
+    expect(off).toContain("Activer la planification");
+    expect(off).toContain("un tournoi à poules la demande");
   });
 
   it("retire toute action sur un plateau figé", () => {

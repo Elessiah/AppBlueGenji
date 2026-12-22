@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "@jest/globals";
 import {
   canShowEditButton,
   editLockNotice,
   editSavedMessage,
   FINISHED_EDIT_NOTICE,
+  planningGoesFirst,
   saveFieldsAfterPlanning,
   type PlanningSaveResult,
 } from "@/app/(secured)/tournois/[id]/_lib/edit-entry";
@@ -89,6 +91,28 @@ describe("editSavedMessage", () => {
     expect(editSavedMessage(true, { changed: true, movedToPlanning: 0 }, false)).toMatch(
       /^Tournoi modifié\. Planification par l'arbitrage désactivée/,
     );
+  });
+});
+
+describe("planningGoesFirst", () => {
+  const groups = { format: "MULTI", phases: [{ format: "GROUPS" }, { format: "SINGLE" }] };
+
+  it("allume la planification avant les champs dès que le plan a des poules", () => {
+    expect(planningGoesFirst(groups, true, true)).toBe(true);
+  });
+
+  it("garde l'ordre habituel sans poules, sans champ à envoyer ou tournoi terminé", () => {
+    expect(planningGoesFirst({ format: "MULTI", phases: [{ format: "SWISS" }] }, true, true)).toBe(false);
+    expect(planningGoesFirst({ ...groups, format: "SINGLE" }, true, true)).toBe(false);
+    expect(planningGoesFirst(groups, false, true)).toBe(false);
+    expect(planningGoesFirst(groups, true, false)).toBe(false);
+  });
+
+  it("est câblée sur la page d'édition, avant l'envoi des champs", () => {
+    const page = readFileSync("app/(secured)/tournois/[id]/modifier/page.tsx", "utf8");
+    const first = page.indexOf("planningGoesFirst(values, fieldsSent, planningEditable)");
+    expect(first).toBeGreaterThan(-1);
+    expect(page.indexOf("await saveEditableFields(")).toBeGreaterThan(first);
   });
 });
 

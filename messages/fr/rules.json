@@ -579,7 +579,7 @@
             "Répartition en serpentin. Avec deux poules : 1ʳᵉ en A, 2ᵉ et 3ᵉ en B, 4ᵉ et 5ᵉ en A, etc. Si l'ordre de départ est tiré au sort, les poules le sont aussi.",
             "Les effectifs sont égaux à une équipe près.",
             "Tous les matchs sont affichés dès le départ, manche par manche, et chaque affiche ne se joue qu'une fois.",
-            "L'arbitrage fixe l'horaire de chaque match : il ne se joue pas avant.",
+            "L'arbitrage fixe l'horaire de chaque match : il ne se joue pas avant, sauf si un arbitre le lance.",
             "Dans une poule impaire, une équipe se repose à chaque manche : ni match, ni point."
           ]
         },

@@ -379,7 +379,8 @@
     "titleOff": "Planification des matchs",
     "descriptionOn": "Chaque match attend qu'un arbitre ou un admin fixe sa date (« À planifier »), puis reste « En attente de départ » jusqu'à l'heure dite, où il entre en lancement.",
     "descriptionOff": "Désactivée : un match sans date entre en lancement dès que ses deux engagés sont connus.",
-    "requiredByGroups": "Obligatoire dans un tournoi à poules : elle ne peut pas être désactivée."
+    "requiredByGroups": "Obligatoire dans un tournoi à poules : elle ne peut pas être désactivée.",
+    "requiredOff": "Désactivée, alors qu'un tournoi à poules la demande : sans elle, tous les matchs de poule s'ouvrent en même temps."
   },
   "matchPage": {
     "backToTournament": "Retour au tournoi",

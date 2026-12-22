@@ -790,7 +790,7 @@ Réservé à `ADMIN` et `ARBITRE` :
   aussi **planifier** un match à planifier (§4.10) ;
 - allumer ou éteindre la **planification des matchs par l'arbitrage**
   (`PUT /api/admin/tournaments/[id]/referee-scheduling`), à tout moment avant la
-  clôture (§4.10) ;
+  clôture (§4.10), sauf l'éteindre sur un tournoi à poules ;
 - désigner l'équipe hôte d'un match (`PUT /api/admin/matches/[id]/host`), le
   **lancer** sans attendre les « Prêt » (`POST /api/admin/matches/[id]/launch`)
   et retirer le caster inscrit (`DELETE /api/matches/[id]/caster`) — §4.9 ;
@@ -954,8 +954,8 @@ lancement ; une date posée le fait passer **en attente de départ**
 
 | Geste | Route | Garde |
 |---|---|---|
-| Choisir l'option à la création | `POST /api/tournaments` (`refereeScheduling`, booléen strict — `INVALID_REFEREE_SCHEDULING` → 400) | `tournaments` |
-| Allumer / éteindre l'option | `PUT /api/admin/tournaments/[id]/referee-scheduling` (`{ enabled: boolean }`) | `tournaments` ; refusé sur un tournoi `FINISHED` (`TOURNAMENT_FINISHED` → 409), **permis en cours** |
+| Choisir l'option à la création | `POST /api/tournaments` (`refereeScheduling`, booléen strict — `INVALID_REFEREE_SCHEDULING` → 400 ; éteinte avec des poules : `GROUPS_NEED_SCHEDULING` → 400) | `tournaments` |
+| Allumer / éteindre l'option | `PUT /api/admin/tournaments/[id]/referee-scheduling` (`{ enabled: boolean }`) | `tournaments` ; refusé sur un tournoi `FINISHED` (`TOURNAMENT_FINISHED` → 409), et à l'extinction sur un tournoi à poules (`GROUPS_NEED_SCHEDULING` → 409) ; **permis en cours** |
 | Planifier (poser, déplacer, effacer la date) | `PUT /api/admin/matches/[id]/schedule` | `tournaments` — un `CASTER` (`live`) ne planifie **pas** |
 | Lancer un match à planifier sans lui donner d'heure | `POST /api/admin/matches/[id]/launch` | `tournaments` — forcer vaut planification |
 

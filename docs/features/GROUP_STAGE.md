@@ -210,9 +210,9 @@ sa suppression.
 | `GROUPS_NEED_SCHEDULING` | 400 ; 409 par la bascule | Poules sans planification par l'arbitrage |
 | `INVALID_ROUND` | 400 | Tour d'une date butoir illisible |
 
-La page d'édition envoie la planification **avant** les champs quand elle vient
-d'être allumée et que les poules l'exigent : l'ordre habituel serait refusé
-(`saveFieldsAfterPlanning` : refusée, les champs ne partent pas ; enregistrée, elle
+La page d'édition envoie la planification **avant** les champs dès que le plan a
+des poules (`planningGoesFirst`), sans se fier à la valeur lue à l'ouverture :
+l'ordre habituel serait refusé (`saveFieldsAfterPlanning` : refusée, les champs ne partent pas ; enregistrée, elle
 est confirmée même si les champs sont refusés ensuite).
 
 ## Tests

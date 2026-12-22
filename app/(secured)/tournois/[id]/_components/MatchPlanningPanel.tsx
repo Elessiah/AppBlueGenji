@@ -143,7 +143,11 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
             </InfoHint>
           )}
         </InfoHintRow>
-        {!enabled && <p className={styles.description}>{text.t("planning.descriptionOff")}</p>}
+        {!enabled && (
+          <p className={styles.description}>
+            {text.t(required ? "planning.requiredOff" : "planning.descriptionOff")}
+          </p>
+        )}
         {/* Le décompte n'intéresse que ceux qui peuvent le résorber. Pas de
             région live : il change à chaque instantané du flux. */}
         {showCount && pending.length > 0 && (

@@ -579,7 +579,7 @@
             "Snake draw. With two groups: 1st in A, 2nd and 3rd in B, 4th and 5th in A, and so on. If the starting order is drawn at random, so are the groups.",
             "Group sizes are equal, give or take one team.",
             "All matches are shown from the start, round by round, and each pairing is played only once.",
-            "The referees set the time of every match: it isn't played before then.",
+            "The referees set the time of every match: it isn't played before then, unless a referee launches it.",
             "In an odd-sized group, one team rests each round: no match, no points."
           ]
         },
