@@ -193,6 +193,7 @@
       "create": "Modifiable ensuite, jusqu'à la clôture du tournoi — même en cours.",
       "edit": "Modifiable jusqu'à la clôture du tournoi — même en cours.",
       "required": "Obligatoire avec une phase de poules : tous les matchs de poule existent dès le départ, l'arbitrage fixe leurs horaires.",
+      "requiredOnSave": "Elle sera activée à l'enregistrement.",
       "warning": "À l'enregistrement, les matchs sans date et pas encore lancés quittent le lancement — leurs « Prêt » sont effacés — et attendent qu'un arbitre fixe leur horaire. Les matchs déjà lancés continuent.",
       "warningDirect": "À l'enregistrement, les matchs sans date et pas encore lancés attendent qu'un arbitre fixe leur horaire. Les matchs déjà lancés continuent."
     },

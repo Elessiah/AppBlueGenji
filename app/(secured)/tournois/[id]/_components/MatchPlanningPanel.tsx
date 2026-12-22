@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BusyButton } from "@/components/ui/busy-button";
 import { useToast } from "@/components/ui/toast";
 import { useBusyGuard } from "@/lib/shared/hooks/useBusyGuard";
@@ -59,6 +59,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
   const { showError, showSuccess } = useToast();
   // Garde synchrone : un double clic basculerait deux fois avant le rendu.
   const { busy, isBusy, run } = useBusyGuard();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [confirmEnable, setConfirmEnable] = useState(false);
   const enabled = detail.card.refereeScheduling;
   const { canManage, toggleable, required, offersToggle } = planningRights(detail, frozen);
@@ -113,7 +114,11 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
       setConfirmEnable(true);
       return;
     }
-    void toggle(!enabled);
+    void toggle(!enabled).then((done) => {
+      // Imposée par des poules, l'option allumée ne s'éteint plus : le bouton
+      // qui a le focus va disparaître, le titre le reçoit.
+      if (done && required) titleRef.current?.focus();
+    });
   };
 
   const toggleLabel = a(enabled ? "planning.disable" : "planning.enable");
@@ -132,7 +137,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
         {/* Allumée, le parcours d'un match passe derrière le « i » ; éteinte,
             la phrase courte reste visible (INFO_HINTS.md). */}
         <InfoHintRow>
-          <h2 id="match-planning-title" className={styles.title}>
+          <h2 id="match-planning-title" ref={titleRef} tabIndex={-1} className={styles.title}>
             <span aria-hidden="true">🗓 </span>
             {enabled ? text.t("planning.titleOn") : text.t("planning.titleOff")}
           </h2>

@@ -47,9 +47,19 @@ describe("RefereeSchedulingField", () => {
     expect(render({ editable: false, required: true, checked: true })).toContain("Le tournoi est terminé");
   });
 
+  it("dit qu'elle sera allumée à l'enregistrement quand elle est encore éteinte en base", () => {
+    expect(render({ required: true, activates: true, checked: true })).toContain("Elle sera activée à l&#x27;enregistrement.");
+    expect(render({ required: true, checked: true })).not.toContain("Elle sera activée");
+    expect(render({ activates: true })).not.toContain("Elle sera activée");
+  });
+
+  it("garde une région d'état montée, muette à l'ouverture", () => {
+    expect(render({ required: true, checked: true })).toContain('<output class="sr-only"></output>');
+  });
+
   it("prévient avant d'enregistrer un allumage qui défait des lancements", () => {
     const html = render({ checked: true, warnUndoesLaunches: true });
-    expect(html).toContain("<output");
+    expect(html).toContain('<output id="referee-scheduling-warning"');
     expect(html).toContain('aria-describedby="referee-scheduling-more referee-scheduling-hint referee-scheduling-warning"');
     expect(html).toContain("leurs « Prêt » sont effacés");
     expect(ENABLE_PLANNING_WHILE_RUNNING_WARNING).toContain("Les matchs déjà lancés continuent.");
@@ -57,7 +67,7 @@ describe("RefereeSchedulingField", () => {
 
   it("ne prévient de rien hors de ce cas", () => {
     const html = render({ checked: true });
-    expect(html).not.toContain("<output");
+    expect(html).not.toContain("referee-scheduling-warning");
     expect(html).toContain('aria-describedby="referee-scheduling-more referee-scheduling-hint"');
   });
 

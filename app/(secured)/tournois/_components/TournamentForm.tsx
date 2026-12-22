@@ -808,6 +808,7 @@ export function TournamentForm({
             checked={refereeScheduling}
             editable={togglesEditable}
             required={schedulingRequired}
+            activates={mode === "edit" && !initialValues.refereeScheduling}
             warnUndoesLaunches={
               tournamentState === "RUNNING" && refereeScheduling && !initialValues.refereeScheduling
             }

@@ -193,6 +193,7 @@
       "create": "Can be changed later, until the tournament closes — even while it's in progress.",
       "edit": "Can be changed until the tournament closes — even while it's in progress.",
       "required": "Required with a group stage: every group match exists from the start, and the referees set their times.",
+      "requiredOnSave": "It will be turned on when you save.",
       "warning": "On saving, matches with no date that haven't launched yet leave the launch — their “Ready” calls are cleared — and wait for a referee to set their time. Matches already launched carry on.",
       "warningDirect": "On saving, matches with no date that haven't launched yet wait for a referee to set their time. Matches already launched carry on."
     },
