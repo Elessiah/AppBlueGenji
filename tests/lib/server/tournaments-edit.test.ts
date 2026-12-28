@@ -266,7 +266,7 @@ describe("updateTournament", () => {
     ];
 
     it("écrit les réglages de poules et les formats de chaque phase", async () => {
-      rowToReturn = hiddenRow({ format: "MULTI" });
+      rowToReturn = hiddenRow({ format: "MULTI", referee_scheduling: 1 });
       await updateTournament(1, { format: "MULTI", phases });
       const insert = executed.find((q) => /INSERT INTO bg_tournament_phases/i.test(q.sql));
       expect(insert?.sql).toContain("group_count");
@@ -274,10 +274,10 @@ describe("updateTournament", () => {
       expect(insert?.params).toEqual(expect.arrayContaining(["GROUPS", 2, "FT", 3, 4]));
     });
 
-    it("refuse la phase de lancement sans planification par l'arbitrage", async () => {
+    it.each([true, false])("refuse les poules sans planification par l'arbitrage (phase de lancement : %s)", async (launchPhase) => {
       rowToReturn = hiddenRow({ format: "MULTI", referee_scheduling: 0 });
-      await expect(updateTournament(1, { format: "MULTI", phases, launchPhase: true })).rejects.toThrow(
-        "LAUNCH_PHASE_NEEDS_SCHEDULING",
+      await expect(updateTournament(1, { format: "MULTI", phases, launchPhase })).rejects.toThrow(
+        "GROUPS_NEED_SCHEDULING",
       );
       expect(executed.some((q) => /DELETE FROM bg_tournament_phases/i.test(q.sql))).toBe(false);
     });

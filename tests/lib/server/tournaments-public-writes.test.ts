@@ -311,6 +311,16 @@ describe("createTournament", () => {
     expectCommitted();
   });
 
+  it("exige la planification par l'arbitrage pour des poules, et défait la création sans elle", async () => {
+    const withGroups = { ...base, format: "MULTI" as const, phases: [{ format: "GROUPS" as const, groupCount: 2, groupQualifiers: 2 }, { format: "SINGLE" as const }] };
+    await expect(createTournament(9, withGroups)).rejects.toThrow("GROUPS_NEED_SCHEDULING");
+    expect(insertPhases).not.toHaveBeenCalled();
+    expectRolledBack();
+
+    await expect(createTournament(9, { ...withGroups, refereeScheduling: true })).resolves.toBe(41);
+    expect(insertPhases).toHaveBeenCalledTimes(1);
+  });
+
   it("défait la création quand les phases sont invalides", async () => {
     await expect(
       createTournament(9, {

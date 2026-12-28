@@ -153,7 +153,7 @@
     "PHASE_GROUP_TOO_LARGE": "Groups too large: 16 teams at most per group. Add groups.",
     "INVALID_PHASE_MATCH_FORMAT": "Invalid match format for this stage.",
     "INVALID_PHASE_FINAL_FORMAT": "Invalid final format.",
-    "LAUNCH_PHASE_NEEDS_SCHEDULING": "With a group stage, the launch phase needs match times set by the referees: turn on scheduling, or turn off the launch phase.",
+    "GROUPS_NEED_SCHEDULING": "A group stage needs match times set by the referees: turn on scheduling, or remove the group stage.",
     "UNAUTHORIZED": "Your session has expired. Log in again to follow the tournament in real time.",
     "INVALID_STREAM_URL": "Stream link not recognized (Twitch, YouTube or Kick expected).",
     "INVALID_LIVE_BODY": "Unreadable broadcast settings: reload the page and try again.",

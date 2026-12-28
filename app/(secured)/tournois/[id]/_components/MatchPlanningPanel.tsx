@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BusyButton } from "@/components/ui/busy-button";
 import { useToast } from "@/components/ui/toast";
 import { useBusyGuard } from "@/lib/shared/hooks/useBusyGuard";
 import { InfoHint, InfoHintRow } from "@/components/ui/info-hint";
 import { matchesToPlan } from "@/lib/shared/match-planning";
+import { requiresRefereeScheduling } from "@/lib/shared/tournament-phases";
 import { canToggleLiveTournamentOption } from "@/lib/shared/tournament-state";
 import type { BracketMatch, TournamentDetail } from "@/lib/shared/types";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -22,6 +23,17 @@ interface MatchPlanningPanelProps {
   onBulkDeadline?: (count: number) => void;
   /** Le suivi est arrêté : aucune action n'est offerte sur un plateau figé. */
   frozen: boolean;
+}
+
+/** Ce que le lecteur peut faire de l'option, et si des poules l'imposent. */
+function planningRights(detail: TournamentDetail, frozen: boolean) {
+  const canManage = detail.isAdmin && !frozen;
+  const toggleable = canManage && canToggleLiveTournamentOption(detail.card.state);
+  // Des poules l'imposent (`GROUP_STAGE.md`) : l'extinction serait refusée, elle
+  // n'est pas offerte. L'allumage le reste, pour un tournoi qui ne l'aurait pas.
+  const required = requiresRefereeScheduling({ format: detail.card.format, phases: detail.phases });
+  const offersToggle = toggleable && !(detail.card.refereeScheduling && required);
+  return { canManage, toggleable, required, offersToggle };
 }
 
 /**
@@ -47,10 +59,10 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
   const { showError, showSuccess } = useToast();
   // Garde synchrone : un double clic basculerait deux fois avant le rendu.
   const { busy, isBusy, run } = useBusyGuard();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [confirmEnable, setConfirmEnable] = useState(false);
   const enabled = detail.card.refereeScheduling;
-  const canManage = detail.isAdmin && !frozen;
-  const toggleable = canManage && canToggleLiveTournamentOption(detail.card.state);
+  const { canManage, toggleable, required, offersToggle } = planningRights(detail, frozen);
   // Activé ailleurs, ou geste retiré (droit, plateau figé) entre-temps : la
   // confirmation en attente est oubliée, pour ne pas se rouvrir seule plus tard.
   if (confirmEnable && (enabled || !toggleable)) setConfirmEnable(false);
@@ -102,7 +114,11 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
       setConfirmEnable(true);
       return;
     }
-    void toggle(!enabled);
+    void toggle(!enabled).then((done) => {
+      // Imposée par des poules, l'option allumée ne s'éteint plus : le bouton
+      // qui a le focus va disparaître, le titre le reçoit.
+      if (done && required) titleRef.current?.focus();
+    });
   };
 
   const toggleLabel = a(enabled ? "planning.disable" : "planning.enable");
@@ -121,17 +137,22 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
         {/* Allumée, le parcours d'un match passe derrière le « i » ; éteinte,
             la phrase courte reste visible (INFO_HINTS.md). */}
         <InfoHintRow>
-          <h2 id="match-planning-title" className={styles.title}>
+          <h2 id="match-planning-title" ref={titleRef} tabIndex={-1} className={styles.title}>
             <span aria-hidden="true">🗓 </span>
             {enabled ? text.t("planning.titleOn") : text.t("planning.titleOff")}
           </h2>
           {enabled && (
             <InfoHint id="match-planning-more" subject={text.t("planning.titleOn")}>
               <p>{text.t("planning.descriptionOn")}</p>
+              {required && <p>{text.t("planning.requiredByGroups")}</p>}
             </InfoHint>
           )}
         </InfoHintRow>
-        {!enabled && <p className={styles.description}>{text.t("planning.descriptionOff")}</p>}
+        {!enabled && (
+          <p className={styles.description}>
+            {text.t(required ? "planning.requiredOff" : "planning.descriptionOff")}
+          </p>
+        )}
         {/* Le décompte n'intéresse que ceux qui peuvent le résorber. Pas de
             région live : il change à chaque instantané du flux. */}
         {showCount && pending.length > 0 && (
@@ -142,7 +163,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
         )}
       </div>
 
-      {canManage && (
+      {canManage && (first !== null || offersToggle) && (
         <div className={styles.actions}>
           {enabled && first && (
             <button
@@ -163,7 +184,7 @@ export function MatchPlanningPanel({ detail, onPlan, onBulkDeadline, frozen }: R
               ⏳ {a("scheduleDeadline.bulkOpen")}
             </button>
           )}
-          {toggleable && (
+          {offersToggle && (
             <BusyButton
               busy={busy}
               type="button"

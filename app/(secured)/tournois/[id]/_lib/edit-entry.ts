@@ -4,6 +4,7 @@ import {
   type EditLockReason,
 } from "@/lib/shared/tournament-edit";
 import { refereeSchedulingToggledMessage } from "@/lib/shared/match-planning";
+import { requiresRefereeScheduling } from "@/lib/shared/tournament-phases";
 import { canToggleLiveTournamentOption } from "@/lib/shared/tournament-state";
 import type { TournamentCard } from "@/lib/shared/types";
 import type { TournamentFormText } from "@/lib/shared/tournament-actions-text";
@@ -107,6 +108,21 @@ export function editSavedText(
     toggled = planning.movedToPlanning > 0 ? t("edit.planningEnabledMoved", { count: planning.movedToPlanning }) : t("edit.planningEnabled");
   }
   return fieldsSent ? t("edit.savedWithPlanning", { planning: toggled }) : toggled;
+}
+
+/**
+ * La planification part-elle **avant** les champs ? Oui dès que le plan a des
+ * poules : la route d'édition les refuserait option éteinte. On ne se fie pas à
+ * la valeur lue à l'ouverture, qu'un arbitre a pu changer depuis la fiche — la
+ * case étant verrouillée, l'enregistrement resterait refusé jusqu'au
+ * rechargement. La bascule est idempotente.
+ */
+export function planningGoesFirst(
+  values: Parameters<typeof requiresRefereeScheduling>[0],
+  fieldsSent: boolean,
+  planningEditable: boolean,
+): boolean {
+  return fieldsSent && planningEditable && requiresRefereeScheduling(values);
 }
 
 /**

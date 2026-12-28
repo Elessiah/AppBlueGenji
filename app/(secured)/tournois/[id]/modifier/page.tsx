@@ -1,6 +1,5 @@
 "use client";
 
-import { launchPhaseNeedsScheduling } from "@/lib/shared/tournament-phases";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { LocaleLink, useLocaleRouter } from "@/components/i18n/locale-navigation";
@@ -21,7 +20,8 @@ import {
   type TournamentApiValues,
   type TournamentFormValues,
 } from "../../_components/TournamentForm";
-import { editLockNoticeText, editSavedText, saveFieldsAfterPlanning, type PlanningSaveResult } from "../_lib/edit-entry";
+import { editLockNoticeText, editSavedText, planningGoesFirst,
+  saveFieldsAfterPlanning, type PlanningSaveResult } from "../_lib/edit-entry";
 import { canToggleLiveTournamentOption } from "@/lib/shared/tournament-state";
 import type { TournamentState } from "@/lib/shared/types";
 import { mapError, useErrorsText } from "../_lib/error-map";
@@ -145,21 +145,6 @@ function editBody(
   return body;
 }
 
-/** Vrai quand les champs seraient refusés tant que la planification n'est pas allumée en base. */
-function planningGoesFirst(
-  values: Pick<TournamentFormValues, "format" | "phases" | "launchPhase" | "refereeScheduling">,
-  storedRefereeScheduling: boolean,
-): boolean {
-  return (
-    values.format === "MULTI" &&
-    values.refereeScheduling &&
-    launchPhaseNeedsScheduling(values.phases, {
-      launchPhase: values.launchPhase,
-      refereeScheduling: storedRefereeScheduling,
-    })
-  );
-}
-
 /**
  * Les trois bascules, envoyées **l'une après l'autre** (elles verrouillent
  * toutes la même ligne de tournoi : en parallèle, l'une perdrait le verrou) ;
@@ -230,7 +215,6 @@ export default function EditTournamentPage() {
     values: TournamentFormValues;
     startVisibilityAt: string;
     state: TournamentState;
-    refereeScheduling: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -277,7 +261,6 @@ export default function EditTournamentPage() {
         },
         startVisibilityAt: successPayload.values.startVisibilityAt,
         state: successPayload.state,
-        refereeScheduling: successPayload.refereeScheduling,
       });
     };
     // Une coupure réseau pendant le chargement laissait la page sur
@@ -350,11 +333,9 @@ export default function EditTournamentPage() {
           // d'édition refuserait — seule la planification part.
           const fieldsSent = Object.keys(body).length > 0;
 
-          // Des poules avec phase de lancement exigent la planification par
-          // l'arbitrage : allumée dans le même envoi, elle part **avant** les
-          // champs, que la route refuserait sinon (`GROUP_STAGE.md`).
-          const planningFirst = planningEditable && planningGoesFirst(values, loaded.refereeScheduling);
-          const [savedPlanning] = fieldsSent && planningFirst
+          // Des poules exigent la planification par l'arbitrage : elle part
+          // **avant** les champs, que la route refuserait sinon (`GROUP_STAGE.md`).
+          const [savedPlanning] = planningGoesFirst(values, fieldsSent, planningEditable)
             ? await Promise.allSettled([saveRefereeScheduling(tournamentId, true, text)])
             : [null];
           await saveFieldsAfterPlanning(

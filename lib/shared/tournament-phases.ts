@@ -484,31 +484,32 @@ export function findOversizedGroups(maxTeams: number, phases: PhaseConfig[]): Ph
 }
 
 /** Ce qu'il faut du tournoi pour juger son plan de phases dans son ensemble. */
-export type PhasePlanContext = { maxTeams: number; launchPhase: boolean; refereeScheduling: boolean };
+export type PhasePlanContext = { maxTeams: number; refereeScheduling: boolean };
 
 /**
- * La phase de lancement sans horaires posés par l'arbitrage ouvrirait d'un coup
- * tous les rounds de poule, tous créés au départ, et la même équipe serait
- * attendue dans trois salons à la fois (`docs/features/GROUP_STAGE.md`).
+ * Des poules **imposent** la planification par l'arbitrage, phase de lancement
+ * ou non : tous leurs rounds naissent au départ, et sans horaires ils
+ * s'ouvriraient d'un coup, la même équipe étant attendue dans plusieurs matchs
+ * à la fois (`docs/features/GROUP_STAGE.md`).
  */
-export function launchPhaseNeedsScheduling(
-  phases: readonly { format: string }[] | null | undefined,
-  context: Pick<PhasePlanContext, "launchPhase" | "refereeScheduling">,
-): boolean {
-  return context.launchPhase && !context.refereeScheduling && hasGroupPhase(phases);
+export function requiresRefereeScheduling(tournament: {
+  format: string;
+  phases: readonly { format: string }[] | null | undefined;
+}): boolean {
+  return tournament.format === "MULTI" && hasGroupPhase(tournament.phases);
 }
 
 /**
  * Contrôle complet d'un plan normalisé, création et édition : le plan lui-même,
- * la taille des poules au plus grand effectif possible, puis la phase de lancement.
+ * la taille des poules au plus grand effectif possible, puis la planification.
  */
 export function phasePlanError(phases: PhaseConfig[], context: PhasePlanContext): string | null {
   const code = validatePhases(phases) ?? findOversizedGroups(context.maxTeams, phases)?.code ?? null;
   if (code !== null) return code;
-  return launchPhaseNeedsScheduling(phases, context) ? "LAUNCH_PHASE_NEEDS_SCHEDULING" : null;
+  return hasGroupPhase(phases) && !context.refereeScheduling ? "GROUPS_NEED_SCHEDULING" : null;
 }
 
-/** Le plan a-t-il une phase de poules ? (phase de lancement, dates butoir) */
+/** Le plan a-t-il une phase de poules ? (planification obligatoire, dates butoir) */
 export function hasGroupPhase(phases: readonly { format: string }[] | null | undefined): boolean {
   return phases?.some((phase) => phase.format === "GROUPS") ?? false;
 }

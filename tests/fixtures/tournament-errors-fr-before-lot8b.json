@@ -265,6 +265,6 @@
     "PHASE_GROUP_TOO_LARGE": "Poules trop grandes : 16 équipes au plus par poule. Ajoute des poules.",
     "INVALID_PHASE_MATCH_FORMAT": "Format de match de la phase invalide.",
     "INVALID_PHASE_FINAL_FORMAT": "Format de la finale invalide.",
-    "LAUNCH_PHASE_NEEDS_SCHEDULING": "Avec des poules, la phase de lancement demande des horaires posés par l'arbitrage : active la planification, ou retire la phase de lancement."
+    "GROUPS_NEED_SCHEDULING": "Une phase de poules demande des horaires posés par l'arbitrage : active la planification, ou retire les poules."
   }
 }

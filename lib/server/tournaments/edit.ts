@@ -789,7 +789,6 @@ function validateEditedValues(next: EditableTournamentValues, refereeScheduling:
     normalizedPhases = normalizePhaseConfigs(valid.phases);
     const phaseError = phasePlanError(normalizedPhases, {
       maxTeams: valid.maxTeams,
-      launchPhase: valid.launchPhase,
       refereeScheduling,
     });
     if (phaseError) throw new Error(phaseError);

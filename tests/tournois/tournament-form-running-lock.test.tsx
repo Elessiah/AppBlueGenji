@@ -6,6 +6,7 @@ import {
 } from "@/app/(secured)/tournois/_components/TournamentForm";
 import { ToastProvider } from "@/components/ui/toast";
 import { editableFieldsForWindow } from "@/lib/shared/tournament-edit";
+import { createDefaultPhase } from "@/app/(secured)/tournois/creer/phase-form";
 import type { TournamentFormat } from "@/lib/shared/types";
 
 /**
@@ -28,6 +29,50 @@ function renderLocked(format: TournamentFormat): string {
     </ToastProvider>,
   );
 }
+
+/** Case de planification d'un formulaire de création au plan donné. */
+function schedulingBox(format: TournamentFormat, first: "GROUPS" | "SWISS", togglesEditable = true): string {
+  const html = renderToStaticMarkup(
+    <ToastProvider>
+      <TournamentForm
+        mode="create"
+        initialValues={{
+          ...defaultTournamentFormValues(),
+          format,
+          phases: [createDefaultPhase(1, first), createDefaultPhase(2, "SINGLE")],
+          refereeScheduling: false,
+        }}
+        editableFields={editableFieldsForWindow("FULL")}
+        togglesEditable={togglesEditable}
+        submitLabel="Créer"
+        onSubmit={async () => {}}
+      />
+    </ToastProvider>,
+  );
+  return /<input[^>]*id="referee-scheduling"[^>]*>/.exec(html)?.[0] ?? "";
+}
+
+describe("TournamentForm — planification imposée par les poules", () => {
+  it("coche et verrouille la case", () => {
+    const box = schedulingBox("MULTI", "GROUPS");
+    expect(box).toContain('checked=""');
+    expect(box).toContain('disabled=""');
+  });
+
+  it.each<[string, TournamentFormat, "GROUPS" | "SWISS"]>([
+    ["multi-phases sans poules", "MULTI", "SWISS"],
+    ["poules gardées en mémoire sous un autre format", "SINGLE", "GROUPS"],
+  ])("laisse le choix — %s", (_label, format, first) => {
+    const box = schedulingBox(format, first);
+    expect(box).toContain('id="referee-scheduling"');
+    expect(box).not.toContain('checked=""');
+    expect(box).not.toContain('disabled=""');
+  });
+
+  it("montre la valeur enregistrée d'un tournoi terminé", () => {
+    expect(schedulingBox("MULTI", "GROUPS", false)).not.toContain('checked=""');
+  });
+});
 
 /** Contrôles de saisie (`input`, `select`, `textarea`) non désactivés. */
 function enabledFields(html: string): string[] {
